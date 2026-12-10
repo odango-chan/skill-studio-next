@@ -8,7 +8,7 @@
   :root{
     --a:#0891b2; --a-bg:#ecfeff; --a-line:#a5f3fc;
     --b:#059669; --b-bg:#ecfdf5; --b-line:#a7f3d0;
-    --opt:#ea8a3c; --opt-bg:#fff7ed; --opt-line:#fed7aa;
+    --opt:#d97706; --opt-bg:#fffbeb; --opt-line:#fde68a;
     --file:#7c3aed; --file-bg:#f5f3ff; --file-line:#ddd6fe;
     --neutral:#64748b; --neutral-bg:#f1f5f9; --neutral-line:#cbd5e1;
     --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --card:#ffffff;
@@ -78,7 +78,7 @@
 <header class="top">
   <div class="eyebrow">SKILL Studio Next · Architecture Set · Remediated 2026-12-10</div>
   <h1>SKILL Studio Next 架构图集</h1>
-  <p class="lead">根据 GitHub 仓库 <code>odango-chan/skill-studio-next</code> 的 Issue #1《总体产品架构与 Demo First 原则》及其讨论结论重绘。六张图各自回答一个架构问题，另附本总览页；原有架构图仅作布局与内容参考，未覆盖或修改。本版为 2026-12-10 定向整改（D01–D08）后的交付物。</p>
+  <p class="lead">根据 GitHub 仓库 <code>odango-chan/skill-studio-next</code> 的 Issue #1《总体产品架构与 Demo First 原则》及其讨论结论重绘。六张图各自回答一个架构问题，另附本总览页；原有架构图仅作布局与内容参考，未覆盖或修改。本版为 2026-12-10 定向整改（D01–D08）与最后一轮定点修订（T01–T03）后的交付物。</p>
   <div class="meta">
     <span>来源：Issue #1（正文快照已保留）</span>
     <span>图集：6 张</span>
@@ -95,9 +95,9 @@
   <div class="legend">
     <span class="chip"><span class="dot a"></span>A · VS Code Studio</span>
     <span class="chip"><span class="dot b"></span>B · DSH Studio</span>
-    <span class="chip"><span class="dot o"></span>可选集成（非核心依赖）</span>
+    <span class="chip"><span class="dot o"></span>完整产品 / 发行组合（A + B）</span>
     <span class="chip"><span class="dot f"></span>本地文件资产 / 发行记录</span>
-    <span class="chip"><span class="dot n"></span>本地宿主 / 原生平台</span>
+    <span class="chip"><span class="dot n"></span>本地宿主 / 原生平台 · 可选外部集成</span>
   </div>
 </section>
 
@@ -195,6 +195,9 @@
       <tr><td>D06</td><td>中文文件名导致 ZIP 解压后链接失效</td><td class="ok">已统一 ASCII 文件名，修复全部引用，并做真实 ZIP 解压检查</td></tr>
       <tr><td>D07</td><td>根目录存在旧版本 Archify 回执</td><td class="ok">已重跑六图四类门禁，旧证据归档并标记 SUPERSEDED</td></tr>
       <tr><td>D08</td><td>README / 总览页未同步整改结果</td><td class="ok">已同步阅读顺序、职责、边界、待核验问题与证据位置</td></tr>
+      <tr><td>T01</td><td>普通组件误用 Archify <code>security</code> / <code>messagebus</code> 类型（盾牌、消息总线符号）</td><td class="ok">已纠正：完整产品 / 发行入口用 <code>cloud</code>，可选集成面用 <code>external</code>，角标改 <code>flag</code> / <code>neutral</code>；设计规范同步修订</td></tr>
+      <tr><td>T02</td><td>图 1 发行箭头标签易被读成 Extension Pack = A 的全部发行物</td><td class="ok">已改为「A 内组合安装入口」</td></tr>
+      <tr><td>T03</td><td>整改报告摘要 NOT_VERIFIED 数量与实际表格不一致</td><td class="ok">已由 4 项修正为 5 项，未删除任何待核验事项</td></tr>
     </tbody>
   </table>
 </section>
@@ -212,7 +215,8 @@
       <tr><td>两套主题是否都包含在完整发行形态中</td><td class="ok">通过（图 1 / 2 / 3 / 5）</td></tr>
       <tr><td>Process Manager 与 Companion 部署职责是否分离</td><td class="ok">通过（图 4）</td></tr>
       <tr><td>Companion 逻辑职责与物理打包边界是否区分</td><td class="ok">通过（图 4 / 5 / 6 标注待核验）</td></tr>
-      <tr><td>是否错误引入认证体系、消息总线或跨生态安装器</td><td class="ok">通过（无相关节点）</td></tr>
+      <tr><td>是否错误引入认证体系、消息总线或跨生态安装器</td><td class="ok">通过（无相关节点；六图 JSON 中 <code>security</code> / <code>messagebus</code> 节点类型为 0）</td></tr>
+      <tr><td>节点类型是否与组件职责相符（不再用盾牌 / 消息总线符号）</td><td class="ok">通过（<code>cloud</code> = 完整产品 / 发行组合，<code>external</code> = 宿主与可选集成面）</td></tr>
       <tr><td>未定义插件是否使用省略号且无连线</td><td class="ok">通过（省略号节点 0 条连线）</td></tr>
       <tr><td>是否将设计目标误画为已实现能力</td><td class="ok">通过（副标题 + tag 标注目标 / 待验证）</td></tr>
       <tr><td>六图 HTML 自动门禁（validate / deliver / check / browser-check）</td><td class="ok">全部通过，provenance=current</td></tr>

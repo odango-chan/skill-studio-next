@@ -6,14 +6,14 @@
   "type": "architecture",
   "quality": "showcase",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
-    "sha256": "44484aa17dca5670df74ddb68ef6ad237dedfaefc75226e488ba94a48dbb438e",
-    "bytes": 9096
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+    "sha256": "f8a9ba74d50b63ba4f9aa8f23820b8baca550a1ae703b7a185613398566eeb54",
+    "bytes": 9107
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
-    "sha256": "484b693e6d799c495b4f3ae8d7735b76e6c46e32acd5508188d34110b0a9923f",
-    "bytes": 870283
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
+    "sha256": "d749b9fed9037b85df99b4cf29fc51e7f72dd628a054693f2eefb2757ab8ba50",
+    "bytes": 848933
   },
   "gates": {
     "validate": "pass",
@@ -28,9 +28,9 @@
     "truncated": false
   },
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.browser-check.json"
+    "receipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.finalize.json",
+    "summaryReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\05-release-and-deployment.browser-check.json"
   },
   "update": {
     "status": "update_available",
@@ -39,14 +39,14 @@
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
     "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "checkedAt": "2026-12-10T15:42:59.372Z",
     "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T15:42:59.372Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
     "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   },
   "visualReview": "not-requested",
-  "durationMs": 5692,
+  "durationMs": 3316,
   "browserCheck": {
     "requested": true,
     "ran": true

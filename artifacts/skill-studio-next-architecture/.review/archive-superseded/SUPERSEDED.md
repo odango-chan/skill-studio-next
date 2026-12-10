@@ -2,7 +2,7 @@
 
 > 状态：**SUPERSEDED（已作废）**
 > 归档时间：2026-12-10
-> 原因：2026-12-10 的 D01–D05 定向整改重新生成了六张 HTML，因此下列旧回执对应的 artifact SHA-256 与最终 HTML 不一致。
+> 原因：2026-12-10 的 D01–D05 定向整改重新生成了六张 HTML；随后的 T01–T03 定点修订又重新生成了图 1 / 图 4 / 图 5。因此下列旧回执对应的 artifact SHA-256 与最终 HTML 不一致。
 > 使用方式：仅作为历史依据保留；**不得**用其中任何 PASS 回执证明当前交付物通过验证。
 
 ## 当前有效证据在哪里
@@ -23,6 +23,9 @@
 | `fig4/` 至 `fig4-r5/` | 图 4 历史回执 | 早于 D03 整改（旧图把 Companion 部署混在 Process Manager 里） |
 | `fig5/`、`fig5-r2/`、`fig5-r3/` | 图 5 历史回执 | 早于 D04/D05 整改（旧图未补齐 DSH Theme 发行关系与 Companion 物理边界标注） |
 | `fig6/`、`fig6-r2/`、`fig6-r3/` | 图 6 历史回执 | 早于 D05 整改（旧树含 `dsh/plugins/dsh-companion/`） |
+| `fig1-r4/` | 图 1 第四轮（validate / check / browser-check / finalize / finalize-summary） | 早于 T01/T02 定点修订（旧节点类型为 `security` / `messagebus`，旧箭头标签「A 发行单元（VSIX）」） |
+| `fig4-r6/` | 图 4 第六轮（validate / check / browser-check / finalize / finalize-summary） | 早于 T01 定点修订（旧节点类型为 `messagebus`） |
+| `fig5-r4/` | 图 5 第四轮（validate / check / browser-check / finalize / finalize-summary） | 早于 T01 定点修订（旧节点类型为 `security` / `messagebus`） |
 | `root-old/` | 早期放在交付根目录的图 1 回执 | 与当前 HTML 不匹配，已移出根目录 |
 | `tools-superseded/` | 旧导出脚本、旧链接检查脚本、旧布局调试文件 | 旧脚本输出中文文件名（D06 的失效原因），已被 `.review/tools/export-figures.mjs` 取代 |
 

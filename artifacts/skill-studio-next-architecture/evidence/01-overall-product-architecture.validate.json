@@ -3,23 +3,23 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+  "input": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
-    "sha256": "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
-    "bytes": 9761
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+    "sha256": "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
+    "bytes": 9807
   },
   "candidateFrozen": true,
   "nextAction": {
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+      "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
       "<output.html>",
       "--quality",
       "showcase",
       "--candidate-sha256",
-      "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
+      "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
       "--json"
     ]
   },

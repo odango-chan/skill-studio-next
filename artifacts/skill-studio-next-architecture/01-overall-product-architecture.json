@@ -10,8 +10,8 @@
     "legend": {
       "mode": "auto",
       "entries": {
-        "security": {
-          "label": "完整产品 / 发行入口"
+        "cloud": {
+          "label": "完整产品 / 发行组合（A + B）"
         },
         "frontend": {
           "label": "A · VS Code Studio"
@@ -19,11 +19,8 @@
         "backend": {
           "label": "B · DSH Studio"
         },
-        "messagebus": {
-          "label": "可选集成（非核心依赖）"
-        },
         "external": {
-          "label": "本地宿主 / 原生平台"
+          "label": "本地宿主 / 原生平台 · 可选外部集成"
         },
         "database": {
           "label": "本地共享文件资产"
@@ -43,7 +40,8 @@
   "components": [
     {
       "id": "release",
-      "type": "security",
+      "type": "cloud",
+      "icon": "flag",
       "label": "SKILL Studio 完整产品",
       "sublabel": "A + B 组合交付 · 目标形态",
       "tag": "A 为主发行入口",
@@ -52,7 +50,8 @@
     },
     {
       "id": "dist",
-      "type": "security",
+      "type": "cloud",
+      "icon": "flag",
       "label": "完整产品发行入口（A 承接）",
       "sublabel": "A / B 发行单元 + 各自原生安装说明",
       "tag": "不是跨生态安装器",
@@ -178,7 +177,8 @@
     },
     {
       "id": "vsc_ext",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH for VS Code",
       "sublabel": "Chat View / Invoker · Local Bridge",
       "row": 7,
@@ -187,7 +187,8 @@
     },
     {
       "id": "companion",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH Companion",
       "sublabel": "DSH Host 侧集成能力 · 运行于本地 DSH Host",
       "row": 7,
@@ -196,7 +197,8 @@
     },
     {
       "id": "opt_more",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "…",
       "sublabel": "其他可选增强",
       "row": 7,
@@ -245,7 +247,7 @@
       "id": "dist-to-a",
       "from": "dist",
       "to": "pack",
-      "label": "A 发行单元（VSIX）",
+      "label": "A 内组合安装入口",
       "variant": "emphasis"
     },
     {

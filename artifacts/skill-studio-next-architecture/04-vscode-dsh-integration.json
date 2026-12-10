@@ -10,11 +10,8 @@
     "legend": {
       "mode": "auto",
       "entries": {
-        "messagebus": {
-          "label": "可选集成模块（非核心依赖）"
-        },
         "external": {
-          "label": "宿主 / 原生平台对象"
+          "label": "宿主 / 原生平台对象 · 可选集成模块（非 A、B 产品线）"
         },
         "backend": {
           "label": "B · DSH Studio（DSH Theme）"
@@ -52,7 +49,8 @@
     },
     {
       "id": "pm",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "Process Manager",
       "sublabel": "本地 DSH 进程：启动 / 停止 / 连接",
       "pos": [310, 90],
@@ -60,7 +58,8 @@
     },
     {
       "id": "chat",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH Chat View / Invoker",
       "sublabel": "承载真实 DSH Web UI",
       "pos": [310, 210],
@@ -68,7 +67,8 @@
     },
     {
       "id": "wb",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "Workspace Binding",
       "sublabel": "上下文传递 / 映射（目标能力）",
       "pos": [310, 330],
@@ -76,7 +76,8 @@
     },
     {
       "id": "eb",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "Editor Bridge",
       "sublabel": "文件打开请求（目标能力）",
       "pos": [310, 570],
@@ -84,7 +85,8 @@
     },
     {
       "id": "bridge",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "Local Bridge",
       "sublabel": "最小 UI 转发 + 控制消息（内部模块）",
       "pos": [610, 326],
@@ -110,7 +112,8 @@
     },
     {
       "id": "comp",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH Companion",
       "sublabel": "DSH Host 侧集成能力 · 非 CA Mode",
       "tag": "安装 / 部署走 DSH 原生插件机制（接口待核验）",

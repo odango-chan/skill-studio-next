@@ -3,23 +3,23 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+  "input": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
-    "sha256": "44484aa17dca5670df74ddb68ef6ad237dedfaefc75226e488ba94a48dbb438e",
-    "bytes": 9096
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+    "sha256": "f8a9ba74d50b63ba4f9aa8f23820b8baca550a1ae703b7a185613398566eeb54",
+    "bytes": 9107
   },
   "candidateFrozen": true,
   "nextAction": {
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+      "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
       "<output.html>",
       "--quality",
       "showcase",
       "--candidate-sha256",
-      "44484aa17dca5670df74ddb68ef6ad237dedfaefc75226e488ba94a48dbb438e",
+      "f8a9ba74d50b63ba4f9aa8f23820b8baca550a1ae703b7a185613398566eeb54",
       "--json"
     ]
   },

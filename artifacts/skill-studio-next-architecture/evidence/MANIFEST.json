@@ -1,6 +1,6 @@
 {
     "schemaVersion":  1,
-    "generatedAt":  "2026-12-10T13:29:34Z",
+    "generatedAt":  "2026-12-10T16:05:31Z",
     "archifyVersion":  "3.2.0",
     "qualityProfile":  "showcase",
     "note":  "sha256 covers the exact committed bytes; verify artifacts without re-running Archify. PNG/SVG were exported from the same final HTML via .review/tools/export-figures.mjs.",
@@ -9,20 +9,20 @@
                         "slug":  "01-overall-product-architecture",
                         "type":  "architecture",
                         "candidate":  {
-                                          "sha256":  "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
-                                          "bytes":  9761
+                                          "sha256":  "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
+                                          "bytes":  9807
                                       },
                         "html":  {
-                                     "sha256":  "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-                                     "bytes":  874913
+                                     "sha256":  "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+                                     "bytes":  853489
                                  },
                         "png":  {
-                                    "sha256":  "2ca51638ec6d86cd4ae47726139dfc546603428b0fa93d2f697b6bc0ca678700",
-                                    "bytes":  1175719
+                                    "sha256":  "e8ce244f62fb6204c4755839bb0778e6e43d81868901f5ee25e9ac34e55e746b",
+                                    "bytes":  1173750
                                 },
                         "svg":  {
-                                    "sha256":  "3a7d9ad027f4fe9af1e7644b9b3bbcc86f23bcdbc29cfddee724f72bf758ac1b",
-                                    "bytes":  224392
+                                    "sha256":  "824a1bc1bae276c8800d1f7109d48afcd5b7aa66e9c02820a3acd2d19422d206",
+                                    "bytes":  203871
                                 }
                     },
                     {
@@ -69,40 +69,40 @@
                         "slug":  "04-vscode-dsh-integration",
                         "type":  "architecture",
                         "candidate":  {
-                                          "sha256":  "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
-                                          "bytes":  7620
+                                          "sha256":  "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
+                                          "bytes":  7709
                                       },
                         "html":  {
-                                     "sha256":  "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-                                     "bytes":  861856
+                                     "sha256":  "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+                                     "bytes":  840270
                                  },
                         "png":  {
-                                    "sha256":  "1803c6d0ed32486c3f20ca66dfb1525843a2c82386bc13e167d6f98ddc499351",
-                                    "bytes":  946158
+                                    "sha256":  "a893c4beb937fe23f4558c30b8ed64e2f5c56ac85e6b6d607799220b986e8072",
+                                    "bytes":  932120
                                 },
                         "svg":  {
-                                    "sha256":  "1172963193dfc9d0bb77e7dc308a58df0a980e2d0e35b43a53ba7013686c6e5d",
-                                    "bytes":  210186
+                                    "sha256":  "cdd8467754cd3eb1f75d8fc4a59c22f7b79f1c9f4d9c70082ef8da737469e6bd",
+                                    "bytes":  189492
                                 }
                     },
                     {
                         "slug":  "05-release-and-deployment",
                         "type":  "architecture",
                         "candidate":  {
-                                          "sha256":  "44484aa17dca5670df74ddb68ef6ad237dedfaefc75226e488ba94a48dbb438e",
-                                          "bytes":  9096
+                                          "sha256":  "f8a9ba74d50b63ba4f9aa8f23820b8baca550a1ae703b7a185613398566eeb54",
+                                          "bytes":  9107
                                       },
                         "html":  {
-                                     "sha256":  "484b693e6d799c495b4f3ae8d7735b76e6c46e32acd5508188d34110b0a9923f",
-                                     "bytes":  870283
+                                     "sha256":  "d749b9fed9037b85df99b4cf29fc51e7f72dd628a054693f2eefb2757ab8ba50",
+                                     "bytes":  848933
                                  },
                         "png":  {
-                                    "sha256":  "447643fe357fbf70e5588cdecfed6c0f876b44bae925f65c7cfa1fef985ee837",
-                                    "bytes":  675240
+                                    "sha256":  "08595fb70747b4d1befe64f4a592d67da4100e779b933431a6697056b460b737",
+                                    "bytes":  674163
                                 },
                         "svg":  {
-                                    "sha256":  "842a2b0f44995ec9bdbd25531a65be79af84ffaae8122184abb23bc691f4b889",
-                                    "bytes":  218291
+                                    "sha256":  "e4cfd79ea63e37f085e80596074d1ed479be10e42d9befbb546281ec62a9b7dd",
+                                    "bytes":  197861
                                 }
                     },
                     {

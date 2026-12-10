@@ -124,6 +124,11 @@ Issue #1 本身是讨论稿，且新仓 README 明确 “product implementation 
 | D06 | 统一 ASCII 文件名并修复 index.html / README / 六张 HTML 内部引用；执行真实 ZIP 解压后的资源链接检查 | PASS |
 | D07 | 重新执行六图 Archify validate / deliver / check / browser-check；旧回执归档并标记 SUPERSEDED；删除 `.crdownload` 与临时下载目录 | PASS |
 | D08 | 更新 README 与总览页：阅读顺序、各图职责、组件边界、整改结果、待核验问题、文件清单、证据位置 | PASS |
+| T01 | 纠正 Archify 节点类型语义：完整产品 / 发行入口由 `security` 改为 `cloud`，A、B 产品线之外的可选集成面由 `messagebus` 改为 `external`，并以 `icon` = `flag` / `neutral` 取代盾牌与总线角标；同步修订设计规范类型映射 | PASS |
+| T02 | 图 1 发行箭头 `dist-to-a` 标签由「A 发行单元（VSIX）」改为「A 内组合安装入口」，避免被读成 Extension Pack 就是 A 的全部发行物 | PASS |
+| T03 | 整改报告 NOT_VERIFIED 数量摘要由 4 项修正为 5 项（以 §7 实际表格为准，未删除任何待核验事项） | PASS |
+
+> T01–T03 是 2026-12-10 最后一轮定点修订，只重新生成图 1 / 图 4 / 图 5；图 2、图 3、图 6 未改动。
 
 ## 7. 当前待核验问题
 
@@ -144,11 +149,12 @@ Issue #1 本身是讨论稿，且新仓 README 明确 “product implementation 
 | 两套主题是否都包含在完整发行形态中 | PASS | 图 1 / 2 / 3 / 5 均含 VS Code Theme 与 DSH Theme；图 5 标注独立安装 / 不同步 |
 | Process Manager 与 Companion 部署职责是否分离 | PASS | 图 4 PM 只连 DSH 实例进程生命周期；Companion 安装 / 部署标注待核验 |
 | Companion 逻辑职责与物理边界是否混淆 | PASS | 图 4 / 5 / 6 保留逻辑职责并标注物理边界待核验 |
-| 是否错误引入认证体系或消息总线 | PASS | 无认证 / 消息总线节点；卡片仅声明“不建设” |
+| 是否错误引入认证体系或消息总线 | PASS | 六图 JSON 均不使用 `security` / `messagebus` 节点类型（Archify 3.2.0 枚举含这两个值，本图集按语义弃用）；无认证 / 消息总线节点，卡片仅声明“不建设” |
+| 节点类型语义是否与组件职责相符 | PASS | 青蓝 `frontend` = A、翠绿 `backend` = B、琥珀 `cloud` = 完整产品 / 发行组合、石板灰 `external` = 本地宿主与可选集成面、紫 `database` = 本地文件 / 发行记录 |
 | 未定义插件是否用省略号且无连线 | PASS | 省略号节点均 0 条连线 |
 | 是否将设计目标误画为已实现能力 | PASS | 所有图副标题「目标架构，非实现快照」+ tag / sublabel 标注 |
 | 编号、标题、术语是否一致 | PASS | 标题统一 `图 N · …`；关键术语全文一致 |
-| 颜色是否只表达产品归属 | PASS | 图 1–5 青蓝 A、翠绿 B、琥珀可选集成、紫文件 / 记录、灰宿主；图 6 按层级深度着色 |
+| 颜色是否只表达产品归属 | PASS | 图 1–5 青蓝 A、翠绿 B、琥珀完整产品 / 发行组合、紫文件 / 记录、石板灰宿主与可选集成面；图 6 按层级深度着色 |
 
 ## 9. Issue #1 与原图的差异 / 矛盾清单
 
@@ -198,5 +204,5 @@ node "$BASE/.review/tools/export-figures.mjs"
 - **SVG**：浅色主题导出，可独立缩放查看；已渲染检查。
 - **目视检查**：六张最终 PNG 逐张目视检查；六张 SVG 渲染为对照页后目视检查。
 - **链接检查**：在真实 ZIP 解压目录中检查 index.html / README / 六图内部引用，全部可解析。
-- **一致性扫描**：候选数据中 `IDE Bridge` 0 次、`VS Code Companion` 0 次；省略号节点均无连线；无认证 / 消息总线节点；图 6 不含 `dsh-companion/` 目录。
+- **一致性扫描**：候选数据中 `IDE Bridge` 0 次、`VS Code Companion` 0 次；省略号节点均无连线；六图 JSON 中 `security` / `messagebus` 节点类型 0 次（仅 Archify 自带样式表保留这两个 kind 的 CSS 规则）；图 1 `dist-to-a` 旧标签「A 发行单元（VSIX）」0 次；图 6 不含 `dsh-companion/` 目录。
 - **未做**：未修改任何代码、Issue、旧仓架构文档或原图；未新增插件、模块、依赖或技术能力；未升级 Archify。

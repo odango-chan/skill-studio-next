@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
+  "file": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
   "artifact": {
-    "sha256": "484b693e6d799c495b4f3ae8d7735b76e6c46e32acd5508188d34110b0a9923f",
-    "bytes": 870283
+    "sha256": "d749b9fed9037b85df99b4cf29fc51e7f72dd628a054693f2eefb2757ab8ba50",
+    "bytes": 848933
   },
   "checks": [
     {
@@ -128,5 +128,5 @@
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "f1e5a777-5312-4928-8872-381a213343f0"
+  "deliveryReceiptId": "918e0519-abf1-4f26-bceb-d41db5d59843"
 }

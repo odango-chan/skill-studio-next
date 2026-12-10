@@ -27,16 +27,24 @@
 
 ## 3. 颜色与图例（Archify 语义类型 → 本图集含义）
 
+Archify 3.2.0 的 `componentType` 枚举只有 7 个值：`frontend`、`backend`、`database`、`cloud`、`security`、`messagebus`、`external`（依据 `archify/schemas/common.schema.json#/$defs/componentType`，固定版本 3.2.0）。本图集按下表使用其中 5 个，**不使用 `security` 与 `messagebus`**。
+
 | Archify type | 色系 | 全集含义 | 图例文案 |
 |---|---|---|---|
 | `frontend` | 青蓝 | A · VS Code Studio | `A · VS Code Studio` |
 | `backend` | 翠绿 | B · DSH Studio | `B · DSH Studio` |
-| `messagebus` | 琥珀 | 可选集成（非核心依赖） | `可选集成（非核心依赖）` |
-| `external` | 石板灰 | 本地宿主 / 原生平台 | `本地宿主 / 原生平台` |
+| `cloud` | 琥珀 | 完整产品 / 发行组合（A+B 产品级聚合；不表示云服务） | 图 1 写作 `完整产品 / 发行组合（A + B）`；图 5 写作 `完整发行入口（A 侧承接）` |
+| `external` | 石板灰 | 本地宿主 / 原生平台，以及 A、B 产品线之外的可选集成面 | 按图写作 `本地宿主 / 原生平台 · 可选外部集成` 或 `… · 可选集成发行单元` |
 | `database` | 紫 | 本地文件资产 / 发行组合记录 | 按图写作 `本地共享文件资产` 或 `轻量发行组合记录` |
-| `security` | 玫红 | 完整产品（A+B） | `完整产品（A + B）` |
 
-派生图例按实际使用类型裁剪；图 4 不使用 A/B 色，全部可选集成组件用 `messagebus`，避免把可选集成误读为 A 或 B 的必需组成。
+不使用 `security`（盾牌 / 玫红）：本图集不建设认证体系，也没有安全设施；「完整产品 / 发行入口」是普通产品与发行组件，不得借用安全语义。
+不使用 `messagebus`（总线 / 橙）：本图集不建设消息总线或中间件；「可选集成」不是消息总线，不得借用其语义。
+
+可选集成（非核心依赖）属性必须用**区域边界 label + 节点 `tag` / `sublabel` + 图例文案**表达，不得占用 `messagebus`。图 4 同理不使用 A/B 色：VS Code Extension 的内部模块与 DSH Companion 一律归入 `external`，由区域边界区分「宿主原生对象」与「可选集成模块」，避免与图 1 / 图 5 的 `frontend` = A、`backend` = B 语义冲突。
+
+节点角标 `icon` 只是装饰性符号，不改变类型、颜色与图例分组。为免角标继续暗示错误语义，本图集显式指定：产品 / 发行入口用 `flag`，可选集成模块用 `neutral`。
+
+派生图例按实际使用类型裁剪。
 
 图 6 是仓库 / 模块层级树，使用 Archify `tree` 类型；颜色表达层级深度，A / B 归属由 `extensions/core`（A）与 `dsh/bundles`（B）分支及文本标识表达，不强行套用产品色块。其余五图使用 `architecture` 类型并遵守上述颜色归属。
 
@@ -107,7 +115,7 @@
 - 实线 `default`：组成、运行、读取等直接关系。
 - 强调线 `emphasis`：主路径/主入口（图 1 发行、图 4 UI 通信、图 5 主发行）。
 - 虚线 `dashed`：安装组合、可选集成、按需部署、记录引用。
-- 玫红线 `security`：完整产品组合或边界提示（仅在有明确含义时使用）。
+- `security` 变体连线（玫红）：本图集不使用（该变体只用于安全边界提示，本图集无认证体系与安全设施）。
 - 所有连线必须有标签或由两端完全蕴含；图 7 类关系分别表达：
   1. 安装 / 组合关系；
   2. 运行时接口依赖；
@@ -130,3 +138,4 @@
 10. 图 4 集成能力状态表区分已实现与待验证；本图集不把待验证能力画成已实现，图 4 对 Workspace Binding / Editor Bridge 标“目标能力”。
 11. **（2026-12-10 整改 D05）Companion 物理边界待核验**：尚未完成旧仓 Theme Bridge、Cordis Plugin Bundle 与 Companion 的物理边界核验。图集保留 Companion 的逻辑职责与 DSH Host 集成关系，但不将其确定为独立 DSH Plugin Package，不纳入 A+B 核心必装集合，图 5 / 图 6 标注“物理打包边界待核验”。
 12. **（2026-12-10 整改 D01/D02）三类入口与 CA Mode 层次**：图 1 明确区分完整产品发行入口（A 承接）、VS Code Extension Pack、DSH 原生 Bundle / Plugin 安装入口；CA Mode 资源由 Bundle 提供，与 Cordis Plugin 是不同层次组成部分，不是第三个发行单元。
+13. **（2026-12-10 整改 T01/T02）节点类型语义与发行箭头**：原稿把 `security` 用于完整产品 / 发行入口、把 `messagebus` 用于可选集成组件，图形因此使用盾牌与消息总线符号，与「不建设认证体系、不建设消息总线」相矛盾。本轮改为：完整产品 / 发行入口用 `cloud`，A、B 产品线之外的可选集成面用 `external`，并以 `icon` = `flag` / `neutral` 取代会误导的角标；图例文案与区域边界承担「可选集成」语义。同时把图 1 的 `dist-to-a` 箭头标签由「A 发行单元（VSIX）」改为「A 内组合安装入口」，避免被读成 Extension Pack 就是 A 的全部发行物；A 的发行单元仍是各独立 VSIX，A+B 完整发行组合仍由图 5 表达。

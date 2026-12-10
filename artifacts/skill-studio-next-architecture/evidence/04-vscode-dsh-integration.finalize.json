@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-12-10T13:15:12.475Z",
+  "startedAt": "2026-12-10T15:46:30.924Z",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
-    "sha256": "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
-    "bytes": 7620
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+    "sha256": "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
+    "bytes": 7709
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
-    "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-    "bytes": 861856
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+    "sha256": "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+    "bytes": 840270
   },
   "stages": {
     "validate": {
@@ -24,11 +24,11 @@
       "execution": "embedded-in-deliver",
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "--quality",
         "showcase",
         "--json"
@@ -38,8 +38,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
-          "bytes": 7620
+          "sha256": "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
+          "bytes": 7709
         },
         "validation": {
           "checksPassed": 9,
@@ -54,33 +54,33 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1052,
+      "durationMs": 547,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "--quality",
         "showcase",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "4b9055a4-43ff-49c2-b2bf-cff88122485e",
+        "receiptId": "26335673-b436-4b57-87d1-2c90b023ad50",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "input": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+        "output": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "specification": {
-          "sha256": "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
-          "bytes": 7620
+          "sha256": "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
+          "bytes": 7709
         },
         "artifact": {
-          "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-          "bytes": 861856
+          "sha256": "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+          "bytes": 840270
         },
         "validation": {
           "checksPassed": 9,
@@ -106,20 +106,20 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 286,
+      "durationMs": 222,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "file": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "artifact": {
-          "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-          "bytes": 861856
+          "sha256": "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+          "bytes": 840270
         },
         "checks": [
           {
@@ -244,22 +244,22 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "4b9055a4-43ff-49c2-b2bf-cff88122485e"
+        "deliveryReceiptId": "26335673-b436-4b57-87d1-2c90b023ad50"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 3621,
+      "durationMs": 2007,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "browser-check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
         "--json",
         "--require-provenance",
         "--out-dir",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence"
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence"
       ],
       "execution": "in-process",
       "receipt": {
@@ -270,11 +270,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "4b9055a4-43ff-49c2-b2bf-cff88122485e",
+        "deliveryReceiptId": "26335673-b436-4b57-87d1-2c90b023ad50",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
-          "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-          "bytes": 861856
+          "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+          "sha256": "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+          "bytes": 840270
         },
         "state": {
           "detail": "read",
@@ -282,7 +282,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "C:\\Users\\sanga\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe"
         },
         "diagnostics": [],
         "containment": {
@@ -979,7 +979,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence",
+          "directory": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence",
           "receipt": "04-vscode-dsh-integration.browser-check.json",
           "files": []
         }
@@ -992,13 +992,13 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.browser-check.json"
+    "receipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.finalize.json",
+    "summaryReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\04-vscode-dsh-integration.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-10T13:15:18.667Z",
-  "durationMs": 6191,
+  "finishedAt": "2026-12-10T15:46:34.224Z",
+  "durationMs": 3299,
   "update": {
     "status": "update_available",
     "installedVersion": "3.2.0",
@@ -1006,10 +1006,10 @@
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
     "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "checkedAt": "2026-12-10T15:42:59.372Z",
     "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T15:42:59.372Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
     "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   }
 }

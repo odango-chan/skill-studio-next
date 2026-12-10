@@ -3,23 +3,23 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+  "input": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
-    "sha256": "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
-    "bytes": 7620
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+    "sha256": "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
+    "bytes": 7709
   },
   "candidateFrozen": true,
   "nextAction": {
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+      "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
       "<output.html>",
       "--quality",
       "showcase",
       "--candidate-sha256",
-      "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
+      "8707479e8aaf7fca2c8ba9dbbdbcc04cbff7ab97f7b938f122b1247f5562ae85",
       "--json"
     ]
   },

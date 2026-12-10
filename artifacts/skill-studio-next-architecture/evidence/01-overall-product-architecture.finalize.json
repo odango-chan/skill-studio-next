@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-12-10T13:14:54.712Z",
+  "startedAt": "2026-12-10T15:43:14.164Z",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
-    "sha256": "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
-    "bytes": 9761
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+    "sha256": "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
+    "bytes": 9807
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
-    "sha256": "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-    "bytes": 874913
+    "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+    "sha256": "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+    "bytes": 853489
   },
   "stages": {
     "validate": {
@@ -24,11 +24,11 @@
       "execution": "embedded-in-deliver",
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "--quality",
         "showcase",
         "--json"
@@ -38,8 +38,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
-          "bytes": 9761
+          "sha256": "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
+          "bytes": 9807
         },
         "validation": {
           "checksPassed": 9,
@@ -54,33 +54,33 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 958,
+      "durationMs": 570,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "--quality",
         "showcase",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "21063709-c438-48c1-8015-a1b5f98b44f2",
+        "receiptId": "6e44fc1a-22f1-47b5-89dd-6c75828d93c6",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "input": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.json",
+        "output": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "specification": {
-          "sha256": "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
-          "bytes": 9761
+          "sha256": "7ef8dedc5a3db8b20eba357991a496b67919ef71ba38e347df6597ed98312c97",
+          "bytes": 9807
         },
         "artifact": {
-          "sha256": "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-          "bytes": 874913
+          "sha256": "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+          "bytes": 853489
         },
         "validation": {
           "checksPassed": 9,
@@ -106,20 +106,20 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 266,
+      "durationMs": 217,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "file": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "artifact": {
-          "sha256": "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-          "bytes": 874913
+          "sha256": "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+          "bytes": 853489
         },
         "checks": [
           {
@@ -244,22 +244,22 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "21063709-c438-48c1-8015-a1b5f98b44f2"
+        "deliveryReceiptId": "6e44fc1a-22f1-47b5-89dd-6c75828d93c6"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 2991,
+      "durationMs": 2018,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "C:\\Users\\sanga\\Code\\archify-3.2.0\\archify\\bin\\archify.mjs",
         "browser-check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
         "--json",
         "--require-provenance",
         "--out-dir",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence"
+        "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence"
       ],
       "execution": "in-process",
       "receipt": {
@@ -270,11 +270,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "21063709-c438-48c1-8015-a1b5f98b44f2",
+        "deliveryReceiptId": "6e44fc1a-22f1-47b5-89dd-6c75828d93c6",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
-          "sha256": "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-          "bytes": 874913
+          "path": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+          "sha256": "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+          "bytes": 853489
         },
         "state": {
           "detail": "read",
@@ -282,7 +282,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "C:\\Users\\sanga\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe"
         },
         "diagnostics": [],
         "containment": {
@@ -979,7 +979,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence",
+          "directory": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence",
           "receipt": "01-overall-product-architecture.browser-check.json",
           "files": []
         }
@@ -992,13 +992,13 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.browser-check.json"
+    "receipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.finalize.json",
+    "summaryReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\evidence\\01-overall-product-architecture.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-10T13:14:59.780Z",
-  "durationMs": 5068,
+  "finishedAt": "2026-12-10T15:43:17.473Z",
+  "durationMs": 3308,
   "update": {
     "status": "update_available",
     "installedVersion": "3.2.0",
@@ -1006,10 +1006,10 @@
     "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
     "severity": "normal",
     "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "checkedAt": "2026-12-10T15:42:59.372Z",
     "source": "cache",
     "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T15:42:59.372Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
     "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   }
 }

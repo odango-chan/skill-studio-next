@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+  "file": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
   "artifact": {
-    "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
-    "bytes": 861856
+    "sha256": "71a02d129191533a04d895d71162c240cc0fd4db87d745a28114f993b31325fd",
+    "bytes": 840270
   },
   "checks": [
     {
@@ -128,5 +128,5 @@
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "4b9055a4-43ff-49c2-b2bf-cff88122485e"
+  "deliveryReceiptId": "26335673-b436-4b57-87d1-2c90b023ad50"
 }

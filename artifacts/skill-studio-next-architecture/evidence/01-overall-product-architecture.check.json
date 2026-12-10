@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
+  "file": "C:\\Users\\sanga\\Code\\skill-studio-next\\artifacts\\skill-studio-next-architecture\\01-overall-product-architecture.html",
   "artifact": {
-    "sha256": "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
-    "bytes": 874913
+    "sha256": "98eaeffd3a851f6493f8137de2789c03a9dd0027d70689cbd716d2eaa0ecc9ba",
+    "bytes": 853489
   },
   "checks": [
     {
@@ -128,5 +128,5 @@
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "21063709-c438-48c1-8015-a1b5f98b44f2"
+  "deliveryReceiptId": "6e44fc1a-22f1-47b5-89dd-6c75828d93c6"
 }

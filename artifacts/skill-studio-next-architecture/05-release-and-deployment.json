@@ -10,7 +10,7 @@
     "legend": {
       "mode": "auto",
       "entries": {
-        "security": {
+        "cloud": {
           "label": "完整发行入口（A 侧承接）"
         },
         "frontend": {
@@ -19,11 +19,8 @@
         "backend": {
           "label": "B · DSH Studio 发行单元"
         },
-        "messagebus": {
-          "label": "可选集成发行单元（非核心必装）"
-        },
         "external": {
-          "label": "本地运行宿主 / 原生安装机制"
+          "label": "本地运行宿主 / 原生安装机制 · 可选集成发行单元"
         },
         "database": {
           "label": "轻量发行组合记录"
@@ -43,7 +40,8 @@
   "components": [
     {
       "id": "entry",
-      "type": "security",
+      "type": "cloud",
+      "icon": "flag",
       "label": "SKILL Studio 完整发行入口（A 承接）",
       "sublabel": "A + B 发行单元 + 各自原生安装说明",
       "tag": "不是跨生态安装器",
@@ -159,7 +157,8 @@
     },
     {
       "id": "vsc_ext",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH for VS Code",
       "sublabel": "可选 VS Code Extension",
       "tag": "非核心必装",
@@ -169,7 +168,8 @@
     },
     {
       "id": "opt_more",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "…",
       "sublabel": "其他可选增强",
       "row": 6,
@@ -178,7 +178,8 @@
     },
     {
       "id": "comp",
-      "type": "messagebus",
+      "type": "external",
+      "icon": "neutral",
       "label": "DSH Companion",
       "sublabel": "逻辑职责在 DSH Host 侧 · 不纳入 A+B 核心必装集合",
       "tag": "物理打包边界待核验",

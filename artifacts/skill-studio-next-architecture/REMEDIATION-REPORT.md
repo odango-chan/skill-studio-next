@@ -1,9 +1,9 @@
 # SKILL Studio Next 架构图 · 整改与验证报告
 
 > 日期：2026-12-10（Asia/Shanghai）
-> 范围：`artifacts/skill-studio-next-architecture/` 六张架构图定向整改（D01–D08）
+> 范围：`artifacts/skill-studio-next-architecture/` 六张架构图定向整改（D01–D08）+ 最后一轮定点修订（T01–T03）
 > 状态口径：目标架构，非实现快照；Archify 固定 3.2.0（未升级）
-> 结论：**六张图全部通过 Archify showcase 四类门禁；D01–D08 全部 PASS；4 项架构内容按任务要求保留为 NOT_VERIFIED（待核验，非缺陷）。**
+> 结论：**六张图全部通过 Archify showcase 四类门禁；D01–D08 与 T01–T03 全部 PASS；5 项架构内容按任务要求保留为 NOT_VERIFIED（待核验，非缺陷）。**
 
 ## 1. 交付物
 
@@ -28,16 +28,71 @@
 | D07 | 每图保留与最终 HTML 对应的最新 validate / deliver / check / browser-check 证据；provenance = current；旧回执归档并标记 superseded；删除 `.crdownload`；不删除原始快照与必要历史依据；不升级 Archify | 六图重跑 `finalize`（validate+deliver+check+browser-check）→ `evidence/`；根目录 `<slug>.delivery.json` 与最终 HTML 同哈希；旧 `.review/fig*` 归档到 `.review/archive-superseded/` 并写 `SUPERSEDED.md`；删除 `downloads/`、`downloads-debug/`、`*.crdownload`、旧总览截图 | **PASS** | 第 4 节；`evidence/*.check.json` 的 `provenance = current` |
 | D08 | README 同步阅读顺序、各图职责、组件边界与依赖、八项整改结果、待核验问题、每图文件、证据位置；总览页可显示六缩略图并打开 HTML / PNG / SVG | 重写 `README.md`（12 节）；重写 `index.html`（六图卡片 + 整改表 + 一致性表 + 待核验 + 证据链接） | **PASS** | `README.md`、`index.html`、第 5 节链接检查 |
 
-## 3. 六图独立验证结果
+## 2.1 最后一轮定点修订（T01–T03，2026-12-10）
+
+独立复核发现三个问题，本轮只做定点修订，不重新设计、不重画六张图。受影响并重新生成的只有图 1 / 图 4 / 图 5；图 2、图 3、图 6 未改动（其 HTML 哈希在本轮前后完全一致）。
+
+### T01 纠正 Archify 节点类型语义
+
+Archify 3.2.0 的 `componentType` 枚举只有 7 个值：`frontend`、`backend`、`database`、`cloud`、`security`、`messagebus`、`external`（依据固定版本源码 `archify/schemas/common.schema.json` 的 `$defs.componentType`，以及 `archify/references/authoring-contract.md` 的 “Schema lookup” 一节）。因此不存在 “generic component / module” 这类未经 Archify 定义的类型，只能在这 7 个值里选语义最贴近的一个。
+
+原稿把 `security` 用于「完整产品 / 发行入口」、把 `messagebus` 用于「可选集成」组件，会让图形使用盾牌与消息总线符号。本任务明确不建设认证体系，也不建设消息总线，故全部纠正：
+
+| 图 | 节点 ID | 节点 | 旧类型 | 新类型 | 新角标 `icon` |
+|---|---|---|---|---|---|
+| 图 1 | `release` | SKILL Studio 完整产品 | `security` | `cloud` | `flag` |
+| 图 1 | `dist` | 完整产品发行入口（A 承接） | `security` | `cloud` | `flag` |
+| 图 1 | `vsc_ext` | DSH for VS Code | `messagebus` | `external` | `neutral` |
+| 图 1 | `companion` | DSH Companion | `messagebus` | `external` | `neutral` |
+| 图 1 | `opt_more` | 其他可选增强 | `messagebus` | `external` | `neutral` |
+| 图 4 | `pm` | Process Manager | `messagebus` | `external` | `neutral` |
+| 图 4 | `chat` | DSH Chat View / Invoker | `messagebus` | `external` | `neutral` |
+| 图 4 | `wb` | Workspace Binding | `messagebus` | `external` | `neutral` |
+| 图 4 | `eb` | Editor Bridge | `messagebus` | `external` | `neutral` |
+| 图 4 | `bridge` | Local Bridge | `messagebus` | `external` | `neutral` |
+| 图 4 | `comp` | DSH Companion | `messagebus` | `external` | `neutral` |
+| 图 5 | `entry` | SKILL Studio 完整发行入口（A 承接） | `security` | `cloud` | `flag` |
+| 图 5 | `vsc_ext` | DSH for VS Code | `messagebus` | `external` | `neutral` |
+| 图 5 | `opt_more` | 其他可选增强 | `messagebus` | `external` | `neutral` |
+| 图 5 | `comp` | DSH Companion | `messagebus` | `external` | `neutral` |
+
+类型依据与取舍：
+
+- **`security` → `cloud`（完整产品 / 发行入口）**：`security` 的图形语义是安全设施（盾牌），与本图集「不建设认证体系」直接冲突，必须弃用。`cloud` 是 7 个值里唯一既不绑定 A（`frontend`）、也不绑定 B（`backend`）、不绑定数据（`database`）、不绑定宿主（`external`）的“产品 / 交付物层”中性类型；Archify 官方 showcase 示例 `examples/archify-repo-grid.architecture.json` 正是把产物 `HTML artifact` 标为 `cloud`，可证该类型可承载交付物层级而不限于云服务。角标改用 `flag`（发布 / 交付标记），不再出现云朵或盾牌符号。
+- **`messagebus` → `external`（可选集成）**：`messagebus` 的图形语义是消息总线 / 中间件，与「不建设消息总线」冲突，必须弃用。可选集成组件（DSH for VS Code 及其内部模块、DSH Companion、其他可选增强）都在 A、B 产品线之外，归入 `external`（“本图集边界之外的对象”），由**区域边界 label + 节点 `tag` / `sublabel` + 图例文案**表达「可选、非核心依赖」，这正是任务要求的替代表达方式。
+- **不把节点简单改成 `frontend` / `backend`**：本图集 `frontend` = A、`backend` = B 是全局颜色语义（`index.html` 统一色例）。若把 DSH for VS Code 或 Companion 标成 `frontend` / `backend`，等于把它们误标为 A / B 的产品组成，与「A、B 独立、可选集成不属核心」的架构结论冲突。图 4 因此不使用 A/B 色。
+- **角标可单独指定**：Archify `nodeIcon` 枚举含 `neutral` / `flag`；`references/authoring-contract.md` 的 “Node icons” 明确 `icon` 只替换角标，不改变类型、颜色与图例分组（且 `renderSemanticSigil` 的色调取自节点类型而非角标）。故本轮用 `icon` 去掉会误导的符号，同时保持类型语义正确。
+- **图例文案重命名是 Archify 支持的机制**：`references/authoring-contract.md` 的 “Legend contract” 说明 `meta.legend.entries.<type>.label` 只改读者措辞、不改拓扑，官方示例即用该机制为域内含义重命名某个类型。本图集据此为图 1 / 图 4 / 图 5 各自写明该类型的读者含义。
+- 未自行发明任何类型；六图 JSON 中 `security` / `messagebus` 节点类型用量均为 **0**（Archify 自带样式表里仍保留这两个 kind 的 CSS 规则，不属于图稿语义）。
+
+### T02 图 1 发行箭头标签
+
+| 位置 | 修改前 | 修改后 |
+|---|---|---|
+| `01-overall-product-architecture.json` 连线 `dist-to-a`（`dist` → `pack`） | `A 发行单元（VSIX）` | **`A 内组合安装入口`** |
+
+原因：完整产品发行入口连接 VS Code Extension Pack 时，旧文字容易被读成「Extension Pack 就是 A 的全部发行物」。改后语义为：完整产品发行入口由 A 承接，A 包含多个独立发行单元，VS Code Extension Pack 只是 A 内部的**组合安装入口**，不负责安装 DSH 插件；A+B 完整发行组合仍由图 5 表达。未改动其他发行关系，未重新布局。
+
+### T03 整改报告 NOT_VERIFIED 数量
+
+本报告摘要原写「4 项架构内容保留为 NOT_VERIFIED」，而 §7 实际列出 5 项。以实际表格为准，摘要已改为 **5 项**；未删除任何待核验事项。README §7 与总览页本来即列 5 条、无数字冲突，本节一并核对确认。
+
+### 本轮未改动项
+
+- 图 2 / 图 3 / 图 6 的 JSON、HTML、PNG、SVG 与证据均未重新生成（HTML 哈希与上一轮一致）。
+- 未改动任何已确认的架构决策、组件职责、连线关系、区域边界与布局；三图 SVG 的 `viewBox` 与节点几何位置在本轮前后完全相同（见第 3 节）。
+- 未升级 Archify（仍为 3.2.0），未新增依赖。
 
 | 图 | validate | deliver | check（strict） | browser-check | provenance | artifact SHA-256（前 12 位） | 目视检查 |
 |---|---|---|---|---|---|---|---|
-| 图 1 总体产品架构 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `6583acd45356` | PASS（PNG + SVG） |
+| 图 1 总体产品架构 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `98eaeffd3a85` | PASS（PNG + SVG） |
 | 图 2 A · VS Code Studio | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `981de093faf2` | PASS（PNG + SVG） |
 | 图 3 B · DSH Studio | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `893161119fac` | PASS（PNG + SVG） |
-| 图 4 VS Code ↔ DSH 集成 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `2dc11757ca67` | PASS（PNG + SVG） |
-| 图 5 发行与部署 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `484b693e6d79` | PASS（PNG + SVG） |
+| 图 4 VS Code ↔ DSH 集成 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `71a02d129191` | PASS（PNG + SVG） |
+| 图 5 发行与部署 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `d749b9fed903` | PASS（PNG + SVG） |
 | 图 6 工程架构与代码组织 | PASS 9/9 | PASS | PASS 9/9，0 交叉，errors 0 | PASS | current | `96def5c31f34` | PASS（PNG + SVG） |
+
+> 本轮定点修订只重新生成图 1 / 图 4 / 图 5，故其 artifact SHA-256 已更新（`98eaeffd3a85` / `71a02d129191` / `d749b9fed903`）；图 2 / 图 3 / 图 6 的 `finalize` 未重跑，HTML 哈希与上一轮保持 `981de093faf2` / `893161119fac` / `96def5c31f34` 不变。
 
 补充说明：
 
@@ -125,6 +180,17 @@
   - Archify `check --require-provenance` 在远端 clone 上因路径绑定返回 `provenance-invalid`，属 Archify 机制（见第 4 节说明），不影响字节级独立复核。
 
 > 最终 Commit SHA 与远端分支 URL 见任务最终回复。
+
+### 8.1 最后一轮定点修订（T01–T03）的提交
+
+- 前置基线：本章上一轮提交 `8ac685c`（`docs(architecture): record artifact manifest and provenance scope`）之上，未覆盖任何他人提交。
+- 本轮提交：单一逻辑提交，只包含本轮实际修改的文件，不重新提交全部文件：
+  - 3 张图的 JSON / HTML / PNG / SVG / `<slug>.delivery.json`（图 1、图 4、图 5）；
+  - `evidence/` 下这 3 图的 validate / check / browser-check / finalize / finalize-summary，以及 `evidence/MANIFEST.json`；
+  - `.review/archive-superseded/` 新增 `fig1-r4/`、`fig4-r6/`、`fig5-r4/` 与 `SUPERSEDED.md` 更新（旧证据归档，未删除历史）；
+  - `00-design-spec.md`、`README.md`、`REMEDIATION-REPORT.md`、`index.html`。
+- 未纳入本轮提交：图 2 / 图 3 / 图 6 的任何文件（内容与哈希均未变）。
+- 约束复核：未修改 `main`、未创建 PR、未合并、未创建 Tag / Release、未修改 Issue #1、未触碰旧仓库。
 
 ## 9. 复现命令
 
