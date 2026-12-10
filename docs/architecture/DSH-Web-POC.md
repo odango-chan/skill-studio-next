@@ -64,7 +64,7 @@ Issue #3 保持 OPEN。SR-001、SR-002、SR-005、SR-007 仍为 DRAFT；本文�
 
 GitHub Pages 当前托管静态 DSH Web Worker 预览，使用 keyless mock profile。它适合快速展示和浏览 POC，不承载完整服务端 DSH Host、生产 Agent 凭据、Hosted Workspace 持久化或 CA Runtime。
 
-完整在线版仍按 Hosted DSH Web 设计：受控服务器、HTTPS 反向代理、持久化 DSH_HOME / Profile / Workspace、服务端凭据、备份、重启恢复和升级回滚。详见 [在线部署与持久化](在线部署与持久化.md) 与 [部署蓝图](../../deploy/README.md)。
+完整在线版仍按 Hosted DSH Web 设计：受控服务器、HTTPS 反向代理、持久化 DSH_HOME / Profile / Workspace、服务端凭据、备份、重启恢复和升级回滚。详见 [在线部署与持久化](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/architecture/在线部署与持久化.md) 与 [部署蓝图](https://github.com/odango-chan/dsh-skill-studio/blob/main/deploy/README.md)。
 
 ## 6. 修订记录
 
