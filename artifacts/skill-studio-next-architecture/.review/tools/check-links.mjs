@@ -86,6 +86,7 @@ const nonAscii = [];
 const required = [
   'index.html', 'README.md', 'REMEDIATION-REPORT.md', '00-design-spec.md',
   'sources/issue-1.md', 'sources/skill-studio-next-README.md', 'sources/README.md',
+  'evidence/MANIFEST.json', '.gitattributes',
 ];
 for (const slug of figures) {
   for (const ext of ['html', 'png', 'svg', 'json', 'delivery.json']) required.push(`${slug}.${ext}`);

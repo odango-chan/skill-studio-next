@@ -61,7 +61,9 @@ Issue #1 本身是讨论稿，且新仓 README 明确 “product implementation 
   - [`evidence/01-overall-product-architecture.browser-check.json`](evidence/01-overall-product-architecture.browser-check.json) — 真实浏览器检查（多视口、明暗主题、可读性）
   - [`evidence/01-overall-product-architecture.finalize.json`](evidence/01-overall-product-architecture.finalize.json) / [...finalize-summary.json](evidence/01-overall-product-architecture.finalize-summary.json) — 一次 finalize 中四类门禁的完整回执
 - Archify 版本：**3.2.0（保持不升级）**。回执中的 update 提示只是检查结果，本轮未更新 Archify。
+- 路径无关完整性清单：[`evidence/MANIFEST.json`](evidence/MANIFEST.json) — 记录每张图 `json / html / png / svg` 的 sha256 与字节数，不安装 Archify 也可逐字节复核。
 - 说明：回执 JSON 的 `path` / `root` 字段是 Archify 输出的**生成环境本机绝对路径**，不代表交付物运行依赖；独立复核时以回执内 `artifact.sha256` 与文件内容为准（可用 `sha256sum <html>` 比对），或按第 11 节在任意目录重新生成证据。
+- Archify 的 `provenance` 校验绑定**生成时输出文件的绝对路径与文件身份**：把仓库 clone 到其他路径后直接执行 `check --require-provenance` 会返回 `provenance-invalid`（这是 Archify 机制，不是文件损坏）。本目录交付的证据是在生成工作副本上取得的 `current` 结果，且 `<slug>.delivery.json` 中的 sha256 与仓库内 HTML 字节完全一致（已用远端 clone 逐图验证）。复核者按第 11 节重跑 `finalize` 即可在本地路径重建 `provenance=current` 的证据，并应得到相同的 HTML 哈希（六图已重复运行验证输出确定）。
 
 ## 5. 组件边界与主要依赖关系
 

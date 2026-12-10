@@ -1,0 +1,129 @@
+{
+    "schemaVersion":  1,
+    "generatedAt":  "2026-12-10T13:29:34Z",
+    "archifyVersion":  "3.2.0",
+    "qualityProfile":  "showcase",
+    "note":  "sha256 covers the exact committed bytes; verify artifacts without re-running Archify. PNG/SVG were exported from the same final HTML via .review/tools/export-figures.mjs.",
+    "figures":  [
+                    {
+                        "slug":  "01-overall-product-architecture",
+                        "type":  "architecture",
+                        "candidate":  {
+                                          "sha256":  "435e5d12d028ef3686a493ca73db16107be531fb48ac62928c5db17508fed0b9",
+                                          "bytes":  9761
+                                      },
+                        "html":  {
+                                     "sha256":  "6583acd453565603032594164daa65dd8ba57f7ac6ec895c08344ce30d7eb22e",
+                                     "bytes":  874913
+                                 },
+                        "png":  {
+                                    "sha256":  "2ca51638ec6d86cd4ae47726139dfc546603428b0fa93d2f697b6bc0ca678700",
+                                    "bytes":  1175719
+                                },
+                        "svg":  {
+                                    "sha256":  "3a7d9ad027f4fe9af1e7644b9b3bbcc86f23bcdbc29cfddee724f72bf758ac1b",
+                                    "bytes":  224392
+                                }
+                    },
+                    {
+                        "slug":  "02-a-vscode-studio",
+                        "type":  "architecture",
+                        "candidate":  {
+                                          "sha256":  "00d4333c75471e544af581714895a58d9ff7221b691d281d0aa4f235daa148c4",
+                                          "bytes":  4665
+                                      },
+                        "html":  {
+                                     "sha256":  "981de093faf27417e1298ceb30b3e0d80caf08a4afe3cddf796a1701b236104e",
+                                     "bytes":  843697
+                                 },
+                        "png":  {
+                                    "sha256":  "fd47a744c42b8c106f3735afd25a17e11c040ac8212dba6fd1f282a811b605c4",
+                                    "bytes":  600227
+                                },
+                        "svg":  {
+                                    "sha256":  "31b7781b61dbf8deb7c6d44f6561594c4e9c3f5229cb5a94e6c474d4b63e0f91",
+                                    "bytes":  186130
+                                }
+                    },
+                    {
+                        "slug":  "03-b-dsh-studio",
+                        "type":  "architecture",
+                        "candidate":  {
+                                          "sha256":  "14ead4509207b82b88fa1bc07a26885e2a147625ecb19794f793cf5db3675653",
+                                          "bytes":  6087
+                                      },
+                        "html":  {
+                                     "sha256":  "893161119fac87bf025cc4d4c8c9d840ddc6629f08bc037223bd48ed0a2bc231",
+                                     "bytes":  852298
+                                 },
+                        "png":  {
+                                    "sha256":  "cc5fb678d92eef8ea1989d0f405755281c28af33c5174ffce50766608ef82d97",
+                                    "bytes":  737560
+                                },
+                        "svg":  {
+                                    "sha256":  "5c14094533e4267c9699f32c526e1ac3825805a0858623600ff8713029812456",
+                                    "bytes":  195595
+                                }
+                    },
+                    {
+                        "slug":  "04-vscode-dsh-integration",
+                        "type":  "architecture",
+                        "candidate":  {
+                                          "sha256":  "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
+                                          "bytes":  7620
+                                      },
+                        "html":  {
+                                     "sha256":  "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
+                                     "bytes":  861856
+                                 },
+                        "png":  {
+                                    "sha256":  "1803c6d0ed32486c3f20ca66dfb1525843a2c82386bc13e167d6f98ddc499351",
+                                    "bytes":  946158
+                                },
+                        "svg":  {
+                                    "sha256":  "1172963193dfc9d0bb77e7dc308a58df0a980e2d0e35b43a53ba7013686c6e5d",
+                                    "bytes":  210186
+                                }
+                    },
+                    {
+                        "slug":  "05-release-and-deployment",
+                        "type":  "architecture",
+                        "candidate":  {
+                                          "sha256":  "44484aa17dca5670df74ddb68ef6ad237dedfaefc75226e488ba94a48dbb438e",
+                                          "bytes":  9096
+                                      },
+                        "html":  {
+                                     "sha256":  "484b693e6d799c495b4f3ae8d7735b76e6c46e32acd5508188d34110b0a9923f",
+                                     "bytes":  870283
+                                 },
+                        "png":  {
+                                    "sha256":  "447643fe357fbf70e5588cdecfed6c0f876b44bae925f65c7cfa1fef985ee837",
+                                    "bytes":  675240
+                                },
+                        "svg":  {
+                                    "sha256":  "842a2b0f44995ec9bdbd25531a65be79af84ffaae8122184abb23bc691f4b889",
+                                    "bytes":  218291
+                                }
+                    },
+                    {
+                        "slug":  "06-engineering-and-code-organization",
+                        "type":  "tree",
+                        "candidate":  {
+                                          "sha256":  "321b44bef73092022a8d9d566358442116daaab791f6d996d2969e949ca616a0",
+                                          "bytes":  5780
+                                      },
+                        "html":  {
+                                     "sha256":  "96def5c31f34ae29f09b94c4d46caed811a69f8e7e974263cf188f4c8fea3bc8",
+                                     "bytes":  872871
+                                 },
+                        "png":  {
+                                    "sha256":  "957adfda76071fd95a96724cffa9fd6627b8d214d5e692981f7c7bec61d2cb56",
+                                    "bytes":  835707
+                                },
+                        "svg":  {
+                                    "sha256":  "505dcf106572d005aa3a27ab67e576f7fc08be49f501b63f2ba6a30ba67e6f9c",
+                                    "bytes":  232050
+                                }
+                    }
+                ]
+}

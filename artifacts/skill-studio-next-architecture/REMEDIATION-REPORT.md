@@ -54,7 +54,9 @@
 - 独立 `browser-check` 回执：`evidence/<slug>.browser-check.json`（真实 Chrome，多视口 / 明暗主题）。
 - 根目录 `<slug>.delivery.json` 的 `artifact.sha256` 与最终 HTML 一致（见第 3 节）。
 - 历史回执均在 `.review/archive-superseded/`，其 `SUPERSEDED.md` 明确“不得用于证明当前交付物”。
+- 路径无关完整性清单：`evidence/MANIFEST.json` 记录每图 `json / html / png / svg` 的 sha256 与字节数，不安装 Archify 也可逐字节复核。
 - 说明：回执 JSON 的 `path` / `root` 字段是 Archify 输出的生成环境本机绝对路径，仅用于记录生成时输入 / 输出位置，不构成浏览或复核依赖；复核以回执内 `artifact.sha256` 与文件内容为准，或按第 9 节在任意目录重新生成。
+- Archify `provenance` 校验绑定生成时输出文件的绝对路径与文件身份：将仓库 clone 到其他路径后直接 `check --require-provenance` 会返回 `provenance-invalid`（Archify 机制，非文件损坏）。本轮交付证据在生成工作副本上为 `current`；已用远端 clone 验证六图 HTML 字节与回执 sha256 完全一致，复核者重跑 `finalize` 可在本地路径重建 `current` 证据并得到相同哈希。
 
 ## 5. 文件链接与真实 ZIP 解压检查
 
@@ -114,7 +116,13 @@
   - `git status --short` 仅显示交付目录；
   - `git rev-parse main origin/main` 保持基线不变；
   - 远端 `main` 的 commit SHA 与推送前一致；
-  - 目标临时分支 HEAD 指向本次唯一提交。
+  - 目标临时分支 HEAD 指向本次提交。
+- 实际核验结果（推送后执行）：
+  - 远端 `main` 推送前后均为 **`ed6239c708d6fc1889c3b48018cda81a11c0be62`**（未改变）；
+  - 临时分支已推送，`main` 未被合并、未创建 PR、未创建 Tag / Release；
+  - 远端分支独立 clone 到其他目录后，六张 HTML 的 SHA-256 与各自 `<slug>.delivery.json` 记录完全一致（`*.gitattributes` 为 `* -text`，保证 checkout 不做 EOL 转换）；
+  - 远端 clone 上执行 `.review/tools/check-links.mjs`：86 个相对引用全部解析，0 非 ASCII 文件名，0 缺失必需文件；
+  - Archify `check --require-provenance` 在远端 clone 上因路径绑定返回 `provenance-invalid`，属 Archify 机制（见第 4 节说明），不影响字节级独立复核。
 
 > 最终 Commit SHA 与远端分支 URL 见任务最终回复。
 
