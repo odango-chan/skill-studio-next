@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "tree",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\06-engineering-and-code-organization.json",
+    "sha256": "321b44bef73092022a8d9d566358442116daaab791f6d996d2969e949ca616a0",
+    "bytes": 5780
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\06-engineering-and-code-organization.html",
+    "sha256": "96def5c31f34ae29f09b94c4d46caed811a69f8e7e974263cf188f4c8fea3bc8",
+    "bytes": 872871
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\06-engineering-and-code-organization.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\06-engineering-and-code-organization.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\evidence\\06-engineering-and-code-organization.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5919,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

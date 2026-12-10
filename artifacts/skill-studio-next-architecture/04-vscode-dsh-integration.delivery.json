@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4b9055a4-43ff-49c2-b2bf-cff88122485e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+  "specification": {
+    "sha256": "a0afbf27116c4c202cd10eeafacb3c3681acd8f3c4b12bc8fd8756e8e906bdf2",
+    "bytes": 7620
+  },
+  "artifact": {
+    "sha256": "2dc11757ca67e80ec3ae37aa161fb4604b4771eb6a5fe08473c4ba2c91834284",
+    "bytes": 861856
+  }
+}

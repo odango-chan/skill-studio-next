@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 4 · VS Code ↔ DSH 集成架构",
+    "subtitle": "目标架构（Issue #1 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture/04-vscode-dsh-integration.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "messagebus": {
+          "label": "可选集成模块（非核心依赖）"
+        },
+        "external": {
+          "label": "宿主 / 原生平台对象"
+        },
+        "backend": {
+          "label": "B · DSH Studio（DSH Theme）"
+        },
+        "database": {
+          "label": "本地真实文件资产"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "vs_ws",
+      "type": "external",
+      "label": "VS Code Workspace",
+      "sublabel": "当前工作区上下文",
+      "pos": [50, 330],
+      "size": [180, 64]
+    },
+    {
+      "id": "theme_state",
+      "type": "external",
+      "label": "VS Code Theme 状态",
+      "sublabel": "当前主题",
+      "pos": [50, 450],
+      "size": [180, 64]
+    },
+    {
+      "id": "editor_api",
+      "type": "external",
+      "label": "VS Code Editor API",
+      "sublabel": "原生中央编辑器",
+      "pos": [50, 570],
+      "size": [180, 64]
+    },
+    {
+      "id": "pm",
+      "type": "messagebus",
+      "label": "Process Manager",
+      "sublabel": "本地 DSH 进程：启动 / 停止 / 连接",
+      "pos": [310, 90],
+      "size": [220, 72]
+    },
+    {
+      "id": "chat",
+      "type": "messagebus",
+      "label": "DSH Chat View / Invoker",
+      "sublabel": "承载真实 DSH Web UI",
+      "pos": [310, 210],
+      "size": [220, 64]
+    },
+    {
+      "id": "wb",
+      "type": "messagebus",
+      "label": "Workspace Binding",
+      "sublabel": "上下文传递 / 映射（目标能力）",
+      "pos": [310, 330],
+      "size": [220, 64]
+    },
+    {
+      "id": "eb",
+      "type": "messagebus",
+      "label": "Editor Bridge",
+      "sublabel": "文件打开请求（目标能力）",
+      "pos": [310, 570],
+      "size": [220, 64]
+    },
+    {
+      "id": "bridge",
+      "type": "messagebus",
+      "label": "Local Bridge",
+      "sublabel": "最小 UI 转发 + 控制消息（内部模块）",
+      "pos": [610, 326],
+      "size": [220, 80]
+    },
+    {
+      "id": "web",
+      "type": "external",
+      "label": "DSH Web UI / Server",
+      "sublabel": "本地 loopback UI",
+      "tag": "仅 UI，不是插件安装管理接口",
+      "pos": [960, 90],
+      "size": [200, 72]
+    },
+    {
+      "id": "dtheme",
+      "type": "backend",
+      "label": "DSH Theme",
+      "sublabel": "独立 DSH 原生主题插件",
+      "tag": "独立发布：目标形态",
+      "pos": [960, 210],
+      "size": [200, 64]
+    },
+    {
+      "id": "comp",
+      "type": "messagebus",
+      "label": "DSH Companion",
+      "sublabel": "DSH Host 侧集成能力 · 非 CA Mode",
+      "tag": "安装 / 部署走 DSH 原生插件机制（接口待核验）",
+      "pos": [960, 322],
+      "size": [200, 88]
+    },
+    {
+      "id": "dsh_ws",
+      "type": "external",
+      "label": "DSH Workspace / Session",
+      "sublabel": "DSH 自己的工作区与会话上下文",
+      "pos": [960, 570],
+      "size": [200, 72]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Local Project Files",
+      "sublabel": "SKILL Packages · References · Scripts · Schemas",
+      "tag": "唯一事实来源",
+      "pos": [400, 720],
+      "size": [280, 80]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "VS Code Host（原生能力）",
+      "wraps": ["vs_ws", "theme_state", "editor_api"]
+    },
+    {
+      "kind": "region",
+      "label": "DSH for VS Code Extension（单个 VS Code Extension · 内部模块）",
+      "wraps": ["pm", "chat", "wb", "bridge", "eb"]
+    },
+    {
+      "kind": "region",
+      "label": "本地 DSH Host（仅本机 loopback）",
+      "wraps": ["web", "dtheme", "comp", "dsh_ws"]
+    },
+    {
+      "kind": "region",
+      "label": "本地共享文件资产（不合并两个 Workspace）",
+      "wraps": ["files"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "vs-workspace-to-binding",
+      "from": "vs_ws",
+      "to": "wb",
+      "label": "上下文"
+    },
+    {
+      "id": "binding-to-bridge",
+      "from": "wb",
+      "to": "bridge",
+      "label": "上下文"
+    },
+    {
+      "id": "theme-state-to-bridge",
+      "from": "theme_state",
+      "to": "bridge",
+      "label": "主题状态"
+    },
+    {
+      "id": "bridge-to-editor-bridge",
+      "from": "bridge",
+      "to": "eb",
+      "label": "打开文件请求"
+    },
+    {
+      "id": "editor-bridge-to-api",
+      "from": "eb",
+      "to": "editor_api",
+      "label": "Editor API"
+    },
+    {
+      "id": "chat-to-bridge",
+      "from": "chat",
+      "to": "bridge",
+      "label": "UI 通信",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bridge-to-web",
+      "from": "bridge",
+      "to": "web",
+      "label": "UI 转发",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pm-to-web",
+      "from": "pm",
+      "to": "web",
+      "label": "启动 / 停止 / 连接",
+      "variant": "dashed"
+    },
+    {
+      "id": "companion-to-bridge",
+      "from": "comp",
+      "to": "bridge",
+      "label": "控制消息 / 上下文"
+    },
+    {
+      "id": "companion-to-dsh-workspace",
+      "from": "comp",
+      "to": "dsh_ws",
+      "label": "映射 / 传递"
+    },
+    {
+      "id": "companion-to-theme",
+      "from": "comp",
+      "to": "dtheme",
+      "label": "主题同步（可选）",
+      "variant": "dashed"
+    },
+    {
+      "id": "vs-workspace-to-files",
+      "from": "vs_ws",
+      "to": "files",
+      "label": "文件访问",
+      "fromSide": "left",
+      "toSide": "left",
+      "via": [[10, 362], [10, 760]],
+      "labelAt": [220, 745]
+    },
+    {
+      "id": "dsh-workspace-to-files",
+      "from": "dsh_ws",
+      "to": "files",
+      "label": "文件访问"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "可选集成，不是 A / B 的前置条件",
+      "items": [
+        "DSH for VS Code 是单个 VS Code Extension，Chat View、Process Manager、Local Bridge、Workspace Binding、Editor Bridge 都是其内部模块",
+        "Local Bridge 只做最小 UI 转发与明确控制消息，不是独立服务、消息总线或认证平台",
+        "集成失败不得影响 A、B 的独立使用"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Process Manager 与 Companion 的职责分开",
+      "items": [
+        "Process Manager：只管理本地 DSH 实例的进程生命周期（启动、停止、连接）",
+        "DSH Companion：属于 DSH Host 侧集成能力，不是 CA Mode；其安装 / 部署遵循 DSH 原生插件机制",
+        "DSH Web UI / Server 只是本地 loopback UI，不假定它是插件安装管理接口",
+        "DSH 原生插件安装 / 部署的具体接口尚未核验，本图不虚构部署 API，也不新增独立中间件"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "三个对象不能混为一谈",
+      "items": [
+        "VS Code Workspace：VS Code 当前打开的工作区上下文",
+        "DSH Workspace / Session：DSH 自己的工作区与会话上下文",
+        "Local Project Files：真实文件资产；共享文件不代表合并 Workspace",
+        "四类关系分开：UI 通信、控制消息、Workspace 上下文、文件访问；主题同步是可选体验"
+      ]
+    }
+  ]
+}

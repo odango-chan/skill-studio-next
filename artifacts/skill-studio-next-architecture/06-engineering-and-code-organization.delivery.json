@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8c4e4e91-9a7f-4632-9dbc-b6631d3f00ab",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\06-engineering-and-code-organization.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\06-engineering-and-code-organization.html",
+  "specification": {
+    "sha256": "321b44bef73092022a8d9d566358442116daaab791f6d996d2969e949ca616a0",
+    "bytes": 5780
+  },
+  "artifact": {
+    "sha256": "96def5c31f34ae29f09b94c4d46caed811a69f8e7e974263cf188f4c8fea3bc8",
+    "bytes": 872871
+  }
+}

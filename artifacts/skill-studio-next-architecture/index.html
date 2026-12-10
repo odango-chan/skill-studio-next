@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SKILL Studio Next · 架构图集总览</title>
+<style>
+  :root{
+    --a:#0891b2; --a-bg:#ecfeff; --a-line:#a5f3fc;
+    --b:#059669; --b-bg:#ecfdf5; --b-line:#a7f3d0;
+    --opt:#ea8a3c; --opt-bg:#fff7ed; --opt-line:#fed7aa;
+    --file:#7c3aed; --file-bg:#f5f3ff; --file-line:#ddd6fe;
+    --neutral:#64748b; --neutral-bg:#f1f5f9; --neutral-line:#cbd5e1;
+    --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;line-height:1.65}
+  .accent{height:4px;background:linear-gradient(90deg,var(--a) 0 25%,var(--b) 25% 50%,var(--opt) 50% 75%,var(--file) 75% 100%)}
+  .wrap{max-width:1240px;margin:0 auto;padding:38px 24px 56px}
+  header.top{padding:6px 0 26px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;font-weight:700}
+  h1{font-size:34px;line-height:1.22;margin:10px 0 8px;letter-spacing:-.01em}
+  .lead{max-width:920px;color:#334155;font-size:15px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-size:13px;color:var(--muted)}
+  .meta a{color:var(--a);text-decoration:none}
+  .meta a:hover{text-decoration:underline}
+  .callout{margin:22px 0 0;padding:14px 16px;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;font-size:13.5px;color:#713f12}
+  .callout strong{color:#92400e}
+  section{margin-top:38px}
+  h2.sec{font-size:20px;margin:0 0 6px}
+  .sec-note{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 16px;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:13px}
+  .chip{display:inline-flex;align-items:center;gap:7px;color:#334155}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block;border:1.5px solid}
+  .dot.a{background:var(--a-bg);border-color:var(--a)}
+  .dot.b{background:var(--b-bg);border-color:var(--b)}
+  .dot.o{background:var(--opt-bg);border-color:var(--opt)}
+  .dot.f{background:var(--file-bg);border-color:var(--file)}
+  .dot.n{background:var(--neutral-bg);border-color:var(--neutral)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:940px){.grid{grid-template-columns:1fr}}
+  .fig{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;display:flex;flex-direction:column;min-width:0}
+  .fig-head{display:flex;align-items:flex-start;gap:12px;justify-content:space-between}
+  .num{font-size:12px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--neutral);padding:3px 8px;border-radius:6px;white-space:nowrap}
+  #fig1 .num{background:var(--file)}
+  #fig2 .num,#fig6 .num{background:var(--a)}
+  #fig3 .num{background:var(--b)}
+  #fig4 .num{background:var(--opt)}
+  #fig5 .num{background:var(--neutral)}
+  .fig h3{font-size:18px;margin:0;line-height:1.35}
+  .q{font-size:13px;color:var(--muted);margin:6px 0 12px}
+  .thumb{display:block;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+  .thumb img{display:block;width:100%;height:auto}
+  .thumb:hover{border-color:#cbd5e1;box-shadow:0 6px 20px rgba(15,23,42,.08)}
+  ul.notes{margin:13px 0 0;padding-left:18px;font-size:13.5px;color:#334155}
+  ul.notes li{margin:4px 0}
+  .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}
+  .links a{font-size:12.5px;text-decoration:none;color:#334155;border:1px solid var(--line);background:#fff;padding:5px 9px;border-radius:999px}
+  .links a:hover{border-color:var(--a);color:var(--a)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13.5px}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+  tr:last-child td{border-bottom:0}
+  td.ok{color:#047857;font-weight:700;white-space:nowrap}
+  td.pending{color:#b45309;font-weight:700;white-space:nowrap}
+  .issues{columns:2;column-gap:26px;font-size:13.5px;color:#334155;padding-left:18px;margin:0}
+  .issues li{break-inside:avoid;margin:0 0 9px}
+  @media(max-width:940px){.issues{columns:1}}
+  footer{margin-top:42px;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  footer a{color:var(--a);text-decoration:none}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:.92em;background:#f1f5f9;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="accent"></div>
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">SKILL Studio Next · Architecture Set · Remediated 2026-12-10</div>
+  <h1>SKILL Studio Next 架构图集</h1>
+  <p class="lead">根据 GitHub 仓库 <code>odango-chan/skill-studio-next</code> 的 Issue #1《总体产品架构与 Demo First 原则》及其讨论结论重绘。六张图各自回答一个架构问题，另附本总览页；原有架构图仅作布局与内容参考，未覆盖或修改。本版为 2026-12-10 定向整改（D01–D08）后的交付物。</p>
+  <div class="meta">
+    <span>来源：Issue #1（正文快照已保留）</span>
+    <span>图集：6 张</span>
+    <span>语言：中文为主，产品 / 技术名保留英文</span>
+    <span><a href="README.md">完整阅读说明</a></span>
+    <span><a href="REMEDIATION-REPORT.md">整改与验证报告</a></span>
+  </div>
+  <div class="callout"><strong>状态口径：</strong>本图集是<strong>目标架构，非实现快照</strong>。Issue #1 本身为讨论稿，且新仓 README 明确 “product implementation has not started”。图中颜色只表达产品归属，不表达实现状态；DSH Theme 独立发布、Workspace Binding、Editor Bridge、Companion 的安装 / 打包边界等目标或待核验能力以 tag 或 sublabel 标注。所有图文件名为 ASCII，ZIP 解压后链接仍有效。</div>
+</header>
+
+<section>
+  <h2 class="sec">颜色与归属</h2>
+  <p class="sec-note">整套图共用同一套语义：产品归属用颜色区分，实现状态不进入颜色。</p>
+  <div class="legend">
+    <span class="chip"><span class="dot a"></span>A · VS Code Studio</span>
+    <span class="chip"><span class="dot b"></span>B · DSH Studio</span>
+    <span class="chip"><span class="dot o"></span>可选集成（非核心依赖）</span>
+    <span class="chip"><span class="dot f"></span>本地文件资产 / 发行记录</span>
+    <span class="chip"><span class="dot n"></span>本地宿主 / 原生平台</span>
+  </div>
+</section>
+
+<section>
+  <h2 class="sec">六张图 · 建议按 1 → 6 阅读</h2>
+  <p class="sec-note">每张图也可独立阅读。点击缩略图打开对应 HTML（支持明暗主题、Live / Still、搜索、节点聚焦与 PNG / SVG 导出）；下方按钮可分别打开 HTML、高清 PNG、SVG。</p>
+  <div class="grid">
+
+    <article class="fig" id="fig1">
+      <div class="fig-head"><span class="num">图 1</span><h3>总体产品架构</h3></div>
+      <p class="q">回答：SKILL Studio 到底由什么组成？发行入口有哪几类？</p>
+      <a class="thumb" href="01-overall-product-architecture.html"><img loading="lazy" src="01-overall-product-architecture.png" alt="图 1 总体产品架构"></a>
+      <ul class="notes">
+        <li>完整产品 = A + B；<strong>A 是主发行入口</strong>，承接 A / B 发行单元与各自原生安装说明；A、B 可独立开发、安装和使用，互不构成运行时依赖。</li>
+        <li>三类入口分开：<strong>完整产品发行入口（A 承接）</strong>、<strong>VS Code Extension Pack</strong>（只组合 A 内扩展）、<strong>DSH 原生 Bundle / Plugin 安装入口</strong>；Extension Pack 不是 A+B 完整产品发行器，不安装 DSH 插件。</li>
+        <li><strong>CA Mode</strong> 的资源（Agent Preset、Authoring Skills、Knowledge）由 <strong>DSH Cordis Plugin Bundle</strong> 提供，CA Mode 使用 DSH 原生 Agent 能力；CA Mode 不是独立插件，也不是与 Cordis Plugin 并列的第三个发行单元。</li>
+      </ul>
+      <div class="links"><a href="01-overall-product-architecture.html">交互图 HTML</a><a href="01-overall-product-architecture.png">高清 PNG</a><a href="01-overall-product-architecture.svg">SVG</a></div>
+    </article>
+
+    <article class="fig" id="fig2">
+      <div class="fig-head"><span class="num">图 2</span><h3>A · VS Code Studio 产品架构</h3></div>
+      <p class="q">回答：VS Code 产品线有哪些扩展，彼此是什么关系？</p>
+      <a class="thumb" href="02-a-vscode-studio.html"><img loading="lazy" src="02-a-vscode-studio.png" alt="图 2 A · VS Code Studio 产品架构"></a>
+      <ul class="notes">
+        <li>虚线是<strong>安装组合</strong>（Extension Pack → 扩展）；实线是<strong>运行时接口依赖</strong>（Skill Python → Package Explorer），两种关系分开表达。</li>
+        <li>Package Explorer 不安装 Skill Python 也可独立只读使用；Skill Python 是 SKILL 领域专用扩展，不是通用 Python IDE。</li>
+        <li>扩展与主题都运行在 VS Code 原生平台上；<code>…</code> 表示未来扩展，不预设名称或依赖箭头。</li>
+      </ul>
+      <div class="links"><a href="02-a-vscode-studio.html">交互图 HTML</a><a href="02-a-vscode-studio.png">高清 PNG</a><a href="02-a-vscode-studio.svg">SVG</a></div>
+    </article>
+
+    <article class="fig" id="fig3">
+      <div class="fig-head"><span class="num">图 3</span><h3>B · DSH Studio 产品架构</h3></div>
+      <p class="q">回答：DSH Studio 内部是什么结构？</p>
+      <a class="thumb" href="03-b-dsh-studio.html"><img loading="lazy" src="03-b-dsh-studio.png" alt="图 3 B · DSH Studio 产品架构"></a>
+      <ul class="notes">
+        <li>层级：B → DSH Cordis Plugin Bundle → skill-studio Cordis Plugin → Host Half / Client Half；CA Mode 资源位于 Bundle 内，与 Cordis Plugin 同级，不是第三个并列插件。</li>
+        <li>Host / Client 是同一 Cordis Plugin 的两个执行面，不是两个独立产品；Studio UI 属于 Client Half。</li>
+        <li>CA Mode 是 DSH 原生 Agent 作者模式，使用 Agent Preset、ca-skill-author、Knowledge，不依赖 VS Code；DSH Theme 保持独立插件边界（独立发布：目标形态）。</li>
+      </ul>
+      <div class="links"><a href="03-b-dsh-studio.html">交互图 HTML</a><a href="03-b-dsh-studio.png">高清 PNG</a><a href="03-b-dsh-studio.svg">SVG</a></div>
+    </article>
+
+    <article class="fig" id="fig4">
+      <div class="fig-head"><span class="num">图 4</span><h3>VS Code ↔ DSH 集成架构</h3></div>
+      <p class="q">回答：两个独立产品如何在 VS Code 中协同？</p>
+      <a class="thumb" href="04-vscode-dsh-integration.html"><img loading="lazy" src="04-vscode-dsh-integration.png" alt="图 4 VS Code ↔ DSH 集成架构"></a>
+      <ul class="notes">
+        <li>DSH for VS Code 是单个 VS Code Extension；<strong>Process Manager 只管理本地 DSH 实例的进程生命周期（启动 / 停止 / 连接）</strong>，不承担插件部署管理。</li>
+        <li><strong>DSH Companion 属于 DSH Host 侧集成能力</strong>，不是 CA Mode；其安装 / 部署遵循 DSH 原生插件机制，具体部署接口待核验，图稿不虚构 API。</li>
+        <li>DSH Web UI / Server 只是本地 loopback UI，<strong>不假定它是插件安装管理接口</strong>；四类通信（UI、控制消息、Workspace 上下文、文件访问）分开表达。</li>
+      </ul>
+      <div class="links"><a href="04-vscode-dsh-integration.html">交互图 HTML</a><a href="04-vscode-dsh-integration.png">高清 PNG</a><a href="04-vscode-dsh-integration.svg">SVG</a></div>
+    </article>
+
+    <article class="fig" id="fig5">
+      <div class="fig-head"><span class="num">图 5</span><h3>发行与部署架构</h3></div>
+      <p class="q">回答：最终产品如何交付和安装？</p>
+      <a class="thumb" href="05-release-and-deployment.html"><img loading="lazy" src="05-release-and-deployment.png" alt="图 5 发行与部署架构"></a>
+      <ul class="notes">
+        <li>完整发行组合：<strong>A = Package Explorer、Skill Python、VS Code Theme、VS Code Extension Pack；B = DSH Cordis Plugin Bundle、DSH Theme</strong>。</li>
+        <li>两套主题均独立发布、独立安装；完整 A+B 组合发行时都提供，<strong>不强制启用主题，也不强制主题同步</strong>。</li>
+        <li>A 走 VS Code 原生 Extension / VSIX；B 走 DSH 原生 Plugin / Bundle；<strong>DSH Companion 物理打包边界待核验</strong>，不纳入 A+B 核心必装集合。</li>
+      </ul>
+      <div class="links"><a href="05-release-and-deployment.html">交互图 HTML</a><a href="05-release-and-deployment.png">高清 PNG</a><a href="05-release-and-deployment.svg">SVG</a></div>
+    </article>
+
+    <article class="fig" id="fig6">
+      <div class="fig-head"><span class="num">图 6</span><h3>工程架构与代码组织</h3></div>
+      <p class="q">回答：一个 Monorepo 如何支撑 A、B 独立开发和发布？</p>
+      <a class="thumb" href="06-engineering-and-code-organization.html"><img loading="lazy" src="06-engineering-and-code-organization.png" alt="图 6 工程架构与代码组织"></a>
+      <ul class="notes">
+        <li>一个 Monorepo，每个 Extension / Plugin / Bundle 保持独立 Package、依赖声明、构建与打包入口，可单独构建和发行。</li>
+        <li>TypeScript-first 只约束程序代码；SKILL Markdown / YAML / Python 保留原生格式；Bundle 内部组件默认不拆包。</li>
+        <li>目录树不写死 <code>dsh/plugins/dsh-companion/</code>：<strong>Companion 逻辑职责保留，物理归属待核验</strong>；本图为 <code>tree</code> 类型，A / B 归属由分支与文本标识。</li>
+      </ul>
+      <div class="links"><a href="06-engineering-and-code-organization.html">交互图 HTML</a><a href="06-engineering-and-code-organization.png">高清 PNG</a><a href="06-engineering-and-code-organization.svg">SVG</a></div>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <h2 class="sec">本轮整改（2026-12-10）</h2>
+  <p class="sec-note">只修改评审发现的问题，保留原视觉风格、布局体系与已通过的架构决策；不新增组件、插件、依赖或中间件。逐项证据见 <a href="REMEDIATION-REPORT.md">整改与验证报告</a>。</p>
+  <table>
+    <thead><tr><th>编号</th><th>问题</th><th>整改结果</th></tr></thead>
+    <tbody>
+      <tr><td>D01</td><td>图 1 把 A 主发行入口与 Extension Pack 混为一谈</td><td class="ok">已修正：区分完整产品发行入口 / Extension Pack / DSH 原生 Bundle 安装入口</td></tr>
+      <tr><td>D02</td><td>图 1 未说明 CA Mode 与 Bundle 的关系</td><td class="ok">已修正：Bundle 提供 CA Mode 资源，CA Mode 使用 DSH 原生 Agent 能力</td></tr>
+      <tr><td>D03</td><td>图 4 Process Manager 与 Companion 部署职责混合</td><td class="ok">已分离：PM 只管进程生命周期；Companion 走 DSH 原生插件机制（接口待核验）</td></tr>
+      <tr><td>D04</td><td>图 5 未明确包含 DSH Theme 的发行关系</td><td class="ok">已补齐：A / B 完整交付清单，两套主题独立安装、不强制启用</td></tr>
+      <tr><td>D05</td><td>Companion 物理边界被提前冻结</td><td class="ok">已暂缓：图 5 / 图 6 标注物理打包边界待核验，图 6 移除确定目录</td></tr>
+      <tr><td>D06</td><td>中文文件名导致 ZIP 解压后链接失效</td><td class="ok">已统一 ASCII 文件名，修复全部引用，并做真实 ZIP 解压检查</td></tr>
+      <tr><td>D07</td><td>根目录存在旧版本 Archify 回执</td><td class="ok">已重跑六图四类门禁，旧证据归档并标记 SUPERSEDED</td></tr>
+      <tr><td>D08</td><td>README / 总览页未同步整改结果</td><td class="ok">已同步阅读顺序、职责、边界、待核验问题与证据位置</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2 class="sec">跨图一致性复核</h2>
+  <p class="sec-note">依据六张图最终 HTML 的严格检查回执、候选 JSON 与目视检查；完整结论与逐项验证见 <a href="REMEDIATION-REPORT.md">整改与验证报告</a>。</p>
+  <table>
+    <thead><tr><th>检查项</th><th>图集结论</th></tr></thead>
+    <tbody>
+      <tr><td>A、B 是否仍可独立开发、独立使用</td><td class="ok">通过</td></tr>
+      <tr><td>A+B 是否表达为完整产品的目标形态，A 为主发行入口</td><td class="ok">通过（图 1 / 5）</td></tr>
+      <tr><td>三类入口（产品发行 / Extension Pack / DSH 原生安装）是否分开</td><td class="ok">通过（图 1 / 2 / 5）</td></tr>
+      <tr><td>CA Mode 与 Cordis Plugin / Bundle 的层次是否正确</td><td class="ok">通过（图 1 / 3；CA Mode 不依赖 VS Code）</td></tr>
+      <tr><td>两套主题是否都包含在完整发行形态中</td><td class="ok">通过（图 1 / 2 / 3 / 5）</td></tr>
+      <tr><td>Process Manager 与 Companion 部署职责是否分离</td><td class="ok">通过（图 4）</td></tr>
+      <tr><td>Companion 逻辑职责与物理打包边界是否区分</td><td class="ok">通过（图 4 / 5 / 6 标注待核验）</td></tr>
+      <tr><td>是否错误引入认证体系、消息总线或跨生态安装器</td><td class="ok">通过（无相关节点）</td></tr>
+      <tr><td>未定义插件是否使用省略号且无连线</td><td class="ok">通过（省略号节点 0 条连线）</td></tr>
+      <tr><td>是否将设计目标误画为已实现能力</td><td class="ok">通过（副标题 + tag 标注目标 / 待验证）</td></tr>
+      <tr><td>六图 HTML 自动门禁（validate / deliver / check / browser-check）</td><td class="ok">全部通过，provenance=current</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2 class="sec">当前待核验问题</h2>
+  <p class="sec-note">以下只记录，不自行修改架构决策；图稿以 Issue #1 最新确认的设计原则为准。</p>
+  <ol class="issues">
+    <li><strong>Companion 物理边界待核验</strong>：旧仓 Theme Bridge、Cordis Plugin Bundle 与 Companion 的物理边界尚未核验；暂不确定为独立 DSH Plugin Package，不纳入 A+B 核心必装集合。</li>
+    <li><strong>Companion 安装 / 部署接口待核验</strong>：遵循 DSH 原生插件机制，但具体接口未核实；不假定 DSH Web UI Server 是插件安装管理接口。</li>
+    <li><strong>DSH Theme 独立发布边界</strong>：旧仓有主题应用代码，独立发布仍属目标形态。</li>
+    <li><strong>A 主发行入口的协调机制</strong>：发行入口提供 A+B 发行物与各自原生安装说明；是否能进一步简化为一步式安装仍待验证，图集不画跨生态安装器。</li>
+    <li><strong>Bundle 内部清单</strong>：Issue 说明以旧仓实际设计核对为准；新仓尚无实现，图 3 是目标结构。</li>
+  </ol>
+</section>
+
+<footer>
+  <p>来源快照：<a href="sources/issue-1.md">Issue #1 正文</a> · <a href="sources/skill-studio-next-README.md">skill-studio-next README</a> · <a href="00-design-spec.md">统一设计规范</a> · <a href="README.md">README</a> · <a href="REMEDIATION-REPORT.md">整改与验证报告</a></p>
+  <p>Archify 版本固定为 3.2.0（未升级）。最新自动验证证据位于 <a href="evidence/">evidence/</a>；历史回执已归档到 <code>.review/archive-superseded/</code> 并标记 SUPERSEDED。所有 SVG 为浅色主题导出；HTML 内可切换明暗主题。</p>
+</footer>
+
+</div>
+</body>
+</html>

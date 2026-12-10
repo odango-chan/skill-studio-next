@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "图 6 · 工程架构与代码组织",
+    "subtitle": "目标架构（Issue #1 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture/06-engineering-and-code-organization.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "direction": "right",
+    "gapX": 56,
+    "gapY": 28,
+    "nodeW": 208,
+    "nodeMaxW": 280
+  },
+  "nodes": [
+    {
+      "id": "repo",
+      "label": "skill-studio-next /",
+      "sublabel": "Monorepo · pnpm Workspaces · TypeScript-first · 独立 Package / 构建 / 发行"
+    },
+    {
+      "id": "extensions",
+      "label": "extensions/",
+      "parent": "repo",
+      "sublabel": "VS Code 侧 · A 产品线"
+    },
+    {
+      "id": "ext_core",
+      "label": "core/",
+      "parent": "extensions",
+      "sublabel": "A · VS Code Studio"
+    },
+    {
+      "id": "package_explorer",
+      "label": "package-explorer/",
+      "parent": "ext_core",
+      "sublabel": "独立 Extension · 独立 VSIX"
+    },
+    {
+      "id": "skill_python",
+      "label": "skill-python/",
+      "parent": "ext_core",
+      "sublabel": "独立 Extension · 依赖 Package Explorer 接口"
+    },
+    {
+      "id": "theme_vscode",
+      "label": "theme-vscode/",
+      "parent": "ext_core",
+      "sublabel": "独立 Theme Extension"
+    },
+    {
+      "id": "extension_pack",
+      "label": "extension-pack/",
+      "parent": "ext_core",
+      "sublabel": "组合安装清单 · 仅 A 内扩展"
+    },
+    {
+      "id": "ext_optional",
+      "label": "optional/",
+      "parent": "extensions",
+      "sublabel": "可选 VS Code 集成"
+    },
+    {
+      "id": "dsh_for_vscode",
+      "label": "dsh-for-vscode/",
+      "parent": "ext_optional",
+      "sublabel": "可选集成 Extension · 独立 VSIX"
+    },
+    {
+      "id": "dsh",
+      "label": "dsh/",
+      "parent": "repo",
+      "sublabel": "DSH 原生组件 · B 产品线"
+    },
+    {
+      "id": "bundles",
+      "label": "bundles/",
+      "parent": "dsh",
+      "sublabel": "B · DSH Studio 交付容器"
+    },
+    {
+      "id": "bundle_skill_studio",
+      "label": "skill-studio/",
+      "parent": "bundles",
+      "sublabel": "独立 DSH Bundle · Host / Client / CA 资源不拆包"
+    },
+    {
+      "id": "agent",
+      "label": "agent/",
+      "parent": "bundle_skill_studio",
+      "sublabel": "presets / skills / knowledge · 保留原生格式"
+    },
+    {
+      "id": "plugins",
+      "label": "plugins/",
+      "parent": "dsh",
+      "sublabel": "B · 已确认的独立 DSH Plugin Packages"
+    },
+    {
+      "id": "dsh_theme",
+      "label": "dsh-theme/",
+      "parent": "plugins",
+      "sublabel": "独立 DSH Plugin · 独立发布：目标形态"
+    },
+    {
+      "id": "packages",
+      "label": "packages/",
+      "parent": "repo",
+      "sublabel": "仅真实需要共享的内部 Package"
+    },
+    {
+      "id": "contracts",
+      "label": "vscode-dsh-contracts/",
+      "parent": "packages",
+      "sublabel": "跨边界消息契约（按需建立，不是发行单元）"
+    },
+    {
+      "id": "release",
+      "label": "release/",
+      "parent": "repo",
+      "sublabel": "轻量发行组合记录"
+    },
+    {
+      "id": "manifests",
+      "label": "manifests/",
+      "parent": "release",
+      "sublabel": "A + B 经过验证的版本组合"
+    },
+    {
+      "id": "scripts",
+      "label": "scripts/",
+      "parent": "repo",
+      "sublabel": "根级构建 / 检查 / 打包编排"
+    },
+    {
+      "id": "tests",
+      "label": "tests/",
+      "parent": "repo",
+      "sublabel": "跨 Package 测试"
+    },
+    {
+      "id": "integration",
+      "label": "integration/",
+      "parent": "tests",
+      "sublabel": "少量真实端到端 / GUI 验收"
+    },
+    {
+      "id": "more",
+      "label": "…",
+      "parent": "repo",
+      "sublabel": "未来 Package（按需定义，不预建 common / utils / framework）"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "TypeScript-first 的准确含义",
+      "items": [
+        "Extension、Plugin、Local Bridge 等程序代码默认使用 TypeScript",
+        "SKILL Markdown、YAML、Python、JSON Schema 保留自身原生格式，不参与 TypeScript 编译",
+        "TypeScript-first 不意味着把 SKILL 内容或 Procedure 改写成 TypeScript"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "独立 Package、独立构建、独立发行",
+      "items": [
+        "每个可独立发布 / 安装的 Extension、Plugin、Bundle 有自己的 Package 边界、依赖声明、构建与打包入口",
+        "VS Code Extensions 使用 esbuild 独立打包 VSIX；DSH 组件使用 DSH 原生工具链",
+        "Bundle 内部 Cordis Plugin、Host / Client、CA Mode 资源默认不拆成独立 Package",
+        "Monorepo 只统一源码管理，不把 A、B 合并成运行时依赖"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "待核验：DSH Companion 的物理归属",
+      "items": [
+        "DSH Companion 的逻辑职责保留在 DSH Host 侧集成，但物理打包边界待核验",
+        "暂不将其确定为独立 DSH Plugin Package，不纳入 A+B 核心必装发行集合",
+        "目录树暂不写死 dsh/plugins/dsh-companion/，也不预设其独立打包方式与安装接口"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "演进与克制",
+      "items": [
+        "只有出现真实跨组件复用或明确跨边界契约时，才抽取内部共享 Package",
+        "不预建通用 common / utils / framework 等大杂烩包",
+        "文档治理、Issue / PR 治理、CI 门禁属于后续单独设计，不在本图范围内"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 5 · 发行与部署架构",
+    "subtitle": "目标架构（Issue #1 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture/05-release-and-deployment.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "security": {
+          "label": "完整发行入口（A 侧承接）"
+        },
+        "frontend": {
+          "label": "A · VS Code Studio 发行单元"
+        },
+        "backend": {
+          "label": "B · DSH Studio 发行单元"
+        },
+        "messagebus": {
+          "label": "可选集成发行单元（非核心必装）"
+        },
+        "external": {
+          "label": "本地运行宿主 / 原生安装机制"
+        },
+        "database": {
+          "label": "轻量发行组合记录"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [40, 90],
+    "cols": 4,
+    "cellW": 200,
+    "cellH": 72,
+    "gapX": 84,
+    "gapY": 88
+  },
+  "components": [
+    {
+      "id": "entry",
+      "type": "security",
+      "label": "SKILL Studio 完整发行入口（A 承接）",
+      "sublabel": "A + B 发行单元 + 各自原生安装说明",
+      "tag": "不是跨生态安装器",
+      "row": 0,
+      "col": 1,
+      "size": [520, 80]
+    },
+    {
+      "id": "record",
+      "type": "database",
+      "label": "完整发行组合（A + B）",
+      "sublabel": "A / B 发行单元 · 两套主题均包含",
+      "tag": "仅记录，不是安装管理服务",
+      "row": 1,
+      "col": 0,
+      "size": [420, 88]
+    },
+    {
+      "id": "pack",
+      "type": "frontend",
+      "label": "VS Code Extension Pack",
+      "sublabel": "只组合 A 内 VS Code 扩展",
+      "tag": "安装组合入口，不是产品发行器",
+      "row": 2,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "vtheme",
+      "type": "frontend",
+      "label": "VS Code Theme",
+      "sublabel": "独立主题扩展",
+      "tag": "独立发布 / 安装 / 不强制启用",
+      "row": 2,
+      "col": 1,
+      "size": [200, 72]
+    },
+    {
+      "id": "pe",
+      "type": "frontend",
+      "label": "Package Explorer",
+      "sublabel": "独立只读 Extension",
+      "tag": "A 发行单元 · 独立安装",
+      "row": 3,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "py",
+      "type": "frontend",
+      "label": "Skill Python",
+      "sublabel": "运行时依赖 Package Explorer",
+      "tag": "A 发行单元 · 独立安装",
+      "row": 3,
+      "col": 1,
+      "size": [200, 72]
+    },
+    {
+      "id": "amore",
+      "type": "frontend",
+      "label": "…",
+      "sublabel": "其他 VS Code Extensions",
+      "row": 4,
+      "col": 1,
+      "size": [180, 48]
+    },
+    {
+      "id": "bundle",
+      "type": "backend",
+      "label": "DSH Cordis Plugin Bundle",
+      "sublabel": "Studio Host / Client · CA Mode 资源",
+      "tag": "B 发行单元 · DSH 原生安装",
+      "row": 2,
+      "col": 2,
+      "size": [220, 88]
+    },
+    {
+      "id": "dtheme",
+      "type": "backend",
+      "label": "DSH Theme",
+      "sublabel": "独立 DSH 原生主题插件",
+      "tag": "独立发布 / 安装 / 不强制启用",
+      "row": 2,
+      "col": 3,
+      "size": [200, 72]
+    },
+    {
+      "id": "bmore",
+      "type": "backend",
+      "label": "…",
+      "sublabel": "其他 DSH Plugins / Agent 资源",
+      "row": 3,
+      "col": 3,
+      "size": [200, 48]
+    },
+    {
+      "id": "vs_host",
+      "type": "external",
+      "label": "VS Code Host",
+      "sublabel": "VS Code 原生 Extension / VSIX 安装机制",
+      "row": 5,
+      "col": 0,
+      "size": [260, 80]
+    },
+    {
+      "id": "dsh_host",
+      "type": "external",
+      "label": "本地 DSH Host",
+      "sublabel": "DSH 原生 Plugin / Bundle 安装机制",
+      "row": 5,
+      "col": 3,
+      "size": [260, 80]
+    },
+    {
+      "id": "vsc_ext",
+      "type": "messagebus",
+      "label": "DSH for VS Code",
+      "sublabel": "可选 VS Code Extension",
+      "tag": "非核心必装",
+      "row": 6,
+      "col": 0,
+      "size": [260, 72]
+    },
+    {
+      "id": "opt_more",
+      "type": "messagebus",
+      "label": "…",
+      "sublabel": "其他可选增强",
+      "row": 6,
+      "col": 1,
+      "size": [140, 48]
+    },
+    {
+      "id": "comp",
+      "type": "messagebus",
+      "label": "DSH Companion",
+      "sublabel": "逻辑职责在 DSH Host 侧 · 不纳入 A+B 核心必装集合",
+      "tag": "物理打包边界待核验",
+      "row": 6,
+      "col": 3,
+      "size": [260, 88]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "A · VS Code Studio（独立发布单元 · 完整交付含 VS Code Theme）",
+      "wraps": ["pack", "vtheme", "pe", "py", "amore"]
+    },
+    {
+      "kind": "region",
+      "label": "B · DSH Studio（独立发布单元 · 完整交付含 DSH Theme）",
+      "wraps": ["bundle", "dtheme", "bmore"]
+    },
+    {
+      "kind": "region",
+      "label": "本地运行宿主（两套原生安装机制，各自独立）",
+      "wraps": ["vs_host", "dsh_host"]
+    },
+    {
+      "kind": "region",
+      "label": "可选集成发行单元（非核心必装，不默认纳入组合）",
+      "wraps": ["vsc_ext", "opt_more", "comp"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "entry-to-record",
+      "from": "entry",
+      "to": "record",
+      "label": "A 侧承接",
+      "variant": "emphasis"
+    },
+    {
+      "id": "record-to-pack",
+      "from": "record",
+      "to": "pack",
+      "label": "列入 A 发行单元",
+      "variant": "dashed"
+    },
+    {
+      "id": "record-to-vtheme",
+      "from": "record",
+      "to": "vtheme",
+      "label": "A 主题独立安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "record-to-bundle",
+      "from": "record",
+      "to": "bundle",
+      "label": "列入 B 发行单元",
+      "variant": "dashed"
+    },
+    {
+      "id": "record-to-dtheme",
+      "from": "record",
+      "to": "dtheme",
+      "label": "B 主题独立安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-pe",
+      "from": "pack",
+      "to": "pe",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-py",
+      "from": "pack",
+      "to": "py",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-theme",
+      "from": "pack",
+      "to": "vtheme",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "py-depends-pe",
+      "from": "py",
+      "to": "pe",
+      "label": "运行依赖"
+    },
+    {
+      "id": "pe-to-vscode",
+      "from": "pe",
+      "to": "vs_host",
+      "label": "VS Code 原生安装"
+    },
+    {
+      "id": "vtheme-to-vscode",
+      "from": "vtheme",
+      "to": "vs_host",
+      "label": "主题独立安装"
+    },
+    {
+      "id": "bundle-to-dsh",
+      "from": "bundle",
+      "to": "dsh_host",
+      "label": "DSH 原生安装"
+    },
+    {
+      "id": "theme-to-dsh",
+      "from": "dtheme",
+      "to": "dsh_host",
+      "label": "主题独立安装"
+    },
+    {
+      "id": "vsc-ext-to-vscode",
+      "from": "vsc_ext",
+      "to": "vs_host",
+      "label": "可选安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "companion-to-dsh",
+      "from": "comp",
+      "to": "dsh_host",
+      "label": "按 DSH 原生机制部署（待核验）",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "完整发行组合必须同时包含两套主题",
+      "items": [
+        "A 完整交付：Package Explorer、Skill Python、VS Code Theme、VS Code Extension Pack",
+        "B 完整交付：DSH Cordis Plugin Bundle、DSH Theme",
+        "VS Code Theme 与 DSH Theme 均独立发布、独立安装；完整 A+B 组合发行时两套主题都提供",
+        "不强制启用主题，也不强制主题同步"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "发行组合记录只做记录",
+      "items": [
+        "记录本次完整发行包含哪些 A / B 发行单元、各自版本与原生安装方式",
+        "不建设常驻服务、跨生态包管理器、自动升级协调器或复杂兼容性矩阵",
+        "A、B 与各独立插件仍按各自宿主的原生机制升级"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两套原生安装机制与可选集成边界",
+      "items": [
+        "A：通过 VS Code 自身的 Extension / VSIX 机制安装；Extension Pack 只组合 A 内扩展，不安装 DSH 插件",
+        "B：通过 DSH 自身的原生 Plugin / Bundle 机制安装",
+        "DSH Companion 保留 DSH Host 侧逻辑职责，但物理打包边界待核验：暂不确定为独立 DSH Plugin Package，不纳入 A+B 核心必装集合，不预设目录 / 独立打包方式 / 安装接口",
+        "A 是完整产品的主发行入口，但不是 B 的运行时依赖，也不是跨生态安装器"
+      ]
+    }
+  ]
+}

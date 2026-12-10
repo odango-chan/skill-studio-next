@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 3 · B · DSH Studio 产品架构",
+    "subtitle": "目标架构（Issue #1 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture/03-b-dsh-studio.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "backend": { "label": "B · DSH Studio" },
+        "external": { "label": "DSH Host 原生平台能力" }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [80, 110],
+    "cols": 4,
+    "cellW": 200,
+    "cellH": 72,
+    "gapX": 84,
+    "gapY": 80
+  },
+  "components": [
+    {
+      "id": "host",
+      "type": "backend",
+      "label": "Host Half",
+      "sublabel": "skill-studio-host · 注册 / 生命周期",
+      "row": 1,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "client",
+      "type": "backend",
+      "label": "Client Half",
+      "sublabel": "skill-studio-client",
+      "row": 0,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "studio_ui",
+      "type": "backend",
+      "label": "Studio UI",
+      "sublabel": "StudioHome · Navigator · Source · Preview",
+      "row": 0,
+      "col": 1,
+      "size": [240, 88]
+    },
+    {
+      "id": "author",
+      "type": "backend",
+      "label": "ca-skill-author",
+      "sublabel": "随 Bundle 提供的 Authoring Skill",
+      "row": 0,
+      "col": 2,
+      "size": [200, 72]
+    },
+    {
+      "id": "knowledge",
+      "type": "backend",
+      "label": "Knowledge / 公共规范",
+      "sublabel": "… 其他 Authoring Skills",
+      "row": 0,
+      "col": 3,
+      "size": [200, 72]
+    },
+    {
+      "id": "ca_preset",
+      "type": "backend",
+      "label": "CA Mode Agent Preset",
+      "sublabel": "DSH 原生 Agent 作者模式",
+      "tag": "不是独立 Agent",
+      "row": 1,
+      "col": 2,
+      "size": [200, 72]
+    },
+    {
+      "id": "dtheme",
+      "type": "backend",
+      "label": "DSH Theme",
+      "sublabel": "独立 DSH 原生主题插件",
+      "tag": "独立发布：目标形态",
+      "row": 2,
+      "col": 3,
+      "size": [200, 72]
+    },
+    {
+      "id": "bmore",
+      "type": "backend",
+      "label": "…",
+      "sublabel": "其他 DSH Plugins / Agent 资源",
+      "row": 2,
+      "col": 1,
+      "size": [200, 48]
+    },
+    {
+      "id": "plugin_api",
+      "type": "external",
+      "label": "Cordis Plugin 生命周期",
+      "sublabel": "插件注册与生命周期",
+      "row": 3,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "workspace",
+      "type": "external",
+      "label": "Workspace / File Services",
+      "sublabel": "DSH 原生工作区与文件能力",
+      "row": 3,
+      "col": 1,
+      "size": [200, 72]
+    },
+    {
+      "id": "agent",
+      "type": "external",
+      "label": "Agent / Session / Tools",
+      "sublabel": "DSH 原生 Agent 平台（含 Permission）",
+      "row": 3,
+      "col": 2,
+      "size": [200, 72]
+    },
+    {
+      "id": "theme_api",
+      "type": "external",
+      "label": "DSH Theme Capability",
+      "sublabel": "DSH 原生主题能力",
+      "row": 3,
+      "col": 3,
+      "size": [200, 72]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "B · DSH Studio（可独立开发 / 安装 / 使用）",
+      "wraps": ["host", "client", "studio_ui", "author", "knowledge", "ca_preset", "dtheme", "bmore"],
+      "pad": 62
+    },
+    {
+      "kind": "region",
+      "label": "DSH Cordis Plugin Bundle（DSH 原生交付容器）",
+      "wraps": ["host", "client", "studio_ui", "author", "knowledge", "ca_preset"],
+      "pad": 44
+    },
+    {
+      "kind": "region",
+      "label": "skill-studio Cordis Plugin（Host / Client）",
+      "wraps": ["host", "client", "studio_ui"],
+      "pad": 26
+    },
+    {
+      "kind": "region",
+      "label": "CA Mode 资源（Agent Preset / Authoring Skill / Knowledge）",
+      "wraps": ["author", "knowledge", "ca_preset"],
+      "pad": 26
+    },
+    {
+      "kind": "region",
+      "label": "DSH Host（原生平台）",
+      "wraps": ["plugin_api", "workspace", "agent", "theme_api"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-ui",
+      "from": "client",
+      "to": "studio_ui",
+      "label": "承载",
+      "variant": "emphasis"
+    },
+    {
+      "id": "preset-uses-author",
+      "from": "ca_preset",
+      "to": "author",
+      "label": "使用"
+    },
+    {
+      "id": "preset-extends-knowledge",
+      "from": "ca_preset",
+      "to": "knowledge",
+      "label": "按需扩展",
+      "variant": "dashed"
+    },
+    {
+      "id": "host-registers",
+      "from": "host",
+      "to": "plugin_api",
+      "label": "注册 / 生命周期"
+    },
+    {
+      "id": "preset-uses-agent",
+      "from": "ca_preset",
+      "to": "agent",
+      "label": "使用 Agent / Session"
+    },
+    {
+      "id": "theme-applies",
+      "from": "dtheme",
+      "to": "theme_api",
+      "label": "应用主题"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "B 的层级关系",
+      "items": [
+        "DSH Cordis Plugin Bundle 是交付容器",
+        "skill-studio Cordis Plugin 含 Host Half 与 Client Half 两个执行面",
+        "CA Mode 是 Bundle 提供的 Agent 配置与资源，不是第三个并列插件"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "CA Mode 的边界",
+      "items": [
+        "CA Mode 是 DSH 原生 Agent 作者模式，不依赖 VS Code、VS Code Chat 或 DSH Companion",
+        "CA Mode 使用 Agent Preset、ca-skill-author 与 Knowledge，不自建 Agent Loop",
+        "SKILL 生成与维护是 CA Mode 的工作流结果"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "主题与演进",
+      "items": [
+        "DSH Theme 属于 B，但保持独立 DSH 原生插件边界，不与 Bundle 或 Companion 合并",
+        "DSH Theme 的独立发布是目标形态，旧实现边界尚未完成",
+        "… 不虚构插件名称、职责或依赖"
+      ]
+    }
+  ]
+}

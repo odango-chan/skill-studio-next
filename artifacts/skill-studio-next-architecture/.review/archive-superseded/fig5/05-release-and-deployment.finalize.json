@@ -1,0 +1,394 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-10T12:05:34.004Z",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+    "sha256": "8f43b36507241cf4182d8283af96f16d8cd9b0f65add13dcfd380b95df6b65eb",
+    "bytes": 7980
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "architecture",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "03c08966-ca49-465e-b4cf-7a8a79138b9a",
+        "stage": "render",
+        "type": "architecture",
+        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.json",
+        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\05-release-and-deployment.html",
+        "error": "Architecture layout validation failed:\n- [clean-flow/endpoint-side-direction] architecture connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" first segment 0 [424, 482] -> [290, 482] does not honor fromSide \"bottom\" — it must run vertical downward; keep automatic routing so the renderer can use a side-aware bridge, or set truthful fromSide/toSide with perpendicular via segments.\n- [composition/proper-crossing] showcase architecture connections[4] id \"pack-to-py\" \"pack\" -> \"py\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [303, 482] (segments 1 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.\n- [composition/proper-crossing] showcase architecture connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [290, 613] (segments 0 and 2) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.\n- [composition/label-route-clearance] showcase architecture label \"运行依赖\" on connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" label \"运行依赖\" is 0px from connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" label \"主题独立安装\" segment 1 [290, 482] -> [290, 850] (label rect [258, 593, 48, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+        "diagnostics": [
+          {
+            "code": "clean-flow/endpoint-side-direction",
+            "severity": "error",
+            "message": "[clean-flow/endpoint-side-direction] architecture connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" first segment 0 [424, 482] -> [290, 482] does not honor fromSide \"bottom\" — it must run vertical downward; keep automatic routing so the renderer can use a side-aware bridge, or set truthful fromSide/toSide with perpendicular via segments.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 8,
+              "id": "vtheme-to-vscode",
+              "from": "vtheme",
+              "to": "vs_host"
+            },
+            "evidence": {
+              "endpoint": "source",
+              "authoredField": "fromSide",
+              "sideOrigin": "authored",
+              "side": "bottom",
+              "segmentIndex": 0,
+              "from": [
+                424,
+                482
+              ],
+              "to": [
+                290,
+                482
+              ],
+              "expectedAxis": "vertical",
+              "expectedDirection": "downward"
+            },
+            "supportedFixes": [
+              "keep automatic routing so the renderer can use a side-aware bridge, or set truthful fromSide/toSide with perpendicular via segments"
+            ]
+          },
+          {
+            "code": "composition/proper-crossing",
+            "severity": "error",
+            "message": "[composition/proper-crossing] showcase architecture connections[4] id \"pack-to-py\" \"pack\" -> \"py\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [303, 482] (segments 1 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 4,
+              "id": "pack-to-py",
+              "from": "pack",
+              "to": "py"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 8,
+                "id": "vtheme-to-vscode",
+                "from": "vtheme",
+                "to": "vs_host"
+              },
+              "point": [
+                303,
+                482
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 1
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+            ]
+          },
+          {
+            "code": "composition/proper-crossing",
+            "severity": "error",
+            "message": "[composition/proper-crossing] showcase architecture connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [290, 613] (segments 0 and 2) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 6,
+              "id": "py-depends-pe",
+              "from": "py",
+              "to": "pe"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 8,
+                "id": "vtheme-to-vscode",
+                "from": "vtheme",
+                "to": "vs_host"
+              },
+              "point": [
+                290,
+                613
+              ],
+              "segmentIndex": 0,
+              "otherSegmentIndex": 2
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase architecture label \"运行依赖\" on connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" label \"运行依赖\" is 0px from connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" label \"主题独立安装\" segment 1 [290, 482] -> [290, 850] (label rect [258, 593, 48, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 6,
+              "id": "py-depends-pe",
+              "from": "py",
+              "to": "pe"
+            },
+            "evidence": {
+              "label": "运行依赖",
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 8,
+                "id": "vtheme-to-vscode",
+                "from": "vtheme",
+                "to": "vs_host"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "py-depends-pe",
+                  "from": "py",
+                  "to": "pe",
+                  "label": "运行依赖"
+                },
+                "relationIndex": 6,
+                "label": "运行依赖",
+                "x": 257.8,
+                "y": 593,
+                "width": 48.4,
+                "height": 14,
+                "lx": 282,
+                "ly": 603
+              },
+              "from": [
+                290,
+                482
+              ],
+              "to": [
+                290,
+                850
+              ]
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "clean-flow/endpoint-side-direction",
+      "severity": "error",
+      "message": "[clean-flow/endpoint-side-direction] architecture connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" first segment 0 [424, 482] -> [290, 482] does not honor fromSide \"bottom\" — it must run vertical downward; keep automatic routing so the renderer can use a side-aware bridge, or set truthful fromSide/toSide with perpendicular via segments.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 8,
+        "id": "vtheme-to-vscode",
+        "from": "vtheme",
+        "to": "vs_host"
+      },
+      "evidence": {
+        "endpoint": "source",
+        "authoredField": "fromSide",
+        "sideOrigin": "authored",
+        "side": "bottom",
+        "segmentIndex": 0,
+        "from": [
+          424,
+          482
+        ],
+        "to": [
+          290,
+          482
+        ],
+        "expectedAxis": "vertical",
+        "expectedDirection": "downward"
+      },
+      "supportedFixes": [
+        "keep automatic routing so the renderer can use a side-aware bridge, or set truthful fromSide/toSide with perpendicular via segments"
+      ]
+    },
+    {
+      "code": "composition/proper-crossing",
+      "severity": "error",
+      "message": "[composition/proper-crossing] showcase architecture connections[4] id \"pack-to-py\" \"pack\" -> \"py\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [303, 482] (segments 1 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 4,
+        "id": "pack-to-py",
+        "from": "pack",
+        "to": "py"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 8,
+          "id": "vtheme-to-vscode",
+          "from": "vtheme",
+          "to": "vs_host"
+        },
+        "point": [
+          303,
+          482
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 1
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+      ]
+    },
+    {
+      "code": "composition/proper-crossing",
+      "severity": "error",
+      "message": "[composition/proper-crossing] showcase architecture connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" crosses connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" at [290, 613] (segments 0 and 2) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 6,
+        "id": "py-depends-pe",
+        "from": "py",
+        "to": "pe"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 8,
+          "id": "vtheme-to-vscode",
+          "from": "vtheme",
+          "to": "vs_host"
+        },
+        "point": [
+          290,
+          613
+        ],
+        "segmentIndex": 0,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"运行依赖\" on connections[6] id \"py-depends-pe\" \"py\" -> \"pe\" label \"运行依赖\" is 0px from connections[8] id \"vtheme-to-vscode\" \"vtheme\" -> \"vs_host\" label \"主题独立安装\" segment 1 [290, 482] -> [290, 850] (label rect [258, 593, 48, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 6,
+        "id": "py-depends-pe",
+        "from": "py",
+        "to": "pe"
+      },
+      "evidence": {
+        "label": "运行依赖",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 8,
+          "id": "vtheme-to-vscode",
+          "from": "vtheme",
+          "to": "vs_host"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "py-depends-pe",
+            "from": "py",
+            "to": "pe",
+            "label": "运行依赖"
+          },
+          "relationIndex": 6,
+          "label": "运行依赖",
+          "x": 257.8,
+          "y": 593,
+          "width": 48.4,
+          "height": 14,
+          "lx": 282,
+          "ly": 603
+        },
+        "from": [
+          290,
+          482
+        ],
+        "to": [
+          290,
+          850
+        ]
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig5\\05-release-and-deployment.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig5\\05-release-and-deployment.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-12-10T12:05:34.971Z",
+  "durationMs": 966,
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  }
+}

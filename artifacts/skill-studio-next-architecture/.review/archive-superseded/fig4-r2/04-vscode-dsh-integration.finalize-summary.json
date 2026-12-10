@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+    "sha256": "f03ab62c63295eebe705f2874a31bdf31dfa22ad09db24e260a36744094e9656",
+    "bytes": 7184
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+    "sha256": "d080044f7cf84b2e561dc40615013b25c788315aba834103bd66328bba033610",
+    "bytes": 859943
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig4-r2\\04-vscode-dsh-integration.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig4-r2\\04-vscode-dsh-integration.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig4-r2\\04-vscode-dsh-integration.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5606,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

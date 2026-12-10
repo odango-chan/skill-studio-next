@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "72218c2a-2447-452c-bd05-8b84d97967f5",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.html",
+  "specification": {
+    "sha256": "14ead4509207b82b88fa1bc07a26885e2a147625ecb19794f793cf5db3675653",
+    "bytes": 6087
+  },
+  "artifact": {
+    "sha256": "893161119fac87bf025cc4d4c8c9d840ddc6629f08bc037223bd48ed0a2bc231",
+    "bytes": 852298
+  }
+}

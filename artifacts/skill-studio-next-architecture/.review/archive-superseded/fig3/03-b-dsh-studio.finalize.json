@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-10T11:50:51.703Z",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.json",
+    "sha256": "818fe25f2666c65e8afffb49516302068f8ad9f54da4c1e5b80c0e47c2dafbbf",
+    "bytes": 6106
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "architecture",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.json",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "934ace53-ded7-46d6-b4a1-c71b91bc1d7b",
+        "stage": "render",
+        "type": "architecture",
+        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.json",
+        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\03-b-dsh-studio.html",
+        "error": "Architecture layout validation failed:\n- Sublabel \"StudioHome · Workspace / Skill Navigator · Source · Preview\" needs ~213px at the 6px legible minimum, but component \"studio_ui\" provides 192px — shorten the sublabel or widen size.\n- Label \"Cordis / Plugin / Bundle Lifecycle\" (~224px) is wider than component \"plugin_api\" (200px) — shorten the label or widen size.\n- Label \"Agent / Session / Tools / Permission\" (~238px) is wider than component \"agent\" (200px) — shorten the label or widen size.",
+        "diagnostics": [
+          {
+            "code": "architecture/component-sublabel-overflow",
+            "severity": "error",
+            "message": "Sublabel \"StudioHome · Workspace / Skill Navigator · Source · Preview\" needs ~213px at the 6px legible minimum, but component \"studio_ui\" provides 192px — shorten the sublabel or widen size.",
+            "subject": {
+              "diagramType": "architecture",
+              "nodeId": "studio_ui"
+            },
+            "evidence": {
+              "text": "StudioHome · Workspace / Skill Navigator · Source · Preview",
+              "minimumFontPx": 6,
+              "requiredWidthPx": 213,
+              "availableWidthPx": 192
+            },
+            "supportedFixes": [
+              "shorten component \"studio_ui\" sublabel \"StudioHome · Workspace / Skill Navigator · Source · Preview\" while preserving its meaning",
+              "or widen component \"studio_ui\" so the sublabel keeps at least 213px of text width at the 6px legible minimum"
+            ]
+          },
+          {
+            "code": "architecture/component-label-overflow",
+            "severity": "error",
+            "message": "Label \"Cordis / Plugin / Bundle Lifecycle\" (~224px) is wider than component \"plugin_api\" (200px) — shorten the label or widen size.",
+            "subject": {
+              "diagramType": "architecture",
+              "nodeId": "plugin_api"
+            },
+            "evidence": {
+              "text": "Cordis / Plugin / Bundle Lifecycle",
+              "estimatedWidthPx": 224,
+              "availableWidthPx": 200
+            },
+            "supportedFixes": [
+              "shorten component \"plugin_api\" label \"Cordis / Plugin / Bundle Lifecycle\" while preserving its meaning",
+              "or widen component \"plugin_api\" to at least 217px"
+            ]
+          },
+          {
+            "code": "architecture/component-label-overflow",
+            "severity": "error",
+            "message": "Label \"Agent / Session / Tools / Permission\" (~238px) is wider than component \"agent\" (200px) — shorten the label or widen size.",
+            "subject": {
+              "diagramType": "architecture",
+              "nodeId": "agent"
+            },
+            "evidence": {
+              "text": "Agent / Session / Tools / Permission",
+              "estimatedWidthPx": 238,
+              "availableWidthPx": 200
+            },
+            "supportedFixes": [
+              "shorten component \"agent\" label \"Agent / Session / Tools / Permission\" while preserving its meaning",
+              "or widen component \"agent\" to at least 230px"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "architecture/component-sublabel-overflow",
+      "severity": "error",
+      "message": "Sublabel \"StudioHome · Workspace / Skill Navigator · Source · Preview\" needs ~213px at the 6px legible minimum, but component \"studio_ui\" provides 192px — shorten the sublabel or widen size.",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "studio_ui"
+      },
+      "evidence": {
+        "text": "StudioHome · Workspace / Skill Navigator · Source · Preview",
+        "minimumFontPx": 6,
+        "requiredWidthPx": 213,
+        "availableWidthPx": 192
+      },
+      "supportedFixes": [
+        "shorten component \"studio_ui\" sublabel \"StudioHome · Workspace / Skill Navigator · Source · Preview\" while preserving its meaning",
+        "or widen component \"studio_ui\" so the sublabel keeps at least 213px of text width at the 6px legible minimum"
+      ]
+    },
+    {
+      "code": "architecture/component-label-overflow",
+      "severity": "error",
+      "message": "Label \"Cordis / Plugin / Bundle Lifecycle\" (~224px) is wider than component \"plugin_api\" (200px) — shorten the label or widen size.",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "plugin_api"
+      },
+      "evidence": {
+        "text": "Cordis / Plugin / Bundle Lifecycle",
+        "estimatedWidthPx": 224,
+        "availableWidthPx": 200
+      },
+      "supportedFixes": [
+        "shorten component \"plugin_api\" label \"Cordis / Plugin / Bundle Lifecycle\" while preserving its meaning",
+        "or widen component \"plugin_api\" to at least 217px"
+      ]
+    },
+    {
+      "code": "architecture/component-label-overflow",
+      "severity": "error",
+      "message": "Label \"Agent / Session / Tools / Permission\" (~238px) is wider than component \"agent\" (200px) — shorten the label or widen size.",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "agent"
+      },
+      "evidence": {
+        "text": "Agent / Session / Tools / Permission",
+        "estimatedWidthPx": 238,
+        "availableWidthPx": 200
+      },
+      "supportedFixes": [
+        "shorten component \"agent\" label \"Agent / Session / Tools / Permission\" while preserving its meaning",
+        "or widen component \"agent\" to at least 230px"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig3\\03-b-dsh-studio.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig3\\03-b-dsh-studio.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-12-10T11:50:52.548Z",
+  "durationMs": 845,
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  }
+}

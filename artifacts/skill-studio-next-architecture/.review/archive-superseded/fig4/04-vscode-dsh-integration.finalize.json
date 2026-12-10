@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-12-10T12:01:19.340Z",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+    "sha256": "09461a98f935b610153a681a319f6ab16c45f4acbe6c766738bcae92f0b6ff5f",
+    "bytes": 7158
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "deliver",
+        "architecture",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "--quality",
+        "showcase",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "c02f7b73-c297-4b79-941e-2f3a720377a3",
+        "stage": "render",
+        "type": "architecture",
+        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.json",
+        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\04-vscode-dsh-integration.html",
+        "error": "Architecture layout validation failed:\n- [composition/proper-crossing] showcase architecture connections[2] id \"theme-state-to-bridge\" \"theme_state\" -> \"bridge\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 466] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.\n- [composition/proper-crossing] showcase architecture connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 602] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.\n- [composition/label-route-clearance] showcase architecture label \"Editor API\" on connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" label \"Editor API\" is 0px from connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" label \"文件访问\" segment 1 [272, 362] -> [272, 760] (label rect [241, 582, 58, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+        "diagnostics": [
+          {
+            "code": "composition/proper-crossing",
+            "severity": "error",
+            "message": "[composition/proper-crossing] showcase architecture connections[2] id \"theme-state-to-bridge\" \"theme_state\" -> \"bridge\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 466] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 2,
+              "id": "theme-state-to-bridge",
+              "from": "theme_state",
+              "to": "bridge"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 10,
+                "id": "vs-workspace-to-files",
+                "from": "vs_ws",
+                "to": "files"
+              },
+              "point": [
+                272,
+                466
+              ],
+              "segmentIndex": 0,
+              "otherSegmentIndex": 1
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+            ]
+          },
+          {
+            "code": "composition/proper-crossing",
+            "severity": "error",
+            "message": "[composition/proper-crossing] showcase architecture connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 602] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 3,
+              "id": "editor-bridge-to-api",
+              "from": "eb",
+              "to": "editor_api"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 10,
+                "id": "vs-workspace-to-files",
+                "from": "vs_ws",
+                "to": "files"
+              },
+              "point": [
+                272,
+                602
+              ],
+              "segmentIndex": 0,
+              "otherSegmentIndex": 1
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+            ]
+          },
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase architecture label \"Editor API\" on connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" label \"Editor API\" is 0px from connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" label \"文件访问\" segment 1 [272, 362] -> [272, 760] (label rect [241, 582, 58, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 3,
+              "id": "editor-bridge-to-api",
+              "from": "eb",
+              "to": "editor_api"
+            },
+            "evidence": {
+              "label": "Editor API",
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 10,
+                "id": "vs-workspace-to-files",
+                "from": "vs_ws",
+                "to": "files"
+              },
+              "segmentIndex": 1,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "editor-bridge-to-api",
+                  "from": "eb",
+                  "to": "editor_api",
+                  "label": "Editor API"
+                },
+                "relationIndex": 3,
+                "label": "Editor API",
+                "x": 241,
+                "y": 582,
+                "width": 58,
+                "height": 14,
+                "lx": 270,
+                "ly": 592
+              },
+              "from": [
+                272,
+                362
+              ],
+              "to": [
+                272,
+                760
+              ]
+            },
+            "supportedFixes": [
+              "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "composition/proper-crossing",
+      "severity": "error",
+      "message": "[composition/proper-crossing] showcase architecture connections[2] id \"theme-state-to-bridge\" \"theme_state\" -> \"bridge\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 466] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 2,
+        "id": "theme-state-to-bridge",
+        "from": "theme_state",
+        "to": "bridge"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 10,
+          "id": "vs-workspace-to-files",
+          "from": "vs_ws",
+          "to": "files"
+        },
+        "point": [
+          272,
+          466
+        ],
+        "segmentIndex": 0,
+        "otherSegmentIndex": 1
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+      ]
+    },
+    {
+      "code": "composition/proper-crossing",
+      "severity": "error",
+      "message": "[composition/proper-crossing] showcase architecture connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" crosses connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" at [272, 602] (segments 0 and 1) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 3,
+        "id": "editor-bridge-to-api",
+        "from": "eb",
+        "to": "editor_api"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 10,
+          "id": "vs-workspace-to-files",
+          "from": "vs_ws",
+          "to": "files"
+        },
+        "point": [
+          272,
+          602
+        ],
+        "segmentIndex": 0,
+        "otherSegmentIndex": 1
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust route/via or fromSide/toSide so the connections use separate corridors"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Editor API\" on connections[3] id \"editor-bridge-to-api\" \"eb\" -> \"editor_api\" label \"Editor API\" is 0px from connections[10] id \"vs-workspace-to-files\" \"vs_ws\" -> \"files\" label \"文件访问\" segment 1 [272, 362] -> [272, 760] (label rect [241, 582, 58, 14]; minimum 4px) — if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 3,
+        "id": "editor-bridge-to-api",
+        "from": "eb",
+        "to": "editor_api"
+      },
+      "evidence": {
+        "label": "Editor API",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 10,
+          "id": "vs-workspace-to-files",
+          "from": "vs_ws",
+          "to": "files"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "editor-bridge-to-api",
+            "from": "eb",
+            "to": "editor_api",
+            "label": "Editor API"
+          },
+          "relationIndex": 3,
+          "label": "Editor API",
+          "x": 241,
+          "y": 582,
+          "width": 58,
+          "height": 14,
+          "lx": 270,
+          "ly": 592
+        },
+        "from": [
+          272,
+          362
+        ],
+        "to": [
+          272,
+          760
+        ]
+      },
+      "supportedFixes": [
+        "if the authored via/fromSide/toSide are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig4\\04-vscode-dsh-integration.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\dsh-skill-studio\\artifacts\\skill-studio-next-architecture\\.review\\fig4\\04-vscode-dsh-integration.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-12-10T12:01:20.410Z",
+  "durationMs": 1070,
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-10T11:41:49.418Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-10T11:41:49.418Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  }
+}

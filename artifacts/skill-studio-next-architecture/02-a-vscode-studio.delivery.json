@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "4454116f-2785-4eaf-ae5b-68043cf6d842",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\02-a-vscode-studio.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture\\02-a-vscode-studio.html",
+  "specification": {
+    "sha256": "00d4333c75471e544af581714895a58d9ff7221b691d281d0aa4f235daa148c4",
+    "bytes": 4665
+  },
+  "artifact": {
+    "sha256": "981de093faf27417e1298ceb30b3e0d80caf08a4afe3cddf796a1701b236104e",
+    "bytes": 843697
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 2 · A · VS Code Studio 产品架构",
+    "subtitle": "目标架构（Issue #1 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture/02-a-vscode-studio.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "frontend": { "label": "A · VS Code Studio 扩展" },
+        "external": { "label": "VS Code Host 原生能力" }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [40, 80],
+    "cols": 4,
+    "cellW": 200,
+    "cellH": 72,
+    "gapX": 90,
+    "gapY": 72
+  },
+  "components": [
+    {
+      "id": "pack",
+      "type": "frontend",
+      "label": "VS Code Extension Pack",
+      "sublabel": "只组合安装 A 内扩展",
+      "tag": "安装组合入口",
+      "row": 0,
+      "col": 0,
+      "size": [320, 72]
+    },
+    {
+      "id": "pe",
+      "type": "frontend",
+      "label": "Package Explorer",
+      "sublabel": "独立只读浏览 / 导航",
+      "tag": "独立发布",
+      "row": 1,
+      "col": 0,
+      "size": [200, 72]
+    },
+    {
+      "id": "py",
+      "type": "frontend",
+      "label": "Skill Python",
+      "sublabel": "SKILL 领域专用（非通用 Python IDE）",
+      "tag": "独立发布",
+      "row": 1,
+      "col": 1,
+      "size": [200, 80]
+    },
+    {
+      "id": "vtheme",
+      "type": "frontend",
+      "label": "VS Code Theme",
+      "sublabel": "独立主题扩展",
+      "tag": "独立发布",
+      "row": 1,
+      "col": 2,
+      "size": [200, 72]
+    },
+    {
+      "id": "amore",
+      "type": "frontend",
+      "label": "…",
+      "sublabel": "未来 VS Code Extensions",
+      "row": 1,
+      "col": 3,
+      "size": [180, 72]
+    },
+    {
+      "id": "vs_api",
+      "type": "external",
+      "label": "VS Code 原生 API",
+      "sublabel": "Extension Host · Workspace / View / Command",
+      "row": 3,
+      "col": 1,
+      "size": [260, 80]
+    },
+    {
+      "id": "theme_api",
+      "type": "external",
+      "label": "Theme Contribution",
+      "sublabel": "VS Code 原生主题贡献机制",
+      "row": 3,
+      "col": 2,
+      "size": [240, 72]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "A · VS Code Studio（可独立开发 / 安装 / 使用）",
+      "wraps": ["pack", "pe", "py", "vtheme", "amore"]
+    },
+    {
+      "kind": "region",
+      "label": "VS Code Host（原生平台）",
+      "wraps": ["vs_api", "theme_api"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "pack-to-pe",
+      "from": "pack",
+      "to": "pe",
+      "label": "安装",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pack-to-py",
+      "from": "pack",
+      "to": "py",
+      "label": "安装",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pack-to-vtheme",
+      "from": "pack",
+      "to": "vtheme",
+      "label": "安装",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "py-depends-pe",
+      "from": "py",
+      "to": "pe",
+      "label": "接口依赖",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pe-to-api",
+      "from": "pe",
+      "to": "vs_api",
+      "label": "Workspace / View API"
+    },
+    {
+      "id": "py-to-api",
+      "from": "py",
+      "to": "vs_api",
+      "label": "Workspace API"
+    },
+    {
+      "id": "theme-to-contribution",
+      "from": "vtheme",
+      "to": "theme_api",
+      "label": "Theme Contribution"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "两种关系必须分开",
+      "items": [
+        "Extension Pack → 扩展：安装 / 组合安装关系",
+        "Skill Python → Package Explorer：运行时接口依赖，方向不可反转",
+        "Pack 不是运行时业务组件，也不安装 DSH 插件"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "A 的产品定位",
+      "items": [
+        "A 是 VS Code 侧的 SKILL Studio 产品线，不是 Python 开发辅助工具",
+        "Skill Python 不是通用 Python IDE，不负责 Python Runtime 或 Procedure 执行",
+        "Package Explorer 不安装 Skill Python 也可独立只读使用"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "宿主边界",
+      "items": [
+        "VS Code Extensions 运行在 VS Code Extension Host",
+        "主题使用 VS Code 原生 Theme Contribution，不作为普通文件业务扩展访问 Workspace",
+        "… 不预设名称、职责或依赖箭头"
+      ]
+    }
+  ]
+}

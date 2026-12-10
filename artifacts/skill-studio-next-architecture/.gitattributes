@@ -1,0 +1,4 @@
+# Preserve delivered artifact bytes exactly.
+# Archify receipts are bound to the SHA-256 of the delivered HTML/SVG/JSON files;
+# any EOL conversion on checkout would invalidate `provenance=current` checks for reviewers.
+* -text
