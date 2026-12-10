@@ -2,7 +2,7 @@
 
 > 版本：0.1.3 · 状态：DRAFT · 日期：2026-12-09
 
-关联需求见 [SR-009](../SR/SR-009-CA%E6%A8%A1%E5%BC%8FSkill%E4%BD%9C%E8%80%85%E5%BC%95%E6%93%8E.md)、[SR-010](../SR/SR-010-CA%E4%BD%9C%E8%80%85%E7%9F%A5%E8%AF%86%E6%8F%90%E7%A4%BA%E8%AF%8D%E4%B8%8E%E5%B7%A5%E5%85%B7%E4%BD%93%E7%B3%BB.md)、[SR-005](../SR/SR-005-DSHAgent%E8%BE%85%E5%8A%A9%E7%BC%96%E5%86%99.md)、[SR-006](../SR/SR-006-%E8%AF%8A%E6%96%AD%E6%B5%8B%E8%AF%95%E4%B8%8ERuntime%E9%9B%86%E6%88%90.md)、[SR-008](../SR/SR-008-Package%E5%AF%BC%E5%85%A5%E5%AF%BC%E5%87%BA%E4%B8%8E%E7%A4%BA%E4%BE%8B.md)、[SR-002](../SR/SR-002-PythonSkill%E5%B7%A5%E4%BD%9C%E5%8C%BA%E4%B8%8E%E6%BA%90%E7%A0%81%E7%BC%96%E8%BE%91.md)、[SR-003](../SR/SR-003-Python%E8%AF%AD%E8%A8%80%E6%9C%8D%E5%8A%A1%E4%B8%8E%E8%AF%8A%E6%96%AD.md)。
+关联需求见 [SR-009](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-009-CA%E6%A8%A1%E5%BC%8FSkill%E4%BD%9C%E8%80%85%E5%BC%95%E6%93%8E.md)、[SR-010](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-010-CA%E4%BD%9C%E8%80%85%E7%9F%A5%E8%AF%86%E6%8F%90%E7%A4%BA%E8%AF%8D%E4%B8%8E%E5%B7%A5%E5%85%B7%E4%BD%93%E7%B3%BB.md)、[SR-005](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-005-DSHAgent%E8%BE%85%E5%8A%A9%E7%BC%96%E5%86%99.md)、[SR-006](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-006-%E8%AF%8A%E6%96%AD%E6%B5%8B%E8%AF%95%E4%B8%8ERuntime%E9%9B%86%E6%88%90.md)、[SR-008](../SR/SR-008-Package%E5%AF%BC%E5%85%A5%E5%AF%BC%E5%87%BA%E4%B8%8E%E7%A4%BA%E4%BE%8B.md)、[SR-002](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-002-PythonSkill%E5%B7%A5%E4%BD%9C%E5%8C%BA%E4%B8%8E%E6%BA%90%E7%A0%81%E7%BC%96%E8%BE%91.md)、[SR-003](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/SR/SR-003-Python%E8%AF%AD%E8%A8%80%E6%9C%8D%E5%8A%A1%E4%B8%8E%E8%AF%8A%E6%96%AD.md)。
 
 当前证据：POC 已验证 Preset 注册。真实作者会话、Schema 依赖导入（由 Skill Python Importer 负责）和跨模型移交均为 NOT_RUN。
 
@@ -89,11 +89,11 @@ MAS 走查以 [已登记的建立流程](https://github.com/odango-chan/ca-skill
 
 **导入缺失依赖时的设计稿**
 
-![在目标 Skill 中预览导入：缺少 common.yaml，确认导入禁用，可重选资料根](assets/schema-import.png)
+![在目标 Skill 中预览导入：缺少 common.yaml，确认导入禁用，可重选资料根](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/FD/assets/schema-import.png)
 
 **交付检查设计稿**
 
-![作者资料可用、动态执行受阻、持久候选待验证，用户可查看绑定缺口](assets/delivery.png)
+![作者资料可用、动态执行受阻、持久候选待验证，用户可查看绑定缺口](https://github.com/odango-chan/dsh-skill-studio/blob/main/docs/FD/assets/delivery.png)
 
 两图均使用示例数据。界面验收应实际触发一次解析失败、取消和成功重试；成功后打开写入文件，核对相对路径与原件摘要。晋级确认界面列出验证快照和目标文件，拒绝后保持候选状态。
 
