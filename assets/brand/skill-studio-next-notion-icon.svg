@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128" role="img" aria-label="SKILL Studio Next">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#F0F6F4"/>
+  <rect x="15" y="24" width="98" height="82" rx="17" fill="#FFFFFF" stroke="#087E72" stroke-width="5"/>
+  <path d="M15 41C15 31.6 22.6 24 32 24H96C105.4 24 113 31.6 113 41V45H15V41Z" fill="#0C8E7B"/>
+  <circle cx="29" cy="35" r="3.3" fill="#FFFFFF"/>
+  <circle cx="40" cy="35" r="3.3" fill="#FFFFFF" opacity=".75"/>
+  <circle cx="51" cy="35" r="3.3" fill="#FFFFFF" opacity=".52"/>
+  <path d="M68 51V98" stroke="#A7D8CD" stroke-width="3.4" stroke-linecap="round"/>
+  <path d="M49 63L37 74L49 85" fill="none" stroke="#087E72" stroke-width="5.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M80 68H99M80 83H96" fill="none" stroke="#0C8E7B" stroke-width="6.2" stroke-linecap="round"/>
+</svg>
