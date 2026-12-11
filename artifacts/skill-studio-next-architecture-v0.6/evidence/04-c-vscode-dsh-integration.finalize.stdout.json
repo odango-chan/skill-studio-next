@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+    "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+    "bytes": 8949
+  },
+  "artifact": {
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+    "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+    "bytes": 858721
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3303,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "bridge-to-dsh-preference",
+            "from": "bridge",
+            "to": "dsh_host",
+            "label": "偏好 → DSH",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "pm-to-dsh",
+            "from": "pm",
+            "to": "dsh_host",
+            "label": "管理实例",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            890,
+            416
+          ],
+          "sharedNode": "dsh_host"
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "bridge → dsh_host and pm → dsh_host cross next to dsh_host: move node bridge or pm so the two reach dsh_host from different sides (for example one level with it, one directly above or below it)."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

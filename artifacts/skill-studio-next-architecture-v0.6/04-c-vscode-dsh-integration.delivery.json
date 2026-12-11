@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6989fe9c-285d-4535-ab07-be8451f95504",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+  "specification": {
+    "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+    "bytes": 8949
+  },
+  "artifact": {
+    "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+    "bytes": 858721
+  }
+}
