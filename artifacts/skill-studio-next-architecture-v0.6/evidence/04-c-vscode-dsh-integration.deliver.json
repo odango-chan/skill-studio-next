@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32",
+  "ok": true,
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
+  "specification": {
+    "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
+    "bytes": 8406
+  },
+  "artifact": {
+    "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
+    "bytes": 857845
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "compositionProfile": "showcase",
+    "compositionStatus": "pass",
+    "errors": 0,
+    "warnings": 0
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-11T09:10:55.011Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  }
+}

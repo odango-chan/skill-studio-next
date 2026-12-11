@@ -1,0 +1,365 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 4 · C · VS Code / DSH 集成",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "cloud": {
+          "label": "C · DSH for VS Code（内部模块）"
+        },
+        "backend": {
+          "label": "B · ca-mode Host Half"
+        },
+        "external": {
+          "label": "VS Code / DSH 宿主对象"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [
+      40,
+      110
+    ],
+    "cols": 4,
+    "cellW": 220,
+    "cellH": 84,
+    "gapX": 70,
+    "gapY": 80
+  },
+  "components": [
+    {
+      "id": "workspace",
+      "type": "external",
+      "label": "VS Code Workspace",
+      "sublabel": "当前工作区上下文",
+      "pos": [
+        50,
+        170
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "theme_pref",
+      "type": "external",
+      "label": "VS Code Theme / Font 偏好",
+      "sublabel": "当前主题与字体设置",
+      "pos": [
+        50,
+        320
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "editor_api",
+      "type": "external",
+      "label": "VS Code Editor API",
+      "sublabel": "VS Code 原生中央编辑器",
+      "pos": [
+        50,
+        700
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "ws_binding",
+      "type": "cloud",
+      "label": "Workspace Binding",
+      "sublabel": "Workspace 上下文映射",
+      "pos": [
+        340,
+        150
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "theme_map",
+      "type": "cloud",
+      "label": "Theme / Font Mapping",
+      "sublabel": "主题 / 字体偏好映射",
+      "pos": [
+        340,
+        410
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "chat_ui",
+      "type": "cloud",
+      "label": "DSH Chat UI",
+      "sublabel": "真实 DSH Chat · C 内嵌视图",
+      "pos": [
+        340,
+        280
+      ],
+      "size": [
+        220,
+        90
+      ]
+    },
+    {
+      "id": "pm",
+      "type": "cloud",
+      "label": "受控实例管理",
+      "sublabel": "创建 / 启动 / 管理自有 DSH 实例",
+      "pos": [
+        660,
+        140
+      ],
+      "size": [
+        190,
+        84
+      ]
+    },
+    {
+      "id": "bridge",
+      "type": "cloud",
+      "label": "Local Bridge",
+      "sublabel": "跨宿主消息转发 + 运行时校验",
+      "tag": "C 内部模块",
+      "pos": [
+        660,
+        480
+      ],
+      "size": [
+        160,
+        180
+      ]
+    },
+    {
+      "id": "editor_bridge",
+      "type": "cloud",
+      "label": "Editor Bridge",
+      "sublabel": "接收 DSH 文件打开请求",
+      "pos": [
+        340,
+        720
+      ],
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "dsh_host",
+      "type": "external",
+      "label": "受控 DSH Host",
+      "sublabel": "DSH 原生运行时 · C 创建的实例",
+      "pos": [
+        940,
+        170
+      ],
+      "size": [
+        220,
+        100
+      ]
+    },
+    {
+      "id": "ca_host",
+      "type": "backend",
+      "label": "ca-mode · Host Half",
+      "sublabel": "DSH 侧 Studio 集成接口",
+      "pos": [
+        940,
+        340
+      ],
+      "size": [
+        220,
+        110
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "VS Code 宿主（Extension Host · 原生 API）",
+      "wraps": [
+        "workspace",
+        "theme_pref",
+        "editor_api"
+      ],
+      "pad": 30
+    },
+    {
+      "kind": "region",
+      "label": "DSH for VS Code（C）· 单个 VS Code Extension 的内部模块",
+      "wraps": [
+        "ws_binding",
+        "theme_map",
+        "chat_ui",
+        "pm",
+        "editor_bridge",
+        "bridge"
+      ],
+      "pad": 36
+    },
+    {
+      "kind": "region",
+      "label": "受控 DSH Host（C 创建的实例）",
+      "wraps": [
+        "dsh_host",
+        "ca_host"
+      ],
+      "pad": 34
+    }
+  ],
+  "connections": [
+    {
+      "id": "workspace-to-binding",
+      "from": "workspace",
+      "to": "ws_binding",
+      "label": "上下文",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "theme-to-map",
+      "from": "theme_pref",
+      "to": "theme_map",
+      "label": "偏好",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "chat-to-bridge",
+      "from": "chat_ui",
+      "to": "bridge",
+      "label": "Chat 请求",
+      "variant": "emphasis"
+    },
+    {
+      "id": "bridge-to-chat",
+      "from": "bridge",
+      "to": "chat_ui",
+      "label": "Chat 回复",
+      "variant": "emphasis"
+    },
+    {
+      "id": "binding-to-bridge",
+      "from": "ws_binding",
+      "to": "bridge",
+      "label": "上下文"
+    },
+    {
+      "id": "map-to-bridge",
+      "from": "theme_map",
+      "to": "bridge",
+      "label": "偏好"
+    },
+    {
+      "id": "bridge-to-dsh-context",
+      "from": "bridge",
+      "to": "dsh_host",
+      "label": "Workspace 上下文 → DSH"
+    },
+    {
+      "id": "bridge-to-dsh-theme",
+      "from": "bridge",
+      "to": "dsh_host",
+      "label": "Theme / Font 偏好 → DSH"
+    },
+    {
+      "id": "bridge-to-ca",
+      "from": "bridge",
+      "to": "ca_host",
+      "label": "Chat 请求",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "ca-to-bridge",
+      "from": "ca_host",
+      "to": "bridge",
+      "label": "Chat 回复",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "pm-to-dsh",
+      "from": "pm",
+      "to": "dsh_host",
+      "label": "管理实例",
+      "variant": "emphasis",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "ca-to-editor-bridge",
+      "from": "ca_host",
+      "to": "editor_bridge",
+      "label": "文件打开请求"
+    },
+    {
+      "id": "editor-bridge-to-api",
+      "from": "editor_bridge",
+      "to": "editor_api",
+      "label": "打开",
+      "fromSide": "left",
+      "toSide": "right"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "四类跨宿主协作：唯一方向口径",
+      "items": [
+        "Chat 请求与回复：双向（DSH Chat UI → Local Bridge ↔ ca-mode Host Half）",
+        "Workspace 上下文：VS Code → DSH（Workspace Binding 映射后单向进入 DSH）",
+        "Theme / Font 偏好：VS Code → DSH（Theme / Font Mapping 映射后单向进入 DSH）",
+        "文件打开请求：DSH → VS Code 中央编辑器（ca-mode Host Half → Editor Bridge → VS Code Editor API）",
+        "不得把 Theme / Font 偏好或文件打开请求画成反向"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "C 是单个 VS Code Extension，不是独立 Manager 产品",
+      "items": [
+        "受控实例管理、DSH Chat UI、Local Bridge、Workspace Binding、Theme / Font Mapping、Editor Bridge 都是 C 的内部模块",
+        "Local Bridge 属于 C 内部：负责跨宿主消息转发与运行时校验，不是独立服务、不是消息总线，也不建立独立跨宿主契约 Package",
+        "C 使用 DSH 原生机制安装、更新、卸载 B 侧 Plugin，不自己发明插件管理协议"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "受控实例原则（ARCH-D-16）",
+      "items": [
+        "C 只管理自己创建的 DSH 实例，使用每窗口独立的 DSH_HOME / Profile",
+        "C 不得发现、连接、接管、修改或停止用户自行启动的 DSH Desktop、dsh web 或其他外部实例",
+        "受控 DSH Host 内的 Studio 集成能力属于 ca-mode Host Half，不属于 C"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "三组不合并的对象",
+      "items": [
+        "VS Code Workspace 与 DSH Session 不合并：Workspace 上下文只是单向映射",
+        "VS Code Theme 与 DSH Theme 不合并主题引擎：C 只传递偏好",
+        "VS Code Chat 与 DSH Chat 不合并：Chat 是真实 DSH Chat，经 Local Bridge 通信"
+      ]
+    }
+  ]
+}

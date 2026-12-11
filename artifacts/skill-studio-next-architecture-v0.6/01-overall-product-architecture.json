@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 1 · SKILL Studio Next 总体产品架构",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "security": {
+          "label": "Extension Pack（组合安装入口）"
+        },
+        "frontend": {
+          "label": "A · VS Code Extension"
+        },
+        "cloud": {
+          "label": "C · DSH for VS Code"
+        },
+        "backend": {
+          "label": "B · DSH Cordis Plugin"
+        },
+        "external": {
+          "label": "运行宿主 / 外部实例"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [
+      40,
+      110
+    ],
+    "cols": 4,
+    "cellW": 200,
+    "cellH": 80,
+    "gapX": 80,
+    "gapY": 76
+  },
+  "components": [
+    {
+      "id": "pack",
+      "type": "security",
+      "label": "SKILL Studio Extension Pack",
+      "sublabel": "A 侧所需 Extensions + C",
+      "tag": "完整安装入口 · 只做组合安装",
+      "pos": [
+        150,
+        40
+      ],
+      "size": [
+        440,
+        80
+      ]
+    },
+    {
+      "id": "pe",
+      "type": "frontend",
+      "label": "Package Explorer",
+      "sublabel": "独立只读 Extension",
+      "tag": "提供公开扩展接口",
+      "pos": [
+        40,
+        190
+      ],
+      "size": [
+        180,
+        84
+      ]
+    },
+    {
+      "id": "py",
+      "type": "frontend",
+      "label": "Skill Python",
+      "sublabel": "SKILL 专用编辑能力",
+      "tag": "独立安装 / 启用",
+      "pos": [
+        300,
+        190
+      ],
+      "size": [
+        180,
+        84
+      ]
+    },
+    {
+      "id": "theme",
+      "type": "frontend",
+      "label": "VS Code Theme",
+      "sublabel": "独立主题扩展",
+      "tag": "独立安装 / 启用",
+      "pos": [
+        560,
+        190
+      ],
+      "size": [
+        180,
+        84
+      ]
+    },
+    {
+      "id": "c",
+      "type": "cloud",
+      "label": "DSH for VS Code（C）",
+      "sublabel": "受控实例管理 · Local Bridge · 真实 DSH Chat UI",
+      "tag": "独立 VS Code Extension · 可独立安装 / 使用",
+      "pos": [
+        600,
+        340
+      ],
+      "size": [
+        260,
+        170
+      ]
+    },
+    {
+      "id": "vs_host",
+      "type": "external",
+      "label": "VS Code 宿主",
+      "sublabel": "Extension Host · Editor / Theme API",
+      "pos": [
+        140,
+        380
+      ],
+      "size": [
+        400,
+        84
+      ]
+    },
+    {
+      "id": "instance",
+      "type": "external",
+      "label": "受控 DSH 实例",
+      "sublabel": "每窗口独立 DSH_HOME / Profile",
+      "tag": "C 创建 / 启动 / 管理",
+      "pos": [
+        900,
+        640
+      ],
+      "size": [
+        200,
+        200
+      ]
+    },
+    {
+      "id": "ca_mode",
+      "type": "backend",
+      "label": "ca-mode",
+      "sublabel": "Studio UI · 作者资源 · Host Half",
+      "tag": "B 侧独立 Plugin",
+      "pos": [
+        600,
+        640
+      ],
+      "size": [
+        280,
+        120
+      ]
+    },
+    {
+      "id": "dsh_theme",
+      "type": "backend",
+      "label": "dsh-theme",
+      "sublabel": "独立 DSH 原生主题 Plugin",
+      "tag": "B 侧独立 Plugin",
+      "pos": [
+        600,
+        780
+      ],
+      "size": [
+        200,
+        90
+      ]
+    },
+    {
+      "id": "ext_dsh",
+      "type": "external",
+      "label": "用户自行启动的 DSH 实例",
+      "sublabel": "DSH Desktop · dsh web · 其他外部实例",
+      "tag": "ARCH-D-16：C 不发现 / 不连接 / 不接管 / 不修改 / 不停止",
+      "pos": [
+        600,
+        940
+      ],
+      "size": [
+        320,
+        90
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "A · VS Code Extensions（三个独立 Extension，可独立安装 / 使用）",
+      "wraps": [
+        "pe",
+        "py",
+        "theme"
+      ],
+      "pad": 28
+    },
+    {
+      "kind": "region",
+      "label": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
+      "wraps": [
+        "c"
+      ],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "受控 DSH 实例（C 创建 / 管理 · 每窗口独立）",
+      "wraps": [
+        "instance",
+        "ca_mode",
+        "dsh_theme"
+      ],
+      "pad": 80
+    },
+    {
+      "kind": "region",
+      "label": "外部 DSH（不受 C 管理）",
+      "wraps": [
+        "ext_dsh"
+      ],
+      "pad": 26
+    }
+  ],
+  "connections": [
+    {
+      "id": "pack-to-pe",
+      "from": "pack",
+      "to": "pe",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-py",
+      "from": "pack",
+      "to": "py",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-theme",
+      "from": "pack",
+      "to": "theme",
+      "label": "组合安装",
+      "variant": "dashed"
+    },
+    {
+      "id": "pack-to-c",
+      "from": "pack",
+      "to": "c",
+      "label": "组合安装",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "right",
+      "via": [
+        [
+          880,
+          80
+        ],
+        [
+          880,
+          425
+        ]
+      ]
+    },
+    {
+      "id": "py-to-pe",
+      "from": "py",
+      "to": "pe",
+      "label": "公开接口",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "pe-to-host",
+      "from": "pe",
+      "to": "vs_host",
+      "label": "运行于"
+    },
+    {
+      "id": "py-to-host",
+      "from": "py",
+      "to": "vs_host",
+      "label": "运行于",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "theme-to-host",
+      "from": "theme",
+      "to": "vs_host",
+      "label": "运行于"
+    },
+    {
+      "id": "c-to-host",
+      "from": "c",
+      "to": "vs_host",
+      "label": "运行于",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "c-to-instance",
+      "from": "c",
+      "to": "instance",
+      "label": "创建 / 启动 / 管理受控实例",
+      "variant": "emphasis"
+    },
+    {
+      "id": "chat-request",
+      "from": "c",
+      "to": "ca_mode",
+      "label": "Chat 请求",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "chat-reply",
+      "from": "ca_mode",
+      "to": "c",
+      "label": "Chat 回复",
+      "variant": "emphasis",
+      "fromSide": "top",
+      "toSide": "bottom"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "三个职责层：A / B / C 都保留独立安装与使用能力",
+      "items": [
+        "A · VS Code Extensions：Package Explorer、Skill Python、VS Code Theme 三个独立 VS Code Extension（见图 2）",
+        "B · DSH Cordis Plugins：ca-mode 与 dsh-theme 两个独立 DSH Cordis Plugin（见图 3）",
+        "C · DSH for VS Code：一个可独立安装、独立使用的 VS Code Extension，不是独立 Manager 产品（见图 4）",
+        "A、B、C 互不强制绑定版本，也不是彼此的前置条件"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Extension Pack 只做组合安装",
+      "items": [
+        "SKILL Studio Extension Pack = A 侧所需 Extensions + C，是完整安装入口",
+        "只负责组合安装，不包含 B 侧 Plugin，不承担运行时业务逻辑",
+        "不直接负责 DSH Plugin 生命周期；C 在受控 DSH 实例中分别安装 ca-mode 与 dsh-theme",
+        "Pack 不是跨生态安装器，也不是 B 的安装入口"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "B 侧只有两个独立 Plugin",
+      "items": [
+        "ca-mode 承载 Studio UI、Source Workbench、Preview / Inspector、Agent Preset、Authoring Skills、Knowledge 与 DSH 侧可选集成接口（Host Half）",
+        "dsh-theme 独立负责 DSH 原生主题注册与应用",
+        "两个 Plugin 可独立安装、升级、启用、卸载，不强制绑定版本，也不要求组合发行",
+        "不创建 dsh-studio Plugin、独立 Companion Plugin 或 B 侧组合发行 Bundle"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "受控实例与外部实例（ARCH-D-16）",
+      "items": [
+        "C 只管理自己创建的 DSH 实例：创建、启动、停止、使用 DSH 原生机制安装 / 更新 / 卸载 B 侧 Plugin",
+        "每个 VS Code 窗口使用独立 DSH_HOME / Profile，实例互不共享",
+        "C 不得发现、连接、接管、修改或停止用户自行启动的 DSH Desktop、dsh web 或其他外部实例",
+        "Workspace 与 DSH Session 不合并"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "线型图例",
+      "items": [
+        "虚线：安装 / 组合安装关系（Extension Pack → A 侧 Extensions 与 C）",
+        "实线：运行依赖与归属关系（Extension / Plugin 运行于对应宿主、Skill Python → Package Explorer 公开接口）",
+        "绿色强调线：关键交互（Chat 请求 / 回复双向、受控实例的创建与管理）"
+      ]
+    }
+  ]
+}

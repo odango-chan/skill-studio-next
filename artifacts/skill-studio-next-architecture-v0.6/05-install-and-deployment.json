@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 5 · 安装与部署架构",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "security": {
+          "label": "完整安装入口（只做组合安装）"
+        },
+        "frontend": {
+          "label": "VS Code 侧安装"
+        },
+        "database": {
+          "label": "窗口专属 DSH_HOME / Profile"
+        },
+        "backend": {
+          "label": "B 侧 DSH Cordis Plugin"
+        },
+        "external": {
+          "label": "DSH 实例"
+        },
+        "cloud": {
+          "label": "C 的执行步骤 / 运行结果"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [
+      40,
+      110
+    ],
+    "cols": 3,
+    "cellW": 400,
+    "cellH": 90,
+    "gapX": 90,
+    "gapY": 110
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "在 VS Code 中安装",
+      "pos": [
+        480,
+        40
+      ],
+      "size": [
+        200,
+        72
+      ]
+    },
+    {
+      "id": "s1",
+      "type": "security",
+      "label": "1. 安装 SKILL Studio Extension Pack",
+      "sublabel": "A 侧所需 Extensions + C",
+      "tag": "只组合安装 · 不包含 B 侧 Plugin",
+      "pos": [
+        360,
+        212
+      ],
+      "size": [
+        400,
+        96
+      ]
+    },
+    {
+      "id": "s2",
+      "type": "frontend",
+      "label": "2. VS Code 安装 A 侧 Extensions + C",
+      "sublabel": "Package Explorer · Skill Python · VS Code Theme · DSH for VS Code（C）",
+      "pos": [
+        360,
+        412
+      ],
+      "size": [
+        400,
+        108
+      ]
+    },
+    {
+      "id": "s3",
+      "type": "database",
+      "label": "3. 创建当前窗口专属 DSH_HOME / Profile",
+      "sublabel": "每个 VS Code 窗口独立，不与其他窗口共享",
+      "pos": [
+        360,
+        622
+      ],
+      "size": [
+        400,
+        108
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "backend",
+      "label": "4. 分别安装 ca-mode 与 dsh-theme",
+      "sublabel": "使用 DSH 原生 Plugin 机制 · 独立安装 / 升级 / 启用 / 卸载",
+      "pos": [
+        360,
+        812
+      ],
+      "size": [
+        400,
+        108
+      ]
+    },
+    {
+      "id": "s5",
+      "type": "external",
+      "label": "5. 启动受控 DSH 实例",
+      "sublabel": "仅管理 C 自己创建的实例（ARCH-D-16）",
+      "pos": [
+        360,
+        992
+      ],
+      "size": [
+        400,
+        100
+      ]
+    },
+    {
+      "id": "s6",
+      "type": "cloud",
+      "label": "6. 建立 Local Bridge 并显示真实 DSH Chat",
+      "sublabel": "Workspace Binding · Theme / Font Mapping · Editor Bridge 可用",
+      "pos": [
+        360,
+        1202
+      ],
+      "size": [
+        440,
+        108
+      ]
+    },
+    {
+      "id": "profile2",
+      "type": "database",
+      "label": "窗口 2 的 DSH_HOME / Profile",
+      "sublabel": "独立目录，不与窗口 1 共享",
+      "pos": [
+        900,
+        742
+      ],
+      "size": [
+        260,
+        100
+      ]
+    },
+    {
+      "id": "instance2",
+      "type": "external",
+      "label": "窗口 2 的受控 DSH 实例",
+      "sublabel": "由窗口 2 中的 C 创建",
+      "pos": [
+        900,
+        882
+      ],
+      "size": [
+        260,
+        100
+      ]
+    },
+    {
+      "id": "ext_dsh",
+      "type": "external",
+      "label": "用户自行启动的 DSH 实例",
+      "sublabel": "DSH Desktop · dsh web · 其他外部实例",
+      "tag": "ARCH-D-16：C 不发现 / 不连接 / 不接管 / 不修改 / 不停止",
+      "pos": [
+        360,
+        1420
+      ],
+      "size": [
+        440,
+        108
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "VS Code 窗口 1（每窗口一套 DSH_HOME / Profile 与受控实例）",
+      "wraps": [
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ],
+      "pad": 50
+    },
+    {
+      "kind": "region",
+      "label": "VS Code 窗口 2（独立隔离）",
+      "wraps": [
+        "profile2",
+        "instance2"
+      ],
+      "pad": 40
+    },
+    {
+      "kind": "region",
+      "label": "外部 DSH（不受 C 管理）",
+      "wraps": [
+        "ext_dsh"
+      ],
+      "pad": 30
+    }
+  ],
+  "connections": [
+    {
+      "id": "user-to-pack",
+      "from": "user",
+      "to": "s1",
+      "label": "安装",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pack-to-vscode",
+      "from": "s1",
+      "to": "s2",
+      "label": "VS Code 安装",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "vscode-to-profile",
+      "from": "s2",
+      "to": "s3",
+      "label": "创建 Profile",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "profile-to-plugins",
+      "from": "s3",
+      "to": "s4",
+      "label": "分别安装",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "plugins-to-instance",
+      "from": "s4",
+      "to": "s5",
+      "label": "启动",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "instance-to-bridge",
+      "from": "s5",
+      "to": "s6",
+      "label": "建立 / 显示",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "profile2-to-instance2",
+      "from": "profile2",
+      "to": "instance2",
+      "label": "启动",
+      "fromSide": "bottom",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "安装链只分两套原生机制",
+      "items": [
+        "完整安装入口是 SKILL Studio Extension Pack = A 侧所需 Extensions + C",
+        "Pack 只负责组合安装，不包含 B 侧 Plugin，不承担运行时业务逻辑",
+        "A 与 C 通过 VS Code 原生 Extension / VSIX 机制安装；B 侧 Plugin 由 C 在受控实例中分别安装",
+        "B 侧不经过 Pack，也不存在 B 侧组合发行 Bundle"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "每窗口隔离",
+      "items": [
+        "每个 VS Code 窗口创建并使用独立的 DSH_HOME / Profile",
+        "每个窗口有自己的受控 DSH 实例，窗口之间不共享 Profile 与实例",
+        "窗口 2 的安装链与窗口 1 相同，彼此独立"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "受控实例与外部实例的边界（ARCH-D-16）",
+      "items": [
+        "C 只创建、启动、停止和使用自己创建的 DSH 实例",
+        "C 不得发现、连接、接管、修改或停止用户自行启动的 DSH Desktop、dsh web 或其他外部实例",
+        "图中外部 DSH 没有任何连线，表示不受 C 管理"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "A / B / C 仍可独立安装",
+      "items": [
+        "Extension Pack 只是完整安装入口，不是唯一安装方式",
+        "A、B、C 都保留独立安装与使用能力，不强制绑定版本",
+        "安装完成后 C 提供真实 DSH Chat，并可用 Local Bridge、Workspace Binding、Theme / Font Mapping 与 Editor Bridge"
+      ]
+    }
+  ]
+}

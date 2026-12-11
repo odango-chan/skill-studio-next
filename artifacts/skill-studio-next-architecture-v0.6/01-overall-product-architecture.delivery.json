@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "72af105f-424c-4e25-9bf1-2c9b07da857c",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.html",
+  "specification": {
+    "sha256": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
+    "bytes": 9338
+  },
+  "artifact": {
+    "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
+    "bytes": 858881
+  }
+}
