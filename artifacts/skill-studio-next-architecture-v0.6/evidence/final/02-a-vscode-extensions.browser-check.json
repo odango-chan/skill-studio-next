@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "7342dd50-aa22-4ef9-bcd0-c8027c43d7e7",
+  "deliveryReceiptId": "979ff4a8-4e22-49e4-831e-7040236b653c",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
     "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
     "bytes": 842704
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -715,7 +715,7 @@
     "contactSheet": null
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final",
     "receipt": "02-a-vscode-extensions.browser-check.json",
     "files": []
   }

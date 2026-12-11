@@ -3,9 +3,9 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
     "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
     "bytes": 7721
   },
@@ -14,7 +14,7 @@
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+      "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
       "<output.html>",
       "--quality",
       "showcase",

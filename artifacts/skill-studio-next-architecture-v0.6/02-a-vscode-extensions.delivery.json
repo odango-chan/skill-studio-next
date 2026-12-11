@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "receiptId": "94b210e8-f42a-4d6e-8ef8-46080ac9c9d7",
+  "receiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
-  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
   "specification": {
     "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
     "bytes": 5193

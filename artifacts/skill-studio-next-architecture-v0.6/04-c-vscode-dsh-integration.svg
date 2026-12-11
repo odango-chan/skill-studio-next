@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1234 892" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 7.280s; width: 1234px; height: 892px; min-width: 0px;" width="1234" height="892" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
+<svg viewBox="0 0 1230 932" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14" style="--flow-cycle: 6.068s; width: 1230px; height: 932px; min-width: 0px;" width="1230" height="932" xmlns="http://www.w3.org/2000/svg" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -399,216 +399,227 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple { 
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  10.302%, 100% { r: 20px; opacity: 0; }
+  12.359%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.154% { opacity: var(--flow-peak, 0.9); }
-  5.769% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  7.967%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  5.769% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  18.132%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-1 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.511% { opacity: var(--flow-peak, 0.9); }
-  7.553% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  9.751%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-1 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  7.553% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  19.916%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  14.415% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  16.613%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  14.415% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  26.777%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-3 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  11.724% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  13.922%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.965% { opacity: var(--flow-peak, 0.9); }
+  9.827% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.464%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-3 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  11.724% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  24.086%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  9.827% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  24.658%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  20.604% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.802%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.977% { opacity: var(--flow-peak, 0.9); }
+  23.187% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  25.824%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  20.604% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.967%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  23.187% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  38.018%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  14.569% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  16.767%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.977% { opacity: var(--flow-peak, 0.9); }
+  10.298% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  12.935%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-5 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  14.569% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  26.932%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  10.298% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  25.129%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-6 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  20.604% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.802%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.799% { opacity: var(--flow-peak, 0.9); }
+  8.997% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.633%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-6 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  20.604% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.967%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.997% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  23.828%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-7 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  20.604% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.802%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-7 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  20.604% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.967%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-8 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  14.417% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  16.614%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.624% { opacity: var(--flow-peak, 0.9); }
+  8.121% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  10.757%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-8 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  14.417% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  26.779%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.121% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  22.952%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-9 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  14.417% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  16.614%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.977% { opacity: var(--flow-peak, 0.9); }
+  10.416% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  13.053%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-9 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  14.417% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  26.779%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  10.416% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  25.247%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-10 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.154% { opacity: var(--flow-peak, 0.9); }
-  5.769% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  7.967%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.977% { opacity: var(--flow-peak, 0.9); }
+  18.596% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  21.232%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-10 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  5.769% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  18.132%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  18.596% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  33.426%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-11 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.648% { opacity: var(--flow-peak, 0.9); }
-  20.604% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  22.802%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-11 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  20.604% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  32.967%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-12 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.154% { opacity: var(--flow-peak, 0.9); }
-  5.769% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  7.967%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.977% { opacity: var(--flow-peak, 0.9); }
+  24.718% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  27.355%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-12 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  5.769% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  18.132%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  24.718% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  39.549%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+}
+@keyframes archify-relay-comet-13 { 
+  0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  1.384% { opacity: var(--flow-peak, 0.9); }
+  6.921% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  9.558%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+}
+@keyframes archify-relay-wake-13 { 
+  0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
+  6.921% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  21.752%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  1.648%, 5.769% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  16.483% { filter: var(--ambient-node-base-filter, none); }
+  1.977%, 6.921% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  19.774% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  1.648%, 5.769% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  16.483% { filter: var(--ambient-node-base-filter, none); }
+  1.977%, 6.921% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  19.774% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  1.648%, 5.769% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  16.483% { filter: var(--ambient-node-base-filter, none); }
+  1.977%, 6.921% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  19.774% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  5.769% { filter: var(--ambient-node-base-filter, none); }
-  7.417%, 11.538% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  22.252% { filter: var(--ambient-node-base-filter, none); }
+  6.921% { filter: var(--ambient-node-base-filter, none); }
+  8.898%, 13.842% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  26.695% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  7.553% { filter: var(--ambient-node-base-filter, none); }
-  9.202%, 13.323% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  24.037% { filter: var(--ambient-node-base-filter, none); }
+  6.921% { filter: var(--ambient-node-base-filter, none); }
+  8.898%, 13.842% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  26.695% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-5 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  5.769% { filter: var(--ambient-node-base-filter, none); }
-  7.417%, 11.538% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  22.252% { filter: var(--ambient-node-base-filter, none); }
+  18.596% { filter: var(--ambient-node-base-filter, none); }
+  20.573%, 25.517% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  38.37% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-6 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  23.496% { filter: var(--ambient-node-base-filter, none); }
-  25.145%, 29.266% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  39.98% { filter: var(--ambient-node-base-filter, none); }
+  18.867% { filter: var(--ambient-node-base-filter, none); }
+  20.845%, 25.788% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  38.642% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-7 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  36.594% { filter: var(--ambient-node-base-filter, none); }
-  38.242%, 42.363% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  53.077% { filter: var(--ambient-node-base-filter, none); }
+  27.165% { filter: var(--ambient-node-base-filter, none); }
+  29.142%, 34.086% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  46.939% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-8 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  39.287% { filter: var(--ambient-node-base-filter, none); }
-  40.935%, 45.056% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  55.77% { filter: var(--ambient-node-base-filter, none); }
+  30.343% { filter: var(--ambient-node-base-filter, none); }
+  32.32%, 37.264% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  50.117% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-9 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  61.264% { filter: var(--ambient-node-base-filter, none); }
-  62.913%, 67.033% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  77.748% { filter: var(--ambient-node-base-filter, none); }
+  53.53% { filter: var(--ambient-node-base-filter, none); }
+  55.508%, 60.451% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  73.305% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-10 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  68.407% { filter: var(--ambient-node-base-filter, none); }
-  70.055%, 74.176% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  84.89% { filter: var(--ambient-node-base-filter, none); }
+  62.099% { filter: var(--ambient-node-base-filter, none); }
+  64.077%, 69.02% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  81.874% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
 :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
@@ -630,7 +641,7 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask { rx: 7px; stroke: var(--la
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask, .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="1234" height="892" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="1230" height="932" fill="#f4f5f7"/><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1011,277 +1022,283 @@ been cleared for every commercial, promotional, or redistributive use.</metadata
         <rect width="100%" height="100%" fill="url(#grid)"/>
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="VS Code 宿主（Extension Host · 原生 API）" x="20" y="140" width="280" height="664" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="VS Code 宿主（Extension Host · 原生 API）" x="10" y="210" width="280" height="654" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" x="304" y="104" width="582" height="720" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" x="294" y="154" width="592" height="710" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="受控 DSH Host（C 创建的实例）" x="906" y="136" width="288" height="334" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="受控 DSH Host（C 创建的实例）" x="900" y="370" width="290" height="390" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 270 212 L 340 212" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="workspace" data-edge-to="ws_binding" data-edge-label="上下文" data-edge-key="0" data-edge-id="workspace-to-binding" data-composition-points="270,212;340,212" data-composition-crossover="halo" data-composition-independent="true" d="M 270 212 L 340 212" class="a-default" data-animate="edge" style="--step: 0;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 260 278 L 330 278" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="workspace" data-edge-to="ws_binding" data-edge-label="上下文" data-edge-key="0" data-edge-id="workspace-to-binding" data-composition-points="260,278;330,278" data-composition-crossover="halo" data-composition-independent="true" d="M 260 278 L 330 278" class="a-default" data-animate="edge" style="--step: 0;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 270 362 L 297 362 Q 305 362 305 370 L 305 444 Q 305 452 313 452 L 340 452" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="theme_pref" data-edge-to="theme_map" data-edge-label="偏好" data-edge-key="1" data-edge-id="theme-to-map" data-composition-points="270,362;305,362;305,452;340,452" data-composition-crossover="halo" data-composition-independent="true" d="M 270 362 L 297 362 Q 305 362 305 370 L 305 444 Q 305 452 313 452 L 340 452" class="a-default" data-animate="edge" style="--step: 1;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 260 428 L 330 428" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="theme_pref" data-edge-to="theme_map" data-edge-label="偏好" data-edge-key="1" data-edge-id="theme-to-map" data-composition-points="260,428;330,428" data-composition-crossover="halo" data-composition-independent="true" d="M 260 428 L 330 428" class="a-default" data-animate="edge" style="--step: 1;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 560 334.1 L 702.95 334.1 Q 710.95 334.1 710.95 342.1 L 710.95 480" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="chat_ui" data-edge-to="bridge" data-edge-label="Chat 请求" data-edge-key="2" data-edge-id="chat-to-bridge" data-composition-points="560,334.1;710.95,334.1;710.95,480" data-composition-crossover="halo" data-composition-independent="true" d="M 560 334.1 L 702.95 334.1 Q 710.95 334.1 710.95 342.1 L 710.95 480" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 550 584 L 660 584" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="chat_ui" data-edge-to="bridge" data-edge-label="Chat 请求" data-edge-key="2" data-edge-id="chat-to-bridge" data-composition-points="550,584;660,584" data-composition-crossover="halo" data-composition-independent="true" d="M 550 584 L 660 584" class="a-emphasis" data-animate="edge" style="--step: 2;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 676 480 L 676 362 Q 676 354 668 354 L 560 354" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="chat_ui" data-edge-label="Chat 回复" data-edge-key="3" data-edge-id="bridge-to-chat" data-composition-points="676,480;676,354;560,354" data-composition-crossover="halo" data-composition-independent="true" d="M 676 480 L 676 362 Q 676 354 668 354 L 560 354" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 660 644 L 542 644 Q 534 644 534 636 L 534 600" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bridge" data-edge-to="chat_ui" data-edge-label="Chat 回复" data-edge-key="3" data-edge-id="bridge-to-chat" data-composition-points="660,644;534,644;534,600" data-composition-crossover="halo" data-composition-independent="true" d="M 660 644 L 542 644 Q 534 644 534 636 L 534 600" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 450 234 L 450 250 Q 450 258 458 258 L 718 258 Q 726 258 726 266 L 726 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ws_binding" data-edge-to="bridge" data-edge-label="上下文" data-edge-key="4" data-edge-id="binding-to-bridge" data-composition-points="450,234;450,258;726,258;726,480" data-composition-crossover="halo" data-composition-independent="true" d="M 450 234 L 450 250 Q 450 258 458 258 L 718 258 Q 726 258 726 266 L 726 480" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 550 278 L 737 278 Q 745 278 745 286 L 745 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="ws_binding" data-edge-to="bridge" data-edge-label="上下文" data-edge-key="4" data-edge-id="binding-to-bridge" data-composition-points="550,278;745,278;745,480" data-composition-crossover="halo" data-composition-independent="true" d="M 550 278 L 737 278 Q 745 278 745 286 L 745 480" class="a-default" data-animate="edge" style="--step: 4;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 450 494 L 450 576 Q 450 584 458 584 L 660 584" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="theme_map" data-edge-to="bridge" data-edge-label="偏好" data-edge-key="5" data-edge-id="map-to-bridge" data-composition-points="450,494;450,584;660,584" data-composition-crossover="halo" data-composition-independent="true" d="M 450 494 L 450 576 Q 450 584 458 584 L 660 584" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 550 428 L 668 428 Q 676 428 676 436 L 676 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="theme_map" data-edge-to="bridge" data-edge-label="偏好" data-edge-key="5" data-edge-id="map-to-bridge" data-composition-points="550,428;676,428;676,480" data-composition-crossover="halo" data-composition-independent="true" d="M 550 428 L 668 428 Q 676 428 676 436 L 676 480" class="a-default" data-animate="edge" style="--step: 5;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 740 480 L 740 262 Q 740 254 748 254 L 940 254" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Workspace 上下文 → DSH" data-edge-key="6" data-edge-id="bridge-to-dsh-context" data-composition-points="740,480;740,254;940,254" data-composition-crossover="halo" data-composition-independent="true" d="M 740 480 L 740 262 Q 740 254 748 254 L 940 254" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 830 549 L 872 549 Q 880 549 880 541 L 880 498.1 Q 880 490.1 888 490.1 L 930 490.1" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Chat 请求" data-edge-key="6" data-edge-id="bridge-to-dsh-chat" data-composition-points="830,549;880,549;880,490.1;930,490.1" data-composition-crossover="halo" data-composition-independent="true" d="M 830 549 L 872 549 Q 880 549 880 541 L 880 498.1 Q 880 490.1 888 490.1 L 930 490.1" class="a-emphasis" data-animate="edge" style="--step: 6;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 754 480 L 754 335 Q 754 327 762 327 L 1049 327 Q 1057 327 1057 319 L 1057 270" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Theme / Font 偏好 → DSH" data-edge-key="7" data-edge-id="bridge-to-dsh-theme" data-composition-points="754,480;754,327;1057,327;1057,270" data-composition-crossover="halo" data-composition-independent="true" d="M 754 480 L 754 335 Q 754 327 762 327 L 1049 327 Q 1057 327 1057 319 L 1057 270" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 930 574 L 830 574" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="dsh_host" data-edge-to="bridge" data-edge-label="Chat 回复" data-edge-key="7" data-edge-id="dsh-to-bridge-chat" data-composition-points="930,574;830,574" data-composition-crossover="halo" data-composition-independent="true" d="M 930 574 L 830 574" class="a-emphasis" data-animate="edge" style="--step: 7;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 820 560.9 L 872 560.9 Q 880 560.9 880 552.9 L 880 389 Q 880 381 888 381 L 940 381" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="bridge" data-edge-to="ca_host" data-edge-label="Chat 请求" data-edge-key="8" data-edge-id="bridge-to-ca" data-composition-points="820,560.9;880,560.9;880,381;940,381" data-composition-crossover="halo" data-composition-independent="true" d="M 820 560.9 L 872 560.9 Q 880 560.9 880 552.9 L 880 389 Q 880 381 888 381 L 940 381" class="a-emphasis" data-animate="edge" style="--step: 8;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 814 660 L 814 677 Q 814 685 822 685 L 930 685" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bridge" data-edge-to="ca_host" data-edge-label="上下文 → DSH 集成接口" data-edge-key="8" data-edge-id="bridge-to-integration-context" data-composition-points="814,660;814,685;930,685" data-composition-crossover="halo" data-composition-independent="true" d="M 814 660 L 814 677 Q 814 685 822 685 L 930 685" class="a-default" data-animate="edge" style="--step: 8;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 940 397.1 L 924 397.1 Q 916 397.1 916 405.1 L 916 569 Q 916 577 908 577 L 820 577" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ca_host" data-edge-to="bridge" data-edge-label="Chat 回复" data-edge-key="9" data-edge-id="ca-to-bridge" data-composition-points="940,397.1;916,397.1;916,577;820,577" data-composition-crossover="halo" data-composition-independent="true" d="M 940 397.1 L 924 397.1 Q 916 397.1 916 405.1 L 916 569 Q 916 577 908 577 L 820 577" class="a-emphasis" data-animate="edge" style="--step: 9;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 814 480 L 814 424 Q 814 416 822 416 L 930 416" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="偏好 → DSH" data-edge-key="9" data-edge-id="bridge-to-dsh-preference" data-composition-points="814,480;814,416;930,416" data-composition-crossover="halo" data-composition-independent="true" d="M 814 480 L 814 424 Q 814 416 822 416 L 930 416" class="a-default" data-animate="edge" style="--step: 9;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 850 186 L 940 186" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="pm" data-edge-to="dsh_host" data-edge-label="管理实例" data-edge-key="10" data-edge-id="pm-to-dsh" data-composition-points="850,186;940,186" data-composition-crossover="halo" data-composition-independent="true" d="M 850 186 L 940 186" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 850 232 L 882 232 Q 890 232 890 240 L 890 466 Q 890 474 898 474 L 930 474" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="pm" data-edge-to="dsh_host" data-edge-label="管理实例" data-edge-key="10" data-edge-id="pm-to-dsh" data-composition-points="850,232;890,232;890,474;930,474" data-composition-crossover="halo" data-composition-independent="true" d="M 850 232 L 882 232 Q 890 232 890 240 L 890 466 Q 890 474 898 474 L 930 474" class="a-emphasis" data-animate="edge" style="--step: 10;" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1050 450 L 1050 754 Q 1050 762 1042 762 L 560 762" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="ca_host" data-edge-to="editor_bridge" data-edge-label="文件打开请求" data-edge-key="11" data-edge-id="ca-to-editor-bridge" data-composition-points="1050,450;1050,762;560,762" data-composition-crossover="halo" data-composition-independent="true" d="M 1050 450 L 1050 754 Q 1050 762 1042 762 L 560 762" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1045 590 L 1045 630" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="dsh_host" data-edge-to="ca_host" data-edge-label="承载 Host Half" data-edge-key="11" data-edge-id="dsh-host-to-ca" data-composition-points="1045,590;1045,630" data-composition-crossover="halo" data-composition-independent="true" d="M 1045 590 L 1045 630" class="a-default" data-animate="edge" style="--step: 11;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
-        <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 340 762 L 270 762" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="editor_bridge" data-edge-to="editor_api" data-edge-label="打开" data-edge-key="12" data-edge-id="editor-bridge-to-api" data-composition-points="340,762;270,762" data-composition-crossover="halo" data-composition-independent="true" d="M 340 762 L 270 762" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="ca_host" data-edge-to="editor_bridge" data-edge-label="文件打开请求" data-edge-key="12" data-edge-id="ca-to-editor-bridge" data-composition-points="1045,740;1045,802;550,802" d="M 1045 740 L 1045 794 Q 1045 802 1037 802 L 550 802" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <g data-graph-role="automatic-crossover" style="--step:13">
+          <path data-graph-role="automatic-crossover-underlay" d="M 330 802 L 260 802" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="editor_bridge" data-edge-to="editor_api" data-edge-label="打开" data-edge-key="13" data-edge-id="editor-bridge-to-api" data-composition-points="330,802;260,802" data-composition-crossover="halo" data-composition-independent="true" d="M 330 802 L 260 802" class="a-default" data-animate="edge" style="--step: 12;" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
         <g id="node-workspace" data-node-id="workspace" data-node-label="VS Code Workspace" tabindex="0" role="button" aria-label="聚焦VS Code Workspace，当前工作区上下文, VS Code 宿主（Extension Host · 原生 API）" aria-pressed="false" data-node-kind="external" data-node-sublabel="当前工作区上下文" data-node-context="VS Code 宿主（Extension Host · 原生 API）">
           <title>VS Code Workspace · 当前工作区上下文 · VS Code 宿主（Extension Host · 原生 API）</title>
-          <rect x="50" y="170" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="50" y="170" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(56 176) scale(0.6875)">
+          <rect x="40" y="240" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="40" y="240" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 0; --flow-node-name: archify-relay-node-0;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 246) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="160" y="210" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Workspace</text>
-        <text x="160" y="226" class="t-muted" font-size="9" text-anchor="middle">当前工作区上下文</text>
+          <text data-node-label="" x="150" y="280" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Workspace</text>
+        <text x="150" y="296" class="t-muted" font-size="9" text-anchor="middle">当前工作区上下文</text>
         </g>
 
         <g id="node-theme_pref" data-node-id="theme_pref" data-node-label="VS Code Theme / Font 偏好" tabindex="0" role="button" aria-label="聚焦VS Code Theme / Font 偏好，当前主题与字体设置, VS Code 宿主（Extension Host · 原生 API）" aria-pressed="false" data-node-kind="external" data-node-sublabel="当前主题与字体设置" data-node-context="VS Code 宿主（Extension Host · 原生 API）">
           <title>VS Code Theme / Font 偏好 · 当前主题与字体设置 · VS Code 宿主（Extension Host · 原生 API）</title>
-          <rect x="50" y="320" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="50" y="320" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(56 326) scale(0.6875)">
+          <rect x="40" y="390" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="40" y="390" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-1;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 396) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="160" y="360" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Theme / Font 偏好</text>
-        <text x="160" y="376" class="t-muted" font-size="9" text-anchor="middle">当前主题与字体设置</text>
+          <text data-node-label="" x="150" y="430" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Theme / Font 偏好</text>
+        <text x="150" y="446" class="t-muted" font-size="9" text-anchor="middle">当前主题与字体设置</text>
         </g>
 
         <g id="node-editor_api" data-node-id="editor_api" data-node-label="VS Code Editor API" tabindex="0" role="button" aria-label="聚焦VS Code Editor API，VS Code 原生中央编辑器, VS Code 宿主（Extension Host · 原生 API）" aria-pressed="false" data-node-kind="external" data-node-sublabel="VS Code 原生中央编辑器" data-node-context="VS Code 宿主（Extension Host · 原生 API）">
           <title>VS Code Editor API · VS Code 原生中央编辑器 · VS Code 宿主（Extension Host · 原生 API）</title>
-          <rect x="50" y="700" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="50" y="700" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(56 706) scale(0.6875)">
+          <rect x="40" y="760" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="40" y="760" width="220" height="84" rx="8" class="c-external" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-10;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 766) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="160" y="740" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Editor API</text>
-        <text x="160" y="756" class="t-muted" font-size="9" text-anchor="middle">VS Code 原生中央编辑器</text>
+          <text data-node-label="" x="150" y="800" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">VS Code Editor API</text>
+        <text x="150" y="816" class="t-muted" font-size="9" text-anchor="middle">VS Code 原生中央编辑器</text>
         </g>
 
         <g id="node-ws_binding" data-node-id="ws_binding" data-node-label="Workspace Binding" tabindex="0" role="button" aria-label="聚焦Workspace Binding，Workspace 上下文映射, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Workspace 上下文映射" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
           <title>Workspace Binding · Workspace 上下文映射 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
-          <rect x="340" y="150" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="340" y="150" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(346 156) scale(0.6875)">
+          <rect x="330" y="210" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="330" y="210" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 1; --flow-node-name: archify-relay-node-3;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(336 216) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="450" y="190" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Workspace Binding</text>
-        <text x="450" y="206" class="t-muted" font-size="9" text-anchor="middle">Workspace 上下文映射</text>
+          <text data-node-label="" x="440" y="250" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Workspace Binding</text>
+        <text x="440" y="266" class="t-muted" font-size="9" text-anchor="middle">Workspace 上下文映射</text>
         </g>
 
         <g id="node-theme_map" data-node-id="theme_map" data-node-label="Theme / Font Mapping" tabindex="0" role="button" aria-label="聚焦Theme / Font Mapping，主题 / 字体偏好映射, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="主题 / 字体偏好映射" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
           <title>Theme / Font Mapping · 主题 / 字体偏好映射 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
-          <rect x="340" y="410" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="340" y="410" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(346 416) scale(0.6875)">
+          <rect x="330" y="360" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="330" y="360" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-4;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(336 366) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="450" y="450" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Theme / Font Mapping</text>
-        <text x="450" y="466" class="t-muted" font-size="9" text-anchor="middle">主题 / 字体偏好映射</text>
+          <text data-node-label="" x="440" y="400" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Theme / Font Mapping</text>
+        <text x="440" y="416" class="t-muted" font-size="9" text-anchor="middle">主题 / 字体偏好映射</text>
         </g>
 
         <g id="node-chat_ui" data-node-id="chat_ui" data-node-label="DSH Chat UI" tabindex="0" role="button" aria-label="聚焦DSH Chat UI，真实 DSH Chat · C 内嵌视图, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="真实 DSH Chat · C 内嵌视图" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
           <title>DSH Chat UI · 真实 DSH Chat · C 内嵌视图 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
-          <rect x="340" y="280" width="220" height="90" rx="8" class="c-mask"/>
-          <rect x="340" y="280" width="220" height="90" rx="8" class="c-cloud" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(346 286) scale(0.6875)">
+          <rect x="330" y="510" width="220" height="90" rx="8" class="c-mask"/>
+          <rect x="330" y="510" width="220" height="90" rx="8" class="c-cloud" data-animate="node" style="--step: 2; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(336 516) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="450" y="323" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">DSH Chat UI</text>
-        <text x="450" y="339" class="t-muted" font-size="9" text-anchor="middle">真实 DSH Chat · C 内嵌视图</text>
-        </g>
-
-        <g id="node-pm" data-node-id="pm" data-node-label="受控实例管理" tabindex="0" role="button" aria-label="聚焦受控实例管理，创建 / 启动 / 管理自有 DSH 实例, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="创建 / 启动 / 管理自有 DSH 实例" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
-          <title>受控实例管理 · 创建 / 启动 / 管理自有 DSH 实例 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
-          <rect x="660" y="140" width="190" height="84" rx="8" class="c-mask"/>
-          <rect x="660" y="140" width="190" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(666 146) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
-          </g>
-          <text data-node-label="" x="755" y="180" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">受控实例管理</text>
-        <text x="755" y="196" class="t-muted" font-size="9" text-anchor="middle">创建 / 启动 / 管理自有 DSH 实例</text>
-        </g>
-
-        <g id="node-bridge" data-node-id="bridge" data-node-label="Local Bridge" tabindex="0" role="button" aria-label="聚焦Local Bridge，跨宿主消息转发 + 运行时校验, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="跨宿主消息转发 + 运行时校验" data-node-tag="C 内部模块" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
-          <title>Local Bridge · 跨宿主消息转发 + 运行时校验 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块 · C 内部模块</title>
-          <rect x="660" y="480" width="160" height="180" rx="8" class="c-mask"/>
-          <rect x="660" y="480" width="160" height="180" rx="8" class="c-cloud" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(666 486) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
-          </g>
-          <text data-node-label="" x="740" y="568" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Local Bridge</text>
-        <text x="740" y="584" class="t-muted" font-size="9" text-anchor="middle">跨宿主消息转发 + 运行时校验</text>
-        <text x="740" y="652" class="t-cloud" font-size="7" text-anchor="middle">C 内部模块</text>
+          <text data-node-label="" x="440" y="553" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">DSH Chat UI</text>
+        <text x="440" y="569" class="t-muted" font-size="9" text-anchor="middle">真实 DSH Chat · C 内嵌视图</text>
         </g>
 
         <g id="node-editor_bridge" data-node-id="editor_bridge" data-node-label="Editor Bridge" tabindex="0" role="button" aria-label="聚焦Editor Bridge，接收 DSH 文件打开请求, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="接收 DSH 文件打开请求" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
           <title>Editor Bridge · 接收 DSH 文件打开请求 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
-          <rect x="340" y="720" width="220" height="84" rx="8" class="c-mask"/>
-          <rect x="340" y="720" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(346 726) scale(0.6875)">
+          <rect x="330" y="760" width="220" height="84" rx="8" class="c-mask"/>
+          <rect x="330" y="760" width="220" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 12; --flow-node-name: archify-relay-node-9;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(336 766) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" x="450" y="760" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Editor Bridge</text>
-        <text x="450" y="776" class="t-muted" font-size="9" text-anchor="middle">接收 DSH 文件打开请求</text>
+          <text data-node-label="" x="440" y="800" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Editor Bridge</text>
+        <text x="440" y="816" class="t-muted" font-size="9" text-anchor="middle">接收 DSH 文件打开请求</text>
         </g>
 
-        <g id="node-dsh_host" data-node-id="dsh_host" data-node-label="受控 DSH Host" tabindex="0" role="button" aria-label="聚焦受控 DSH Host，DSH 原生运行时 · C 创建的实例, 受控 DSH Host（C 创建的实例）" aria-pressed="false" data-node-kind="external" data-node-sublabel="DSH 原生运行时 · C 创建的实例" data-node-context="受控 DSH Host（C 创建的实例）">
-          <title>受控 DSH Host · DSH 原生运行时 · C 创建的实例 · 受控 DSH Host（C 创建的实例）</title>
-          <rect x="940" y="170" width="220" height="100" rx="8" class="c-mask"/>
-          <rect x="940" y="170" width="220" height="100" rx="8" class="c-external" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(946 176) scale(0.6875)">
+        <g id="node-pm" data-node-id="pm" data-node-label="受控实例管理" tabindex="0" role="button" aria-label="聚焦受控实例管理，创建 / 启动 / 管理自有 DSH 实例, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="创建 / 启动 / 管理自有 DSH 实例" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
+          <title>受控实例管理 · 创建 / 启动 / 管理自有 DSH 实例 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</title>
+          <rect x="660" y="190" width="190" height="84" rx="8" class="c-mask"/>
+          <rect x="660" y="190" width="190" height="84" rx="8" class="c-cloud" data-animate="node" style="--step: 10; --flow-node-name: archify-relay-node-2;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(666 196) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-node-label="" x="755" y="230" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">受控实例管理</text>
+        <text x="755" y="246" class="t-muted" font-size="9" text-anchor="middle">创建 / 启动 / 管理自有 DSH 实例</text>
+        </g>
+
+        <g id="node-bridge" data-node-id="bridge" data-node-label="Local Bridge" tabindex="0" role="button" aria-label="聚焦Local Bridge，跨宿主消息转发 + 运行时校验, DSH for VS Code（C）· 单个 VS Code Extension 的内部模块" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="跨宿主消息转发 + 运行时校验" data-node-tag="C 内部模块" data-node-context="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
+          <title>Local Bridge · 跨宿主消息转发 + 运行时校验 · DSH for VS Code（C）· 单个 VS Code Extension 的内部模块 · C 内部模块</title>
+          <rect x="660" y="480" width="170" height="180" rx="8" class="c-mask"/>
+          <rect x="660" y="480" width="170" height="180" rx="8" class="c-cloud" data-animate="node" style="--step: 3; --flow-node-name: archify-relay-node-6;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(666 486) scale(0.6875)">
+            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          </g>
+          <text data-node-label="" x="745" y="568" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Local Bridge</text>
+        <text x="745" y="584" class="t-muted" font-size="9" text-anchor="middle">跨宿主消息转发 + 运行时校验</text>
+        <text x="745" y="652" class="t-cloud" font-size="7" text-anchor="middle">C 内部模块</text>
+        </g>
+
+        <g id="node-dsh_host" data-node-id="dsh_host" data-node-label="受控 DSH Web Host" tabindex="0" role="button" aria-label="聚焦受控 DSH Web Host，DSH 原生 Chat · Session · Agent 执行, 受控 DSH Host（C 创建的实例）" aria-pressed="false" data-node-kind="external" data-node-sublabel="DSH 原生 Chat · Session · Agent 执行" data-node-tag="C 创建的实例 · 每窗口独立" data-node-context="受控 DSH Host（C 创建的实例）">
+          <title>受控 DSH Web Host · DSH 原生 Chat · Session · Agent 执行 · 受控 DSH Host（C 创建的实例） · C 创建的实例 · 每窗口独立</title>
+          <rect x="930" y="400" width="230" height="190" rx="8" class="c-mask"/>
+          <rect x="930" y="400" width="230" height="190" rx="8" class="c-external" data-animate="node" style="--step: 7; --flow-node-name: archify-relay-node-5;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(936 406) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" x="1050" y="218" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">受控 DSH Host</text>
-        <text x="1050" y="234" class="t-muted" font-size="9" text-anchor="middle">DSH 原生运行时 · C 创建的实例</text>
+          <text data-node-label="" x="1045" y="493" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">受控 DSH Web Host</text>
+        <text x="1045" y="509" class="t-muted" font-size="9" text-anchor="middle">DSH 原生 Chat · Session · Agent 执行</text>
+        <text x="1045" y="582" class="t-external" font-size="7" text-anchor="middle">C 创建的实例 · 每窗口独立</text>
         </g>
 
-        <g id="node-ca_host" data-node-id="ca_host" data-node-label="ca-mode · Host Half" tabindex="0" role="button" aria-label="聚焦ca-mode · Host Half，DSH 侧 Studio 集成接口, 受控 DSH Host（C 创建的实例）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="DSH 侧 Studio 集成接口" data-node-context="受控 DSH Host（C 创建的实例）">
-          <title>ca-mode · Host Half · DSH 侧 Studio 集成接口 · 受控 DSH Host（C 创建的实例）</title>
-          <rect x="940" y="340" width="220" height="110" rx="8" class="c-mask"/>
-          <rect x="940" y="340" width="220" height="110" rx="8" class="c-backend" data-animate="node" style="--step: 9; --flow-node-name: archify-relay-node-8;" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(946 346) scale(0.6875)">
+        <g id="node-ca_host" data-node-id="ca_host" data-node-label="ca-mode · Host Half" tabindex="0" role="button" aria-label="聚焦ca-mode · Host Half，DSH 侧 Studio 集成接口（B 侧 Plugin）, 受控 DSH Host（C 创建的实例）" aria-pressed="false" data-node-kind="backend" data-node-sublabel="DSH 侧 Studio 集成接口（B 侧 Plugin）" data-node-context="受控 DSH Host（C 创建的实例）">
+          <title>ca-mode · Host Half · DSH 侧 Studio 集成接口（B 侧 Plugin） · 受控 DSH Host（C 创建的实例）</title>
+          <rect x="930" y="630" width="230" height="110" rx="8" class="c-mask"/>
+          <rect x="930" y="630" width="230" height="110" rx="8" class="c-backend" data-animate="node" style="--step: 9; --flow-node-name: archify-relay-node-7;" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(936 636) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" x="1050" y="393" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ca-mode · Host Half</text>
-        <text x="1050" y="409" class="t-muted" font-size="9" text-anchor="middle">DSH 侧 Studio 集成接口</text>
+          <text data-node-label="" x="1045" y="683" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ca-mode · Host Half</text>
+        <text x="1045" y="699" class="t-muted" font-size="9" text-anchor="middle">DSH 侧 Studio 集成接口（B 侧 Plugin）</text>
         </g>
 
         <!-- Connection labels -->
         <g data-edge-from="workspace" data-edge-to="ws_binding" data-edge-label="上下文" data-edge-key="0" data-edge-id="workspace-to-binding">
-          <rect x="285.6" y="192" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="305" y="202" class="t-edge-default" font-size="8" text-anchor="middle">上下文</text>
+          <rect x="275.6" y="258" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="295" y="268" class="t-edge-default" font-size="8" text-anchor="middle">上下文</text>
         </g>
         <g data-edge-from="theme_pref" data-edge-to="theme_map" data-edge-label="偏好" data-edge-key="1" data-edge-id="theme-to-map">
-          <rect x="290" y="387" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="305" y="397" class="t-edge-default" font-size="8" text-anchor="middle">偏好</text>
+          <rect x="280" y="408" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="295" y="418" class="t-edge-default" font-size="8" text-anchor="middle">偏好</text>
         </g>
         <g data-edge-from="chat_ui" data-edge-to="bridge" data-edge-label="Chat 请求" data-edge-key="2" data-edge-id="chat-to-bridge">
-          <rect x="608.875" y="314.1" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="635.475" y="324.1" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 请求</text>
+          <rect x="578.4" y="564" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="605" y="574" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 请求</text>
         </g>
         <g data-edge-from="bridge" data-edge-to="chat_ui" data-edge-label="Chat 回复" data-edge-key="3" data-edge-id="bridge-to-chat">
-          <rect x="616.8" y="410" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="643.4" y="420" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 回复</text>
+          <rect x="507.4" y="602" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="534" y="612" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 回复</text>
         </g>
         <g data-edge-from="ws_binding" data-edge-to="bridge" data-edge-label="上下文" data-edge-key="4" data-edge-id="binding-to-bridge">
-          <rect x="568.6" y="238" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="588" y="248" class="t-edge-default" font-size="8" text-anchor="middle">上下文</text>
+          <rect x="725.6" y="359" width="38.8" height="14" rx="3" class="c-mask"/>
+          <text x="745" y="369" class="t-edge-default" font-size="8" text-anchor="middle">上下文</text>
         </g>
         <g data-edge-from="theme_map" data-edge-to="bridge" data-edge-label="偏好" data-edge-key="5" data-edge-id="map-to-bridge">
-          <rect x="540" y="564" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="555" y="574" class="t-edge-default" font-size="8" text-anchor="middle">偏好</text>
+          <rect x="661" y="434" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="676" y="444" class="t-edge-default" font-size="8" text-anchor="middle">偏好</text>
         </g>
-        <g data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Workspace 上下文 → DSH" data-edge-key="6" data-edge-id="bridge-to-dsh-context">
-          <rect x="782.2" y="234" width="115.6" height="14" rx="3" class="c-mask"/>
-          <text x="840" y="244" class="t-edge-default" font-size="8" text-anchor="middle">Workspace 上下文 → DSH</text>
+        <g data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Chat 请求" data-edge-key="6" data-edge-id="bridge-to-dsh-chat">
+          <rect x="853.4" y="499.54999999999995" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="880" y="509.54999999999995" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 请求</text>
         </g>
-        <g data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="Theme / Font 偏好 → DSH" data-edge-key="7" data-edge-id="bridge-to-dsh-theme">
-          <rect x="845.3" y="307" width="120.39999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="905.5" y="317" class="t-edge-default" font-size="8" text-anchor="middle">Theme / Font 偏好 → DSH</text>
+        <g data-edge-from="dsh_host" data-edge-to="bridge" data-edge-label="Chat 回复" data-edge-key="7" data-edge-id="dsh-to-bridge-chat">
+          <rect x="853.4" y="554" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="880" y="564" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 回复</text>
         </g>
-        <g data-edge-from="bridge" data-edge-to="ca_host" data-edge-label="Chat 请求" data-edge-key="8" data-edge-id="bridge-to-ca">
-          <rect x="853.4" y="450.95" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="880" y="460.95" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 请求</text>
+        <g data-edge-from="bridge" data-edge-to="ca_host" data-edge-label="上下文 → DSH 集成接口" data-edge-key="8" data-edge-id="bridge-to-integration-context">
+          <rect x="816.6" y="665" width="110.8" height="14" rx="3" class="c-mask"/>
+          <text x="872" y="675" class="t-edge-default" font-size="8" text-anchor="middle">上下文 → DSH 集成接口</text>
         </g>
-        <g data-edge-from="ca_host" data-edge-to="bridge" data-edge-label="Chat 回复" data-edge-key="9" data-edge-id="ca-to-bridge">
-          <rect x="889.4" y="467.05" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="916" y="477.05" class="t-edge-emphasis" font-size="8" text-anchor="middle">Chat 回复</text>
+        <g data-edge-from="bridge" data-edge-to="dsh_host" data-edge-label="偏好 → DSH" data-edge-key="9" data-edge-id="bridge-to-dsh-preference">
+          <rect x="750" y="441" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="779" y="451" class="t-edge-default" font-size="8" text-anchor="middle">偏好 → DSH</text>
         </g>
         <g data-edge-from="pm" data-edge-to="dsh_host" data-edge-label="管理实例" data-edge-key="10" data-edge-id="pm-to-dsh">
-          <rect x="870.8" y="166" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="895" y="176" class="t-edge-emphasis" font-size="8" text-anchor="middle">管理实例</text>
+          <rect x="865.8" y="333" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="890" y="343" class="t-edge-emphasis" font-size="8" text-anchor="middle">管理实例</text>
         </g>
-        <g data-edge-from="ca_host" data-edge-to="editor_bridge" data-edge-label="文件打开请求" data-edge-key="11" data-edge-id="ca-to-editor-bridge">
-          <rect x="771.2" y="742" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="805" y="752" class="t-edge-default" font-size="8" text-anchor="middle">文件打开请求</text>
+        <g data-edge-from="dsh_host" data-edge-to="ca_host" data-edge-label="承载 Host Half" data-edge-key="11" data-edge-id="dsh-host-to-ca">
+          <rect x="961.8" y="603" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="1000.4" y="613" class="t-edge-default" font-size="8" text-anchor="middle">承载 Host Half</text>
         </g>
-        <g data-edge-from="editor_bridge" data-edge-to="editor_api" data-edge-label="打开" data-edge-key="12" data-edge-id="editor-bridge-to-api">
-          <rect x="290" y="742" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="305" y="752" class="t-edge-default" font-size="8" text-anchor="middle">打开</text>
+        <g data-edge-from="ca_host" data-edge-to="editor_bridge" data-edge-label="文件打开请求" data-edge-key="12" data-edge-id="ca-to-editor-bridge">
+          <rect x="763.7" y="782" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="797.5" y="792" class="t-edge-default" font-size="8" text-anchor="middle">文件打开请求</text>
+        </g>
+        <g data-edge-from="editor_bridge" data-edge-to="editor_api" data-edge-label="打开" data-edge-key="13" data-edge-id="editor-bridge-to-api">
+          <rect x="280" y="782" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="295" y="792" class="t-edge-default" font-size="8" text-anchor="middle">打开</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
         <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="VS Code 宿主（Extension Host · 原生 API）">
-          <rect data-graph-role="structural-frame-label-mask" x="24" y="150" width="231.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="28" y="163" class="t-cloud" font-size="9" font-weight="600">VS Code 宿主（Extension Host · 原生 API）</text>
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="220" width="231.4" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="233" class="t-cloud" font-size="9" font-weight="600">VS Code 宿主（Extension Host · 原生 API）</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="DSH for VS Code（C）· 单个 VS Code Extension 的内部模块">
-          <rect data-graph-role="structural-frame-label-mask" x="308" y="120" width="307" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="312" y="133" class="t-cloud" font-size="9" font-weight="600">DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</text>
+          <rect data-graph-role="structural-frame-label-mask" x="298" y="170" width="307" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="302" y="183" class="t-cloud" font-size="9" font-weight="600">DSH for VS Code（C）· 单个 VS Code Extension 的内部模块</text>
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="受控 DSH Host（C 创建的实例）">
-          <rect data-graph-role="structural-frame-label-mask" x="910" y="150" width="166.6" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="914" y="163" class="t-cloud" font-size="9" font-weight="600">受控 DSH Host（C 创建的实例）</text>
+          <rect data-graph-role="structural-frame-label-mask" x="904" y="380" width="166.6" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="908" y="393" class="t-cloud" font-size="9" font-weight="600">受控 DSH Host（C 创建的实例）</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="">
-          <text x="40" y="856" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="backend" data-legend-x="40" data-legend-baseline="876" data-legend-width="174">
-            <rect x="40" y="867" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="62" y="876" class="t-muted" font-size="10" font-weight="500">B · ca-mode Host Half</text>
+          <text x="40" y="896" class="t-primary" font-size="12" font-weight="650">图例</text>
+          <g data-legend-semantic-kind="backend" data-legend-x="40" data-legend-baseline="916" data-legend-width="174">
+            <rect x="40" y="907" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="62" y="916" class="t-muted" font-size="10" font-weight="500">B · ca-mode Host Half</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-x="236" data-legend-baseline="876" data-legend-width="236">
-            <rect x="236" y="867" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="258" y="876" class="t-muted" font-size="10" font-weight="500">C · DSH for VS Code（内部模块）</text>
+          <g data-legend-semantic-kind="cloud" data-legend-x="236" data-legend-baseline="916" data-legend-width="236">
+            <rect x="236" y="907" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
+            <text x="258" y="916" class="t-muted" font-size="10" font-weight="500">C · DSH for VS Code（内部模块）</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-x="494" data-legend-baseline="876" data-legend-width="180">
-            <rect x="494" y="867" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="516" y="876" class="t-muted" font-size="10" font-weight="500">VS Code / DSH 宿主对象</text>
+          <g data-legend-semantic-kind="external" data-legend-x="494" data-legend-baseline="916" data-legend-width="180">
+            <rect x="494" y="907" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="516" y="916" class="t-muted" font-size="10" font-weight="500">VS Code / DSH 宿主对象</text>
           </g>
         </g>
       </svg>

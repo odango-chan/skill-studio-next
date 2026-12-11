@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "86e3a74c-811f-462f-895f-ad67f8e7db7f",
+  "deliveryReceiptId": "5d368ccd-4eff-4cd5-8251-9f5507ac0d37",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
     "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
     "bytes": 857583
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -691,7 +691,7 @@
     "contactSheet": null
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final",
     "receipt": "06-engineering-and-code-organization.browser-check.json",
     "files": []
   }

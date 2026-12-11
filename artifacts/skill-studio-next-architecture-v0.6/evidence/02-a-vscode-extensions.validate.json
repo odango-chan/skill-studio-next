@@ -3,9 +3,9 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
     "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
     "bytes": 5193
   },
@@ -14,7 +14,7 @@
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+      "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
       "<output.html>",
       "--quality",
       "showcase",

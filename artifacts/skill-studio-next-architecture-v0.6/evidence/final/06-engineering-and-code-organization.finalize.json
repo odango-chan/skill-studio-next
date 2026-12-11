@@ -5,14 +5,14 @@
   "status": "pass",
   "type": "tree",
   "quality": "showcase",
-  "startedAt": "2026-12-11T10:17:24.119Z",
+  "startedAt": "2026-12-11T15:09:01.110Z",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
     "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
     "bytes": 4811
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
     "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
     "bytes": 857583
   },
@@ -23,12 +23,12 @@
       "durationMs": null,
       "execution": "embedded-in-deliver",
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "deliver",
         "tree",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "--quality",
         "showcase",
         "--json"
@@ -54,26 +54,26 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 781,
+      "durationMs": 584,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "deliver",
         "tree",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "--quality",
         "showcase",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "86e3a74c-811f-462f-895f-ad67f8e7db7f",
+        "receiptId": "5d368ccd-4eff-4cd5-8251-9f5507ac0d37",
         "ok": true,
         "command": "deliver",
         "type": "tree",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "specification": {
           "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
           "bytes": 4811
@@ -106,17 +106,17 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 301,
+      "durationMs": 374,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "artifact": {
           "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
           "bytes": 857583
@@ -238,22 +238,22 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "86e3a74c-811f-462f-895f-ad67f8e7db7f"
+        "deliveryReceiptId": "5d368ccd-4eff-4cd5-8251-9f5507ac0d37"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 4306,
+      "durationMs": 1781,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "browser-check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "--json",
         "--require-provenance",
         "--out-dir",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final"
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final"
       ],
       "execution": "in-process",
       "receipt": {
@@ -264,9 +264,9 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "86e3a74c-811f-462f-895f-ad67f8e7db7f",
+        "deliveryReceiptId": "5d368ccd-4eff-4cd5-8251-9f5507ac0d37",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
           "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
           "bytes": 857583
         },
@@ -276,7 +276,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -949,7 +949,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final",
           "receipt": "06-engineering-and-code-organization.browser-check.json",
           "files": []
         }
@@ -962,24 +962,22 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.browser-check.json"
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-11T10:17:30.496Z",
-  "durationMs": 6376,
+  "finishedAt": "2026-12-11T15:09:04.003Z",
+  "durationMs": 2893,
   "update": {
-    "status": "update_available",
-    "installedVersion": "3.2.0",
-    "availableVersion": "3.3.5",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-    "severity": "normal",
-    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-11T09:10:55.011Z",
-    "source": "cache",
-    "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-valid"
   }
 }

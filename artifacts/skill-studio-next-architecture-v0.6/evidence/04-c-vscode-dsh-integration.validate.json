@@ -3,23 +3,23 @@
   "ok": true,
   "command": "validate",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
   "candidate": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-    "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-    "bytes": 8406
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+    "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+    "bytes": 8949
   },
   "candidateFrozen": true,
   "nextAction": {
     "command": "finalize",
     "arguments": [
       "architecture",
-      "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
+      "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
       "<output.html>",
       "--quality",
       "showcase",
       "--candidate-sha256",
-      "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
+      "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
       "--json"
     ]
   },
@@ -82,22 +82,22 @@
     },
     "metrics": {
       "properCrossings": 0,
-      "resolvedCrossovers": 0,
+      "resolvedCrossovers": 1,
       "ambiguousCorridors": 0,
       "arrowheadCollisions": 0,
       "containerBorderRuns": 0,
       "labelRouteClearanceIssues": 0,
       "labelCanvasOverflowIssues": 0,
-      "minLabelRouteClearance": 9.4,
+      "minLabelRouteClearance": 5,
       "desktopReadabilityIssues": 0,
       "viewportHeightIssues": 0,
-      "minProjectedNodeTextPx": 6.0291734197730955,
+      "minProjectedNodeTextPx": 6.048780487804878,
       "maxBends": 2,
       "routesOverSuggestedBends": 0,
       "maxStretch": 1,
       "routesOverSuggestedStretch": 0,
-      "minSegmentPx": 24,
-      "minInteriorSegmentPx": 90,
+      "minSegmentPx": 25,
+      "minInteriorSegmentPx": 58.9,
       "shortSegmentCount": 0,
       "shortEndpointSegmentCount": 0,
       "shortInteriorSegmentCount": 0,
@@ -110,16 +110,40 @@
       "microSegmentPx": 8
     },
     "routeReview": {
-      "crossings": [],
+      "crossings": [
+        {
+          "left": {
+            "id": "bridge-to-dsh-preference",
+            "from": "bridge",
+            "to": "dsh_host",
+            "label": "偏好 → DSH",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "pm-to-dsh",
+            "from": "pm",
+            "to": "dsh_host",
+            "label": "管理实例",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            890,
+            416
+          ],
+          "sharedNode": "dsh_host"
+        }
+      ],
       "detours": []
     },
     "leadingSpace": {
       "measured": true,
-      "emptyTopPx": 104,
-      "emptyTopRatio": 0.117,
-      "occupiedTop": 104,
+      "emptyTopPx": 154,
+      "emptyTopRatio": 0.165,
+      "occupiedTop": 154,
       "viewBoxTop": 0,
-      "canvasHeight": 892,
+      "canvasHeight": 932,
       "typicalNodeHeight": 84,
       "reviewSuggested": false
     },
@@ -140,8 +164,8 @@
         "to": "ws_binding"
       },
       "minimumSourceTextPx": 8,
-      "minimumProjectedTextPx": 6.0291734197730955,
-      "semanticTextCount": 38
+      "minimumProjectedTextPx": 6.048780487804878,
+      "semanticTextCount": 39
     },
     "issues": []
   }

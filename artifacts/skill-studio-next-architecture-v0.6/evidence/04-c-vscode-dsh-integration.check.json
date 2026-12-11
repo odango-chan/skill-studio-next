@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
+  "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
   "artifact": {
-    "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-    "bytes": 857845
+    "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+    "bytes": 858721
   },
   "checks": [
     {
@@ -64,22 +64,22 @@
     },
     "metrics": {
       "properCrossings": 0,
-      "resolvedCrossovers": 0,
+      "resolvedCrossovers": 1,
       "ambiguousCorridors": 0,
       "arrowheadCollisions": 0,
       "containerBorderRuns": 0,
       "labelRouteClearanceIssues": 0,
       "labelCanvasOverflowIssues": 0,
-      "minLabelRouteClearance": 9.4,
+      "minLabelRouteClearance": 5,
       "desktopReadabilityIssues": 0,
       "viewportHeightIssues": 0,
-      "minProjectedNodeTextPx": 6.0291734197730955,
+      "minProjectedNodeTextPx": 6.048780487804878,
       "maxBends": 2,
       "routesOverSuggestedBends": 0,
       "maxStretch": 1,
       "routesOverSuggestedStretch": 0,
-      "minSegmentPx": 24,
-      "minInteriorSegmentPx": 90,
+      "minSegmentPx": 25,
+      "minInteriorSegmentPx": 58.9,
       "shortSegmentCount": 0,
       "shortEndpointSegmentCount": 0,
       "shortInteriorSegmentCount": 0,
@@ -92,16 +92,40 @@
       "microSegmentPx": 8
     },
     "routeReview": {
-      "crossings": [],
+      "crossings": [
+        {
+          "left": {
+            "id": "bridge-to-dsh-preference",
+            "from": "bridge",
+            "to": "dsh_host",
+            "label": "偏好 → DSH",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "pm-to-dsh",
+            "from": "pm",
+            "to": "dsh_host",
+            "label": "管理实例",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            890,
+            416
+          ],
+          "sharedNode": "dsh_host"
+        }
+      ],
       "detours": []
     },
     "leadingSpace": {
       "measured": true,
-      "emptyTopPx": 104,
-      "emptyTopRatio": 0.117,
-      "occupiedTop": 104,
+      "emptyTopPx": 154,
+      "emptyTopRatio": 0.165,
+      "occupiedTop": 154,
       "viewBoxTop": 0,
-      "canvasHeight": 892,
+      "canvasHeight": 932,
       "typicalNodeHeight": 84,
       "reviewSuggested": false
     },
@@ -122,11 +146,11 @@
         "to": "ws_binding"
       },
       "minimumSourceTextPx": 8,
-      "minimumProjectedTextPx": 6.0291734197730955,
-      "semanticTextCount": 38
+      "minimumProjectedTextPx": 6.048780487804878,
+      "semanticTextCount": 39
     },
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32"
+  "deliveryReceiptId": "6989fe9c-285d-4535-ab07-be8451f95504"
 }

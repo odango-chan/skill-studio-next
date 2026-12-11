@@ -46,7 +46,8 @@
 - `B · DSH Cordis Plugins`：只有两个独立 Plugin —— `ca-mode`、`dsh-theme`。两者不强制绑定版本，不要求组合发行。
 - `C · DSH for VS Code`：一个可独立安装、独立使用的 VS Code Extension；不是独立 Manager 产品。
 - `SKILL Studio Extension Pack`：完整安装入口 = A 侧所需 Extensions + C；只组合安装，不含 B，不承担运行时业务逻辑，不直接负责 DSH Plugin 生命周期。
-- `受控 DSH 实例`：C 自己创建、启动、管理的 DSH 实例；每个 VS Code 窗口使用独立 DSH_HOME / Profile。
+- `受控 DSH 实例`：C 自己创建、启动、管理的 DSH 实例；每个 VS Code 窗口使用独立 DSH_HOME / Profile。图中以 `受控 DSH Web Host` 节点表达该实例承载 DSH 原生 Chat / Session / Agent 能力。
+- `普通 DSH Chat 主路径`：`DSH Chat UI ↔ Local Bridge ↔ 受控 DSH Web Host`。Chat 与 Agent 由 DSH 原生提供；`ca-mode` 是 DSH 原生 Cordis Plugin，提供 Studio 作者体验与 Studio 集成接口，不是普通 Chat 的默认处理节点。
 - `外部 DSH 实例`：用户自行启动的 DSH Desktop、`dsh web` 或其他实例；C 不发现、不连接、不接管、不修改、不停止（ARCH-D-16）。
 - `ca-mode`：独立 DSH Cordis Plugin，包含 DSH Studio UI、Source Workbench、Preview / Inspector、Agent Preset、Authoring Skills、Knowledge、Host Half（DSH 侧可选集成接口）。
 - `dsh-theme`：独立 DSH Cordis Plugin，负责 DSH 原生主题注册与应用。
@@ -60,17 +61,17 @@
 |---|---|---|
 | `default` | 实线细线 | 结构 / 运行依赖 / 归属（运行于、承载、使用、读取） |
 | `dashed` | 虚线 | 安装 / 组合安装关系、可选关系 |
-| `emphasis` | 绿色加粗实线 | 关键交互与主路径：图 1 的 Chat 请求 / 回复与受控实例的创建 / 管理、图 2 的公开接口协作、图 4 的 Chat 请求 / 回复、图 3 Client Half 承载 Studio UI |
+| `emphasis` | 绿色加粗实线 | 关键交互与主路径：图 1 的普通 Chat 请求 / 回复（直达 DSH 原生能力）与受控实例的创建 / 管理、图 2 的公开接口协作、图 4 的 Chat 请求 / 回复与受控实例管理、图 3 Client Half 承载 Studio UI |
 
 所有连线必须有方向与含义标签；不得用连线表达“不受管理”（外部 DSH 以独立边界 + 无连线表达）。
 
 ## 6. 每张图的边界约定
 
-- **图 1**：区分 A / B / C 三个职责层、VS Code 与 DSH 两个运行宿主、Extension Pack 组合安装、C 对受控实例的管理、B 侧两个 Plugin 的独立性；线型区分安装 / 运行依赖 / 消息通信（绿色强调）。
+- **图 1**：区分 A / B / C 三个职责层、VS Code 与 DSH 两个运行宿主、Extension Pack 组合安装、C 对受控实例的管理、B 侧两个 Plugin 的独立性；普通 Chat 请求 / 回复必须指向受控 DSH Web Host（DSH 原生 Chat / Session / Agent），不得指向 `ca-mode`；线型区分安装 / 运行依赖 / 关键交互（绿色强调）。
 - **图 2**：只出现 A 的三个 Extension、VS Code 原生 API 与本地 Package / Resource；不出现 DSH 或 C。
 - **图 3**：只出现 `ca-mode`、`dsh-theme` 与 DSH Host 原生能力；不出现第三个 Studio / Companion Plugin，也不出现 Bundle。
-- **图 4**：只出现 VS Code 宿主、C 的内部模块、受控 DSH Host 与 `ca-mode Host Half`；四类数据流方向必须与基线一致；文件打开请求不得画反。
-- **图 5**：完整安装链 1→6；展示每窗口隔离与外部 DSH 不受管理；不得把 Pack 画成 B 的安装器。
+- **图 4**：只出现 VS Code 宿主、C 的内部模块、受控 DSH Host 与 `ca-mode Host Half`；普通 Chat 双向链路必须是 `DSH Chat UI ↔ Local Bridge ↔ 受控 DSH Web Host`；`ca-mode Host Half` 保留为 Studio 集成接口，不作普通 Chat 的默认处理节点；Workspace 上下文 / Theme·Font 偏好为 VS Code → C → DSH，文件打开请求为 DSH → VS Code，均不得画反。
+- **图 5**：完整安装链 1→6；为降低纵向长宽比采用两阶段紧凑排版（阶段 1 左→右为步骤 1→3，阶段 2 右→左为步骤 4→6），箭头方向即依赖方向，不得产生逆向依赖；展示每窗口隔离与外部 DSH 不受管理；不得把 Pack 画成 B 的安装器。
 - **图 6**：目录树只表达边界；`extensions/` 含 A 与 C，`dsh/plugins/` 只含 `ca-mode` 与 `dsh-theme`；`packages/` 不预建通用包，不建立独立跨宿主契约包。
 
 ## 7. 验证口径
@@ -80,6 +81,10 @@
 - 逐图核对本规范第 6 节与 ARCH-D 覆盖矩阵；未执行的检查在 README 中标记 `NOT_RUN`。
 - ARCH-D 覆盖矩阵见 `03-arch-d-coverage.md`。
 
-## 8. ARCH-D 编号说明（待确认）
+## 8. ARCH-D 编号说明（2026-12-11 正式编号表）
 
-`ARCH-D-16` 由任务提示词明确命名（受控实例原则）。`ARCH-D-01～15` 在本执行环境中没有 Notion 原表可读，本图集按 2026-12-11 已确认基线逐条推导编号；编号与 Notion 原表的对应关系需由 ChatGPT 在验收时复核（见 README 第 8 节）。
+本图集按 2026-12-11 已确认的**正式 ADR 编号表**核验 `ARCH-D-01`～`ARCH-D-16`，不再使用“由提示词推导编号、待 Notion 核验”的旧口径。16 项 ADR 的决策摘要、六图覆盖矩阵、逐项指认与 NOT_VERIFIED 清单见 `03-arch-d-coverage.md`。
+
+- 覆盖标记：`●` 图中直接表达（可指认节点 / 边界 / 连线 / 标签）；`○` 仅卡片或节点文字间接表达；`—` 不涉及。
+- `ARCH-D-16`（C 只管理自己创建的 DSH 受控实例，不接管外部 DSH）继续保留，图 1 与图 5 以「外部 DSH（不受 C 管理）」独立边界 + 0 连线表达，图 4 以卡片表达。
+- 编号不得机械替换：`03-arch-d-coverage.md` 逐项按正式 ADR 语义重新核对，并附旧推理编号 → 正式编号的追溯表。

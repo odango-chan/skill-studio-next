@@ -6,12 +6,12 @@
   "type": "tree",
   "quality": "showcase",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
     "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
     "bytes": 4811
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
     "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
     "bytes": 857583
   },
@@ -28,25 +28,12 @@
     "truncated": false
   },
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.browser-check.json"
-  },
-  "update": {
-    "status": "update_available",
-    "installedVersion": "3.2.0",
-    "availableVersion": "3.3.5",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-    "severity": "normal",
-    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-11T09:10:55.011Z",
-    "source": "cache",
-    "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.browser-check.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 6376,
+  "durationMs": 2893,
   "browserCheck": {
     "requested": true,
     "ran": true

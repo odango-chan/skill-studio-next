@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "pending",
   "provenance": "current",
-  "deliveryReceiptId": "9b1b5e33-eb5a-45ce-82ce-1ed0a03b44b4",
+  "deliveryReceiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
     "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
     "bytes": 857583
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -896,7 +896,7 @@
     "contactSheet": "06-engineering-and-code-organization.visual-check.html"
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\visual\\06-engineering-and-code-organization",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/visual/06-engineering-and-code-organization",
     "receipt": "06-engineering-and-code-organization.visual-check.json",
     "contactSheet": "06-engineering-and-code-organization.visual-check.html",
     "files": [
@@ -906,23 +906,23 @@
         "file": "06-engineering-and-code-organization.visual-check.html"
       },
       {
-        "sha256": "ae2380fd572539bd80f6bf06c8e2d3ce6bd860d2acaad539db21a0ca9a317f4a",
-        "bytes": 105532,
+        "sha256": "1661e91cbabc318c4a8b7f1de189c4610bb5d0ff5ad950135d48fb4b9cf228e7",
+        "bytes": 110095,
         "file": "06-engineering-and-code-organization.visual-check.1440x900.light.png"
       },
       {
-        "sha256": "8f8439171c933f26d39bab8d9032b5596b05c1004f157cc575c6a1904dba977f",
-        "bytes": 113386,
+        "sha256": "80758dd72245a0226415bb44e1c2d8682b04d9e858e6206686082257aadcd706",
+        "bytes": 115231,
         "file": "06-engineering-and-code-organization.visual-check.1440x900.dark.png"
       },
       {
-        "sha256": "b0f23aecc221a463c4d81e4e344b404dab8cd4ef5786dfd87fe82c7bab38edbc",
-        "bytes": 148195,
+        "sha256": "dff54bc85a85f5661445a4ccf95d694bc164a82fa6d76244046123ec8596721c",
+        "bytes": 163239,
         "file": "06-engineering-and-code-organization.visual-check.2048x1320.light.png"
       },
       {
-        "sha256": "2afe66f864231a64159379c0f0759bfcfb5ebd92728cd9f18f9c7e944603f6f8",
-        "bytes": 155886,
+        "sha256": "e41d8e927e26530d9babafdfee7ee50c2a2b3fcead724d007b855c17f66bbb0b",
+        "bytes": 167956,
         "file": "06-engineering-and-code-organization.visual-check.2048x1320.dark.png"
       }
     ]

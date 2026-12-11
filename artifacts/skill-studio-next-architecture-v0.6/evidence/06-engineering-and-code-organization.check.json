@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+  "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
   "artifact": {
     "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
     "bytes": 857583
@@ -122,5 +122,5 @@
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "9b1b5e33-eb5a-45ce-82ce-1ed0a03b44b4"
+  "deliveryReceiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f"
 }

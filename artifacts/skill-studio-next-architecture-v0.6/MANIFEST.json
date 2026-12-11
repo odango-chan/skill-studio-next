@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T10:32:42.179Z",
+  "generatedAt": "2026-12-11T15:21:03.198Z",
   "archifyVersion": "3.2.0",
   "qualityProfile": "showcase",
   "note": "sha256 covers the exact committed bytes; PNG/SVG were exported from the same final HTML via the Viewer export menu (Chrome DevTools Protocol), not redrawn.",
@@ -12,26 +12,26 @@
       "question": "SKILL Studio Next 由哪些职责层组成，如何安装、运行与协作？",
       "candidate": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
-        "sha256": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
-        "bytes": 9338
+        "sha256": "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
+        "bytes": 9728
       },
       "html": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
-        "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-        "bytes": 858881
+        "sha256": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+        "bytes": 857921
       },
       "png": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.png",
-        "sha256": "b8953d88c139425afaa81c44d78c484c244738ec4ae5f42884766c747e91dc40",
-        "bytes": 973894,
-        "width": 3972,
-        "height": 3888
+        "sha256": "6a7d3e9f9c9bc5e461914088d688a671ad8f30aa4ae9040258f96461a3d64f1e",
+        "bytes": 911157,
+        "width": 3954,
+        "height": 3438
       },
       "svg": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.svg",
-        "sha256": "ba9daf8b4216f8dd4178dcf4ce402b35bbfa9008744d3fe057994fbef4261308",
-        "bytes": 203026,
-        "viewBox": "0 0 1220 1118"
+        "sha256": "fc3ad82609c30068109a55789444652d134eb1eba95a5c694a528192931eee35",
+        "bytes": 200655,
+        "viewBox": "0 0 1214 968"
       }
     },
     {
@@ -99,26 +99,26 @@
       "question": "C 如何在 VS Code 与 DSH 两个宿主之间完成四类跨宿主协作？",
       "candidate": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
-        "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-        "bytes": 8406
+        "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+        "bytes": 8949
       },
       "html": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
-        "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-        "bytes": 857845
+        "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+        "bytes": 858721
       },
       "png": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.png",
-        "sha256": "dd0905c453105c9c3c18de349033d0c27206157ca75c5da1affd13536eed4d80",
-        "bytes": 863664,
-        "width": 4014,
-        "height": 3210
+        "sha256": "52631ab182d66991111c8ae101c7bd02df779fda55d96e86a9de85c4424bf411",
+        "bytes": 870185,
+        "width": 4002,
+        "height": 3330
       },
       "svg": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.svg",
-        "sha256": "678091932b038f35356f9e7c44ce0273fc78ca82ec09e71197827b4bb1a0c6b6",
-        "bytes": 205356,
-        "viewBox": "0 0 1234 892"
+        "sha256": "5449fbd64878a493e4747b0304f2814e62ab43fd0f038963e9f34d135acb46a9",
+        "bytes": 206637,
+        "viewBox": "0 0 1230 932"
       }
     },
     {
@@ -128,26 +128,26 @@
       "question": "从安装 Extension Pack 到显示真实 DSH Chat 的完整链路是什么？",
       "candidate": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
-        "sha256": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-        "bytes": 7408
+        "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+        "bytes": 8244
       },
       "html": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
-        "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-        "bytes": 851291
+        "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+        "bytes": 852984
       },
       "png": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.png",
-        "sha256": "08600b7c5db6eb937b5b4fb2c49b948df0817faba629ded0dbe54f6c80be86d3",
-        "bytes": 684296,
-        "width": 2688,
-        "height": 3588
+        "sha256": "c7c29ca2f7a9f882a97c1561ed1154a65e90dd75f385a67ee86054405d017e4c",
+        "bytes": 838768,
+        "width": 3990,
+        "height": 2868
       },
       "svg": {
         "path": "artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.svg",
-        "sha256": "ad36cda30114cadcdc61ae0186683d2bb125529f3e45ab8b9b4a323b49272c00",
-        "bytes": 194110,
-        "viewBox": "0 0 1240 1616"
+        "sha256": "264417815a483414ad96dfd2cb09e29cd994b97577a3335527a05e6d8e9a7b1b",
+        "bytes": 195001,
+        "viewBox": "0 0 1226 778"
       }
     },
     {
@@ -186,7 +186,9 @@
     "03-arch-d-coverage.md",
     "index.html",
     "REVIEW-1.md",
-    "REVIEW-2.md"
+    "REVIEW-2.md",
+    "REVIEW-3.md",
+    "REVIEW-4.md"
   ],
   "evidenceDir": "artifacts/skill-studio-next-architecture-v0.6/evidence"
 }

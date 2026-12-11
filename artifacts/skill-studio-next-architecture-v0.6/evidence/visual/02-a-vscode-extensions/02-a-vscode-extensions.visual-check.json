@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "pending",
   "provenance": "current",
-  "deliveryReceiptId": "94b210e8-f42a-4d6e-8ef8-46080ac9c9d7",
+  "deliveryReceiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
     "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
     "bytes": 842704
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -928,7 +928,7 @@
     "contactSheet": "02-a-vscode-extensions.visual-check.html"
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\visual\\02-a-vscode-extensions",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/visual/02-a-vscode-extensions",
     "receipt": "02-a-vscode-extensions.visual-check.json",
     "contactSheet": "02-a-vscode-extensions.visual-check.html",
     "files": [
@@ -938,23 +938,23 @@
         "file": "02-a-vscode-extensions.visual-check.html"
       },
       {
-        "sha256": "78975453202fe24866b17925523cb5797c448eddba44e106be566115028ab6b2",
-        "bytes": 103945,
+        "sha256": "97abe10dc2f7799a2b5c4df59a3391d201b59a3fe1fc65a15c72370448c25aab",
+        "bytes": 121393,
         "file": "02-a-vscode-extensions.visual-check.1440x900.light.png"
       },
       {
-        "sha256": "1051dd9ca666fd4f288b0d5e9b44257e6903018cbc02c68c8c35e6a0ccdec532",
-        "bytes": 114185,
+        "sha256": "52cfae03dfe93efc57b8edb69b933ca312c2dccba19b8801bf1f42d42e1d4e02",
+        "bytes": 131097,
         "file": "02-a-vscode-extensions.visual-check.1440x900.dark.png"
       },
       {
-        "sha256": "26c081e2ae005070811e3288f43a48db27716b5848f3194ca1d488602ad57305",
-        "bytes": 130591,
+        "sha256": "6f17b0c36c19efcf9ee51526e0bc40d9368fb09934e981b6bdcbcda212c45496",
+        "bytes": 153924,
         "file": "02-a-vscode-extensions.visual-check.2048x1320.light.png"
       },
       {
-        "sha256": "4683c5b0770fb403072acc701eb52360650d92b4542694005345fa3720e2c7f2",
-        "bytes": 142459,
+        "sha256": "e27bacac9522ff05417fd654a860b953347fbd21dac3da2e277a727819e69644",
+        "bytes": 164112,
         "file": "02-a-vscode-extensions.visual-check.2048x1320.dark.png"
       }
     ]

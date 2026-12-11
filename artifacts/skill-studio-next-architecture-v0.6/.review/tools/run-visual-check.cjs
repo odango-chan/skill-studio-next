@@ -2,10 +2,13 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
 const root = process.cwd();
 const base = path.join(root, 'artifacts/skill-studio-next-architecture-v0.6');
-const archify = 'C:/Users/z00587616/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs';
+const archify =
+  process.env.ARCHIFY_BIN ||
+  path.join(os.homedir(), '.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs');
 const slugs = [
   '01-overall-product-architecture',
   '02-a-vscode-extensions',

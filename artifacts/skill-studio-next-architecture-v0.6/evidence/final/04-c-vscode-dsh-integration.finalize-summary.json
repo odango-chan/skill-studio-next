@@ -6,14 +6,14 @@
   "type": "architecture",
   "quality": "showcase",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-    "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-    "bytes": 8406
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+    "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+    "bytes": 8949
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
-    "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-    "bytes": 857845
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+    "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+    "bytes": 858721
   },
   "gates": {
     "validate": "pass",
@@ -28,27 +28,54 @@
     "truncated": false
   },
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.browser-check.json"
-  },
-  "update": {
-    "status": "update_available",
-    "installedVersion": "3.2.0",
-    "availableVersion": "3.3.5",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-    "severity": "normal",
-    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-11T09:10:55.011Z",
-    "source": "cache",
-    "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.browser-check.json"
   },
   "visualReview": "not-requested",
-  "durationMs": 5705,
+  "durationMs": 3303,
   "browserCheck": {
     "requested": true,
     "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 1
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "bridge-to-dsh-preference",
+            "from": "bridge",
+            "to": "dsh_host",
+            "label": "偏好 → DSH",
+            "collectionIndex": 9,
+            "artifactIndex": 10
+          },
+          "right": {
+            "id": "pm-to-dsh",
+            "from": "pm",
+            "to": "dsh_host",
+            "label": "管理实例",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "point": [
+            890,
+            416
+          ],
+          "sharedNode": "dsh_host"
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "bridge → dsh_host and pm → dsh_host cross next to dsh_host: move node bridge or pm so the two reach dsh_host from different sides (for example one level with it, one directly above or below it)."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
   }
 }

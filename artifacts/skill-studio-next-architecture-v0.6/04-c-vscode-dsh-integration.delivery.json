@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32",
+  "receiptId": "6989fe9c-285d-4535-ab07-be8451f95504",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
   "specification": {
-    "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-    "bytes": 8406
+    "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+    "bytes": 8949
   },
   "artifact": {
-    "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-    "bytes": 857845
+    "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+    "bytes": 858721
   }
 }

@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "not-requested",
   "provenance": "current",
-  "deliveryReceiptId": "988eba49-099f-43d4-a97a-79b757cc48d8",
+  "deliveryReceiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
     "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
     "bytes": 859216
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -715,7 +715,7 @@
     "contactSheet": null
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\03-b-dsh-cordis-plugins",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/03-b-dsh-cordis-plugins",
     "receipt": "03-b-dsh-cordis-plugins.browser-check.json",
     "files": []
   }

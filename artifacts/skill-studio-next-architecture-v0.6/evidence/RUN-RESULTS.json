@@ -1,9 +1,11 @@
 {
-  "generatedAt": "2026-12-11T10:16:07.253Z",
+  "generatedAt": "2026-12-11T15:08:22.882Z",
+  "archify": "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
   "figures": [
     {
       "slug": "01-overall-product-architecture",
       "type": "architecture",
+      "htmlBefore": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -12,14 +14,14 @@
         "type": "architecture",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
-          "sha256": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
-          "bytes": 9338
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
+          "sha256": "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
+          "bytes": 9728
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.html",
-          "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-          "bytes": 858881
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
+          "sha256": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+          "bytes": 857921
         },
         "gates": {
           "validate": "pass",
@@ -34,45 +36,61 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\01-overall-product-architecture.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\01-overall-product-architecture.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\01-overall-product-architecture.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/01-overall-product-architecture.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/01-overall-product-architecture.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/01-overall-product-architecture.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 9238,
+        "durationMs": 4465,
         "browserCheck": {
           "requested": true,
           "ran": true
+        },
+        "visualReviewRecommendation": {
+          "action": "inspect-route-readability",
+          "signals": {
+            "routesOverSuggestedBends": 1
+          },
+          "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+          "affectedRoutes": {
+            "crossings": [],
+            "detours": [
+              {
+                "relationship": {
+                  "id": "c-manages-instance",
+                  "from": "c",
+                  "to": "host",
+                  "label": "创建 / 启动 / 管理受控实例",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "bends": 4,
+                "stretch": 1.288
+              }
+            ],
+            "truncated": false
+          },
+          "hints": [
+            "c → host needs 4 bends: move node c or host so they share a row or column with matching centers, or sit diagonally with a clear corner."
+          ],
+          "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
         }
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "72af105f-424c-4e25-9bf1-2c9b07da857c",
+        "receiptId": "51e4fcb1-65e2-43b6-9128-6cf2cc8f964e",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
         "specification": {
-          "sha256": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
-          "bytes": 9338
+          "sha256": "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
+          "bytes": 9728
         },
         "artifact": {
-          "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-          "bytes": 858881
+          "sha256": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+          "bytes": 857921
         },
         "validation": {
           "checksPassed": 9,
@@ -83,17 +101,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -101,23 +117,23 @@
         "ok": true,
         "command": "validate",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
-          "sha256": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
-          "bytes": 9338
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
+          "sha256": "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
+          "bytes": 9728
         },
         "candidateFrozen": true,
         "nextAction": {
           "command": "finalize",
           "arguments": [
             "architecture",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.json",
             "<output.html>",
             "--quality",
             "showcase",
             "--candidate-sha256",
-            "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
+            "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
             "--json"
           ]
         },
@@ -186,16 +202,16 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 22.1,
+            "minLabelRouteClearance": 8,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.000000762295082,
-            "maxBends": 2,
-            "routesOverSuggestedBends": 0,
-            "maxStretch": 1.065,
+            "minProjectedNodeTextPx": 6.128500823723229,
+            "maxBends": 4,
+            "routesOverSuggestedBends": 1,
+            "maxStretch": 1.288,
             "routesOverSuggestedStretch": 0,
             "minSegmentPx": 20,
-            "minInteriorSegmentPx": 345,
+            "minInteriorSegmentPx": 110,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -209,15 +225,28 @@
           },
           "routeReview": {
             "crossings": [],
-            "detours": []
+            "detours": [
+              {
+                "relationship": {
+                  "id": "c-manages-instance",
+                  "from": "c",
+                  "to": "host",
+                  "label": "创建 / 启动 / 管理受控实例",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "bends": 4,
+                "stretch": 1.288
+              }
+            ]
           },
           "leadingSpace": {
             "measured": true,
             "emptyTopPx": 40,
-            "emptyTopRatio": 0.036,
+            "emptyTopRatio": 0.041,
             "occupiedTop": 40,
             "viewBoxTop": 0,
-            "canvasHeight": 1118,
+            "canvasHeight": 968,
             "typicalNodeHeight": 90,
             "reviewSuggested": false
           },
@@ -232,22 +261,24 @@
             "hardFloorPx": 6,
             "hardFloorMet": true,
             "minimumOwner": {
-              "kind": "boundary",
-              "id": null
+              "kind": "edge",
+              "id": "pack-to-pe",
+              "from": "pack",
+              "to": "pe"
             },
-            "minimumSourceTextPx": 7.870968741935484,
-            "minimumProjectedTextPx": 6.000000762295082,
-            "semanticTextCount": 36
+            "minimumSourceTextPx": 8,
+            "minimumProjectedTextPx": 6.128500823723229,
+            "semanticTextCount": 35
           },
           "issues": []
         }
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
         "artifact": {
-          "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-          "bytes": 858881
+          "sha256": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+          "bytes": 857921
         },
         "checks": [
           {
@@ -314,16 +345,16 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 22.1,
+            "minLabelRouteClearance": 8,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.000000762295082,
-            "maxBends": 2,
-            "routesOverSuggestedBends": 0,
-            "maxStretch": 1.065,
+            "minProjectedNodeTextPx": 6.128500823723229,
+            "maxBends": 4,
+            "routesOverSuggestedBends": 1,
+            "maxStretch": 1.288,
             "routesOverSuggestedStretch": 0,
             "minSegmentPx": 20,
-            "minInteriorSegmentPx": 345,
+            "minInteriorSegmentPx": 110,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -337,15 +368,28 @@
           },
           "routeReview": {
             "crossings": [],
-            "detours": []
+            "detours": [
+              {
+                "relationship": {
+                  "id": "c-manages-instance",
+                  "from": "c",
+                  "to": "host",
+                  "label": "创建 / 启动 / 管理受控实例",
+                  "collectionIndex": 8,
+                  "artifactIndex": 9
+                },
+                "bends": 4,
+                "stretch": 1.288
+              }
+            ]
           },
           "leadingSpace": {
             "measured": true,
             "emptyTopPx": 40,
-            "emptyTopRatio": 0.036,
+            "emptyTopRatio": 0.041,
             "occupiedTop": 40,
             "viewBoxTop": 0,
-            "canvasHeight": 1118,
+            "canvasHeight": 968,
             "typicalNodeHeight": 90,
             "reviewSuggested": false
           },
@@ -360,17 +404,19 @@
             "hardFloorPx": 6,
             "hardFloorMet": true,
             "minimumOwner": {
-              "kind": "boundary",
-              "id": null
+              "kind": "edge",
+              "id": "pack-to-pe",
+              "from": "pack",
+              "to": "pe"
             },
-            "minimumSourceTextPx": 7.870968741935484,
-            "minimumProjectedTextPx": 6.000000762295082,
-            "semanticTextCount": 36
+            "minimumSourceTextPx": 8,
+            "minimumProjectedTextPx": 6.128500823723229,
+            "semanticTextCount": 35
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "72af105f-424c-4e25-9bf1-2c9b07da857c"
+        "deliveryReceiptId": "51e4fcb1-65e2-43b6-9128-6cf2cc8f964e"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -380,11 +426,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "72af105f-424c-4e25-9bf1-2c9b07da857c",
+        "deliveryReceiptId": "51e4fcb1-65e2-43b6-9128-6cf2cc8f964e",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\01-overall-product-architecture.html",
-          "sha256": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-          "bytes": 858881
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/01-overall-product-architecture.html",
+          "sha256": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+          "bytes": 857921
         },
         "state": {
           "detail": "read",
@@ -392,7 +438,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -406,7 +452,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1234,
+              "scrollHeight": 975,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -415,25 +461,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -456,7 +504,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1300,
+              "scrollHeight": 1041,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -465,25 +513,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -506,34 +556,36 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1300,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1076,
+              "diagramWidth": 1046,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.892915980230643,
+              "minimumProjectedNonEdgeTextPx": 7.754530477759473,
+              "minimumProjectedEdgeTextPx": 6.892915980230643,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -565,25 +617,27 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1213,
-              "diagramWidth": 1163,
+              "readerWidth": 1375,
+              "diagramWidth": 1325,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1066,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 9,
+              "minimumProjectedEdgeTextPx": 8,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -659,7 +713,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1234,
+              "scrollHeight": 975,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -668,25 +722,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -709,7 +765,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1300,
+              "scrollHeight": 1041,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -718,25 +774,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -759,34 +817,36 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1300,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1076,
+              "diagramWidth": 1046,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.892915980230643,
+              "minimumProjectedNonEdgeTextPx": 7.754530477759473,
+              "minimumProjectedEdgeTextPx": 6.892915980230643,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -818,25 +878,27 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1213,
-              "diagramWidth": 1163,
+              "readerWidth": 1375,
+              "diagramWidth": 1325,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1066,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 9,
+              "minimumProjectedEdgeTextPx": 8,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -864,7 +926,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1234,
+              "scrollHeight": 975,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -873,25 +935,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -914,7 +978,7 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1300,
+              "scrollHeight": 1041,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -923,25 +987,27 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1042,
+              "diagramWidth": 1012,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 807,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.6688632619439865,
+              "minimumProjectedNonEdgeTextPx": 7.502471169686984,
+              "minimumProjectedEdgeTextPx": 6.6688632619439865,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -964,34 +1030,36 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1300,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1193,
-              "diagramWidth": 1163,
+              "readerWidth": 1076,
+              "diagramWidth": 1046,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1066,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 6.892915980230643,
+              "minimumProjectedNonEdgeTextPx": 7.754530477759473,
+              "minimumProjectedEdgeTextPx": 6.892915980230643,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -1023,25 +1091,27 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1213,
-              "diagramWidth": 1163,
+              "readerWidth": 1375,
+              "diagramWidth": 1325,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1066,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1118
+                "viewBoxHeight": 968
               },
-              "viewBoxWidth": 1220,
-              "minimumProjectedNodeTextPx": 7.5032267597303015,
-              "minimumProjectedNonEdgeTextPx": 7.5032267597303015,
-              "minimumProjectedEdgeTextPx": 7.6262295081967215,
-              "minimumProjectedNodeText": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
-              "minimumProjectedNodeTextDetail": "boundary",
+              "viewBoxWidth": 1214,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 9,
+              "minimumProjectedEdgeTextPx": 8,
+              "minimumProjectedNodeText": "组合安装",
+              "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
-                "kind": "boundary",
-                "id": null
+                "kind": "edge",
+                "id": "pack-to-pe",
+                "from": "pack",
+                "to": "pe"
               },
               "minimumRequiredNodeTextPx": 6,
               "readabilityOk": true,
@@ -1065,16 +1135,17 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\01-overall-product-architecture",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/01-overall-product-architecture",
           "receipt": "01-overall-product-architecture.browser-check.json",
           "files": []
         }
       },
-      "htmlSha": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
-      "jsonSha": "5de75918e36c5b1c8ad8f5518771f268b0f5105e1ae87175bef68e873336fc69",
-      "htmlBytes": 858881,
-      "jsonBytes": 9338,
-      "deliveryArtifactSha": "d0ee9f27135984c3ce9f225e6f2b2c736fdcc7d43361f49d7590f0b64d5447d7",
+      "htmlSha": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
+      "jsonSha": "8d84b8438fdab56097c31dedc6081c4efe3c0202e78012d645e23f687a5b5c64",
+      "htmlBytes": 857921,
+      "jsonBytes": 9728,
+      "htmlStable": true,
+      "deliveryArtifactSha": "2200617937cc7e1bf23fc6796349eed91c91315f6b2bac78d4f447c93cdcef4e",
       "checkProvenance": "current",
       "checkOk": true,
       "validateOk": true,
@@ -1085,6 +1156,7 @@
     {
       "slug": "02-a-vscode-extensions",
       "type": "architecture",
+      "htmlBefore": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -1093,12 +1165,12 @@
         "type": "architecture",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
           "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
           "bytes": 5193
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
           "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
           "bytes": 842704
         },
@@ -1115,25 +1187,12 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\02-a-vscode-extensions.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\02-a-vscode-extensions.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\02-a-vscode-extensions.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/02-a-vscode-extensions.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/02-a-vscode-extensions.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/02-a-vscode-extensions.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 8642,
+        "durationMs": 2820,
         "browserCheck": {
           "requested": true,
           "ran": true
@@ -1141,12 +1200,12 @@
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "94b210e8-f42a-4d6e-8ef8-46080ac9c9d7",
+        "receiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
         "specification": {
           "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
           "bytes": 5193
@@ -1164,17 +1223,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -1182,9 +1239,9 @@
         "ok": true,
         "command": "validate",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
           "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
           "bytes": 5193
         },
@@ -1193,7 +1250,7 @@
           "command": "finalize",
           "arguments": [
             "architecture",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
             "<output.html>",
             "--quality",
             "showcase",
@@ -1330,7 +1387,7 @@
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
         "artifact": {
           "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
           "bytes": 842704
@@ -1461,7 +1518,7 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "94b210e8-f42a-4d6e-8ef8-46080ac9c9d7"
+        "deliveryReceiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -1471,9 +1528,9 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "94b210e8-f42a-4d6e-8ef8-46080ac9c9d7",
+        "deliveryReceiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\02-a-vscode-extensions.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
           "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
           "bytes": 842704
         },
@@ -1483,7 +1540,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -2180,7 +2237,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\02-a-vscode-extensions",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/02-a-vscode-extensions",
           "receipt": "02-a-vscode-extensions.browser-check.json",
           "files": []
         }
@@ -2189,6 +2246,7 @@
       "jsonSha": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
       "htmlBytes": 842704,
       "jsonBytes": 5193,
+      "htmlStable": true,
       "deliveryArtifactSha": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
       "checkProvenance": "current",
       "checkOk": true,
@@ -2200,6 +2258,7 @@
     {
       "slug": "03-b-dsh-cordis-plugins",
       "type": "architecture",
+      "htmlBefore": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -2208,12 +2267,12 @@
         "type": "architecture",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
           "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
           "bytes": 7721
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
           "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
           "bytes": 859216
         },
@@ -2230,25 +2289,12 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 7732,
+        "durationMs": 3165,
         "browserCheck": {
           "requested": true,
           "ran": true
@@ -2256,12 +2302,12 @@
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "988eba49-099f-43d4-a97a-79b757cc48d8",
+        "receiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "specification": {
           "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
           "bytes": 7721
@@ -2279,17 +2325,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -2297,9 +2341,9 @@
         "ok": true,
         "command": "validate",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
           "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
           "bytes": 7721
         },
@@ -2308,7 +2352,7 @@
           "command": "finalize",
           "arguments": [
             "architecture",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
             "<output.html>",
             "--quality",
             "showcase",
@@ -2442,7 +2486,7 @@
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "artifact": {
           "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
           "bytes": 859216
@@ -2570,7 +2614,7 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "988eba49-099f-43d4-a97a-79b757cc48d8"
+        "deliveryReceiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -2580,9 +2624,9 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "988eba49-099f-43d4-a97a-79b757cc48d8",
+        "deliveryReceiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
           "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
           "bytes": 859216
         },
@@ -2592,7 +2636,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -3289,7 +3333,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\03-b-dsh-cordis-plugins",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/03-b-dsh-cordis-plugins",
           "receipt": "03-b-dsh-cordis-plugins.browser-check.json",
           "files": []
         }
@@ -3298,6 +3342,7 @@
       "jsonSha": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
       "htmlBytes": 859216,
       "jsonBytes": 7721,
+      "htmlStable": true,
       "deliveryArtifactSha": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
       "checkProvenance": "current",
       "checkOk": true,
@@ -3309,6 +3354,7 @@
     {
       "slug": "04-c-vscode-dsh-integration",
       "type": "architecture",
+      "htmlBefore": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -3317,14 +3363,14 @@
         "type": "architecture",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-          "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-          "bytes": 8406
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+          "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+          "bytes": 8949
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
-          "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-          "bytes": 857845
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+          "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+          "bytes": 858721
         },
         "gates": {
           "validate": "pass",
@@ -3339,45 +3385,72 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\04-c-vscode-dsh-integration.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/04-c-vscode-dsh-integration.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 5705,
+        "durationMs": 3303,
         "browserCheck": {
           "requested": true,
           "ran": true
+        },
+        "visualReviewRecommendation": {
+          "action": "inspect-route-readability",
+          "signals": {
+            "resolvedCrossovers": 1
+          },
+          "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+          "affectedRoutes": {
+            "crossings": [
+              {
+                "left": {
+                  "id": "bridge-to-dsh-preference",
+                  "from": "bridge",
+                  "to": "dsh_host",
+                  "label": "偏好 → DSH",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "right": {
+                  "id": "pm-to-dsh",
+                  "from": "pm",
+                  "to": "dsh_host",
+                  "label": "管理实例",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "point": [
+                  890,
+                  416
+                ],
+                "sharedNode": "dsh_host"
+              }
+            ],
+            "detours": [],
+            "truncated": false
+          },
+          "hints": [
+            "bridge → dsh_host and pm → dsh_host cross next to dsh_host: move node bridge or pm so the two reach dsh_host from different sides (for example one level with it, one directly above or below it)."
+          ],
+          "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
         }
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32",
+        "receiptId": "6989fe9c-285d-4535-ab07-be8451f95504",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
         "specification": {
-          "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-          "bytes": 8406
+          "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+          "bytes": 8949
         },
         "artifact": {
-          "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-          "bytes": 857845
+          "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+          "bytes": 858721
         },
         "validation": {
           "checksPassed": 9,
@@ -3388,17 +3461,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -3406,23 +3477,23 @@
         "ok": true,
         "command": "validate",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
-          "sha256": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-          "bytes": 8406
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
+          "sha256": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+          "bytes": 8949
         },
         "candidateFrozen": true,
         "nextAction": {
           "command": "finalize",
           "arguments": [
             "architecture",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.json",
             "<output.html>",
             "--quality",
             "showcase",
             "--candidate-sha256",
-            "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
+            "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
             "--json"
           ]
         },
@@ -3485,22 +3556,22 @@
           },
           "metrics": {
             "properCrossings": 0,
-            "resolvedCrossovers": 0,
+            "resolvedCrossovers": 1,
             "ambiguousCorridors": 0,
             "arrowheadCollisions": 0,
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 9.4,
+            "minLabelRouteClearance": 5,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.0291734197730955,
+            "minProjectedNodeTextPx": 6.048780487804878,
             "maxBends": 2,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 24,
-            "minInteriorSegmentPx": 90,
+            "minSegmentPx": 25,
+            "minInteriorSegmentPx": 58.9,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -3513,16 +3584,40 @@
             "microSegmentPx": 8
           },
           "routeReview": {
-            "crossings": [],
+            "crossings": [
+              {
+                "left": {
+                  "id": "bridge-to-dsh-preference",
+                  "from": "bridge",
+                  "to": "dsh_host",
+                  "label": "偏好 → DSH",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "right": {
+                  "id": "pm-to-dsh",
+                  "from": "pm",
+                  "to": "dsh_host",
+                  "label": "管理实例",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "point": [
+                  890,
+                  416
+                ],
+                "sharedNode": "dsh_host"
+              }
+            ],
             "detours": []
           },
           "leadingSpace": {
             "measured": true,
-            "emptyTopPx": 104,
-            "emptyTopRatio": 0.117,
-            "occupiedTop": 104,
+            "emptyTopPx": 154,
+            "emptyTopRatio": 0.165,
+            "occupiedTop": 154,
             "viewBoxTop": 0,
-            "canvasHeight": 892,
+            "canvasHeight": 932,
             "typicalNodeHeight": 84,
             "reviewSuggested": false
           },
@@ -3543,18 +3638,18 @@
               "to": "ws_binding"
             },
             "minimumSourceTextPx": 8,
-            "minimumProjectedTextPx": 6.0291734197730955,
-            "semanticTextCount": 38
+            "minimumProjectedTextPx": 6.048780487804878,
+            "semanticTextCount": 39
           },
           "issues": []
         }
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
         "artifact": {
-          "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-          "bytes": 857845
+          "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+          "bytes": 858721
         },
         "checks": [
           {
@@ -3615,22 +3710,22 @@
           },
           "metrics": {
             "properCrossings": 0,
-            "resolvedCrossovers": 0,
+            "resolvedCrossovers": 1,
             "ambiguousCorridors": 0,
             "arrowheadCollisions": 0,
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 9.4,
+            "minLabelRouteClearance": 5,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6.0291734197730955,
+            "minProjectedNodeTextPx": 6.048780487804878,
             "maxBends": 2,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
             "routesOverSuggestedStretch": 0,
-            "minSegmentPx": 24,
-            "minInteriorSegmentPx": 90,
+            "minSegmentPx": 25,
+            "minInteriorSegmentPx": 58.9,
             "shortSegmentCount": 0,
             "shortEndpointSegmentCount": 0,
             "shortInteriorSegmentCount": 0,
@@ -3643,16 +3738,40 @@
             "microSegmentPx": 8
           },
           "routeReview": {
-            "crossings": [],
+            "crossings": [
+              {
+                "left": {
+                  "id": "bridge-to-dsh-preference",
+                  "from": "bridge",
+                  "to": "dsh_host",
+                  "label": "偏好 → DSH",
+                  "collectionIndex": 9,
+                  "artifactIndex": 10
+                },
+                "right": {
+                  "id": "pm-to-dsh",
+                  "from": "pm",
+                  "to": "dsh_host",
+                  "label": "管理实例",
+                  "collectionIndex": 10,
+                  "artifactIndex": 11
+                },
+                "point": [
+                  890,
+                  416
+                ],
+                "sharedNode": "dsh_host"
+              }
+            ],
             "detours": []
           },
           "leadingSpace": {
             "measured": true,
-            "emptyTopPx": 104,
-            "emptyTopRatio": 0.117,
-            "occupiedTop": 104,
+            "emptyTopPx": 154,
+            "emptyTopRatio": 0.165,
+            "occupiedTop": 154,
             "viewBoxTop": 0,
-            "canvasHeight": 892,
+            "canvasHeight": 932,
             "typicalNodeHeight": 84,
             "reviewSuggested": false
           },
@@ -3673,13 +3792,13 @@
               "to": "ws_binding"
             },
             "minimumSourceTextPx": 8,
-            "minimumProjectedTextPx": 6.0291734197730955,
-            "semanticTextCount": 38
+            "minimumProjectedTextPx": 6.048780487804878,
+            "semanticTextCount": 39
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32"
+        "deliveryReceiptId": "6989fe9c-285d-4535-ab07-be8451f95504"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -3689,11 +3808,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "de003543-a4f1-445c-b2b8-a646fb1b1d32",
+        "deliveryReceiptId": "6989fe9c-285d-4535-ab07-be8451f95504",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\04-c-vscode-dsh-integration.html",
-          "sha256": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-          "bytes": 857845
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/04-c-vscode-dsh-integration.html",
+          "sha256": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+          "bytes": 858721
         },
         "state": {
           "detail": "read",
@@ -3701,7 +3820,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -3715,7 +3834,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 912,
+              "scrollHeight": 945,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -3724,20 +3843,20 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1059,
-              "diagramWidth": 1029,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 744,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.670988654781199,
-              "minimumProjectedNonEdgeTextPx": 7.504862236628849,
-              "minimumProjectedEdgeTextPx": 6.670988654781199,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -3767,29 +3886,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1000,
+              "scrollHeight": 1011,
               "overflowX": false,
-              "overflowY": false,
-              "verticalScrollAccepted": false,
-              "overflowDisposition": "contained",
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
-              "readerOverflow": null,
+              "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1074,
-              "diagramWidth": 1044,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 755,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.768233387358185,
-              "minimumProjectedNonEdgeTextPx": 7.614262560777958,
-              "minimumProjectedEdgeTextPx": 6.768233387358185,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -3828,20 +3947,20 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1184,
-              "diagramWidth": 1154,
+              "readerWidth": 1131,
+              "diagramWidth": 1101,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
                 "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 7.481361426256078,
-              "minimumProjectedNonEdgeTextPx": 8.416531604538088,
-              "minimumProjectedEdgeTextPx": 7.481361426256078,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 7.160975609756098,
+              "minimumProjectedNonEdgeTextPx": 8.05609756097561,
+              "minimumProjectedEdgeTextPx": 7.160975609756098,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -3880,17 +3999,17 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1511,
-              "diagramWidth": 1461,
+              "readerWidth": 1444,
+              "diagramWidth": 1394,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
                 "svgPx": 1056,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
+              "viewBoxWidth": 1230,
               "minimumProjectedNodeTextPx": 8,
               "minimumProjectedNonEdgeTextPx": 9,
               "minimumProjectedEdgeTextPx": 8,
@@ -3976,7 +4095,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 912,
+              "scrollHeight": 945,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -3985,20 +4104,20 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1059,
-              "diagramWidth": 1029,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 744,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.670988654781199,
-              "minimumProjectedNonEdgeTextPx": 7.504862236628849,
-              "minimumProjectedEdgeTextPx": 6.670988654781199,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4028,29 +4147,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1000,
+              "scrollHeight": 1011,
               "overflowX": false,
-              "overflowY": false,
-              "verticalScrollAccepted": false,
-              "overflowDisposition": "contained",
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
-              "readerOverflow": null,
+              "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1074,
-              "diagramWidth": 1044,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 755,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.768233387358185,
-              "minimumProjectedNonEdgeTextPx": 7.614262560777958,
-              "minimumProjectedEdgeTextPx": 6.768233387358185,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4089,20 +4208,20 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1184,
-              "diagramWidth": 1154,
+              "readerWidth": 1131,
+              "diagramWidth": 1101,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
                 "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 7.481361426256078,
-              "minimumProjectedNonEdgeTextPx": 8.416531604538088,
-              "minimumProjectedEdgeTextPx": 7.481361426256078,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 7.160975609756098,
+              "minimumProjectedNonEdgeTextPx": 8.05609756097561,
+              "minimumProjectedEdgeTextPx": 7.160975609756098,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4141,17 +4260,17 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1511,
-              "diagramWidth": 1461,
+              "readerWidth": 1444,
+              "diagramWidth": 1394,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
                 "svgPx": 1056,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
+              "viewBoxWidth": 1230,
               "minimumProjectedNodeTextPx": 8,
               "minimumProjectedNonEdgeTextPx": 9,
               "minimumProjectedEdgeTextPx": 8,
@@ -4189,7 +4308,7 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 912,
+              "scrollHeight": 945,
               "overflowX": false,
               "overflowY": true,
               "verticalScrollAccepted": true,
@@ -4198,20 +4317,20 @@
               "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1059,
-              "diagramWidth": 1029,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 744,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.670988654781199,
-              "minimumProjectedNonEdgeTextPx": 7.504862236628849,
-              "minimumProjectedEdgeTextPx": 6.670988654781199,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4241,29 +4360,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1000,
+              "scrollHeight": 1011,
               "overflowX": false,
-              "overflowY": false,
-              "verticalScrollAccepted": false,
-              "overflowDisposition": "contained",
+              "overflowY": true,
+              "verticalScrollAccepted": true,
+              "overflowDisposition": "readable-vertical-scroll",
               "readerLayout": "adaptive",
-              "readerOverflow": null,
+              "readerOverflow": "authored",
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1074,
-              "diagramWidth": 1044,
+              "readerWidth": 1055,
+              "diagramWidth": 1025,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 755,
+                "svgPx": 777,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 6.768233387358185,
-              "minimumProjectedNonEdgeTextPx": 7.614262560777958,
-              "minimumProjectedEdgeTextPx": 6.768233387358185,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 6.666666666666667,
+              "minimumProjectedNonEdgeTextPx": 7.5,
+              "minimumProjectedEdgeTextPx": 6.666666666666667,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4302,20 +4421,20 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1184,
-              "diagramWidth": 1154,
+              "readerWidth": 1131,
+              "diagramWidth": 1101,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
                 "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
-              "minimumProjectedNodeTextPx": 7.481361426256078,
-              "minimumProjectedNonEdgeTextPx": 8.416531604538088,
-              "minimumProjectedEdgeTextPx": 7.481361426256078,
+              "viewBoxWidth": 1230,
+              "minimumProjectedNodeTextPx": 7.160975609756098,
+              "minimumProjectedNonEdgeTextPx": 8.05609756097561,
+              "minimumProjectedEdgeTextPx": 7.160975609756098,
               "minimumProjectedNodeText": "上下文",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4354,17 +4473,17 @@
               "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1511,
-              "diagramWidth": 1461,
+              "readerWidth": 1444,
+              "diagramWidth": 1394,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
                 "svgPx": 1056,
                 "cardsPx": 0,
-                "viewBoxHeight": 892
+                "viewBoxHeight": 932
               },
-              "viewBoxWidth": 1234,
+              "viewBoxWidth": 1230,
               "minimumProjectedNodeTextPx": 8,
               "minimumProjectedNonEdgeTextPx": 9,
               "minimumProjectedEdgeTextPx": 8,
@@ -4398,16 +4517,17 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\04-c-vscode-dsh-integration",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/04-c-vscode-dsh-integration",
           "receipt": "04-c-vscode-dsh-integration.browser-check.json",
           "files": []
         }
       },
-      "htmlSha": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
-      "jsonSha": "e6753b09494bf27876841404d6ba96c27735dcd5c5a46575dbf42bc6d5bd7313",
-      "htmlBytes": 857845,
-      "jsonBytes": 8406,
-      "deliveryArtifactSha": "9764cc3f2792bed83007fe746822552abb0d46282a22307efa8dc08a23c112f0",
+      "htmlSha": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
+      "jsonSha": "5e9f3e5838a21e88ecbc15f64ce27b8126a676f03ab34f67328a70954eb9d6d7",
+      "htmlBytes": 858721,
+      "jsonBytes": 8949,
+      "htmlStable": true,
+      "deliveryArtifactSha": "ce53ac441e3cd2d85028e574e631dd848254f799b51d98f1251d12ca61b0a41a",
       "checkProvenance": "current",
       "checkOk": true,
       "validateOk": true,
@@ -4418,6 +4538,7 @@
     {
       "slug": "05-install-and-deployment",
       "type": "architecture",
+      "htmlBefore": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -4426,14 +4547,14 @@
         "type": "architecture",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
-          "sha256": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-          "bytes": 7408
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+          "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+          "bytes": 8244
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
-          "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-          "bytes": 851291
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
+          "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+          "bytes": 852984
         },
         "gates": {
           "validate": "pass",
@@ -4448,25 +4569,12 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\05-install-and-deployment.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\05-install-and-deployment.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\05-install-and-deployment.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 6233,
+        "durationMs": 3162,
         "browserCheck": {
           "requested": true,
           "ran": true
@@ -4474,19 +4582,19 @@
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "b07f4493-dfdd-4d1e-a682-3960b7001a8f",
+        "receiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
         "specification": {
-          "sha256": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-          "bytes": 7408
+          "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+          "bytes": 8244
         },
         "artifact": {
-          "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-          "bytes": 851291
+          "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+          "bytes": 852984
         },
         "validation": {
           "checksPassed": 9,
@@ -4497,17 +4605,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -4515,23 +4621,23 @@
         "ok": true,
         "command": "validate",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
-          "sha256": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-          "bytes": 7408
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+          "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+          "bytes": 8244
         },
         "candidateFrozen": true,
         "nextAction": {
           "command": "finalize",
           "arguments": [
             "architecture",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
             "<output.html>",
             "--quality",
             "showcase",
             "--candidate-sha256",
-            "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
+            "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
             "--json"
           ]
         },
@@ -4600,10 +4706,10 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 129.1,
+            "minLabelRouteClearance": 162.1,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6,
+            "minProjectedNodeTextPx": 7.5,
             "maxBends": 0,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
@@ -4628,21 +4734,24 @@
           "leadingSpace": {
             "measured": true,
             "emptyTopPx": 40,
-            "emptyTopRatio": 0.025,
+            "emptyTopRatio": 0.051,
             "occupiedTop": 40,
             "viewBoxTop": 0,
-            "canvasHeight": 1616,
-            "typicalNodeHeight": 108,
+            "canvasHeight": 778,
+            "typicalNodeHeight": 96,
             "reviewSuggested": false
           },
           "desktopReadability": {
-            "budgetBasis": "legacy-930",
+            "budgetBasis": "recognized-declared-wide",
             "readerContract": "declared-wide-v1",
-            "availableDiagramWidth": 930,
-            "actualBudgetPx": 930,
-            "limit": "legacy",
+            "availableDiagramWidth": 1149.375,
+            "actualBudgetPx": 1149.375,
+            "actualReaderWidth": 1179.375,
+            "desiredReaderWidth": 1179.375,
+            "viewportCap": 1376,
+            "limit": "source-size",
             "requestedTargetPx": 7.5,
-            "requestedTargetMet": false,
+            "requestedTargetMet": true,
             "hardFloorPx": 6,
             "hardFloorMet": true,
             "minimumOwner": {
@@ -4652,18 +4761,18 @@
               "to": "s1"
             },
             "minimumSourceTextPx": 8,
-            "minimumProjectedTextPx": 6,
-            "semanticTextCount": 30
+            "minimumProjectedTextPx": 7.5,
+            "semanticTextCount": 31
           },
           "issues": []
         }
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
         "artifact": {
-          "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-          "bytes": 851291
+          "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+          "bytes": 852984
         },
         "checks": [
           {
@@ -4730,10 +4839,10 @@
             "containerBorderRuns": 0,
             "labelRouteClearanceIssues": 0,
             "labelCanvasOverflowIssues": 0,
-            "minLabelRouteClearance": 129.1,
+            "minLabelRouteClearance": 162.1,
             "desktopReadabilityIssues": 0,
             "viewportHeightIssues": 0,
-            "minProjectedNodeTextPx": 6,
+            "minProjectedNodeTextPx": 7.5,
             "maxBends": 0,
             "routesOverSuggestedBends": 0,
             "maxStretch": 1,
@@ -4758,21 +4867,24 @@
           "leadingSpace": {
             "measured": true,
             "emptyTopPx": 40,
-            "emptyTopRatio": 0.025,
+            "emptyTopRatio": 0.051,
             "occupiedTop": 40,
             "viewBoxTop": 0,
-            "canvasHeight": 1616,
-            "typicalNodeHeight": 108,
+            "canvasHeight": 778,
+            "typicalNodeHeight": 96,
             "reviewSuggested": false
           },
           "desktopReadability": {
-            "budgetBasis": "legacy-930",
+            "budgetBasis": "recognized-declared-wide",
             "readerContract": "declared-wide-v1",
-            "availableDiagramWidth": 930,
-            "actualBudgetPx": 930,
-            "limit": "legacy",
+            "availableDiagramWidth": 1149.375,
+            "actualBudgetPx": 1149.375,
+            "actualReaderWidth": 1179.375,
+            "desiredReaderWidth": 1179.375,
+            "viewportCap": 1376,
+            "limit": "source-size",
             "requestedTargetPx": 7.5,
-            "requestedTargetMet": false,
+            "requestedTargetMet": true,
             "hardFloorPx": 6,
             "hardFloorMet": true,
             "minimumOwner": {
@@ -4782,13 +4894,13 @@
               "to": "s1"
             },
             "minimumSourceTextPx": 8,
-            "minimumProjectedTextPx": 6,
-            "semanticTextCount": 30
+            "minimumProjectedTextPx": 7.5,
+            "semanticTextCount": 31
           },
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "b07f4493-dfdd-4d1e-a682-3960b7001a8f"
+        "deliveryReceiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -4798,11 +4910,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "b07f4493-dfdd-4d1e-a682-3960b7001a8f",
+        "deliveryReceiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
-          "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-          "bytes": 851291
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
+          "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+          "bytes": 852984
         },
         "state": {
           "detail": "read",
@@ -4810,7 +4922,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -4824,29 +4936,29 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1515,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1180,
+              "diagramWidth": 1150,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1348,
+                "svgPx": 730,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.504078303425775,
+              "minimumProjectedNonEdgeTextPx": 7.973083197389886,
+              "minimumProjectedEdgeTextPx": 7.504078303425775,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4876,29 +4988,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1581,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1219,
+              "diagramWidth": 1189,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 755,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.758564437194127,
+              "minimumProjectedNonEdgeTextPx": 8.24347471451876,
+              "minimumProjectedEdgeTextPx": 7.758564437194127,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4928,29 +5040,29 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1581,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1345,
+              "diagramWidth": 1315,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -4980,29 +5092,29 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1599,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1084,
-              "diagramWidth": 1034,
+              "readerWidth": 1715,
+              "diagramWidth": 1665,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1348,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5085,29 +5197,29 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1515,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1180,
+              "diagramWidth": 1150,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1348,
+                "svgPx": 730,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.504078303425775,
+              "minimumProjectedNonEdgeTextPx": 7.973083197389886,
+              "minimumProjectedEdgeTextPx": 7.504078303425775,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5137,29 +5249,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1581,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1219,
+              "diagramWidth": 1189,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 755,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.758564437194127,
+              "minimumProjectedNonEdgeTextPx": 8.24347471451876,
+              "minimumProjectedEdgeTextPx": 7.758564437194127,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5189,29 +5301,29 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1581,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1345,
+              "diagramWidth": 1315,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5241,29 +5353,29 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1599,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1084,
-              "diagramWidth": 1034,
+              "readerWidth": 1715,
+              "diagramWidth": 1665,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1348,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5298,29 +5410,29 @@
               "innerWidth": 1440,
               "innerHeight": 900,
               "scrollWidth": 1440,
-              "scrollHeight": 1515,
+              "scrollHeight": 900,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1180,
+              "diagramWidth": 1150,
               "pageComposition": {
                 "bodyPaddingPx": 12,
                 "headerPx": 78,
                 "diagramChromePx": 78,
-                "svgPx": 1348,
+                "svgPx": 730,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.504078303425775,
+              "minimumProjectedNonEdgeTextPx": 7.973083197389886,
+              "minimumProjectedEdgeTextPx": 7.504078303425775,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5350,29 +5462,29 @@
               "innerWidth": 1600,
               "innerHeight": 1000,
               "scrollWidth": 1600,
-              "scrollHeight": 1581,
+              "scrollHeight": 1000,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1219,
+              "diagramWidth": 1189,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 755,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 7.758564437194127,
+              "minimumProjectedNonEdgeTextPx": 8.24347471451876,
+              "minimumProjectedEdgeTextPx": 7.758564437194127,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5402,29 +5514,29 @@
               "innerWidth": 1920,
               "innerHeight": 1080,
               "scrollWidth": 1920,
-              "scrollHeight": 1581,
+              "scrollHeight": 1080,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1064,
-              "diagramWidth": 1034,
+              "readerWidth": 1345,
+              "diagramWidth": 1315,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 86,
                 "diagramChromePx": 84,
-                "svgPx": 1348,
+                "svgPx": 834,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5454,29 +5566,29 @@
               "innerWidth": 2048,
               "innerHeight": 1320,
               "scrollWidth": 2048,
-              "scrollHeight": 1599,
+              "scrollHeight": 1320,
               "overflowX": false,
-              "overflowY": true,
-              "verticalScrollAccepted": true,
-              "overflowDisposition": "readable-vertical-scroll",
+              "overflowY": false,
+              "verticalScrollAccepted": false,
+              "overflowDisposition": "contained",
               "readerLayout": "adaptive",
-              "readerOverflow": "authored",
+              "readerOverflow": null,
               "readerFit": "intrinsic-height",
               "ok": true,
-              "readerWidth": 1084,
-              "diagramWidth": 1034,
+              "readerWidth": 1715,
+              "diagramWidth": 1665,
               "pageComposition": {
                 "bodyPaddingPx": 64,
                 "headerPx": 94,
                 "diagramChromePx": 94,
-                "svgPx": 1348,
+                "svgPx": 1057,
                 "cardsPx": 0,
-                "viewBoxHeight": 1616
+                "viewBoxHeight": 778
               },
-              "viewBoxWidth": 1240,
-              "minimumProjectedNodeTextPx": 6.670967741935484,
-              "minimumProjectedNonEdgeTextPx": 7.504838709677419,
-              "minimumProjectedEdgeTextPx": 6.670967741935484,
+              "viewBoxWidth": 1226,
+              "minimumProjectedNodeTextPx": 8,
+              "minimumProjectedNonEdgeTextPx": 8.5,
+              "minimumProjectedEdgeTextPx": 8,
               "minimumProjectedNodeText": "安装",
               "minimumProjectedNodeTextDetail": "edge",
               "minimumProjectedNodeTextOwner": {
@@ -5507,16 +5619,17 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\05-install-and-deployment",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/05-install-and-deployment",
           "receipt": "05-install-and-deployment.browser-check.json",
           "files": []
         }
       },
-      "htmlSha": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-      "jsonSha": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-      "htmlBytes": 851291,
-      "jsonBytes": 7408,
-      "deliveryArtifactSha": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
+      "htmlSha": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+      "jsonSha": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+      "htmlBytes": 852984,
+      "jsonBytes": 8244,
+      "htmlStable": true,
+      "deliveryArtifactSha": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
       "checkProvenance": "current",
       "checkOk": true,
       "validateOk": true,
@@ -5527,6 +5640,7 @@
     {
       "slug": "06-engineering-and-code-organization",
       "type": "tree",
+      "htmlBefore": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
       "finalize": {
         "schemaVersion": 1,
         "ok": true,
@@ -5535,12 +5649,12 @@
         "type": "tree",
         "quality": "showcase",
         "specification": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
           "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
           "bytes": 4811
         },
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
           "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
           "bytes": 857583
         },
@@ -5557,25 +5671,12 @@
           "truncated": false
         },
         "evidence": {
-          "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize.json",
-          "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.finalize-summary.json",
-          "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\06-engineering-and-code-organization.browser-check.json"
-        },
-        "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize.json",
+          "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.finalize-summary.json",
+          "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/06-engineering-and-code-organization.browser-check.json"
         },
         "visualReview": "not-requested",
-        "durationMs": 6376,
+        "durationMs": 2893,
         "browserCheck": {
           "requested": true,
           "ran": true
@@ -5583,12 +5684,12 @@
       },
       "deliver": {
         "schemaVersion": 1,
-        "receiptId": "9b1b5e33-eb5a-45ce-82ce-1ed0a03b44b4",
+        "receiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f",
         "ok": true,
         "command": "deliver",
         "type": "tree",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "specification": {
           "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
           "bytes": 4811
@@ -5606,17 +5707,15 @@
           "warnings": 0
         },
         "update": {
-          "status": "update_available",
-          "installedVersion": "3.2.0",
-          "availableVersion": "3.3.5",
-          "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-          "severity": "normal",
-          "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-          "checkedAt": "2026-12-11T09:10:55.011Z",
-          "source": "cache",
-          "noticeRequired": true,
-          "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-          "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "cache-valid"
         }
       },
       "validate": {
@@ -5624,9 +5723,9 @@
         "ok": true,
         "command": "validate",
         "type": "tree",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
         "candidate": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
           "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
           "bytes": 4811
         },
@@ -5635,7 +5734,7 @@
           "command": "finalize",
           "arguments": [
             "tree",
-            "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.json",
+            "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
             "<output.html>",
             "--quality",
             "showcase",
@@ -5763,7 +5862,7 @@
       },
       "check": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
         "artifact": {
           "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
           "bytes": 857583
@@ -5885,7 +5984,7 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "9b1b5e33-eb5a-45ce-82ce-1ed0a03b44b4"
+        "deliveryReceiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f"
       },
       "browserCheck": {
         "schemaVersion": 1,
@@ -5895,9 +5994,9 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "9b1b5e33-eb5a-45ce-82ce-1ed0a03b44b4",
+        "deliveryReceiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\06-engineering-and-code-organization.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
           "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
           "bytes": 857583
         },
@@ -5907,7 +6006,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -6580,7 +6679,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\browser-check\\06-engineering-and-code-organization",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/browser-check/06-engineering-and-code-organization",
           "receipt": "06-engineering-and-code-organization.browser-check.json",
           "files": []
         }
@@ -6589,6 +6688,7 @@
       "jsonSha": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
       "htmlBytes": 857583,
       "jsonBytes": 4811,
+      "htmlStable": true,
       "deliveryArtifactSha": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
       "checkProvenance": "current",
       "checkOk": true,

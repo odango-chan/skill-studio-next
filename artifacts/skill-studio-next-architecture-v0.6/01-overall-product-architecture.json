@@ -106,7 +106,7 @@
       "type": "cloud",
       "label": "DSH for VS Code（C）",
       "sublabel": "受控实例管理 · Local Bridge · 真实 DSH Chat UI",
-      "tag": "独立 VS Code Extension · 可独立安装 / 使用",
+      "tag": "独立 VS Code Extension · 运行于 VS Code 宿主 · 可独立安装 / 使用",
       "pos": [
         600,
         340
@@ -126,31 +126,16 @@
         380
       ],
       "size": [
-        400,
+        360,
         84
       ]
     },
     {
-      "id": "instance",
+      "id": "host",
       "type": "external",
-      "label": "受控 DSH 实例",
-      "sublabel": "每窗口独立 DSH_HOME / Profile",
-      "tag": "C 创建 / 启动 / 管理",
-      "pos": [
-        900,
-        640
-      ],
-      "size": [
-        200,
-        200
-      ]
-    },
-    {
-      "id": "ca_mode",
-      "type": "backend",
-      "label": "ca-mode",
-      "sublabel": "Studio UI · 作者资源 · Host Half",
-      "tag": "B 侧独立 Plugin",
+      "label": "受控 DSH Web Host",
+      "sublabel": "DSH 原生 Chat · Session · Agent 执行",
+      "tag": "C 创建 / 启动 / 管理 · 安装 B 侧 Plugin · 每窗口独立 DSH_HOME / Profile",
       "pos": [
         600,
         640
@@ -161,17 +146,32 @@
       ]
     },
     {
+      "id": "ca_mode",
+      "type": "backend",
+      "label": "ca-mode",
+      "sublabel": "Studio UI · 作者资源 · Host Half",
+      "tag": "B 侧独立 Plugin",
+      "pos": [
+        930,
+        640
+      ],
+      "size": [
+        220,
+        120
+      ]
+    },
+    {
       "id": "dsh_theme",
       "type": "backend",
       "label": "dsh-theme",
       "sublabel": "独立 DSH 原生主题 Plugin",
       "tag": "B 侧独立 Plugin",
       "pos": [
-        600,
-        780
+        930,
+        790
       ],
       "size": [
-        200,
+        190,
         90
       ]
     },
@@ -182,11 +182,11 @@
       "sublabel": "DSH Desktop · dsh web · 其他外部实例",
       "tag": "ARCH-D-16：C 不发现 / 不连接 / 不接管 / 不修改 / 不停止",
       "pos": [
-        600,
-        940
+        80,
+        620
       ],
       "size": [
-        320,
+        360,
         90
       ]
     }
@@ -204,21 +204,21 @@
     },
     {
       "kind": "region",
-      "label": "C · DSH for VS Code（独立 VS Code Extension，不是独立 Manager 产品）",
+      "label": "C · DSH for VS Code（单个 VS Code Extension）",
       "wraps": [
         "c"
       ],
-      "pad": 24
+      "pad": 14
     },
     {
       "kind": "region",
       "label": "受控 DSH 实例（C 创建 / 管理 · 每窗口独立）",
       "wraps": [
-        "instance",
+        "host",
         "ca_mode",
         "dsh_theme"
       ],
-      "pad": 80
+      "pad": 24
     },
     {
       "kind": "region",
@@ -299,37 +299,45 @@
       "label": "运行于"
     },
     {
-      "id": "c-to-host",
+      "id": "c-manages-instance",
       "from": "c",
-      "to": "vs_host",
-      "label": "运行于",
-      "fromSide": "left",
-      "toSide": "right"
-    },
-    {
-      "id": "c-to-instance",
-      "from": "c",
-      "to": "instance",
+      "to": "host",
       "label": "创建 / 启动 / 管理受控实例",
-      "variant": "emphasis"
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right",
+      "via": [
+        [
+          550,
+          425
+        ],
+        [
+          550,
+          590
+        ],
+        [
+          910,
+          590
+        ],
+        [
+          910,
+          700
+        ]
+      ]
     },
     {
       "id": "chat-request",
       "from": "c",
-      "to": "ca_mode",
+      "to": "host",
       "label": "Chat 请求",
-      "variant": "emphasis",
-      "fromSide": "bottom",
-      "toSide": "top"
+      "variant": "emphasis"
     },
     {
       "id": "chat-reply",
-      "from": "ca_mode",
+      "from": "host",
       "to": "c",
       "label": "Chat 回复",
-      "variant": "emphasis",
-      "fromSide": "top",
-      "toSide": "bottom"
+      "variant": "emphasis"
     }
   ],
   "cards": [
@@ -340,6 +348,7 @@
         "A · VS Code Extensions：Package Explorer、Skill Python、VS Code Theme 三个独立 VS Code Extension（见图 2）",
         "B · DSH Cordis Plugins：ca-mode 与 dsh-theme 两个独立 DSH Cordis Plugin（见图 3）",
         "C · DSH for VS Code：一个可独立安装、独立使用的 VS Code Extension，不是独立 Manager 产品（见图 4）",
+        "普通 Chat 由 C 的 DSH Chat UI 经 Local Bridge 直达受控 DSH Web Host 的 DSH 原生能力，Agent 执行发生在 DSH 内部",
         "A、B、C 互不强制绑定版本，也不是彼此的前置条件"
       ]
     },
@@ -357,7 +366,8 @@
       "dot": "emerald",
       "title": "B 侧只有两个独立 Plugin",
       "items": [
-        "ca-mode 承载 Studio UI、Source Workbench、Preview / Inspector、Agent Preset、Authoring Skills、Knowledge 与 DSH 侧可选集成接口（Host Half）",
+        "ca-mode 是 DSH 原生 Cordis Plugin：Studio UI、Source Workbench、Preview / Inspector、Agent Preset、Authoring Skills、Knowledge 与 DSH 侧 Studio 集成接口（Host Half）",
+        "普通 DSH Chat 不要求先经过 ca-mode Host Half；Chat 与 Agent 能力由 DSH 原生提供",
         "dsh-theme 独立负责 DSH 原生主题注册与应用",
         "两个 Plugin 可独立安装、升级、启用、卸载，不强制绑定版本，也不要求组合发行",
         "不创建 dsh-studio Plugin、独立 Companion Plugin 或 B 侧组合发行 Bundle"
@@ -367,7 +377,7 @@
       "dot": "violet",
       "title": "受控实例与外部实例（ARCH-D-16）",
       "items": [
-        "C 只管理自己创建的 DSH 实例：创建、启动、停止、使用 DSH 原生机制安装 / 更新 / 卸载 B 侧 Plugin",
+        "C 为每个 VS Code 窗口创建、启动、管理自己的受控 DSH Web Host，并用 DSH 原生机制安装 / 更新 / 卸载 B 侧 Plugin",
         "每个 VS Code 窗口使用独立 DSH_HOME / Profile，实例互不共享",
         "C 不得发现、连接、接管、修改或停止用户自行启动的 DSH Desktop、dsh web 或其他外部实例",
         "Workspace 与 DSH Session 不合并"
@@ -379,7 +389,7 @@
       "items": [
         "虚线：安装 / 组合安装关系（Extension Pack → A 侧 Extensions 与 C）",
         "实线：运行依赖与归属关系（Extension / Plugin 运行于对应宿主、Skill Python → Package Explorer 公开接口）",
-        "绿色强调线：关键交互（Chat 请求 / 回复双向、受控实例的创建与管理）"
+        "绿色强调线：关键交互（普通 Chat 请求 / 回复直达 DSH 原生能力、C 对受控实例的创建与管理）"
       ]
     }
   ]

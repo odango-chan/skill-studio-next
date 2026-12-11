@@ -5,14 +5,14 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-12-11T10:16:46.110Z",
+  "startedAt": "2026-12-11T15:08:39.605Z",
   "specification": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
     "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
     "bytes": 7721
   },
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
     "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
     "bytes": 859216
   },
@@ -23,12 +23,12 @@
       "durationMs": null,
       "execution": "embedded-in-deliver",
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "--quality",
         "showcase",
         "--json"
@@ -54,26 +54,26 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1684,
+      "durationMs": 780,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "deliver",
         "architecture",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "--quality",
         "showcase",
         "--json"
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "72a63519-e87f-4f38-bfe4-195927535880",
+        "receiptId": "c88dfdc9-63ca-495e-b654-022ff032733e",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
-        "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.json",
-        "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
+        "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "specification": {
           "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
           "bytes": 7721
@@ -106,17 +106,17 @@
     "check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 482,
+      "durationMs": 336,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "artifact": {
           "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
           "bytes": 859216
@@ -244,22 +244,22 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "72a63519-e87f-4f38-bfe4-195927535880"
+        "deliveryReceiptId": "c88dfdc9-63ca-495e-b654-022ff032733e"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 4052,
+      "durationMs": 1895,
       "command": [
-        "C:\\Program Files\\nodejs\\node.exe",
-        "C:\\Users\\z00587616\\.dsh\\profiles\\desktop\\node_modules\\@tt-a1i\\archify-dsh\\skills\\archify\\bin\\archify.mjs",
+        "/opt/homebrew/Cellar/node/26.10.0_1/bin/node",
+        "/Users/xiaotuanzi/.dsh/profiles/desktop/node_modules/@tt-a1i/archify-dsh/skills/archify/bin/archify.mjs",
         "browser-check",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
         "--json",
         "--require-provenance",
         "--out-dir",
-        "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final"
+        "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final"
       ],
       "execution": "in-process",
       "receipt": {
@@ -270,9 +270,9 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "72a63519-e87f-4f38-bfe4-195927535880",
+        "deliveryReceiptId": "c88dfdc9-63ca-495e-b654-022ff032733e",
         "artifact": {
-          "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+          "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
           "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
           "bytes": 859216
         },
@@ -282,7 +282,7 @@
         },
         "chrome": {
           "status": "available",
-          "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+          "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         },
         "diagnostics": [],
         "containment": {
@@ -979,7 +979,7 @@
           "contactSheet": null
         },
         "sidecars": {
-          "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final",
+          "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final",
           "receipt": "03-b-dsh-cordis-plugins.browser-check.json",
           "files": []
         }
@@ -992,24 +992,22 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.finalize.json",
-    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\final\\03-b-dsh-cordis-plugins.browser-check.json"
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/03-b-dsh-cordis-plugins.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-11T10:16:53.843Z",
-  "durationMs": 7732,
+  "finishedAt": "2026-12-11T15:08:42.770Z",
+  "durationMs": 3165,
   "update": {
-    "status": "update_available",
-    "installedVersion": "3.2.0",
-    "availableVersion": "3.3.5",
-    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
-    "severity": "normal",
-    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
-    "checkedAt": "2026-12-11T09:10:55.011Z",
-    "source": "cache",
-    "noticeRequired": true,
-    "noticeText": "Archify update: 3.2.0 → 3.3.5. A previous check at 2026-12-11T09:10:55.011Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
-    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-valid"
   }
 }

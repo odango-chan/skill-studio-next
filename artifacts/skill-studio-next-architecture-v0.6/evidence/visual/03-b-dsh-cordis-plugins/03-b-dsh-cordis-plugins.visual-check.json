@@ -6,9 +6,9 @@
   "status": "pass",
   "visualReview": "pending",
   "provenance": "current",
-  "deliveryReceiptId": "988eba49-099f-43d4-a97a-79b757cc48d8",
+  "deliveryReceiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef",
   "artifact": {
-    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
     "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
     "bytes": 859216
   },
@@ -18,7 +18,7 @@
   },
   "chrome": {
     "status": "available",
-    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   },
   "diagnostics": [],
   "containment": {
@@ -928,7 +928,7 @@
     "contactSheet": "03-b-dsh-cordis-plugins.visual-check.html"
   },
   "sidecars": {
-    "directory": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\evidence\\visual\\03-b-dsh-cordis-plugins",
+    "directory": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/visual/03-b-dsh-cordis-plugins",
     "receipt": "03-b-dsh-cordis-plugins.visual-check.json",
     "contactSheet": "03-b-dsh-cordis-plugins.visual-check.html",
     "files": [
@@ -938,23 +938,23 @@
         "file": "03-b-dsh-cordis-plugins.visual-check.html"
       },
       {
-        "sha256": "b181c4c9dcdb5089a418dc78ae73ce939415d0f6e5044959e24313345d6f3832",
-        "bytes": 118447,
+        "sha256": "38e8d0e0b3e1bdde1e64d560a695f1530f6c264728ba11f039d5c05070c2ceb7",
+        "bytes": 126077,
         "file": "03-b-dsh-cordis-plugins.visual-check.1440x900.light.png"
       },
       {
-        "sha256": "d5133e0ff44f014bf77d4bad9f850846785e319a57463c593da79298e9f0a4be",
-        "bytes": 136860,
+        "sha256": "9c3b7ade712b49712758b8766ff0a891189e404df4e2facf10d5515256d6a8a8",
+        "bytes": 143173,
         "file": "03-b-dsh-cordis-plugins.visual-check.1440x900.dark.png"
       },
       {
-        "sha256": "2b814e32ea7aa7e7d4040da268a7ea36bc182d2050378b3c632d43bb71840d24",
-        "bytes": 150847,
+        "sha256": "4455fd9d5ee5b024bebf67667b5254ba3004c7c963d9636edbd04b3c0e005c77",
+        "bytes": 171670,
         "file": "03-b-dsh-cordis-plugins.visual-check.2048x1320.light.png"
       },
       {
-        "sha256": "965f8e85800564b0022640622afee0e0f3239ee9968c4d9b8a60ffcbd7895e54",
-        "bytes": 175613,
+        "sha256": "89032f8b86747e1f159c279e44937e7f49766dfd025a6e9ce7ceadbdcc2614c5",
+        "bytes": 194353,
         "file": "03-b-dsh-cordis-plugins.visual-check.2048x1320.dark.png"
       }
     ]

@@ -141,7 +141,8 @@ ${cards}
       <ul>
         <li>自动门禁：六图均通过 Archify 3.2.0 showcase 的 validate / deliver / check / browser-check；严格 provenance = current，delivery artifact sha256 = 最终 HTML sha256。</li>
         <li>真实浏览器：六图各跑一次 browser-check（多视口、明暗主题）与 visual-check（1440×900 / 2048×1320 浅色截图，另含深色），回执在 <a href="evidence/">evidence/</a>。</li>
-        <li>两轮独立复核报告：<a href="REVIEW-1.md">REVIEW-1.md</a>（独立复核）、<a href="REVIEW-2.md">REVIEW-2.md</a>（整合复核）。</li>
+        <li>第一轮复核报告：<a href="REVIEW-1.md">REVIEW-1.md</a>（独立复核）、<a href="REVIEW-2.md">REVIEW-2.md</a>（整合复核）。</li>
+        <li>第二轮复核报告（2026-12-11 整改后）：<a href="REVIEW-3.md">REVIEW-3.md</a>（独立复核）、<a href="REVIEW-4.md">REVIEW-4.md</a>（整合复核）。</li>
         <li>历史 v0.5 图集保留在目标仓库 <code>archive/architecture-diagrams-20261211</code> 分支的 <code>artifacts/skill-studio-next-architecture/</code>，本目录不覆盖、不复用为 v0.6 图稿。</li>
       </ul>
     </div>
@@ -159,7 +160,7 @@ const shaList = [];
 for (const f of manifest.figures) {
   for (const k of ['candidate', 'html', 'png', 'svg']) shaList.push(`${f[k].sha256}  ${f[k].path}`);
 }
-const docs = ['README.md', '00-design-spec.md', '03-arch-d-coverage.md', 'index.html', 'REVIEW-1.md', 'REVIEW-2.md'].filter((d) => fs.existsSync(path.join(base, d)));
+const docs = ['README.md', '00-design-spec.md', '03-arch-d-coverage.md', 'index.html', 'REVIEW-1.md', 'REVIEW-2.md', 'REVIEW-3.md', 'REVIEW-4.md'].filter((d) => fs.existsSync(path.join(base, d)));
 manifest.docs = docs;
 for (const d of docs) shaList.push(`${sha(path.join(base, d))}  ${rel(path.join(base, d))}`);
 

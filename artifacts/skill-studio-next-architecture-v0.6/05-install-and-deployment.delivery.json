@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "receiptId": "b07f4493-dfdd-4d1e-a682-3960b7001a8f",
+  "receiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827",
   "status": "current",
   "command": "deliver",
   "type": "architecture",
-  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.json",
-  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
   "specification": {
-    "sha256": "acac7a545397d5f0d76986e9c40fd46211092a3b8c919f409136835e1a453315",
-    "bytes": 7408
+    "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+    "bytes": 8244
   },
   "artifact": {
-    "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-    "bytes": 851291
+    "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+    "bytes": 852984
   }
 }

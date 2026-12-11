@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\05-install-and-deployment.html",
+  "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
   "artifact": {
-    "sha256": "51be0f98449b7026ab8012232862324d4b83c06c6b68a88a24c3045376c84045",
-    "bytes": 851291
+    "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+    "bytes": 852984
   },
   "checks": [
     {
@@ -70,10 +70,10 @@
       "containerBorderRuns": 0,
       "labelRouteClearanceIssues": 0,
       "labelCanvasOverflowIssues": 0,
-      "minLabelRouteClearance": 129.1,
+      "minLabelRouteClearance": 162.1,
       "desktopReadabilityIssues": 0,
       "viewportHeightIssues": 0,
-      "minProjectedNodeTextPx": 6,
+      "minProjectedNodeTextPx": 7.5,
       "maxBends": 0,
       "routesOverSuggestedBends": 0,
       "maxStretch": 1,
@@ -98,21 +98,24 @@
     "leadingSpace": {
       "measured": true,
       "emptyTopPx": 40,
-      "emptyTopRatio": 0.025,
+      "emptyTopRatio": 0.051,
       "occupiedTop": 40,
       "viewBoxTop": 0,
-      "canvasHeight": 1616,
-      "typicalNodeHeight": 108,
+      "canvasHeight": 778,
+      "typicalNodeHeight": 96,
       "reviewSuggested": false
     },
     "desktopReadability": {
-      "budgetBasis": "legacy-930",
+      "budgetBasis": "recognized-declared-wide",
       "readerContract": "declared-wide-v1",
-      "availableDiagramWidth": 930,
-      "actualBudgetPx": 930,
-      "limit": "legacy",
+      "availableDiagramWidth": 1149.375,
+      "actualBudgetPx": 1149.375,
+      "actualReaderWidth": 1179.375,
+      "desiredReaderWidth": 1179.375,
+      "viewportCap": 1376,
+      "limit": "source-size",
       "requestedTargetPx": 7.5,
-      "requestedTargetMet": false,
+      "requestedTargetMet": true,
       "hardFloorPx": 6,
       "hardFloorMet": true,
       "minimumOwner": {
@@ -122,11 +125,11 @@
         "to": "s1"
       },
       "minimumSourceTextPx": 8,
-      "minimumProjectedTextPx": 6,
-      "semanticTextCount": 30
+      "minimumProjectedTextPx": 7.5,
+      "semanticTextCount": 31
     },
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "b07f4493-dfdd-4d1e-a682-3960b7001a8f"
+  "deliveryReceiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827"
 }

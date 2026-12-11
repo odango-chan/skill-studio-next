@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "file": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\_arch-diagrams-delivery\\artifacts\\skill-studio-next-architecture-v0.6\\03-b-dsh-cordis-plugins.html",
+  "file": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
   "artifact": {
     "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
     "bytes": 859216
@@ -128,5 +128,5 @@
     "issues": []
   },
   "provenance": "current",
-  "deliveryReceiptId": "988eba49-099f-43d4-a97a-79b757cc48d8"
+  "deliveryReceiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef"
 }
