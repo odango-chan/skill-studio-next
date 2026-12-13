@@ -1,0 +1,157 @@
+# GitHub Actions 失败路径 Step Summary 真实证据（P2-04 / report-only）
+
+recorded_at_utc: 2026-12-13T16:47Z
+repo: odango-chan/skill-studio-next
+branch: feat/stage0-governance-pilot
+probe_head: 459fcad9120fc8db08bfea171a486f48ecb9ab7f
+earlier_probe_head: dab8e5666c634abd0cb97e540c4c254f8e4b8066
+workflow: .github/workflows/governance-check.yml（report-only；每个检查/测试步骤 continue-on-error: true）
+runner: ubuntu-latest，Node v22.23.5，`shell: bash`（`bash --noprofile --norc -e -o pipefail`）
+
+## 0. 方法与边界
+
+- 为了在**真实 GitHub Actions runner** 上证明"检查 FAIL 时 Step Summary 仍生成"，本次使用两个**临时**探针提交：
+  1. `dab8e56`：新增 `tests/governance/ci-failure-proof.test.mjs`（故意 `assert.equal(1,2)` 失败）。
+  2. `459fcad`：在测试步骤后增加一个仅用于证据的 dump step，用真实 `scripts/governance/ci-step.sh` 在同一 step 内重跑该失败测试，并 `cat "$GITHUB_STEP_SUMMARY"`。
+- 采集完成后（本证据提交）删除探针测试、还原 workflow 与 `ci-step.sh` 无关内容；**最终 Head 不包含探针文件或 dump step**。探针提交仍在公开 Git 历史中，这是可追溯的证据采集手段，不是交付物。
+- 为什么 dump 必须在同一 step：GitHub 为每个 step 提供独立的 `GITHUB_STEP_SUMMARY` 文件，独立 step 之间不可读取；Actions API 也不暴露 job summary 文本。第一次尝试（run 49136042453）在独立 step `cat` 得到空文件，恰好证明该限制；因此改用同 step dump。
+- 失败是**故意构造**的（测试内注释明确写 `INTENTIONAL FAILURE`），不是仓库真实检查失败；真实仓库最终 Head 三项检查与测试均通过（见 `verification.md` §9）。
+
+## 1. Run 49135947090（head `dab8e56`）：测试步骤 FAIL、工作流仍 success
+
+URL: https://github.com/odango-chan/skill-studio-next/actions/runs/49135947090
+
+job / step 结论（GitHub API 观测）：job `conclusion = success`，`Governance tests (report-only)` step 也显示 success——这是 `continue-on-error: true` 的 report-only 语义，**绿色 ≠ 通过**。
+
+原始 job log（去 ANSI/时间戳）关键行：
+
+```text
+ci-step: Governance tests (report-only): running: node --test tests/governance/agent-entry.test.mjs tests/governance/bilingual.test.mjs tests/governance/ci-failure-proof.test.mjs tests/governance/ci-summary.test.mjs tests/governance/link-extraction.test.mjs tests/governance/manifest-parser.test.mjs tests/governance/skill-structure.test.mjs
+not ok 35 - INTENTIONAL FAILURE: CI failure-path probe for P2-04
+# tests 63
+# pass 62
+# fail 1
+ci-step: Governance tests (report-only): FAIL (exit 1)
+##[error]Process completed with exit code 1.
+```
+
+说明：`ci-step: Governance tests (report-only): FAIL (exit 1)` 出现在 helper 写完 Step Summary 之后；`##[error]Process completed with exit code 1` 是 GitHub 对步骤进程退出码 1 的记录，而 job 仍按 report-only 成功。
+
+## 2. Run 49136137858（head `459fcad`）：同 step dump 出真实 Step Summary
+
+URL: https://github.com/odango-chan/skill-studio-next/actions/runs/49136137858
+PR 事件对应 run: https://github.com/odango-chan/skill-studio-next/actions/runs/49136144619
+
+原始 job log 中的 Summary dump（去掉 ANSI/时间戳；内容为 `$GITHUB_STEP_SUMMARY` 文件原文）：
+
+```text
+##[group]Run # Run the real helper on the intentionally failing probe test, then
+^[[36;1m# Run the real helper on the intentionally failing probe test, then^[[0m
+^[[36;1m# dump this step's own Step Summary file. GitHub gives each step its^[[0m
+^[[36;1m# own summary file, so the dump must happen in the same step.^[[0m
+^[[36;1mbash scripts/governance/ci-step.sh             --title 'probe: governance tests (intentional FAIL)'             --label 'P2-04 probe'             --format text             -- node --test tests/governance/ci-failure-proof.test.mjs || true^[[0m
+^[[36;1mecho '----- BEGIN GITHUB_STEP_SUMMARY (probe evidence) -----'^[[0m
+^[[36;1mcat "$GITHUB_STEP_SUMMARY"^[[0m
+^[[36;1mecho '----- END GITHUB_STEP_SUMMARY (probe evidence) -----'^[[0m
+shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+##[endgroup]
+ci-step: P2-04 probe: running: node --test tests/governance/ci-failure-proof.test.mjs
+TAP version 13
+# Subtest: INTENTIONAL FAILURE: CI failure-path probe for P2-04
+not ok 1 - INTENTIONAL FAILURE: CI failure-path probe for P2-04
+  ---
+  duration_ms: 1.28349
+  type: 'test'
+  location: '/home/runner/work/skill-studio-next/skill-studio-next/tests/governance/ci-failure-proof.test.mjs:16:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    intentional failure: proves the report-only CI Step Summary is written on FAIL
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/skill-studio-next/skill-studio-next/tests/governance/ci-failure-proof.test.mjs:17:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60.50936
+ci-step: P2-04 probe: FAIL (exit 1)
+----- BEGIN GITHUB_STEP_SUMMARY (probe evidence) -----
+### probe: governance tests (intentional FAIL)
+
+P2-04 probe
+
+**Result: FAIL** (exit code `1`)
+
+**Command:** `node --test tests/governance/ci-failure-proof.test.mjs`
+
+#### Diagnostics
+
+stderr:
+
+```text
+(empty)
+```
+
+Failing output (tail -n 40):
+
+```text
+TAP version 13
+# Subtest: INTENTIONAL FAILURE: CI failure-path probe for P2-04
+not ok 1 - INTENTIONAL FAILURE: CI failure-path probe for P2-04
+  ---
+  duration_ms: 1.28349
+  type: 'test'
+  location: '/home/runner/work/skill-studio-next/skill-studio-next/tests/governance/ci-failure-proof.test.mjs:16:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    intentional failure: proves the report-only CI Step Summary is written on FAIL
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/runner/work/skill-studio-next/skill-studio-next/tests/governance/ci-failure-proof.test.mjs:17:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 60.50936
+```
+----- END GITHUB_STEP_SUMMARY (probe evidence) -----
+```
+
+## 3. 结论
+
+- 修复后，在真实 runner 上 FAIL 路径确实写出 Step Summary，包含 `Result: FAIL`、退出码 `1`、真实失败诊断与 TAP 输出；不是死代码，也没有被改写为 PASS。
+- report-only 语义保持：工作流 job 与 step 仍显示 success，FAIL 由 Summary 与日志供人工 triage；未新增 required checks、未改分支保护。
+- 成功路径对照与 helper 单元回归见 `failure-path-summary.txt`、`success-path-summary.txt` 与 `tests/governance/ci-summary.test.mjs`。
+- 限制：这是故意失败的探针，不代表仓库真实检查曾经失败；探针提交保留在历史中但最终 Head 已删除其内容；Step Summary 通过同 step dump 取得（API 无此字段）。
