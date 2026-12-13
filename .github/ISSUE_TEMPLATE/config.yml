@@ -1,0 +1,3 @@
+# Stage 0 pilot keeps blank issues enabled so a task that does not fit the form is not blocked.
+# No private contact links are configured for this public repository.
+blank_issues_enabled: true
