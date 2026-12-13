@@ -1,0 +1,20 @@
+# post-remediation verification
+head: 40508c017389b1bf3b6e5458a5c956702a90a088
+captured_at_utc: 2026-12-13T14:42:51Z
+$ node scripts/governance/check-agent-entry.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node scripts/governance/check-skill-structure.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node scripts/governance/check-bilingual.mjs
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ grep -E "tests|pass|fail" 32-execution-tests-full.log
+ℹ tests 52
+ℹ pass 52
+ℹ fail 0

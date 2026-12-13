@@ -22,7 +22,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | --- | --- | --- |
 | `0` | 通过 | 允许存在 warning；检查未发现 violation |
 | `1` | 检查违规 | 报告了至少一条 violation |
-| `2` | 用法/IO/内部错误 | 参数错误、`--root` 不是目录、清单不可解析、内部异常 |
+| `2` | 用法/IO/内部错误 | 参数错误、`--root` 不是目录、检查运行抛出异常、检查返回非法报告、内部异常 |
 
 - `--root <dir>`：被测仓库根目录，默认由脚本位置推导。
 - `--json`：stdout 只输出一个 JSON 对象（`check`、`root`、`ok`、`violations`、`warnings`、`notes`；bilingual 另有 `semantic_check`）。
@@ -49,7 +49,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `ACT-010` | 根目录存在 `CLAUDE.md` | 违规 |
 | `ACT-011` | `AGT-NNN` Section 标记少于 5 个、重复或未从 `AGT-001` 连续 | 违规 |
 | `ACT-012` | 路由表缺失、表头不含「路径」「动作」，或正文行数 < 8 | 违规 |
-| `ACT-020` | `AGENTS.md` 或 `docs/`、`.agents/`、`.github/` 下的 `.md` 命中共有隐私模式（Notion URL、凭据） | 违规 |
+| `ACT-020` | `AGENTS.md` 或 `docs/`、`.agents/`、`.github/` 下的 `.md` 命中共有隐私模式（Notion URL、凭据），或治理范围内文件存在但读取失败 | 违规 |
 | `ACT-030` | `AGENTS.md` 中的相对 Markdown 链接无法解析 | 违规 |
 
 <!-- section-id: SEC-004 -->
@@ -60,18 +60,18 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 
 | 检查码 | 触发条件 | 结果 |
 | --- | --- | --- |
-| `SKL-001` | 技能目录缺少 `SKILL.md` 或 `SKILL.en.md`，或文件非 UTF-8 | 违规 |
-| `SKL-002` | frontmatter 缺失/不可解析，或缺 `name`/`description`/`maturity` | 违规 |
+| `SKL-001` | 技能目录缺少 `SKILL.md` 或 `SKILL.en.md`，或文件非 UTF-8；`.agents/skills` 目录不存在（warning） | 违规/警告 |
+| `SKL-002` | frontmatter 缺失/不可解析，或缺 `name`/`description`/`maturity`，或这些必填字段为空 | 违规 |
 | `SKL-003` | frontmatter `name` 与目录名不一致 | 违规 |
 | `SKL-004` | `maturity` 不是 `complete` / `skeleton` | 违规 |
 | `SKL-005` | `description` 为空或超过 200 字符 | 违规 |
-| `SKL-006` | `pair` 字段缺失（warning）、为空或指向不存在的文件 | 违规/警告 |
+| `SKL-006` | `pair` 字段缺失（warning）、为空、指向不存在的文件，或不在同一技能目录内 | 违规/警告 |
 | `SKL-010` | 缺少 10 个必备章节标题之一（Purpose 至 Verification） | 违规 |
 | `SKL-011` | `SEC-NNN` 标记少于 10 个、重复或未从 `SEC-001` 连续 | 违规 |
 | `SKL-012` | `SKILL.en.md` 的 Section ID 序列与 `SKILL.md` 不一致 | 违规 |
 | `SKL-013` | `complete` 技能正文长度不足（zh < 2000 或 en < 1500 字符） | 违规 |
 | `SKL-014` | `skeleton` 技能正文长度不足（zh < 700 或 en < 500 字符） | 违规 |
-| `SKL-015` | 骨架技能缺少「非生产级骨架」或「not production-ready」声明 | 违规 |
+| `SKL-015` | 骨架技能缺少对应语言的声明：中文 `SKILL.md` 需含「非生产级骨架」，英文 `SKILL.en.md` 需含「not production-ready」 | 违规 |
 | `SKL-016` | 技能文件中的相对 Markdown 链接无法解析（代码围栏内链接不扫描） | 违规 |
 
 <!-- section-id: SEC-005 -->
@@ -85,13 +85,13 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `BIL-000` | manifest 不存在、非 UTF-8 或无法解析 | 违规 |
 | `BIL-001` | schema 错误：`schema_version` ≠ 1、缺 `authority_locale`、pairs 为空、字段缺失、`kind`/`status` 非法、`doc_id` 重复 | 违规 |
 | `BIL-002` | manifest 登记的 zh 或 en 文件不存在/不可读 | 违规 |
-| `BIL-003` | en 文件的 Section ID 序列与 zh 不一致 | 违规 |
+| `BIL-003` | en 文件的 Section ID 序列与 zh 不一致，或任一文件没有任何 Section ID | 违规 |
 | `BIL-004` | 同一文件内 Section ID 重复 | 违规 |
 | `BIL-005` | Section ID 格式非法或未从 `SEC-001` 连续 | 违规 |
 | `BIL-010` | 配对文件中的相对 Markdown 链接无法解析（代码围栏内链接不扫描） | 违规 |
 | `BIL-011` | 配对文件中命中隐私模式（Notion URL、凭据） | 违规 |
-| `BIL-020` | `docs/**/*.md`（排除 `*.en.md` 与 `AGENTS.md`）未在 manifest 登记 | 违规 |
-| `BIL-021` | 已存在的 Skill `SKILL.md`/`SKILL.en.md` 未在 manifest 登记 | 违规 |
+| `BIL-020` | `docs/**/*.md`（排除 `*.en.md` 与 `AGENTS.md`）未在 manifest 登记为 zh 路径 | 违规 |
+| `BIL-021` | 已存在的 Skill `SKILL.md`/`SKILL.en.md` 未在 manifest 分别登记为 zh/en 路径 | 违规 |
 | `BIL-022` | `kind: doc` 的 en 路径不以 `.en.md` 结尾 | 违规 |
 
 结构检查只证明配对、ID、链接与 manifest 的结构一致性。输出固定包含：
@@ -109,7 +109,7 @@ JSON 输出含 `"semantic_check": "not_performed"`；**结构 PASS 不得表述�
 `.github/workflows/governance-check.yml` 在 push（`feat/**`）与 pull_request 上运行上述三个脚本与 `node --test tests/governance/*.test.mjs`：
 
 - 每个检查/测试步骤 `continue-on-error: true`，结果写入 Step Summary；
-- 最后一步恒 `exit 0`，工作流结论始终为 success；
+- 检查/测试步骤失败时工作流仍为 success（`continue-on-error` + 最后一步恒 `exit 0`）；若其他步骤（如 checkout、setup-node）自身失败，工作流仍可能失败，因此这不是对任意失败的保证；
 - **不配置 required status checks，不修改分支保护**；FAIL 只作为人工复核输入，不阻断 PR。
 
 <!-- section-id: SEC-007 -->

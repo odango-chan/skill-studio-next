@@ -1,0 +1,111 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "head": "40508c017389b1bf3b6e5458a5c956702a90a088",
+  "status": "REJECT",
+  "events": [
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md .agents/skills/design-review/SKILL.md .agents/skills/code-review/SKILL.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md .agents/skills/design-review/SKILL.md .agents/skills/code-review/SKILL.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat -n docs/governance/check-catalog.md docs/governance/check-catalog.en.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat -n docs/governance/check-catalog.md docs/governance/check-catalog.en.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/10-task-map.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/30-execution-cp0.txt tests/governance/evidence/g0.10/31-intermediate-bil020.txt tests/governance/evidence/g0.10/32-execution-*.txt'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/10-task-map.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/30-execution-cp0.txt tests/governance/evidence/g0.10/31-intermediate-bil020.txt tests/governance/evidence/g0.10/32-execution-*.txt'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"for f in scripts/governance/*.mjs; do printf '\\\\n--- %s ---\\\\n' \\\"\"'$f\"; nl -ba \"$f\"; done'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"for f in scripts/governance/*.mjs; do printf '\\\\n--- %s ---\\\\n' \\\"\"'$f\"; nl -ba \"$f\"; done'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD && git branch --show-current && git status --porcelain -uall && git diff --stat 30a94ad6fed918b65ab6101963450ddfb72566eb 40508c017389b1bf3b6e5458a5c956702a90a088 && git show --stat --oneline 40508c0'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git show 30a94ad:tests/governance/evidence/g0.10/15-plan-freeze.md && git merge-base --is-ancestor 54b7d8a 30a94ad; printf 'ancestor_54_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 1ab6756 30a94ad; printf '\"'ancestor_1ab_exit=%s\\\\n' \\\"\"'$?\"; git show 30a94ad:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; git show 30a94ad:docs/i18n/manifest.yaml | grep -c '\"'  - doc_id:'; grep -c '  - doc_id:' docs/i18n/manifest.yaml\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"for cmd in 'node scripts/governance/check-agent-entry.mjs' 'node scripts/governance/check-skill-structure.mjs' 'node scripts/governance/check-bilingual.mjs' 'node --test tests/governance/*.test.mjs'; do printf '\\\\nCOMMAND: %s\\\\n' \\\"\"'$cmd\"; eval \"$cmd\"; printf '\"'EXIT: %s\\\\n' \\\"\"'$?\"; done'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"for cmd in 'node scripts/governance/check-agent-entry.mjs' 'node scripts/governance/check-skill-structure.mjs' 'node scripts/governance/check-bilingual.mjs' 'node --test tests/governance/*.test.mjs'; do printf '\\\\nCOMMAND: %s\\\\n' \\\"\"'$cmd\"; eval \"$cmd\"; printf '\"'EXIT: %s\\\\n' \\\"\"'$?\"; done'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show 30a94ad:tests/governance/evidence/g0.10/15-plan-freeze.md && git merge-base --is-ancestor 54b7d8a 30a94ad; printf 'ancestor_54_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 1ab6756 30a94ad; printf '\"'ancestor_1ab_exit=%s\\\\n' \\\"\"'$?\"; git show 30a94ad:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; git show 30a94ad:docs/i18n/manifest.yaml | grep -c '\"'  - doc_id:'; grep -c '  - doc_id:' docs/i18n/manifest.yaml\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD && git branch --show-current && git status --porcelain -uall && git diff --stat 30a94ad6fed918b65ab6101963450ddfb72566eb 40508c017389b1bf3b6e5458a5c956702a90a088 && git show --stat --oneline 40508c0'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat docs/governance/check-catalog.md docs/governance/check-catalog.en.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/31-intermediate-bil020.txt tests/governance/evidence/g0.10/32-execution-a13-post.txt'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/31-intermediate-bil020.txt tests/governance/evidence/g0.10/32-execution-a13-post.txt'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat docs/governance/check-catalog.md docs/governance/check-catalog.en.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n -C 2 '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/check-*.mjs\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n -C 2 '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/check-*.mjs\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"cat tests/governance/evidence/g0.10/30-execution-cp0.txt; for f in tests/governance/evidence/g0.10/32-execution-*.txt; do printf '\\\\nFILE %s\\\\n' \\\"\"'$f\"; rg -n '\"'exit|EXIT|pass|fail|SHA|sha256|negative/|host/|v1-v2/' \\\"\"'$f\"; done'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"cat tests/governance/evidence/g0.10/30-execution-cp0.txt; for f in tests/governance/evidence/g0.10/32-execution-*.txt; do printf '\\\\nFILE %s\\\\n' \\\"\"'$f\"; rg -n '\"'exit|EXIT|pass|fail|SHA|sha256|negative/|host/|v1-v2/' \\\"\"'$f\"; done'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show 30a94ad:tests/governance/evidence/g0.10/15-plan-freeze.md 2>/dev/null; printf 'show_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 54b7d8a 30a94ad 2>/dev/null; printf '\"'ancestor54_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 1ab6756 30a94ad 2>/dev/null; printf '\"'ancestor1ab_exit=%s\\\\n' \\\"\"'$?\"; git show 30a94ad:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | shasum -a 256; git show 30a94ad:docs/i18n/manifest.yaml 2>/dev/null | grep -c '\"'  - doc_id:'; grep -c '  - doc_id:' docs/i18n/manifest.yaml; git show --stat --oneline 40508c0 2>/dev/null; git status --porcelain -uall 2>/dev/null; printf 'status_exit=%s\\\\n' \\\"\"'$?\"'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"cat tests/governance/evidence/g0.10/32-execution-final.txt tests/governance/evidence/g0.10/32-execution-a13-compare.txt; shasum -a 256 tests/governance/evidence/host/{codex,dsh}-skill-loading.json tests/governance/evidence/negative/t02-t05-task-breakdown.md tests/governance/evidence/v1-v2/v2-node-test.log; rg -n '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/check-*.mjs\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"cat tests/governance/evidence/g0.10/32-execution-final.txt tests/governance/evidence/g0.10/32-execution-a13-compare.txt; shasum -a 256 tests/governance/evidence/host/{codex,dsh}-skill-loading.json tests/governance/evidence/negative/t02-t05-task-breakdown.md tests/governance/evidence/v1-v2/v2-node-test.log; rg -n '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/check-*.mjs\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show 30a94ad:tests/governance/evidence/g0.10/15-plan-freeze.md 2>/dev/null; printf 'show_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 54b7d8a 30a94ad 2>/dev/null; printf '\"'ancestor54_exit=%s\\\\n' \\\"\"'$?\"; git merge-base --is-ancestor 1ab6756 30a94ad 2>/dev/null; printf '\"'ancestor1ab_exit=%s\\\\n' \\\"\"'$?\"; git show 30a94ad:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | shasum -a 256; git show 30a94ad:docs/i18n/manifest.yaml 2>/dev/null | grep -c '\"'  - doc_id:'; grep -c '  - doc_id:' docs/i18n/manifest.yaml; git show --stat --oneline 40508c0 2>/dev/null; git status --porcelain -uall 2>/dev/null; printf 'status_exit=%s\\\\n' \\\"\"'$?\"'",
+      "exit_code": 0
+    }
+  ]
+}

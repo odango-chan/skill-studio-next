@@ -22,7 +22,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | --- | --- | --- |
 | `0` | Pass | Warnings may exist; no violation was found |
 | `1` | Check violation | At least one violation was reported |
-| `2` | Usage/IO/internal error | Bad arguments, `--root` is not a directory, unparseable manifest, internal exception |
+| `2` | Usage/IO/internal error | Bad arguments, `--root` is not a directory, a check throwing an exception, an invalid report returned by a check, internal exception |
 
 - `--root <dir>`: repository root under test; defaults to the root derived from the script location.
 - `--json`: stdout contains exactly one JSON object (`check`, `root`, `ok`, `violations`, `warnings`, `notes`; bilingual additionally has `semantic_check`).
@@ -49,7 +49,7 @@ Target: root `AGENTS.md` (the single always-on entry) plus privacy/link rules fo
 | `ACT-010` | Root `CLAUDE.md` exists | violation |
 | `ACT-011` | Fewer than 5 `AGT-NNN` markers, duplicates, or not sequential from `AGT-001` | violation |
 | `ACT-012` | Route table missing, header lacks the path/action tokens, or fewer than 8 body rows | violation |
-| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or in `.md` files under `docs/`, `.agents/`, `.github/` | violation |
+| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or in `.md` files under `docs/`, `.agents/`, `.github/`, or a governance-scope file exists but cannot be read | violation |
 | `ACT-030` | A relative Markdown link in `AGENTS.md` cannot be resolved | violation |
 
 <!-- section-id: SEC-004 -->
@@ -60,18 +60,18 @@ Target: `.agents/skills/<name>/SKILL.md` and `SKILL.en.md`.
 
 | Code | Trigger | Outcome |
 | --- | --- | --- |
-| `SKL-001` | Skill directory lacks `SKILL.md` or `SKILL.en.md`, or the file is not UTF-8 | violation |
-| `SKL-002` | Frontmatter missing/unparseable, or missing `name`/`description`/`maturity` | violation |
+| `SKL-001` | Skill directory lacks `SKILL.md` or `SKILL.en.md`, the file is not UTF-8, or `.agents/skills` does not exist (warning) | violation/warning |
+| `SKL-002` | Frontmatter missing/unparseable, or `name`/`description`/`maturity` missing or empty | violation |
 | `SKL-003` | Frontmatter `name` differs from the directory name | violation |
 | `SKL-004` | `maturity` is not `complete` or `skeleton` | violation |
 | `SKL-005` | `description` is empty or longer than 200 characters | violation |
-| `SKL-006` | `pair` field missing (warning), empty, or pointing to a missing file | violation/warning |
+| `SKL-006` | `pair` field missing (warning), empty, pointing to a missing file, or outside the same skill directory | violation/warning |
 | `SKL-010` | One of the ten required section headings (Purpose through Verification) is missing | violation |
 | `SKL-011` | Fewer than 10 `SEC-NNN` markers, duplicates, or not sequential from `SEC-001` | violation |
 | `SKL-012` | The `SKILL.en.md` Section ID sequence differs from `SKILL.md` | violation |
 | `SKL-013` | A `complete` skill body is too short (zh < 2000 or en < 1500 characters) | violation |
 | `SKL-014` | A `skeleton` skill body is too short (zh < 700 or en < 500 characters) | violation |
-| `SKL-015` | A skeleton skill lacks the "not production-ready" declaration | violation |
+| `SKL-015` | A skeleton skill lacks its language-specific declaration: Chinese `SKILL.md` must contain "非生产级骨架", English `SKILL.en.md` must contain "not production-ready" | violation |
 | `SKL-016` | A relative Markdown link in a skill file cannot be resolved (links inside fenced code blocks are not scanned) | violation |
 
 <!-- section-id: SEC-005 -->
@@ -85,13 +85,13 @@ Target: `docs/i18n/manifest.yaml` and every registered zh/en pair.
 | `BIL-000` | Manifest missing, not UTF-8, or unparseable | violation |
 | `BIL-001` | Schema error: `schema_version` ≠ 1, missing `authority_locale`, empty pairs, missing fields, invalid `kind`/`status`, duplicate `doc_id` | violation |
 | `BIL-002` | A registered zh or en file is missing/unreadable | violation |
-| `BIL-003` | The en file's Section ID sequence differs from zh | violation |
+| `BIL-003` | The en file's Section ID sequence differs from zh, or either file has no Section IDs at all | violation |
 | `BIL-004` | Duplicate Section ID inside one file | violation |
 | `BIL-005` | Malformed Section ID or not sequential from `SEC-001` | violation |
 | `BIL-010` | A relative Markdown link in a paired file cannot be resolved (links inside fenced code blocks are not scanned) | violation |
 | `BIL-011` | A privacy pattern (Notion URL, credential) appears in a paired file | violation |
-| `BIL-020` | A `docs/**/*.md` file (excluding `*.en.md` and `AGENTS.md`) is not registered in the manifest | violation |
-| `BIL-021` | An existing Skill `SKILL.md`/`SKILL.en.md` is not registered in the manifest | violation |
+| `BIL-020` | A `docs/**/*.md` file (excluding `*.en.md` and `AGENTS.md`) is not registered in the manifest as a zh path | violation |
+| `BIL-021` | An existing Skill `SKILL.md`/`SKILL.en.md` is not registered in the manifest as its zh/en path respectively | violation |
 | `BIL-022` | The en path of a `kind: doc` pair does not end with `.en.md` | violation |
 
 Structural checks prove only pair/ID/link/manifest structural consistency. The output always contains:
@@ -109,7 +109,7 @@ The JSON output contains `"semantic_check": "not_performed"`; **a structural PAS
 `.github/workflows/governance-check.yml` runs the three scripts and `node --test tests/governance/*.test.mjs` on push (`feat/**`) and pull_request:
 
 - Every check/test step uses `continue-on-error: true` and writes its result to the Step Summary;
-- The final step always exits 0, so the workflow conclusion is always success;
+- When check/test steps fail the workflow still succeeds (`continue-on-error` plus a final step that always exits 0); if another step (e.g. checkout, setup-node) itself fails the workflow can still fail, so this is not a guarantee against arbitrary failures;
 - **No required status checks are configured and branch protection is not modified**; FAIL is input for human triage only and does not block the PR.
 
 <!-- section-id: SEC-007 -->
