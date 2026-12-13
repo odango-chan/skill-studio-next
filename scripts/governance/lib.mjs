@@ -179,15 +179,34 @@ export function listMarkdownFiles(rootAbs, relDirs) {
 }
 
 /**
- * Extract markdown link targets of the form `](target)` line by line over the
- * RAW file content. This is the v1 implementation: it deliberately does NOT
- * special-case fenced code blocks, so `](...)` inside code fences is also
- * scanned (a documented false-positive source).
+ * Extract markdown link targets of the form `](target)` line by line.
+ *
+ * v2 (T23 false-positive rollback): fenced code blocks (``` / ~~~) are skipped,
+ * because example links inside documentation fences are illustrations, not
+ * navigation targets. The v1 implementation scanned raw lines and produced a
+ * documented false positive on template placeholders such as
+ * `.agents/skills/task-breakdown/SKILL.md` line 198; see
+ * `tests/governance/evidence/t23-false-positive.md`.
+ *
+ * Known remaining limitation (accepted): inline code spans (`...`) are not
+ * special-cased, so a `](...)` inside an inline code span is still scanned.
  */
 export function extractMarkdownLinks(text) {
   const results = [];
   const lines = String(text).split(/\r\n|\r|\n/);
+  let fence = null;
   for (let index = 0; index < lines.length; index += 1) {
+    const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(lines[index]);
+    if (fence !== null) {
+      if (fenceMatch && fenceMatch[1][0] === fence.marker && fenceMatch[1].length >= fence.length) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fenceMatch) {
+      fence = { marker: fenceMatch[1][0], length: fenceMatch[1].length };
+      continue;
+    }
     const pattern = /\]\(([^)]*)\)/g;
     let match = pattern.exec(lines[index]);
     while (match !== null) {
