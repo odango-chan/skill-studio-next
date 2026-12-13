@@ -1,0 +1,55 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "mode": "codex exec -s read-only --ignore-user-config",
+  "head": "d07ea88cbd67943dcf5447a8acb83b20731d9724",
+  "events": [
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,180p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,180p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD; git status --porcelain -uall; git ls-files docs/governance/check-catalog.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD; git status --porcelain -uall; git ls-files docs/governance/check-catalog.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"for f in AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/{00-task-brief,10-task-map,12-plan-revision,15-plan-freeze,21-plan-review-round2-codex}.md; do printf '\\\\n--- %s ---\\\\n' \\\"\"'$f\"; nl -ba \"$f\"; done'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"for f in AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/{00-task-brief,10-task-map,12-plan-revision,15-plan-freeze,21-plan-review-round2-codex}.md; do printf '\\\\n--- %s ---\\\\n' \\\"\"'$f\"; nl -ba \"$f\"; done'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse --abbrev-ref HEAD; printf 'exit=%s\\\\n' \"'$?; git cat-file -e '\"'d07ea88cbd67943dcf5447a8acb83b20731d9724\"'^{commit}'\"'; printf 'cat_exit=%s\\\\n' \"'$?; git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; printf '\"'pipeline_exit=%s\\\\n' \"'$?; shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md; printf '\"'hash_exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md; printf '\"'ls_exit=%s\\\\n' \"'$?'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse --abbrev-ref HEAD; printf 'exit=%s\\\\n' \"'$?; git cat-file -e '\"'d07ea88cbd67943dcf5447a8acb83b20731d9724\"'^{commit}'\"'; printf 'cat_exit=%s\\\\n' \"'$?; git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; printf '\"'pipeline_exit=%s\\\\n' \"'$?; shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md; printf '\"'hash_exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md; printf '\"'ls_exit=%s\\\\n' \"'$?'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '48,125p'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '48,125p'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md | wc -l; printf 'show_pipe_exit=%s\\\\n' \"'${pipestatus[1]}; git cat-file -e '\"'1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}'\"'; printf 'base_exit=%s\\\\n' \"'$?; git cat-file -e '\"'1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"'; printf 'execution_exit=%s\\\\n' \"'$?; git merge-base --is-ancestor 1ab6756cbab209755a51c380299e5b4f23c1de48 d07ea88cbd67943dcf5447a8acb83b20731d9724; printf '\"'ancestor_base_exit=%s\\\\n' \"'$?; git merge-base --is-ancestor 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6 d07ea88cbd67943dcf5447a8acb83b20731d9724; printf '\"'ancestor_execution_exit=%s\\\\n' \"'$?; git rev-parse HEAD; printf '\"'head_exit=%s\\\\n' \"'$?; git status --porcelain -uall; printf '\"'status_exit=%s\\\\n' \"'$?'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md | wc -l; printf 'show_pipe_exit=%s\\\\n' \"'${pipestatus[1]}; git cat-file -e '\"'1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}'\"'; printf 'base_exit=%s\\\\n' \"'$?; git cat-file -e '\"'1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"'; printf 'execution_exit=%s\\\\n' \"'$?; git merge-base --is-ancestor 1ab6756cbab209755a51c380299e5b4f23c1de48 d07ea88cbd67943dcf5447a8acb83b20731d9724; printf '\"'ancestor_base_exit=%s\\\\n' \"'$?; git merge-base --is-ancestor 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6 d07ea88cbd67943dcf5447a8acb83b20731d9724; printf '\"'ancestor_execution_exit=%s\\\\n' \"'$?; git rev-parse HEAD; printf '\"'head_exit=%s\\\\n' \"'$?; git status --porcelain -uall; printf '\"'status_exit=%s\\\\n' \"'$?'",
+      "exit_code": 0
+    }
+  ]
+}

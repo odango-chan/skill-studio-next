@@ -19,3 +19,13 @@
 - 计划内执行基线：`1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6`（冻结 HEAD）；brief 锚点 base：`1ab6756cbab209755a51c380299e5b4f23c1de48`
 - R2 freeze commit：包含本记录的提交（`git log -1 --format=%H -- tests/governance/evidence/g0.10/15-plan-freeze.md`）
 - 状态：`PROPOSED`（作者未自评；等待第三轮非作者独立评审）
+
+## R3 冻结（按第三轮独立评审修订后）
+
+- 修订原因：Codex 第三轮评审 `CHANGES_REQUIRED`（R3-001…R3-004；见 `22-plan-review-round3-codex.md`）。
+- 修订由计划作者 `drill-planner` 完成（`12-plan-revision.md` 的 R3 小节逐条映射）。
+- Plan artifact（R3）：`tests/governance/evidence/g0.10/10-task-map.md`
+- Artifact SHA-256（R3）：`445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b`
+- 计划内执行基线：`EXEC_BASE_SHA`（执行开始时捕获，须通过 `d07ea88` 与 `1ab6756` 的 ancestor 校验）
+- R3 freeze commit：包含本记录的提交
+- 状态：`PROPOSED`（等待第四轮非作者独立评审）
