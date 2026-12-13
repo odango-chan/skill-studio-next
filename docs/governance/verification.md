@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | 根 `AGENTS.md` 存在且 98 行 / 5104 bytes（≤100 行 / 6 KiB） | PASS | `check-agent-entry.mjs` ACT-001/002；`tests/governance/evidence/v1-v2/v1-file-inventory.txt` |
 | 4 完整 + 2 骨架 Skills 各自的 `SKILL.md`/`SKILL.en.md` 存在 | PASS | `check-skill-structure.mjs`；`.agents/skills/` |
-| 双语 manifest 登记 12 个 pair（含演练新增 check-catalog） | PASS | `docs/i18n/manifest.yaml`；`check-bilingual.mjs` BIL-020/021 |
+| 双语 manifest 登记 13 个 pair（含演练新增 check-catalog） | PASS | `docs/i18n/manifest.yaml`；`check-bilingual.mjs` BIL-020/021 |
 | Issue/PR 模板与 report-only CI 工作流存在 | PASS | `.github/`；CI run 记录见 §9 |
 | Notes 四个状态样例真实存在（非空目录占位） | PASS | `.agents/notes/{proposed,implemented,rejected,archived}/` |
 

@@ -76,6 +76,10 @@ test('private-link fixture reports exactly ACT-020 and never echoes the URL', ()
   assert.deepEqual(violationCodes(run), ['ACT-020']);
   assert.match(run.json.violations[0].message, /private Notion URL/);
   assert.ok(!run.stdout.includes('www.notion.so'));
+  // A synthetic ID proves that the app.notion.com/p/ URL form is blocked without publishing a real page ID.
+  const syntheticPrivateUrl = 'https://app.notion.com/p/0123456789abcdef0123456789abcdef';
+  assert.deepEqual(scanPrivacy(syntheticPrivateUrl).map((match) => match.id), ['PRIVATE_NOTION_URL']);
+  assert.deepEqual(scanPrivacy('https://www.notion.com/help/understanding-block-usage'), []);
 });
 
 test('claude-md fixture reports exactly ACT-010', () => {

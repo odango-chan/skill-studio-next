@@ -1,7 +1,7 @@
 {
   "host": "DSH (DeepSeek Harness) desktop, workspace skill-studio-next",
   "evidence_kind": "real host Skill loading via the `skill` tool result (`<skill_content name=...>`), not file existence",
-  "how_extracted": "zstd -dc of ~/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/<session>/session.v4.jsonl.zstd, then tool/call + tool/result pairing",
+  "how_extracted": "Local DSH compressed session export (original absolute path withheld); tool/call and tool/result paired.",
   "extracted_at_utc": "2026-12-13T14:35:14.985873+00:00",
   "current_head": "901d1264a52de7a501ea0a52471830bdcae4a8b9",
   "skill_file_hashes": {
@@ -39,65 +39,66 @@
   "skill_tool_loads": [
     {
       "session_id": "session-79949b9c-5bb8-4f2b-bd04-4976535330c7",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/session-79949b9c-5bb8-4f2b-bd04-4976535330c7/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:25:02.293000+00:00",
       "skill": "bilingual-docs",
       "skill_content_chars": 7922,
-      "skill_content_excerpt": "<skill_content name=\"bilingual-docs\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/bilingual-docs\nResolve relative paths mentioned by this skill agai"
+      "skill_content_excerpt": "<skill_content name=\"bilingual-docs\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/bilingual-docs\nResolve relative paths mentioned by this skill agai"
     },
     {
       "session_id": "7e51041f-5461-4507-9eac-c91065790b13",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/7e51041f-5461-4507-9eac-c91065790b13/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:14:18.497000+00:00",
       "skill": "code-review",
       "skill_content_chars": 3230,
-      "skill_content_excerpt": "<skill_content name=\"code-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/code-review\nResolve relative paths mentioned by this skill against th"
+      "skill_content_excerpt": "<skill_content name=\"code-review\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/code-review\nResolve relative paths mentioned by this skill against th"
     },
     {
       "session_id": "53b2e347-a612-4bef-be95-0f95f6483031",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/53b2e347-a612-4bef-be95-0f95f6483031/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:14:17.800000+00:00",
       "skill": "design-review",
       "skill_content_chars": 8109,
-      "skill_content_excerpt": "<skill_content name=\"design-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/design-review\nResolve relative paths mentioned by this skill agains"
+      "skill_content_excerpt": "<skill_content name=\"design-review\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/design-review\nResolve relative paths mentioned by this skill agains"
     },
     {
       "session_id": "7e51041f-5461-4507-9eac-c91065790b13",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/7e51041f-5461-4507-9eac-c91065790b13/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:14:18.506000+00:00",
       "skill": "pr-description",
       "skill_content_chars": 3221,
-      "skill_content_excerpt": "<skill_content name=\"pr-description\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/pr-description\nResolve relative paths mentioned by this skill agai"
+      "skill_content_excerpt": "<skill_content name=\"pr-description\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/pr-description\nResolve relative paths mentioned by this skill agai"
     },
     {
       "session_id": "d0fab65d-995f-46c1-be7b-5c88d822e941",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/d0fab65d-995f-46c1-be7b-5c88d822e941/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:13:48.952000+00:00",
       "skill": "task-breakdown",
       "skill_content_chars": 9139,
-      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
+      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
     },
     {
       "session_id": "10a6cf2d-7125-4e14-8444-074b839b14c6",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/10a6cf2d-7125-4e14-8444-074b839b14c6/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:14:17.901000+00:00",
       "skill": "task-breakdown",
       "skill_content_chars": 9139,
-      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
+      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
     },
     {
       "session_id": "336f7a83-e3af-4024-b63c-d3de7065029f",
-      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/336f7a83-e3af-4024-b63c-d3de7065029f/session.v4.jsonl.zstd",
+      "session_file": "[local DSH session storage path redacted; correlate via session_id and time_utc]",
       "time_utc": "2026-12-13T14:14:20.739000+00:00",
       "skill": "task-plan-review",
       "skill_content_chars": 7853,
-      "skill_content_excerpt": "<skill_content name=\"task-plan-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-plan-review\nResolve relative paths mentioned by this skill "
+      "skill_content_excerpt": "<skill_content name=\"task-plan-review\">\n<skill_resources>\nBase directory for this skill: <REPO_ROOT>/.agents/skills/task-plan-review\nResolve relative paths mentioned by this skill "
     }
   ],
   "loaded_skill_count": 6,
   "catalog_discovery_note": "The DSH available_skills catalog dynamically gained code-review, pr-description, task-breakdown, task-plan-review, design-review and bilingual-docs after .agents/skills files were written, before any explicit load; catalog discovery is metadata only and is not counted as a content load.",
   "limitations": [
     "All DSH sessions share the same host and filesystem; independence across DSH sessions is context/session-level only, not model/provider-level.",
-    "The `skill` tool result excerpt proves content delivery; full transcripts remain in the compressed host session files listed per load."
+    "The `skill` tool result excerpt proves content delivery; full transcripts remain in the compressed host session files listed per load.",
+    "Published version redacts user home paths and local session file locations; original committed history is not rewritten."
   ]
 }

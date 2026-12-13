@@ -18,7 +18,7 @@ This file records the five verification layers and fixed-scenario results of the
 | --- | --- | --- |
 | Root `AGENTS.md` exists at 98 lines / 5104 bytes (≤100 lines / 6 KiB) | PASS | `check-agent-entry.mjs` ACT-001/002; `tests/governance/evidence/v1-v2/v1-file-inventory.txt` |
 | All 4 complete + 2 skeleton skills have `SKILL.md`/`SKILL.en.md` | PASS | `check-skill-structure.mjs`; `.agents/skills/` |
-| Bilingual manifest registers 12 pairs (including the drill-added check-catalog) | PASS | `docs/i18n/manifest.yaml`; `check-bilingual.mjs` BIL-020/021 |
+| Bilingual manifest registers 13 pairs (including the drill-added check-catalog) | PASS | `docs/i18n/manifest.yaml`; `check-bilingual.mjs` BIL-020/021 |
 | Issue/PR templates and report-only CI workflow exist | PASS | `.github/`; CI records in §9 |
 | Four real Notes state samples exist (no empty placeholders) | PASS | `.agents/notes/{proposed,implemented,rejected,archived}/` |
 

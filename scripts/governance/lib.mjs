@@ -350,8 +350,8 @@ export function parseFrontmatter(text) {
 export const PRIVACY_PATTERNS = [
   {
     id: 'PRIVATE_NOTION_URL',
-    label: 'private Notion URL (notion.so/notion.site)',
-    regex: /(?:www\.)?notion\.(?:so|site)\b/i,
+    label: 'private Notion URL (app.notion.com, notion.so, notion.site)',
+    regex: /\b(?:app\.notion\.com\/p\/[A-Za-z0-9_-]{8,}|(?:www\.)?notion\.(?:so|site))\b/i,
   },
   {
     id: 'GITHUB_TOKEN',
