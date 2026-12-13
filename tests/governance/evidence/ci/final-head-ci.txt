@@ -1,0 +1,60 @@
+# 最终 Head 的 GitHub Actions 原始日志摘要（P1-02 / report-only）
+
+recorded_at_utc: 2026-12-13T16:49Z
+repo: odango-chan/skill-studio-next
+branch: feat/stage0-governance-pilot
+workflow: .github/workflows/governance-check.yml
+runner: ubuntu-latest, Node v22.23.5（job log）, report-only（每步 continue-on-error: true；末步恒 exit 0）
+
+## 0. 范围与边界
+
+- 本文件保存**整改后真实 GitHub Actions 原始日志的摘要**，用于 §9 的 CI 记录与 P1-02 的 Head 边界。
+- 提取方式：`gh run view <run-id> --log` 后按步骤过滤 `"ok"`、`# tests/# pass/# fail`、`node: v` 行；本文件为摘要，不替代 GitHub 上的完整日志。
+- 每个 Head 同时有 push 与 pull_request 两条 run；这里记录 push run（内容等价），PR run id 见括号。
+- **本文件所在的 CI 证据提交**（最终 Head）的 run 在 PR #4 / Issue #3 记录；仓库内保存的是其父提交（最终内容提交）的真实日志。
+
+## 1. 整改首个提交 `67196c8`（P1/P2/P3 整改）
+
+run: [49135865516](https://github.com/odango-chan/skill-studio-next/actions/runs/49135865516)（push；PR run [49135871359](https://github.com/odango-chan/skill-studio-next/actions/runs/49135871359)）
+job 结论：success（report-only）
+
+原始 job log 摘要（已去时间戳/ANSI）：
+
+```text
+Set up Node.js | node: v22.23.5
+Agent entry check (report-only) |   "ok": true,
+Skill structure check (report-only) |   "ok": true,
+Bilingual structure check (report-only) |   "ok": true,
+Governance tests (report-only) | # tests 62
+Governance tests (report-only) | # pass 62
+Governance tests (report-only) | # fail 0
+```
+
+## 2. 最终内容提交 `30553dd`（回退临时探针 + 失败路径证据）
+
+run: [49136311830](https://github.com/odango-chan/skill-studio-next/actions/runs/49136311830)（push；PR run [49136316221](https://github.com/odango-chan/skill-studio-next/actions/runs/49136316221)）
+job 结论：success（report-only）
+
+原始 job log 摘要：
+
+```text
+Set up Node.js | node: v22.23.5
+Agent entry check (report-only) |   "ok": true,
+Skill structure check (report-only) |   "ok": true,
+Bilingual structure check (report-only) |   "ok": true,
+Governance tests (report-only) | # tests 62
+Governance tests (report-only) | # pass 62
+Governance tests (report-only) | # fail 0
+```
+
+## 3. 本轮临时失败探针（仅用于 P2-04 证据，内容已回退）
+
+- head `dab8e56`：run [49135947090](https://github.com/odango-chan/skill-studio-next/actions/runs/49135947090)；测试步骤故意 FAIL（`# tests 63 / # pass 62 / # fail 1`，`ci-step ... FAIL (exit 1)`、`##[error]Process completed with exit code 1`），job 仍 success。
+- head `459fcad`：run [49136137858](https://github.com/odango-chan/skill-studio-next/actions/runs/49136137858)；同 step dump 出 `Result: FAIL (exit code 1)` 的 Step Summary。
+- 详见 `tests/governance/evidence/ci/github-actions-failure-path.txt`；探针文件与 workflow dump step 已由 `30553dd` 删除。
+
+## 4. 结论与限制
+
+- 两项检查/测试在真实 CI 的最终内容提交上均为：三项检查 `"ok": true`、`node --test` 62/62、0 fail（Node v22.23.5），完整日志可在上述 run URL 核对。
+- 这是 **CI 环境中的检查/测试通过**，不是非作者验收；`034fbe2` 之后所有变更仍缺非作者复核（`verification.md` §14）。
+- CI 为 report-only：job/step 的 success 不代表检查通过，必须以日志/SUMMARY 与检查 JSON 为准；反之 FAIL 也不会阻断 PR。

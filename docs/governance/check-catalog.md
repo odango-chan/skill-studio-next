@@ -52,7 +52,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `ACT-020` | 从仓库根递归扫描的文本文件（扩展名 `.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`、`.mjs`、`.js`、`.cjs`、`.ts`、`.tsx`、`.sh`、`.svg`、`.html`、`.css`、`.xml`、`.toml`；跳过 `.git`、`node_modules` 与符号链接）命中隐私模式（私有 Notion URL、明确 Notion 上下文中的裸 page ID、凭据），或应读取文件存在但读取失败。匹配前归一化 JSON 转义（`\/`、`\u002F`）、百分号编码与相邻行折行；普通 32/40 位十六进制哈希不判为 page ID；公开 `/help/` 帮助页不判私有。显式例外仅 `tests/governance/fixtures/**`（合成 fixtures）与 `tests/governance/*.test.mjs`（合成测试源） | 违规 |
 | `ACT-030` | `AGENTS.md` 中的相对 Markdown 链接无法解析 | 违规 |
 
-扫描范围与计数（P2-06，2026-12-14 实测）：遍历文本文件 148 个、例外豁免 43 个、**实际扫描 105 个**；根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`assets/`、`tests/governance/evidence/` 均在范围内。复算命令见 §7。命中报告只含 `code`/`path`/`line`/`label`，不回显命中内容；合成 fixtures 与测试源按精确路径例外，不属于漏扫。
+扫描范围与计数（P2-06，2026-12-14 实测）：遍历文本文件 150 个、例外豁免 43 个、**实际扫描 107 个**；根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`assets/`、`tests/governance/evidence/` 均在范围内。复算命令见 §7。命中报告只含 `code`/`path`/`line`/`label`，不回显命中内容；合成 fixtures 与测试源按精确路径例外，不属于漏扫。
 
 <!-- section-id: SEC-004 -->
 

@@ -173,12 +173,16 @@
 | [49127474623](https://github.com/odango-chan/skill-studio-next/actions/runs/49127474623) | `23a19b4` | success | 3/3 `ok: true`，52/52 tests（证据脱敏） |
 | [49128340829](https://github.com/odango-chan/skill-studio-next/actions/runs/49128340829) | `080fc3c` | success | 3/3 `ok: true`，52/52 tests（扫描范围扩展；原始 job log 已逐项核对） |
 | [49131463329](https://github.com/odango-chan/skill-studio-next/actions/runs/49131463329) | `3af5d77` | success | 3/3 `ok: true`，52/52 tests（Owner 风险接受记录；Node v22.23.5） |
-| 本轮最终 Head | 见 PR #4 实时 Head | success（report-only） | 3 检查 `ok: true` + node tests 通过；run id 与原始日志摘要记录在 `tests/governance/evidence/ci/` 与 PR #4 / Issue #3 |
+| [49135865516](https://github.com/odango-chan/skill-studio-next/actions/runs/49135865516) | `67196c8` | success | 本轮整改首个提交：3/3 `ok: true`，62/62 tests（PR run 49135871359） |
+| [49135947090](https://github.com/odango-chan/skill-studio-next/actions/runs/49135947090) | `dab8e56` | success（report-only） | **临时失败探针**：测试步骤故意 FAIL（`63 tests / 62 pass / 1 fail`，helper 记录 `FAIL (exit 1)`），job 仍 success；探针内容已回退 |
+| [49136137858](https://github.com/odango-chan/skill-studio-next/actions/runs/49136137858) | `459fcad` | success（report-only） | 同一临时探针 + 同 step dump：Step Summary 含 `Result: FAIL (exit code 1)` 与诊断；探针内容已回退 |
+| [49136311830](https://github.com/odango-chan/skill-studio-next/actions/runs/49136311830) | `30553dd` | success | 最终内容提交（回退探针 + 失败路径证据）：3/3 `ok: true`，62/62 tests（PR run 49136316221） |
+| 最终 Head（本 CI 证据提交） | 见 PR #4 实时 Head | success（report-only） | 3/3 `ok: true` + 62/62 tests；run id 与原始日志摘要见 `tests/governance/evidence/ci/final-head-ci.txt` 及 PR #4 / Issue #3 |
 
 - 上表只列 push run；每个 Head 同时还会有内容相同的 pull_request run（例如 `90289f3` 的 49123594682、`080fc3c` 的 49128345525、`3af5d77` 的 49131468707），两条 run 的原始 job log 均可核对。
 - 工作流不配置 required status checks，不修改分支保护；检查失败不阻断 PR（report-only）。检查步骤 FAIL 时 Step Summary 仍生成 PASS/FAIL 与退出码（失败路径修复与证据见 `tests/governance/evidence/ci/`）。
 - **不得把本表 CI success 当作非作者验收**：CI 只证明检查/测试在该 Head 的 CI 环境通过，见 §14。
-- 最终 Head 的 CI 原始日志摘要保存在 `tests/governance/evidence/ci/`，与 PR #4 描述/Issue #3 的链接对应。
+- 本轮 CI 原始日志摘要：`tests/governance/evidence/ci/final-head-ci.txt`（`67196c8`、`30553dd`）、`github-actions-failure-path.txt`（临时失败探针）；与 PR #4 描述/Issue #3 的链接对应。
 
 <!-- section-id: SEC-010 -->
 
@@ -242,7 +246,7 @@
 本节是**证据边界声明**，不是新的验收结论。目的：防止把"历史 Codex 验收 + 作者侧整改 + CI success"混写成一个工程验收结论。
 
 1. **G0.10 原始验收的固定 Head**：证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 绑定的 Head 为 `034fbe28cd36ff65e7e59fec129a576a56c9cc26`（见 `g0.10/40-evidence-review-round3-codex.md` 开头）。该结论只适用于该提交及其当时的 5 个文件改动；`g0.10/35-provenance-notes.md` 说明执行记录分别来自不同运行、且没有一份是 `034fbe2` 上的运行。
-2. **其后发生的真实提交**（截至 2026-12-14 本轮整改前，按时间顺序）：`90289f3`（验证记录与交接文档、证据复核轮 2/3 记录、check-catalog 描述）、`144548b`（隐私正则、证据脱敏、manifest 计数）、`611924a`（计划评审批次证据脱敏）、`1b1a5ff`（宿主路径与负向证据脱敏）、`23a19b4`（检查根路径脱敏、历史哈希限定）、`080fc3c`（ACT-020 扫描范围扩展、测试与目录描述）、`3af5d77`（P1-03 `accepted_risk` 记录）。本轮整改提交在上述 7 个之外，完整清单可用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
+2. **其后发生的真实提交**（截至 2026-12-14 本轮整改前，按时间顺序）：`90289f3`（验证记录与交接文档、证据复核轮 2/3 记录、check-catalog 描述）、`144548b`（隐私正则、证据脱敏、manifest 计数）、`611924a`（计划评审批次证据脱敏）、`1b1a5ff`（宿主路径与负向证据脱敏）、`23a19b4`（检查根路径脱敏、历史哈希限定）、`080fc3c`（ACT-020 扫描范围扩展、测试与目录描述）、`3af5d77`（P1-03 `accepted_risk` 记录）。**本轮整改提交**：`67196c8`（P1-01/P1-02/P2-04/P2-05/P2-06 与 P3 整改）、`dab8e56`/`459fcad`（仅用于失败路径证据的临时探针，已由 `30553dd` 回退）、`30553dd`（回退探针 + 失败路径证据）；最终 Head 为本 CI 证据提交。完整清单可用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
 3. **其中改动源码 / 测试 / CI 的提交**：`144548b`（`scripts/governance/lib.mjs` 隐私模式、`tests/governance/agent-entry.test.mjs`）、`080fc3c`（`scripts/governance/check-agent-entry.mjs` 扫描范围、`tests/governance/agent-entry.test.mjs`、check-catalog 描述）；CI 工作流本身未被上述 7 个提交修改。其余提交为 docs/evidence 脱敏与记录。本轮整改改动了源码、测试与 CI，且**没有**非作者复核。
 4. **仅来自作者侧整改的证据**：上述 docs/evidence 脱敏、`codex-skill-loading.json` 按 trace 重建、V3 证据等级修订、T01–T23 状态修正、CI 失败路径修复、ACT-020 覆盖扩展、P3 证据溯源修订，以及本文件与 `pilot-handover` 的措辞修订。它们由作者（DSH 根代理）完成，属自检 + 可复算证据，不是非作者验收。
 5. **来自最终 Head 真实 GitHub Actions 的验证**：§9 中最终 Head 的 run，其原始 job log 可核对三项检查 `ok: true` / 0 violations 与 `node --test` 计数；CI 失败路径修复另有故意失败运行的 Step Summary 证据（`tests/governance/evidence/ci/`）。这些只证明"CI 环境中的检查与测试通过"，**不等于**非作者验收。

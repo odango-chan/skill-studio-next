@@ -93,7 +93,7 @@
 本节把三类事实分开，避免把历史验收、作者自检与 CI 运行混成一个"工程验收 PASS"：
 
 1. **原始验收固定 Head**：G0.10 证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 只绑定 `034fbe28cd36ff65e7e59fec129a576a56c9cc26`（见 `g0.10/40-evidence-review-round3-codex.md`）。
-2. **其后真实提交**：`90289f3`、`144548b`、`611924a`、`1b1a5ff`、`23a19b4`、`080fc3c`、`3af5d77`；本轮整改提交另计，完整清单用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
+2. **其后真实提交**：`90289f3`、`144548b`、`611924a`、`1b1a5ff`、`23a19b4`、`080fc3c`、`3af5d77`；本轮整改提交为 `67196c8`、`dab8e56`/`459fcad`（仅失败路径证据的临时探针，已由 `30553dd` 回退）、`30553dd`，最终 Head 为 CI 证据提交；完整清单用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
 3. **源码/测试/CI 变更**：`144548b`（隐私正则 + 测试）、`080fc3c`（扫描范围 + 测试 + 目录描述）；本轮整改进一步修改源码、测试与 CI 工作流。
 4. **仅作者侧整改**：上述 docs/evidence 脱敏、`codex-skill-loading.json` 按 trace 重建、V3 证据等级、T01–T23 修正、CI 失败路径修复、ACT-020 覆盖扩展与 P3 证据修订；均无针对最终 Head 的非作者复核。
 5. **最终 Head 的真实 CI**：`verification.md` §9 与 `tests/governance/evidence/ci/`；只证明检查/测试在 CI 环境通过，不等于非作者验收。
