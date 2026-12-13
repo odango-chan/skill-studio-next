@@ -1,0 +1,17 @@
+# traceable governance check run for G0.10 T-004
+captured_at_utc: 2026-12-13T14:44:50Z
+workspace_head: 48c672f5d644d82d4a0ba7b650ba3d59e303289e
+branch: feat/stage0-governance-pilot
+---
+command: node scripts/governance/check-agent-entry.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit_code: 0
+---
+command: node scripts/governance/check-skill-structure.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit_code: 0
+---
+command: node scripts/governance/check-bilingual.mjs
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: PASS (0 violations, 0 warnings)
+exit_code: 0

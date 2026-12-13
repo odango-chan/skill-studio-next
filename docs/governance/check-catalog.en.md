@@ -61,7 +61,7 @@ Target: `.agents/skills/<name>/SKILL.md` and `SKILL.en.md`.
 | Code | Trigger | Outcome |
 | --- | --- | --- |
 | `SKL-001` | Skill directory lacks `SKILL.md` or `SKILL.en.md`, the file is not UTF-8, or `.agents/skills` does not exist (warning) | violation/warning |
-| `SKL-002` | Frontmatter missing/unparseable, or `name`/`description`/`maturity` missing or empty | violation |
+| `SKL-002` | Frontmatter missing/unparseable, or `name`/`description`/`maturity` missing, or `name`/`maturity` empty (an empty `description` is reported by `SKL-005`) | violation |
 | `SKL-003` | Frontmatter `name` differs from the directory name | violation |
 | `SKL-004` | `maturity` is not `complete` or `skeleton` | violation |
 | `SKL-005` | `description` is empty or longer than 200 characters | violation |

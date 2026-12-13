@@ -1,3 +1,6 @@
+# NOTE: this log is superseded for traceability by 34-tests-run-trace.txt,
+# which records command, timestamp, workspace HEAD and exit code in one capture.
+# This file is kept as the raw output captured during execution remediation.
 ✔ valid fixture passes with the documented JSON contract (140.393625ms)
 ✔ valid fixture is deterministic across repeated runs (266.116875ms)
 ✔ too-long fixture reports ACT-001 for the line limit only (133.942542ms)

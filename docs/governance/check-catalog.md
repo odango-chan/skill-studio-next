@@ -61,7 +61,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | 检查码 | 触发条件 | 结果 |
 | --- | --- | --- |
 | `SKL-001` | 技能目录缺少 `SKILL.md` 或 `SKILL.en.md`，或文件非 UTF-8；`.agents/skills` 目录不存在（warning） | 违规/警告 |
-| `SKL-002` | frontmatter 缺失/不可解析，或缺 `name`/`description`/`maturity`，或这些必填字段为空 | 违规 |
+| `SKL-002` | frontmatter 缺失/不可解析，或缺 `name`/`description`/`maturity`，或 `name`/`maturity` 为空（空 `description` 由 `SKL-005` 报告） | 违规 |
 | `SKL-003` | frontmatter `name` 与目录名不一致 | 违规 |
 | `SKL-004` | `maturity` 不是 `complete` / `skeleton` | 违规 |
 | `SKL-005` | `description` 为空或超过 200 字符 | 违规 |
