@@ -142,8 +142,11 @@ Statistics: PASS 22, NOT_RUN 1 (T22), FAIL 0, BLOCKED 0.
 | [49119756609](https://github.com/odango-chan/skill-studio-next/actions/runs/49119756609) | `a14261a` | success (report-only) | check steps FAIL (SKL-016/BIL-010, T23 false positive) |
 | [49119945257](https://github.com/odango-chan/skill-studio-next/actions/runs/49119945257) | `1ab6756` | success | 3/3 `ok: true`, 52/52 tests |
 | [49122920653](https://github.com/odango-chan/skill-studio-next/actions/runs/49122920653) | `40508c0` | success | 3/3 `ok: true`, 52/52 tests |
+| [49123590870](https://github.com/odango-chan/skill-studio-next/actions/runs/49123590870) | `90289f3` | success | 3/3 `ok: true`, 52/52 tests (verification record and handover commit) |
+| [49123594682](https://github.com/odango-chan/skill-studio-next/actions/runs/49123594682) | `90289f3` | success | same-head run triggered by the PR synchronize event |
 
 The workflow configures no required status checks and does not modify branch protection; check failures do not block the PR.
+The CI run for the final Head is recorded in the PR #4 description and the Issue #3 update.
 
 <!-- section-id: SEC-010 -->
 

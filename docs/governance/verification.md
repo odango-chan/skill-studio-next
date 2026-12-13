@@ -142,8 +142,11 @@
 | [49119756609](https://github.com/odango-chan/skill-studio-next/actions/runs/49119756609) | `a14261a` | success（report-only） | 检查步骤 FAIL（SKL-016/BIL-010，T23 误报） |
 | [49119945257](https://github.com/odango-chan/skill-studio-next/actions/runs/49119945257) | `1ab6756` | success | 3/3 `ok: true`，52/52 tests |
 | [49122920653](https://github.com/odango-chan/skill-studio-next/actions/runs/49122920653) | `40508c0` | success | 3/3 `ok: true`，52/52 tests |
+| [49123590870](https://github.com/odango-chan/skill-studio-next/actions/runs/49123590870) | `90289f3` | success | 3/3 `ok: true`，52/52 tests（验证记录与交接文档提交） |
+| [49123594682](https://github.com/odango-chan/skill-studio-next/actions/runs/49123594682) | `90289f3` | success | PR synchronize 触发的同 Head 运行 |
 
 工作流不配置 required status checks，不修改分支保护；检查失败不阻断 PR。
+最终 Head 的 CI run 记录在 PR #4 描述与 Issue #3 更新中。
 
 <!-- section-id: SEC-010 -->
 
