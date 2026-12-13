@@ -1,0 +1,70 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "head": "afc371d68e1a3b32c008bd65d96f8a401be60e0a",
+  "events": [
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,200p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,200p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/22-plan-review-round3-codex.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/22-plan-review-round3-codex.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show afc371d:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; printf 'pipeline exit=%s\\\\n' \"'$?; git show afc371d:tests/governance/evidence/g0.10/10-task-map.md | wc -l; shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md; printf '\"'hash exit=%s\\\\n' \"'$?'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse HEAD; git rev-parse --abbrev-ref HEAD; git cat-file -e 'afc371d68e1a3b32c008bd65d96f8a401be60e0a\"'^{commit}'\"'; printf 'cat-file exit=%s\\\\n' \"'$?; git merge-base --is-ancestor afc371d68e1a3b32c008bd65d96f8a401be60e0a HEAD; printf '\"'ancestor exit=%s\\\\n' \"'$?; git status --porcelain -uall; printf '\"'status exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md; printf '\"'ls-files exit=%s\\\\n' \"'$?'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show afc371d:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show afc371d:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git show afc371d:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256; printf 'pipeline exit=%s\\\\n' \"'$?; git show afc371d:tests/governance/evidence/g0.10/10-task-map.md | wc -l; shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md; printf '\"'hash exit=%s\\\\n' \"'$?'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse HEAD; git rev-parse --abbrev-ref HEAD; git cat-file -e 'afc371d68e1a3b32c008bd65d96f8a401be60e0a\"'^{commit}'\"'; printf 'cat-file exit=%s\\\\n' \"'$?; git merge-base --is-ancestor afc371d68e1a3b32c008bd65d96f8a401be60e0a HEAD; printf '\"'ancestor exit=%s\\\\n' \"'$?; git status --porcelain -uall; printf '\"'status exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md; printf '\"'ls-files exit=%s\\\\n' \"'$?'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/22-plan-review-round3-codex.md tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/22-plan-review-round3-codex.md tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '438,490p' scripts/governance/lib.mjs; nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '10,125p'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '438,490p' scripts/governance/lib.mjs; nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '10,125p'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git status --porcelain -uall 2>/dev/null; printf 'status exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md 2>/dev/null; printf '\"'ls-files exit=%s\\\\n' \"'$?; git rev-parse HEAD 2>/dev/null; printf '\"'head exit=%s\\\\n' \"'$?; git show afc371d:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | wc -l; printf '\"'show pipeline exit=%s\\\\n' \"'$?'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git status --porcelain -uall 2>/dev/null; printf 'status exit=%s\\\\n' \"'$?; git ls-files docs/governance/check-catalog.md 2>/dev/null; printf '\"'ls-files exit=%s\\\\n' \"'$?; git rev-parse HEAD 2>/dev/null; printf '\"'head exit=%s\\\\n' \"'$?; git show afc371d:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | wc -l; printf '\"'show pipeline exit=%s\\\\n' \"'$?'",
+      "exit_code": 0
+    }
+  ]
+}

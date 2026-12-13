@@ -2,7 +2,7 @@
 
 > 本文件是计划草案，不是 GitHub Issue、不是分支、不是承诺。
 > `status: PROPOSED` —— 未经非作者 `task-plan-review` 前不得视为 READY，作者不得自我 APPROVE。
-> 修订记录：R1 初稿 2026-12-13T22:14；R2 按 `21-plan-review-round2-codex.md` 的 F-001…F-006 修订；**R3 由计划作者按 `22-plan-review-round3-codex.md` 的 R3-001…R3-004 修订**（逐项见 `12-plan-revision.md` §R3）。作者未自评、未宣称 READY。
+> 修订记录：R1 初稿 2026-12-13T22:14；R2 按 `21-plan-review-round2-codex.md` 的 F-001…F-006 修订；R3 按 `22-plan-review-round3-codex.md` 的 R3-001…R3-004 修订；**R4 由计划作者按 `23-plan-review-round4-codex.md` 的 R4-001…R4-003 修订**（逐项见 `12-plan-revision.md` §R4）。作者未自评、未宣称 READY。
 
 ## 1. Goal 复述
 
@@ -14,9 +14,9 @@
 | --- | --- | --- |
 | repo / branch | skill-studio-next / `feat/stage0-governance-pilot` | `git rev-parse --abbrev-ref HEAD` exit 0 |
 | base_sha（brief 冻结基线，仅作锚点） | `1ab6756cbab209755a51c380299e5b4f23c1de48` | `git cat-file -e <base>^{commit}` exit 0；`git merge-base --is-ancestor <base> HEAD` exit 0 |
-| 本轮评审基线（R3） | `d07ea88cbd67943dcf5447a8acb83b20731d9724`（R2 冻结提交：含 146 行计划；父提交 `1a0bcab`，本轮修订针对该提交） | `git rev-parse HEAD` exit 0（修订时）；`git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md` exit 0 |
-| **计划内执行基线 `EXEC_BASE_SHA`（R3）** | **不写死任何 SHA**：执行开始时（T-001 前）由执行者 `EXEC_BASE_SHA=$(git rev-parse HEAD)` 捕获并记录；须满足 `git merge-base --is-ancestor d07ea88 "$EXEC_BASE_SHA"`（含本轮冻结计划）与 `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"`（含 brief 基线），二者 exit 0 方可开工 | 捕获命令与输出写入执行证据；manifest 基线（A7）、工作树快照（A13）与回滚锚点（§6）统一使用该 SHA |
-| 工作树基线快照（R3） | tracked 文件无改动；untracked 为评审/演练在途产物（如 `20/21/22-plan-review-*`、`negative/`、`host/`），**必须原样保留**；完整清单以执行前动态快照为准。执行前另按 A13 记录既有未跟踪/已修改文件清单与 sha256 内容摘要 | `git status --porcelain -uall` exit 0；执行时须重新捕获并与摘要比较（T-004 A13） |
+| 本轮评审基线（R4） | `afc371d68e1a3b32c008bd65d96f8a401be60e0a`（R3 冻结提交：159 行计划，内容哈希 `445ca50f…`；父 `d07ea88`=R2 冻结，再父 `1a0bcab`） | `git rev-parse HEAD` exit 0（修订时）；`git show afc371d:tests/governance/evidence/g0.10/10-task-map.md \| shasum -a 256` exit 0 |
+| **计划内执行基线 `EXEC_BASE_SHA`（R4）** | **不写死任何 SHA**：执行开始时（T-001 前）由执行者 `EXEC_BASE_SHA=$(git rev-parse HEAD)` 捕获并记录；必须同时满足 ① `git merge-base --is-ancestor afc371d "$EXEC_BASE_SHA"` exit 0（含 R3 冻结计划；仅校验 `d07ea88` **不足**，因其为 R2 冻结提交）② `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"` exit 0 ③ `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md"` 管道 `shasum -a 256` 输出 `445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b`（R3 计划内容哈希）④ 分支为 `feat/stage0-governance-pilot`；任一条不满足即停止（BLOCKED），不得开工 | 四条校验命令、输出与 exit code 写入执行证据；manifest 基线（A7）、工作树快照（A13）与回滚锚点（§6）统一使用该 SHA |
+| 工作树基线快照（R4） | tracked 文件无改动；untracked 为评审/演练在途产物（如 `20/21/22/23-plan-review-*`、`negative/`、`host/`），**必须原样保留**；完整清单以执行前动态快照为准。执行前另按 A13 记录三类来源清单与 sha256 内容摘要 | `git status --porcelain -uall` exit 0；执行时须重新捕获并与摘要比较（T-004 A13） |
 | 基线健康 | 三脚本 + 52 测试在基线通过（临时验证，不构成本计划验收） | 见 §9 |
 
 ## 3. 任务清单
@@ -26,8 +26,8 @@
 - **acceptance**：
   - A1 三个脚本逐码登记，与源码集合一致：ACT-001…012,020,030；SKL-001…006,010…016；BIL-000…005,010,011,020…022（共 38 个唯一码），无编造、无遗漏。
   - A1b **逐码语义核对（F-003）**：产出 38 行核对表，列 = `code / 触发条件摘要 / 源码位置 file:line / catalog 描述 / 结论(PASS|FAIL)`；行号依据 `grep -nE '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/*.mjs` 的实际输出，逐码对照源码实现书写，不得只抄码名。该表是人工复核记录（落盘见 Q-002），**结构检查不覆盖此项**。
-  - A1c **退出码实现核对（R3-002）**：逐脚本核对实际退出码路径，列 = `script / 入口(process.exitCode) / 退出路径 file:line / 语义 / catalog 描述 / 结论`；已核对锚点：`lib.mjs:482` `violations.length > 0 ? 1 : 0`（→1）、`lib.mjs:447–448` 参数错误、`:460–461` root 非目录、`:468–469` 检查异常、`:478–479` 非法 report（→2）、`:451–452` `--help`（→0）；三脚本入口 `check-agent-entry.mjs:247`、`check-bilingual.mjs:384`、`check-skill-structure.mjs:273` 均以 `process.exitCode = runCli(...)` 落盘。该核对由**非作者、非执行者**执行，与结构检查分开报告。
-  - A2 每脚本含退出码语义（0=通过；非 0=违规）与 report-only 边界（不阻断合并）。
+  - A1c **退出码实现核对（R3-002/R4-002）**：逐脚本核对实际退出码路径，列 = `script / 入口(process.exitCode) / 退出路径 file:line / 语义(0|1|2) / catalog 描述 / 结论`；**语义列固定三值**：0=通过，1=检查违规，2=用法/IO/内部错误；已核对锚点：`lib.mjs:482` `violations.length > 0 ? 1 : 0`（→1）、`lib.mjs:447–448` 参数错误、`:460–461` root 非目录、`:468–469` 检查异常、`:478–479` 非法 report（→2）、`:451–452` `--help`（→0）；三脚本入口 `check-agent-entry.mjs:247`、`check-bilingual.mjs:384`、`check-skill-structure.mjs:273` 均以 `process.exitCode = runCli(...)` 落盘。该核对由**非作者、非执行者**执行，与结构检查分开报告。
+  - A2 每脚本含**三值退出码语义**：0=通过（无违规）、1=存在检查违规、2=用法/IO/内部错误（与 `lib.mjs:440` 契约及 `runCli` 实现一致）；并含 report-only 边界（不阻断合并）。中英文目录不得写成"非 0=违规"，且须与 A1c 表一致。
   - A3 无私有 Notion URL/页面 ID/凭据；相对链接可解析；代码围栏内也不出现不可解析链接（BIL-010 按原始行扫描，无围栏豁免）。
 - **verification**：
   - 结构（码集合）：`comm -3 <(grep -ohE '(ACT|SKL|BIL)-[0-9]{3}' docs/governance/check-catalog.md | sort -u) <(grep -ohE '(ACT|SKL|BIL)-[0-9]{3}' scripts/governance/*.mjs | sort -u)` → 空输出、exit 0。
@@ -39,7 +39,7 @@
 
 ### T-002 英文配对
 - **deliverable**：`docs/governance/check-catalog.en.md`（与 zh 同 `section-id` 集合、同顺序；路径以 `.en.md` 结尾）。
-- **acceptance**：A4 Section ID 序列与 T-001 完全一致；A5 码表/退出码/report-only 三条语义与 zh 同义；A6 **语义复核（F-003/R3-002）**：复核者为非计划作者且非执行者（Q-001 指定，候选 Codex CLI 或人工评审者），范围为码表、退出码、report-only 三项，且须复核 A1c 退出码实现对照结论（两种语言可一致地写错退出码，故须以源码为准）；逐项给出结论；结构与语义**分开报告**，结构 PASS 不得替代语义 PASS。
+- **acceptance**：A4 Section ID 序列与 T-001 完全一致；A5 码表/退出码三值语义（0/1/2）/report-only 三条与 zh 同义；A6 **语义复核（F-003/R3-002/R4-002）**：复核者为非计划作者且非执行者（Q-001 指定，候选 Codex CLI 或人工评审者），范围为码表、退出码、report-only 三项，退出码须强制核对 0/1/2 三值（不得合并为"非 0=违规"），且须复核 A1c 退出码实现对照结论（两种语言可一致地写错退出码，故须以源码为准）；逐项给出结论；结构与语义**分开报告**，结构 PASS 不得替代语义 PASS。
 - **verification**：
   - 结构：`diff <(grep -oE 'SEC-[0-9]{3}' docs/governance/check-catalog.md) <(grep -oE 'SEC-[0-9]{3}' docs/governance/check-catalog.en.md)` → 空、exit 0。
   - 结构：`node scripts/governance/check-bilingual.mjs` → exit 0（T-003 后执行；BIL-003 检测 Section ID 顺序差异）。
@@ -50,7 +50,7 @@
 ### T-003 manifest 登记
 - **deliverable**：`docs/i18n/manifest.yaml` 新增 pair：`doc_id: GOV-CHECK-CATALOG, kind: doc, zh: docs/governance/check-catalog.md, en: docs/governance/check-catalog.en.md, status: complete`。
 - **acceptance**：
-  - A7 **内容差异法（F-006/R3-001）**：T-001 开始前捕获 `EXEC_BASE_SHA`（见 §2；须既含 `d07ea88` 冻结计划又含 `1ab6756` brief 基线，两条 ancestor 校验均 exit 0），以 `git show "$EXEC_BASE_SHA:docs/i18n/manifest.yaml"` 作为 manifest 基线（**不写死任何 SHA**，避免 `HEAD:` 随后续提交漂移）与最终文件对比；唯一差异为指定 pair 的新增行，既有 10 个 pair 逐字节不变，无额外新增/删除项。
+  - A7 **内容差异法（F-006/R3-001/R4-001）**：T-001 开始前按 §2/CP-0 捕获并验证 `EXEC_BASE_SHA`（须含 `afc371d`＝R3 冻结计划、含 `1ab6756`＝brief 基线，且该 SHA 上计划文件内容哈希为 `445ca50f…`；**仅校验 `d07ea88` 不足**），以 `git show "$EXEC_BASE_SHA:docs/i18n/manifest.yaml"` 作为 manifest 基线（**不写死任何 SHA**，避免 `HEAD:` 随后续提交漂移）与最终文件对比；唯一差异为指定 pair 的新增行，既有 10 个 pair 逐字节不变，无额外新增/删除项。
   - A8 顶层字段 `schema_version: 1` 与 `authority_locale: zh-CN` 前后一致。
   - A9 BIL-000/001/002/022 无违规。
   - A10 新 zh 文档被登记后 BIL-020 不再报该文件。
@@ -68,12 +68,16 @@
 - **acceptance**：
   - A11 四条命令全部 exit 0（见 verification）。
   - A12 52 个测试全 pass。
-  - A13 **工作树状态 + 内容摘要双证据（F-004/R3-003）**：执行前捕获 `EXEC_BASE_SHA`，并保存 `git status --porcelain -uall` 基线快照；同时导出既有未跟踪/已修改文件清单并逐文件记录 sha256 **内容摘要**（排除三个交付路径）：
-    - 清单：`{ git ls-files -o --exclude-standard; git diff --name-only; } | grep -vE '^(docs/governance/check-catalog(\.en)?\.md|docs/i18n/manifest\.yaml)$' | sort -u > /tmp/g010-preserve-before.list`
-    - 摘要：`while IFS= read -r f; do shasum -a 256 -- "$f"; done < /tmp/g010-preserve-before.list > /tmp/g010-preserve-before.sha`
-    - 执行后重跑同样两条命令生成 `after.list` / `after.sha`；`diff before.list after.list` → 空、`diff before.sha after.sha` → 空（证明既有文件内容逐字节未变，而不只是状态相同）；工作树状态比较仅允许三个交付文件变化。
-    - **禁止**覆盖、清理、`stash`、移动、改写或提交上述既有文件；`/tmp` 快照为执行环境本地临时写入，原始清单/摘要须纳入执行证据（落盘见 Q-002）。
-  - A14 **中间态证据引用（F-002）**：引用 CP-1 产物（原始 stdout + 非零 exit code，含 BIL-020）；T-003 完成后该中间态无法从最终树复现，不得以最终树重跑替代。
+  - A13 **工作树状态 + 内容摘要双证据（F-004/R3-003/R4-003）**：执行前捕获 `EXEC_BASE_SHA`，并保存 `git status --porcelain -uall` 基线快照；既有改动/未跟踪文件清单必须**同时枚举三类来源**（各自记录命令与 exit code，均须为 0；排除三个交付路径）：
+    - (a) 未暂存改动：`git diff --name-only > /tmp/g010-preserve-unstaged-before.list`；
+    - (b) **已暂存改动**：`git diff --cached --name-only > /tmp/g010-preserve-staged-before.list`；
+    - (c) 未跟踪文件：`git status --porcelain -uall | sed -n 's/^?? //p' > /tmp/g010-preserve-untracked-before.list`；
+    - 合并：`cat 上述三份清单 | grep -vE '^(docs/governance/check-catalog(\.en)?\.md|docs/i18n/manifest\.yaml)$' | sort -u > /tmp/g010-preserve-before.list`（exit 0）。
+    - 逐文件摘要（逐项记录采集退出码）：`while IFS= read -r f; do if [ -f "$f" ] && [ -r "$f" ]; then shasum -a 256 -- "$f"; else printf 'UNPROVABLE %s\n' "$f"; fi; done < /tmp/g010-preserve-before.list > /tmp/g010-preserve-before.sha`；任一哈希失败即判定证据不完整。
+    - 删除/重命名/不可读：以 `git status --porcelain -uall` 与 `git diff --name-status "$EXEC_BASE_SHA"` 记录状态；出现 `D`/`R` 或不可读路径时写入 `UNPROVABLE` 标记并**停止执行、报告**（不得静默继续，不得以"diff 为空"替代）。
+    - 执行后重跑 (a)(b)(c) 与摘要生成 `after.*`，要求 `diff before.list after.list` 为空、`diff before.sha after.sha` 为空、且所有采集命令 exit code 为 0（证明既有文件内容逐字节未变，而不只是状态相同）；工作树状态比较仅允许三个交付文件变化。
+    - **禁止**覆盖、清理、`stash`、移动、改写或提交上述既有文件；`/tmp` 快照为执行环境本地临时写入，原始清单/摘要（含 `UNPROVABLE` 标记）须纳入执行证据（落盘见 Q-002）。
+  - A14 **中间态证据引用（F-002/R4-002）**：引用 CP-1 产物（原始 stdout + **exit 1** + BIL-020，按三值语义）；T-003 完成后该中间态无法从最终树复现，不得以最终树重跑替代。
   - A15 **语义验收引用（F-003/R3-002）**：引用 T-001 A1b 核对表、A1c 退出码实现核对表与 T-002 A6 语义复核结论；结构（命令 exit code）与语义（人工）分列报告，结构 PASS 不得替代语义 PASS。
 - **verification**：
   - `node scripts/governance/check-bilingual.mjs` → exit 0
@@ -95,17 +99,17 @@
 
 - 两两检查对数 = 4×3/2 = **6**，逐对均无交集（T-001/T-002/T-003 为三个不同文件，含 T-004 空 scope）→ **conflicts: 0**；无 `serialize`/`split`/`refine_scope`/`merge` 需求。
 - 本计划目标路径：`docs/governance/check-catalog.md`、`docs/governance/check-catalog.en.md`、`docs/i18n/manifest.yaml`；三者未与任何已知在途路径重叠。
-- 执行前工作树快照（R3）：tracked 无改动；untracked 存在 `20/21/22-plan-review-*` 与 `negative/`。这些是评审/他人产物，**原样保留、不清理、不纳入提交**；越界判定以状态差异 + 内容摘要双重证据为准（A13/R3-003）。已知在途目录不重叠，但**不能**据此断言不存在未观察到的并行工作；执行时以快照与摘要比较为准。
+- 执行前工作树快照（R4）：tracked 无改动；untracked 存在 `20/21/22/23-plan-review-*` 与 `negative/`、`host/`。这些是评审/他人产物，**原样保留、不清理、不纳入提交**；越界判定以状态差异 + 三类清单 + 内容摘要多重证据为准（A13/R4-003）。已知在途目录不重叠，但**不能**据此断言不存在未观察到的并行工作；执行时以快照与摘要比较为准。
 
 ## 6. Integration Plan
 
 - **合并顺序**：`T-001 → T-002 → CP-1 → T-003 → T-004`，三个文件以**单个原子提交**落库（建议：`docs(governance): add bilingual check catalog (G0.10)`）。原因：zh 存在而未登记会使 BIL-020 必然失败，分提交会使每个中间提交不可通过。
-- **CP-0 执行前捕获（R3-001/R3-003）**：T-001 开工前由执行者捕获并记录 `EXEC_BASE_SHA=$(git rev-parse HEAD)`（含两条 ancestor 校验结果）、`git status --porcelain -uall` 基线快照、既有未跟踪/已修改文件清单与 sha256 摘要；缺少任一项不得进入 T-001。
-- **CP-1 中间态检查点（F-002）**：责任 = 执行者（非计划作者，Q-001 指定）；时点 = T-002 完成、T-003 开始前；命令 `node scripts/governance/check-bilingual.mjs`；预期 **exit 非 0** 且输出含 BIL-020（指向 `docs/governance/check-catalog.md` 未登记）；保存完整原始 stdout + exit code + `git rev-parse HEAD` + 时间到 `tests/governance/evidence/g0.10/31-intermediate-bil020.txt`（落盘授权见 Q-002；未授权时原始输出随执行会话并在 T-004 中引用）。会话内交接：执行者把该产物交给 T-004 复核者；T-004 A14 引用。**该中间态在 T-003 完成后无法从最终工作树复现**。
+- **CP-0 执行前捕获（R3-001/R3-003/R4-001/R4-003）**：T-001 开工前由执行者捕获并记录 `EXEC_BASE_SHA=$(git rev-parse HEAD)`，并完成四条基线校验（全部 exit 0 才可开工）：① `git merge-base --is-ancestor afc371d "$EXEC_BASE_SHA"`（含 R3 冻结计划；仅 `d07ea88` 不足）② `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"`（含 brief 基线）③ `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md" | shasum -a 256` 输出 `445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b` ④ `git rev-parse --abbrev-ref HEAD` 为 `feat/stage0-governance-pilot`。同时保存 `git status --porcelain -uall` 基线快照、三类来源（未暂存/已暂存/未跟踪）清单与逐文件 sha256 摘要（A13）；任一校验失败或任一项缺失即停止（BLOCKED），不得进入 T-001。
+- **CP-1 中间态检查点（F-002）**：责任 = 执行者（非计划作者，Q-001 指定）；时点 = T-002 完成、T-003 开始前；命令 `node scripts/governance/check-bilingual.mjs`；预期 **exit 1**（检查违规路径，三值语义见 A2）且输出含 BIL-020（指向 `docs/governance/check-catalog.md` 未登记）；保存完整原始 stdout + exit code + `git rev-parse HEAD` + 时间到 `tests/governance/evidence/g0.10/31-intermediate-bil020.txt`（落盘授权见 Q-002；未授权时原始输出随执行会话并在 T-004 中引用）。会话内交接：执行者把该产物交给 T-004 复核者；T-004 A14 引用。**该中间态在 T-003 完成后无法从最终工作树复现**。
 - **CP-2**（after T-003）：`node scripts/governance/check-bilingual.mjs` exit 0。
 - **CP-3**（after T-004）：四命令 exit 0 + 52 测试 pass + 工作树状态差异仅 3 个交付文件 + 保留文件清单与 sha256 摘要 diff 均为空。
 - **端到端验收**：A1/A1b/A2/A3 ← T-001；A4–A6 ← T-002；A7–A10 ← T-003；A11–A15 ← T-004（其中 A14 由 CP-1 支撑）。无条目无覆盖。
-- **回滚点（F-001/R3-001）**：锚点 = **CP-0 捕获的 `EXEC_BASE_SHA`**（不写死；须含 `d07ea88` 冻结计划与 `1ab6756` brief 基线）。回滚只撤销演练产物：未提交时删除两个新文件 + `git restore --source "$EXEC_BASE_SHA" docs/i18n/manifest.yaml`；已提交时 `git revert <drill-commit>`。**明确禁止**：`git reset`/`reset --hard` 到 `4829265`、`1a0bcab`、`d07ea88`、`1ab6756` 或任何旧提交；禁止删除/改写冻结提交、评审证据（`12/15/20/21/22`）、他人未跟踪文件。`1ab6756` 仅作 brief 基线锚点，不作回滚目标。
+- **回滚点（F-001/R3-001/R4-001）**：锚点 = **CP-0 捕获并已验证的 `EXEC_BASE_SHA`**（不写死；须含 `afc371d`＝R3 冻结计划、`d07ea88`、`1ab6756`，且该 SHA 上计划内容哈希为 `445ca50f…`）。回滚只撤销演练产物：未提交时删除两个新文件 + `git restore --source "$EXEC_BASE_SHA" docs/i18n/manifest.yaml`；已提交时 `git revert <drill-commit>`。**明确禁止**：`git reset`/`reset --hard` 到 `4829265`、`1a0bcab`、`d07ea88`、`afc371d`、`1ab6756` 或任何旧提交；禁止删除/改写冻结提交、评审证据（`12/15/20/21/22/23`）、他人未跟踪文件。`1ab6756` 仅作 brief 基线锚点，不作回滚目标。
 - **证据位置**：`tests/governance/evidence/g0.10/`（现有 `00/10/12/15/20/21`）；执行证据拟为 `30-execution.md`、`31-intermediate-bil020.txt`、`40-evidence-review.md`（命名与落盘授权见 Q-002）。
 
 ## 7. Open Questions
@@ -119,7 +123,7 @@
 ## 8. 状态与分层声明
 
 - **status: PROPOSED**（R2 修订后仍为 PROPOSED；非 READY——READY 只能由非作者 `task-plan-review` 给出，作者不得自我批准）。
-- 修订依据：R2 处理 `21-plan-review-round2-codex.md` 的 F-001…F-006；**R3 处理 `22-plan-review-round3-codex.md` 的 R3-001…R3-004**（逐项见 `12-plan-revision.md` §R3）。截至 R3 修订，上述开放 Finding 均已处理，未新增未处理项。
+- 修订依据：R2 处理 `21-plan-review-round2-codex.md` 的 F-001…F-006；R3 处理 `22-plan-review-round3-codex.md` 的 R3-001…R3-004；**R4 处理 `23-plan-review-round4-codex.md` 的 R4-001…R4-003**（逐项见 `12-plan-revision.md` §R4）。截至 R4 修订，上述开放 Finding 均已处理，未新增未处理项。
 - 分层：本文件仅为设计/计划层。基线三脚本与 52 测试 PASS 只说明基线健康，**不构成**实施后验收证据；实施后须按 T-004 重跑，结构与语义分开报告。
 - 副作用：`github_issues_created: false`、`branches_created: false`、`remote_writes: false`、`git add/commit/push: 未执行`。本 agent 本轮写入：本文件（修订）与 `12-plan-revision.md`（新增）；不含他人并行产物。
 
@@ -135,7 +139,8 @@
 | `tests/governance/evidence/g0.10/15-plan-freeze.md` | read 工具（R2） | 853 bytes / 11 行；冻结产物哈希 `c6c91a8…`、执行基线 `4829265` |
 | `tests/governance/evidence/g0.10/21-plan-review-round2-codex.md` | read 工具（R2） | 6429 bytes / 27 行；CHANGES_REQUIRED，P1×4 + P2×2 |
 | `tests/governance/evidence/g0.10/22-plan-review-round3-codex.md` | read 工具（R3） | 6299 bytes / 35 行；CHANGES_REQUIRED，P1×3 + P2×1 |
-| `tests/governance/evidence/g0.10/10-task-map.md` | read 工具（R2 修订前全文；R3 修订前以 `git show d07ea88:` 复核 146 行） | 修订前 15586 bytes / 146 行 |
+| `tests/governance/evidence/g0.10/23-plan-review-round4-codex.md` | read 工具（R4） | 5081 bytes / 26 行；CHANGES_REQUIRED，P1×3（P0/P2/P3 为 0） |
+| `tests/governance/evidence/g0.10/10-task-map.md` | read 工具（历史修订前全文）＋`git show afc371d:` 复核 R3 文本 | R3 版 159 行，内容哈希 `445ca50f…`（R4 修订前） |
 | `scripts/governance/lib.mjs`（第 438–499 行） | read 工具（R3，退出码实现锚点） | `runCli` 契约 0/1/2；violations→1 在 :482 |
 | 检查脚本、`docs/i18n/manifest.yaml`、`docs/governance/skills.md`、evidence `README.md` | grep/read 只读采集（R1） | 用于实测 38 个检查码、manifest 10 pair、Section ID 约定 |
 | `.agents/skills/task-breakdown/references/task-map-template.md` | **未读取**（SKILL.md §6 契约足够） | — |
@@ -147,6 +152,10 @@
 | `git rev-parse --abbrev-ref HEAD` | 0 | `feat/stage0-governance-pilot`（R1、R2 一致） |
 | `git rev-parse HEAD`（R2 冻结时） | 0 | `1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6` |
 | `git rev-parse HEAD`（R3 修订时） | 0 | `d07ea88cbd67943dcf5447a8acb83b20731d9724`（R2 冻结提交） |
+| `git rev-parse HEAD`（R4 修订时） | 0 | `afc371d68e1a3b32c008bd65d96f8a401be60e0a`（R3 冻结提交） |
+| `git show afc371d:tests/governance/evidence/g0.10/10-task-map.md \| shasum -a 256` | 0 | 159 行；`445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b`（与工作树一致） |
+| `git merge-base --is-ancestor d07ea88 afc371d` | 0 | 空（R2 冻结是 R3 冻结的祖先） |
+| `git status --porcelain -uall`（R4） | 0 | `23-plan-review-*`、`host/`、4 个 `negative/` 文件未跟踪；tracked 无改动 |
 | `git status --porcelain -uall`（R3） | 0 | 4 个 `negative/` 文件 + `22-plan-review-*` 未跟踪；tracked 无改动 |
 | `git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md` | 0 | 146 行；内容哈希 `0d57cdc65662b02090e3a3f62ccc24ce62a871d63c8279ffdb33d624868a32d5` |
 | `grep -n 'process.exitCode' scripts/governance/check-*.mjs`；`grep -n 'violations.length' scripts/governance/lib.mjs` | 0 | 脚本入口 `:247/:384/:273`；退出码 `lib.mjs:482` |

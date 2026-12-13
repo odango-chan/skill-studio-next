@@ -29,3 +29,12 @@
 - 计划内执行基线：`EXEC_BASE_SHA`（执行开始时捕获，须通过 `d07ea88` 与 `1ab6756` 的 ancestor 校验）
 - R3 freeze commit：包含本记录的提交
 - 状态：`PROPOSED`（等待第四轮非作者独立评审）
+
+## R4 冻结（按第四轮独立评审修订后）
+
+- 修订原因：Codex 第四轮评审 `CHANGES_REQUIRED`（R4-001…R4-003；见 `23-plan-review-round4-codex.md`）。
+- 修订由计划作者 `drill-planner` 完成（`12-plan-revision.md` 的 R4 小节逐条映射）。
+- Plan artifact（R4）：`tests/governance/evidence/g0.10/10-task-map.md`
+- Artifact SHA-256（R4）：`7240b5189ebdf7222f78f29ed88e9b9b9bfd6c7c990e081ce66544d96ff305f6`
+- 执行基线：`EXEC_BASE_SHA`（捕获的实际 SHA；必须包含 `afc371d` 且计划内容哈希为 R3 的 `445ca50f…`）
+- 状态：`PROPOSED`（等待第五轮非作者独立评审）
