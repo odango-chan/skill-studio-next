@@ -80,6 +80,28 @@ test('private-link fixture reports exactly ACT-020 and never echoes the URL', ()
   const syntheticPrivateUrl = 'https://app.notion.com/p/0123456789abcdef0123456789abcdef';
   assert.deepEqual(scanPrivacy(syntheticPrivateUrl).map((match) => match.id), ['PRIVATE_NOTION_URL']);
   assert.deepEqual(scanPrivacy('https://www.notion.com/help/understanding-block-usage'), []);
+
+  // Integration check: Markdown-only scanning must not miss published evidence
+  // JSON or GitHub workflow YAML. This temporary fixture contains no real ID.
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-private-evidence-'));
+  try {
+    fs.cpSync(fixture('valid'), tmpRoot, { recursive: true });
+    const evidenceDir = path.join(tmpRoot, 'tests', 'governance', 'evidence');
+    const workflowDir = path.join(tmpRoot, '.github', 'workflows');
+    fs.mkdirSync(evidenceDir, { recursive: true });
+    fs.mkdirSync(workflowDir, { recursive: true });
+    fs.writeFileSync(path.join(evidenceDir, 'host.json'), JSON.stringify({ source: syntheticPrivateUrl }));
+    fs.writeFileSync(path.join(workflowDir, 'example.yml'), `source: "${syntheticPrivateUrl}"\n`);
+    const privacyRun = runCheck(SCRIPT, tmpRoot);
+    assert.equal(privacyRun.status, 1);
+    const privacyPaths = privacyRun.json.violations
+      .filter((violation) => violation.code === 'ACT-020')
+      .map((violation) => violation.path);
+    assert.deepEqual(privacyPaths, ['.github/workflows/example.yml', 'tests/governance/evidence/host.json']);
+    assert.ok(!privacyRun.stdout.includes(syntheticPrivateUrl));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test('claude-md fixture reports exactly ACT-010', () => {

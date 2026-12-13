@@ -49,7 +49,7 @@ Target: root `AGENTS.md` (the single always-on entry) plus privacy/link rules fo
 | `ACT-010` | Root `CLAUDE.md` exists | violation |
 | `ACT-011` | Fewer than 5 `AGT-NNN` markers, duplicates, or not sequential from `AGT-001` | violation |
 | `ACT-012` | Route table missing, header lacks the path/action tokens, or fewer than 8 body rows | violation |
-| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or in `.md` files under `docs/`, `.agents/`, `.github/`, or a governance-scope file exists but cannot be read | violation |
+| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or text deliverables (`.md`, `.json`, `.yaml`, `.yml`, `.txt`, `.log`) under `docs/`, `.agents/`, `.github/` and `tests/governance/evidence/`; or an applicable file exists but cannot be read. Synthetic negative-test source and fixtures are excluded | violation |
 | `ACT-030` | A relative Markdown link in `AGENTS.md` cannot be resolved | violation |
 
 <!-- section-id: SEC-004 -->

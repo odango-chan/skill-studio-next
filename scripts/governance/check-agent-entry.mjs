@@ -23,7 +23,8 @@ import {
   findSectionIds,
   headingHasToken,
   isMainModule,
-  listMarkdownFiles,
+  relativePosix,
+  walkFiles,
   makeReport,
   readTextFile,
   resolveRelativeTarget,
@@ -40,7 +41,8 @@ export const MAX_BYTES = 6144;
 export const AGENT_SECTION_MIN = 5;
 export const ROUTE_TABLE_MIN_ROWS = 8;
 export const ROUTE_HEADING_TOKEN = '路径与动作路由';
-export const PRIVACY_SCAN_DIRS = ['docs', '.agents', '.github'];
+export const PRIVACY_SCAN_DIRS = ['docs', '.agents', '.github', 'tests/governance/evidence'];
+export const PRIVACY_TEXT_EXTENSIONS = new Set(['.md', '.json', '.yaml', '.yml', '.txt', '.log']);
 
 /** Required topical headings, matched case-insensitively as substrings. */
 export const REQUIRED_HEADINGS = [
@@ -206,8 +208,17 @@ export function checkAgentEntry(options = {}) {
     violations.push(finding('ACT-012', AGENTS_FILE, routeTable.reason));
   }
 
-  // ACT-020: privacy scan over AGENTS.md and every .md under docs/, .agents/, .github/.
-  const privacyFiles = [AGENTS_FILE, ...listMarkdownFiles(root, PRIVACY_SCAN_DIRS).filter((rel) => rel !== AGENTS_FILE)];
+  // ACT-020: privacy scan for text deliverables, including publicly committed
+  // evidence files and GitHub YAML configs. Test fixtures/source are excluded
+  // because deliberately synthetic private URLs belong in negative tests.
+  const privacyFiles = [AGENTS_FILE];
+  for (const relDir of PRIVACY_SCAN_DIRS) {
+    for (const absFile of walkFiles(absoluteFromRel(root, relDir))) {
+      if (!PRIVACY_TEXT_EXTENSIONS.has(path.extname(absFile).toLowerCase())) continue;
+      privacyFiles.push(relativePosix(root, absFile));
+    }
+  }
+  privacyFiles.sort();
   for (const relPath of privacyFiles) {
     const read = relPath === AGENTS_FILE ? agentsRead : readTextFile(absoluteFromRel(root, relPath));
     if (!read.ok) {

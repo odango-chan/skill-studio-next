@@ -49,7 +49,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `ACT-010` | 根目录存在 `CLAUDE.md` | 违规 |
 | `ACT-011` | `AGT-NNN` Section 标记少于 5 个、重复或未从 `AGT-001` 连续 | 违规 |
 | `ACT-012` | 路由表缺失、表头不含「路径」「动作」，或正文行数 < 8 | 违规 |
-| `ACT-020` | `AGENTS.md` 或 `docs/`、`.agents/`、`.github/` 下的 `.md` 命中共有隐私模式（Notion URL、凭据），或治理范围内文件存在但读取失败 | 违规 |
+| `ACT-020` | `AGENTS.md` 或 `docs/`、`.agents/`、`.github/`、`tests/governance/evidence/` 内的文本交付文件（`.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`）命中隐私模式（Notion URL、凭据），或应读取文件存在但读取失败；合成链接测试源/fixtures 不在此范围 | 违规 |
 | `ACT-030` | `AGENTS.md` 中的相对 Markdown 链接无法解析 | 违规 |
 
 <!-- section-id: SEC-004 -->
