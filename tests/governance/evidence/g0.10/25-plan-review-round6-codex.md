@@ -2,8 +2,8 @@
 
 | ID | 严重度 / 状态 | 位置 | 证据与影响 | 接受条件 |
 | --- | --- | --- | --- | --- |
-| R5-001 | P1 / resolved | [Task Map §2](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:16) | 最终计划哈希由独立的 R5 冻结记录提供；冻结提交和当前 HEAD 上的计划哈希一致，五项开工条件均满足。计划不再以写死的自身哈希作为校验条件。 | 已满足。 |
-| R6-001 | P3 / open | [Task Map §9](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:139) | `loaded_context` 仍记载 R5 冻结字段“待协调者写入”；这是作者修订时的历史观察，当前冻结记录已有字段。 | 后续维护时标明该观察的时点，避免误读为当前缺失。 |
+| R5-001 | P1 / resolved | [Task Map §2](../../../../tests/governance/evidence/g0.10/10-task-map.md#L16) | 最终计划哈希由独立的 R5 冻结记录提供；冻结提交和当前 HEAD 上的计划哈希一致，五项开工条件均满足。计划不再以写死的自身哈希作为校验条件。 | 已满足。 |
+| R6-001 | P3 / open | [Task Map §9](../../../../tests/governance/evidence/g0.10/10-task-map.md#L139) | `loaded_context` 仍记载 R5 冻结字段“待协调者写入”；这是作者修订时的历史观察，当前冻结记录已有字段。 | 后续维护时标明该观察的时点，避免误读为当前缺失。 |
 
 **基线与开工校验：** brief base 为 `1ab6756cbab209755a51c380299e5b4f23c1de48`，评审 HEAD 为 `20924238edd1d36d4467bf17531a46aacf5173e2`，分支为 `feat/stage0-governance-pilot`。计划共 172 行，SHA-256 为 `161ee967b87354fb8a0e95acd39d6f40381a97a34e0fc047dc4c82e1f3ce3e3f`。
 

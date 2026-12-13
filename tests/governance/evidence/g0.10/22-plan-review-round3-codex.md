@@ -2,10 +2,10 @@
 
 | ID | 严重度 / 状态 | 位置 | 证据与影响 | 接受条件 |
 | --- | --- | --- | --- | --- |
-| R3-001（关联 F-001） | P1 / open | [Task Map A7、§6](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:51) | A7 把 `HEAD` 写成 `1a0bcab`，但实际冻结 HEAD 是其后代 `d07ea88`；§6 又规定 HEAD 前进时以实际 HEAD 为锚点。执行者无法同时满足两处条件，且 `git show HEAD:...` 会随后续提交改变基线。 | 明确以执行开始时捕获的实际 SHA 固定 manifest 基线；核验其包含本次冻结计划，并统一 A7、验证命令与回滚描述。 |
-| R3-002（关联 F-003） | P1 / open | [Task Map A1b、A6](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:28) | 38 行表要求逐码核对触发条件；A6 要求中英退出码同义，但没有要求对照三个脚本的实际退出路径及记录源码证据。两种语言可以一致地写错退出码，仍满足现有语义表述。 | 逐脚本核对并记录实际退出码实现及源码位置、目录描述和结论；由指定的非作者、非执行者复核，并与结构结果分报。 |
-| R3-003（关联 F-004） | P1 / open | [Task Map A13](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:68) | 前后 `git status --porcelain -uall` 只能比较状态和路径：已有 `??` 文件内容被修改后仍显示同一行，无法证明“其他文件保持原状”。已有 tracked 修改若持续为同一状态也有同样问题。 | 除状态快照外，对执行前已有改动和未跟踪文件捕获可复核的内容摘要，执行后比较；明确不得覆盖或清理这些文件。 |
-| R3-004（关联 F-006） | P2 / open | [Task Map T-003 verification](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:57) | `grep -c '  - doc_id:'` 未给文件或管道，作为所列命令会等待标准输入，不能自行得到 10→11 的证据；其他 diff 条件仍可支撑内容核查。 | 分别对固定基线文件和最终 manifest 指定输入，记录两次计数及退出码。 |
+| R3-001（关联 F-001） | P1 / open | [Task Map A7、§6](../../../../tests/governance/evidence/g0.10/10-task-map.md#L51) | A7 把 `HEAD` 写成 `1a0bcab`，但实际冻结 HEAD 是其后代 `d07ea88`；§6 又规定 HEAD 前进时以实际 HEAD 为锚点。执行者无法同时满足两处条件，且 `git show HEAD:...` 会随后续提交改变基线。 | 明确以执行开始时捕获的实际 SHA 固定 manifest 基线；核验其包含本次冻结计划，并统一 A7、验证命令与回滚描述。 |
+| R3-002（关联 F-003） | P1 / open | [Task Map A1b、A6](../../../../tests/governance/evidence/g0.10/10-task-map.md#L28) | 38 行表要求逐码核对触发条件；A6 要求中英退出码同义，但没有要求对照三个脚本的实际退出路径及记录源码证据。两种语言可以一致地写错退出码，仍满足现有语义表述。 | 逐脚本核对并记录实际退出码实现及源码位置、目录描述和结论；由指定的非作者、非执行者复核，并与结构结果分报。 |
+| R3-003（关联 F-004） | P1 / open | [Task Map A13](../../../../tests/governance/evidence/g0.10/10-task-map.md#L68) | 前后 `git status --porcelain -uall` 只能比较状态和路径：已有 `??` 文件内容被修改后仍显示同一行，无法证明“其他文件保持原状”。已有 tracked 修改若持续为同一状态也有同样问题。 | 除状态快照外，对执行前已有改动和未跟踪文件捕获可复核的内容摘要，执行后比较；明确不得覆盖或清理这些文件。 |
+| R3-004（关联 F-006） | P2 / open | [Task Map T-003 verification](../../../../tests/governance/evidence/g0.10/10-task-map.md#L57) | `grep -c '  - doc_id:'` 未给文件或管道，作为所列命令会等待标准输入，不能自行得到 10→11 的证据；其他 diff 条件仍可支撑内容核查。 | 分别对固定基线文件和最终 manifest 指定输入，记录两次计数及退出码。 |
 
 **上一轮逐项核验：**
 
@@ -32,4 +32,4 @@
 
 **Unverified：** 未实施演练，未运行 CP-1、实施后四项验证或人工语义验收；未核实远端及其他会话的实时在途工作、其他会话历史或潜在利益冲突。评审仅针对计划文本，不替代实现、自动测试或宿主验证。
 
-**独立性：** 用户指明作者为 DSH 子代理 `drill-planner`，[冻结记录](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/15-plan-freeze.md:3) 与 [修订记录](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/12-plan-revision.md:3) 一致；本评审者为 Codex CLI，本会话未编写或执行计划。实际读取根 AGENTS、task-plan-review SKILL、baseline inventory、brief、Task Map、revision、freeze 和上一轮评审。未修改文件、提交、APPROVE 或产生远端副作用。
+**独立性：** 用户指明作者为 DSH 子代理 `drill-planner`，[冻结记录](../../../../tests/governance/evidence/g0.10/15-plan-freeze.md#L3) 与 [修订记录](../../../../tests/governance/evidence/g0.10/12-plan-revision.md#L3) 一致；本评审者为 Codex CLI，本会话未编写或执行计划。实际读取根 AGENTS、task-plan-review SKILL、baseline inventory、brief、Task Map、revision、freeze 和上一轮评审。未修改文件、提交、APPROVE 或产生远端副作用。

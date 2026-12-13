@@ -2,9 +2,9 @@
 
 | ID | 严重度 / 状态 | 位置 | 证据与影响 | 接受条件 |
 | --- | --- | --- | --- | --- |
-| R4-001 | P1 / open | [Task Map §2、A7、CP-0](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:18) | 计划声称校验 `d07ea88` 为祖先即可证明包含本轮冻结计划，但 `d07ea88` 是 R2 冻结提交，R3 冻结提交是其后代 `afc371d`。执行者若从 `d07ea88` 开始，两项计划内祖先校验仍可通过，却未包含本次受评计划。 | 要求执行基线包含 `afc371d68e1a3b32c008bd65d96f8a401be60e0a`，或以等效方式核验执行基线上计划内容的 R3 哈希；统一 CP-0、A7 和回滚约束。 |
-| R4-002 | P1 / open | [Task Map A1c、A2](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:29) | A1c 正确要求核对错误路径返回 2，A2 却要求写“非 0=违规”。[共享 CLI 实现](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/scripts/governance/lib.mjs:438)区分 1＝检查违规、2＝参数或运行错误；按 A2 交付会误述实际语义，也与 A1c 冲突。 | 将验收表述改为 0、1、2 的实际含义，并要求中英文及独立语义表一致。 |
-| R4-003 | P1 / open | [Task Map A13](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/10-task-map.md:71) | 清单使用 `git diff --name-only`，遗漏**仅暂存**的已有修改；摘要循环也未要求逐文件哈希成功，删除文件或读取失败时不能可靠证明内容完整。因而尚不能覆盖“既有未跟踪/已修改文件”的全部承诺。 | 同时枚举暂存与未暂存改动及未跟踪文件；明确处理删除、重命名和不可读取路径，并检查每项采集退出码，使前后清单及摘要可复核。 |
+| R4-001 | P1 / open | [Task Map §2、A7、CP-0](../../../../tests/governance/evidence/g0.10/10-task-map.md#L18) | 计划声称校验 `d07ea88` 为祖先即可证明包含本轮冻结计划，但 `d07ea88` 是 R2 冻结提交，R3 冻结提交是其后代 `afc371d`。执行者若从 `d07ea88` 开始，两项计划内祖先校验仍可通过，却未包含本次受评计划。 | 要求执行基线包含 `afc371d68e1a3b32c008bd65d96f8a401be60e0a`，或以等效方式核验执行基线上计划内容的 R3 哈希；统一 CP-0、A7 和回滚约束。 |
+| R4-002 | P1 / open | [Task Map A1c、A2](../../../../tests/governance/evidence/g0.10/10-task-map.md#L29) | A1c 正确要求核对错误路径返回 2，A2 却要求写“非 0=违规”。[共享 CLI 实现](../../../../scripts/governance/lib.mjs#L438)区分 1＝检查违规、2＝参数或运行错误；按 A2 交付会误述实际语义，也与 A1c 冲突。 | 将验收表述改为 0、1、2 的实际含义，并要求中英文及独立语义表一致。 |
+| R4-003 | P1 / open | [Task Map A13](../../../../tests/governance/evidence/g0.10/10-task-map.md#L71) | 清单使用 `git diff --name-only`，遗漏**仅暂存**的已有修改；摘要循环也未要求逐文件哈希成功，删除文件或读取失败时不能可靠证明内容完整。因而尚不能覆盖“既有未跟踪/已修改文件”的全部承诺。 | 同时枚举暂存与未暂存改动及未跟踪文件；明确处理删除、重命名和不可读取路径，并检查每项采集退出码，使前后清单及摘要可复核。 |
 
 第三轮问题逐项核实：
 
