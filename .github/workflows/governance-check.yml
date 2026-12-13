@@ -78,8 +78,13 @@ jobs:
       # Removed in the next commit together with ci-failure-proof.test.mjs.
       - name: TEMPORARY failure-path evidence dump (probe only)
         if: always()
+        continue-on-error: true
         shell: bash
         run: |
+          # Run the real helper on the intentionally failing probe test, then
+          # dump this step's own Step Summary file. GitHub gives each step its
+          # own summary file, so the dump must happen in the same step.
+          bash scripts/governance/ci-step.sh             --title 'probe: governance tests (intentional FAIL)'             --label 'P2-04 probe'             --format text             -- node --test tests/governance/ci-failure-proof.test.mjs || true
           echo '----- BEGIN GITHUB_STEP_SUMMARY (probe evidence) -----'
           cat "$GITHUB_STEP_SUMMARY"
           echo '----- END GITHUB_STEP_SUMMARY (probe evidence) -----'
