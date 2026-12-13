@@ -1,0 +1,135 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "mode": "codex exec -s read-only --ignore-user-config",
+  "events": [
+    {
+      "agent_message_chars": 87
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,260p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,260p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '261,520p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '261,520p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba AGENTS.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba docs/governance/baseline-inventory.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba AGENTS.md'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'nl -ba docs/governance/baseline-inventory.md'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse --abbrev-ref HEAD; git rev-parse HEAD; git cat-file -e '1ab6756\"'^{commit}'\"'; print -r -- \\\"cat-file exit=\"'$?\"; git merge-base --is-ancestor 1ab6756 HEAD; print -r -- \"merge-base exit=$?\"; git status --porcelain; print -r -- \"status exit=$?\"; git ls-files --error-unmatch docs/governance/check-catalog.md docs/i18n/manifest.yaml; print -r -- \"ls-files exit=$?\"'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "agent_message_chars": 81
+    },
+    {
+      "command": "/bin/zsh -lc \"git rev-parse --abbrev-ref HEAD; git rev-parse HEAD; git cat-file -e '1ab6756\"'^{commit}'\"'; print -r -- \\\"cat-file exit=\"'$?\"; git merge-base --is-ancestor 1ab6756 HEAD; print -r -- \"merge-base exit=$?\"; git status --porcelain; print -r -- \"status exit=$?\"; git ls-files --error-unmatch docs/governance/check-catalog.md docs/i18n/manifest.yaml; print -r -- \"ls-files exit=$?\"'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 4829265603a69e608cf811a2ef241f1c88c61266:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'git ls-files --error-unmatch docs/governance/check-catalog.md'",
+      "exit_code": null,
+      "status": "in_progress"
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "command": "/bin/zsh -lc 'git ls-files --error-unmatch docs/governance/check-catalog.md'",
+      "exit_code": 1,
+      "status": "failed"
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 4829265603a69e608cf811a2ef241f1c88c61266:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 128,
+      "status": "failed"
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain'",
+      "exit_code": 0,
+      "status": "completed"
+    },
+    {
+      "agent_message_chars": 1875
+    }
+  ]
+}
