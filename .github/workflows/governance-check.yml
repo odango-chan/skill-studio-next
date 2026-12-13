@@ -1,0 +1,134 @@
+name: governance-check
+
+# Stage 0 pilot CI — REPORT-ONLY.
+#
+# This workflow exists to surface structural governance findings in the pull
+# request and step summary. It intentionally does NOT block a PR: every check
+# and test step is `continue-on-error: true`, and the final step prints an
+# explicit notice and exits 0. No required status checks or branch protection
+# are configured here.
+
+on:
+  push:
+    branches:
+      - 'feat/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  governance-check:
+    name: governance-check (report-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Agent entry check (report-only)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/governance/check-agent-entry.mjs --json 2> agent-entry.stderr | tee agent-entry.json
+          status=${PIPESTATUS[0]}
+          cat agent-entry.stderr >&2
+          {
+            echo '### check-agent-entry.mjs'
+            echo ''
+            echo "Exit code: \`$status\`"
+            echo ''
+            echo '```json'
+            cat agent-entry.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Skill structure check (report-only)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/governance/check-skill-structure.mjs --json 2> skill-structure.stderr | tee skill-structure.json
+          status=${PIPESTATUS[0]}
+          cat skill-structure.stderr >&2
+          {
+            echo '### check-skill-structure.mjs'
+            echo ''
+            echo "Exit code: \`$status\`"
+            echo ''
+            echo '```json'
+            cat skill-structure.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Bilingual structure check (report-only)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/governance/check-bilingual.mjs --json 2> bilingual.stderr | tee bilingual.json
+          status=${PIPESTATUS[0]}
+          cat bilingual.stderr >&2
+          {
+            echo '### check-bilingual.mjs'
+            echo ''
+            echo "Exit code: \`$status\`"
+            echo ''
+            echo '> STRUCTURE_CHECK_ONLY: translation semantics require separate human review.'
+            echo ''
+            echo '```json'
+            cat bilingual.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Governance tests (report-only)
+        continue-on-error: true
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(tests/governance/*.test.mjs)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo 'No governance test files found; nothing to run.'
+            echo 'No governance test files found; nothing to run.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          set -o pipefail
+          node --test "${files[@]}" 2>&1 | tee governance-tests.log
+          status=${PIPESTATUS[0]}
+          {
+            echo '### node --test tests/governance/*.test.mjs'
+            echo ''
+            echo "Exit code: \`$status\`"
+            echo ''
+            echo '```text'
+            cat governance-tests.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Report-only notice
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Governance checks are report-only'
+            echo ''
+            echo 'This workflow is report-only for the Stage 0 pilot. Failures or warnings in the steps above are informational and **do not block pull requests**.'
+            echo ''
+            echo '- No required status checks are configured by this workflow.'
+            echo '- No branch protection is modified by this workflow.'
+            echo '- A human must triage any FAIL findings; this job always succeeds by design.'
+            echo ''
+            echo 'Translation semantics are not checked here: structure PASS is not a semantic PASS.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo 'NOTICE: governance-check is report-only. Failures are informational and do not block the PR; this job exits 0 by design.'
+          exit 0
