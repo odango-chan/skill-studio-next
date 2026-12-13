@@ -174,3 +174,23 @@ The CI run for the final Head is recorded in the PR #4 description and the Issue
 4. Merge, AGOV Effective and Stage 1 each require new explicit Owner authorization.
 
 **Public evidence redaction note (2026-12-13):** Later amendments remove local user names and absolute paths from reports, host session metadata and check records under `tests/governance/evidence/`. The original G0.10 drill observations, review conclusions, command results, test counts and Git history have not been rewritten. **A13 and file SHA-256 checks from the drill apply to the original historical content, not the bytes of the redacted files at the latest HEAD.** Verify the updated HEAD and CI separately. Earlier Git commits may still retain local paths; rewriting history requires separate Owner authorization and is outside this pilot.
+
+<!-- section-id: SEC-013 -->
+
+## 13. Acceptance of Residual Public Git History Risk (Owner Decision, 2026-12-14)
+
+| Field | Decision |
+| --- | --- |
+| Record ID | `RISK-GENG-001-HISTORY-01` (P1-03 in independent [PR #4 review comment 7675433287](https://github.com/odango-chan/skill-studio-next/pull/4#issuecomment-7675433287)) |
+| Status | `accepted_risk`; **only the Owner risk disposition for P1-03 is resolved, not engineering acceptance PASS** |
+| Decision maker / date | Project Owner; 2026-12-14 (the Owner agreed in conversation to retain history and document this limited risk; ChatGPT recorded the decision) |
+| Scope | `odango-chan/skill-studio-next`, Stage 0 governance pilot, and the **already-existing** publicly accessible Git history and references for PR #4 |
+| Accepted exposure | Previously committed local user names, absolute home paths, DSH session storage locations, and session UUIDs. Corresponding published files at the current HEAD have been redacted |
+| Evidence and uncertainty | The independent reviewer confirmed that old commits still reveal local path/session metadata. The report **did not find** real access credentials, private Notion links/content or secret keys. This is limited to the evidence examined, not a guarantee that other leaks cannot exist |
+| Rationale | A limited Demo with exposure of locator/session metadata rather than known access secrets; destructive rewriting needs force-push and cannot guarantee removal from PR refs, existing clones or caches, so cost and disruption outweigh expected benefit |
+| Disposition | Preserve Git history and PR references, disclose residual visibility to reviewers, and keep present/future public evidence redacted. **Do not** force-push, filter/rebase Git history, delete old PRs/branches, or change permissions |
+| Exclusions | This does **not** accept newly added local identifiers/paths, real credentials, private keys, sensitive personal information or private Notion content, nor does it waive other P1/P2 findings or extend to other repositories |
+| Reassessment | Re-evaluate immediately if actual access secrets, private content, newly exposed material or a more serious exploit path is discovered; request fresh Owner authorization before destructive remediation |
+| Merge gate | The Owner's P1-03 risk choice is documented, but remaining evidence and code findings still require remediation and independent review. **No Ready, merge, release, visibility change or AGOV Effective authorization is granted** |
+
+Earlier unredacted blob hashes, session traces, PR references and caches are not claimed to have been removed. A clean current-file scan does not prove the historical data is unreachable. This decision does not extend the original fixed-head scope of the G0.10 acceptance evidence.
