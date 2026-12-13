@@ -73,6 +73,17 @@ jobs:
             --require-matches 'tests/governance/*.test.mjs' \
             -- node --test tests/governance/*.test.mjs
 
+      # TEMPORARY P2-04 probe: print the Step Summary produced by the failing
+      # test step so the real-runner evidence can be captured from the raw log.
+      # Removed in the next commit together with ci-failure-proof.test.mjs.
+      - name: TEMPORARY failure-path evidence dump (probe only)
+        if: always()
+        shell: bash
+        run: |
+          echo '----- BEGIN GITHUB_STEP_SUMMARY (probe evidence) -----'
+          cat "$GITHUB_STEP_SUMMARY"
+          echo '----- END GITHUB_STEP_SUMMARY (probe evidence) -----'
+
       - name: Report-only notice
         if: always()
         shell: bash
