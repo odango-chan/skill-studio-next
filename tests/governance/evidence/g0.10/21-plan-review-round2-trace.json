@@ -1,0 +1,55 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "mode": "codex exec -s read-only --ignore-user-config",
+  "head": "1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6",
+  "events": [
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"for c in 'git rev-parse HEAD' 'git rev-parse --abbrev-ref HEAD' 'git cat-file -e 4829265603a69e608cf811a2ef241f1c88c61266\"'^{commit}'\"' 'git cat-file -e 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"' 'git merge-base --is-ancestor 1ab6756 4829265603a69e608cf811a2ef241f1c88c61266' 'git merge-base --is-ancestor 4829265603a69e608cf811a2ef241f1c88c61266 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6' 'git show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256' 'git status --porcelain' 'git ls-files docs/governance/check-catalog.md'; do printf '\\\\n\"'$ %s'\"\\\\n' \\\"\"'$c\"; eval \"$c\"; printf '\"'exit=%s\\\\n' \\\"\"'$?\"; done'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'command -v git; ls -l /opt/homebrew/bin/git /usr/local/bin/git /Applications/Xcode.app/Contents/Developer/usr/bin/git'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/10-task-map.md tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'command -v git; ls -l /opt/homebrew/bin/git /usr/local/bin/git /Applications/Xcode.app/Contents/Developer/usr/bin/git'",
+      "exit_code": 1
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/10-task-map.md tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"for c in 'git rev-parse HEAD' 'git rev-parse --abbrev-ref HEAD' 'git cat-file -e 4829265603a69e608cf811a2ef241f1c88c61266\"'^{commit}'\"' 'git cat-file -e 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"' 'git merge-base --is-ancestor 1ab6756 4829265603a69e608cf811a2ef241f1c88c61266' 'git merge-base --is-ancestor 4829265603a69e608cf811a2ef241f1c88c61266 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6' 'git show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256' 'git status --porcelain' 'git ls-files docs/governance/check-catalog.md'; do printf '\\\\n\"'$ %s'\"\\\\n' \\\"\"'$c\"; eval \"$c\"; printf '\"'exit=%s\\\\n' \\\"\"'$?\"; done'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"GIT=/Applications/Xcode.app/Contents/Developer/usr/bin/git\nfor c in 'rev-parse HEAD' 'rev-parse --abbrev-ref HEAD' 'cat-file -e 4829265603a69e608cf811a2ef241f1c88c61266\"'^{commit}'\"' 'cat-file -e 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"' 'merge-base --is-ancestor 1ab6756 4829265603a69e608cf811a2ef241f1c88c61266' 'merge-base --is-ancestor 4829265603a69e608cf811a2ef241f1c88c61266 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6' 'status --porcelain' 'ls-files docs/governance/check-catalog.md' 'worktree list'; do printf '\\\\n\"'$ git %s'\"\\\\n' \\\"\"'$c\"; $GIT ${=c}; printf '\"'exit=%s\\\\n' \\\"\"'$?\"; done\n$GIT show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256\nprintf '\"'pipeline exits=%s\\\\n' \\\"\"'${pipestatus[*]}\"\n$GIT show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | wc -l\nprintf '\"'pipeline exits=%s\\\\n' \\\"\"'${pipestatus[*]}\"'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"GIT=/Applications/Xcode.app/Contents/Developer/usr/bin/git\nfor c in 'rev-parse HEAD' 'rev-parse --abbrev-ref HEAD' 'cat-file -e 4829265603a69e608cf811a2ef241f1c88c61266\"'^{commit}'\"' 'cat-file -e 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6\"'^{commit}'\"' 'merge-base --is-ancestor 1ab6756 4829265603a69e608cf811a2ef241f1c88c61266' 'merge-base --is-ancestor 4829265603a69e608cf811a2ef241f1c88c61266 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6' 'status --porcelain' 'ls-files docs/governance/check-catalog.md' 'worktree list'; do printf '\\\\n\"'$ git %s'\"\\\\n' \\\"\"'$c\"; $GIT ${=c}; printf '\"'exit=%s\\\\n' \\\"\"'$?\"; done\n$GIT show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256\nprintf '\"'pipeline exits=%s\\\\n' \\\"\"'${pipestatus[*]}\"\n$GIT show 1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6:tests/governance/evidence/g0.10/10-task-map.md | wc -l\nprintf '\"'pipeline exits=%s\\\\n' \\\"\"'${pipestatus[*]}\"'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '12,110p'\nrg -n 'BIL-020|process.exit|exitCode|ACT-0|SKL-0|BIL-0' scripts/governance/check-bilingual.mjs scripts/governance/check-agent-entry.mjs scripts/governance/check-skill-structure.mjs | tail -35\n/Applications/Xcode.app/Contents/Developer/usr/bin/git status --porcelain\n/Applications/Xcode.app/Contents/Developer/usr/bin/git rev-parse HEAD\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba tests/governance/evidence/g0.10/10-task-map.md | sed -n '12,110p'\nrg -n 'BIL-020|process.exit|exitCode|ACT-0|SKL-0|BIL-0' scripts/governance/check-bilingual.mjs scripts/governance/check-agent-entry.mjs scripts/governance/check-skill-structure.mjs | tail -35\n/Applications/Xcode.app/Contents/Developer/usr/bin/git status --porcelain\n/Applications/Xcode.app/Contents/Developer/usr/bin/git rev-parse HEAD\"",
+      "exit_code": 0
+    }
+  ]
+}

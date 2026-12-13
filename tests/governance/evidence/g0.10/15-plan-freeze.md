@@ -9,3 +9,13 @@
 - Reviewer（非作者、非执行者）：Codex CLI 0.163.0，读取 `task-plan-review` SKILL 后独立评审
 - 冻结原因：Codex 第一轮评审（`20-plan-review-round1-codex.md`）以 `TPR-PLAN-UNREADABLE` 正确阻断——计划产物不在可读取的 HEAD 上。冻结后重新评审。
 - 冻结方式：仅提交计划与演练证据；不实施 `check-catalog` 交付物。
+
+## R2 冻结（按第二轮独立评审修订后）
+
+- 修订原因：Codex 第二轮评审 `CHANGES_REQUIRED`（F-001…F-006；见 `21-plan-review-round2-codex.md`）。
+- 修订由计划作者 `drill-planner` 完成（`12-plan-revision.md` 逐条映射）。
+- Plan artifact（R2）：`tests/governance/evidence/g0.10/10-task-map.md`
+- Artifact SHA-256（R2）：`0d57cdc65662b02090e3a3f62ccc24ce62a871d63c8279ffdb33d624868a32d5`
+- 计划内执行基线：`1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6`（冻结 HEAD）；brief 锚点 base：`1ab6756cbab209755a51c380299e5b4f23c1de48`
+- R2 freeze commit：包含本记录的提交（`git log -1 --format=%H -- tests/governance/evidence/g0.10/15-plan-freeze.md`）
+- 状态：`PROPOSED`（作者未自评；等待第三轮非作者独立评审）
