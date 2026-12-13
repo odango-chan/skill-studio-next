@@ -66,7 +66,7 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `SKL-004` | `maturity` 不是 `complete` / `skeleton` | 违规 |
 | `SKL-005` | `description` 为空或超过 200 字符 | 违规 |
 | `SKL-006` | `pair` 字段缺失（warning）、为空、指向不存在的文件，或不在同一技能目录内 | 违规/警告 |
-| `SKL-010` | 缺少 10 个必备章节标题之一（Purpose 至 Verification） | 违规 |
+| `SKL-010` | 缺少 12 个必备标题关键字之一（对应 10 个章节：Purpose、When to Use、When Not to Use、Inputs、Preconditions、Procedure、Output Contract、Authorization、Failure、Stop、References、Verification，后四个关键字分别检查） | 违规 |
 | `SKL-011` | `SEC-NNN` 标记少于 10 个、重复或未从 `SEC-001` 连续 | 违规 |
 | `SKL-012` | `SKILL.en.md` 的 Section ID 序列与 `SKILL.md` 不一致 | 违规 |
 | `SKL-013` | `complete` 技能正文长度不足（zh < 2000 或 en < 1500 字符） | 违规 |

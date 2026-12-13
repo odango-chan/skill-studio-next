@@ -66,7 +66,7 @@ Target: `.agents/skills/<name>/SKILL.md` and `SKILL.en.md`.
 | `SKL-004` | `maturity` is not `complete` or `skeleton` | violation |
 | `SKL-005` | `description` is empty or longer than 200 characters | violation |
 | `SKL-006` | `pair` field missing (warning), empty, pointing to a missing file, or outside the same skill directory | violation/warning |
-| `SKL-010` | One of the ten required section headings (Purpose through Verification) is missing | violation |
+| `SKL-010` | One of the 12 required heading keywords (10 sections: Purpose, When to Use, When Not to Use, Inputs, Preconditions, Procedure, Output Contract, Authorization, Failure, Stop, References, Verification; the last four keywords are checked separately) is missing | violation |
 | `SKL-011` | Fewer than 10 `SEC-NNN` markers, duplicates, or not sequential from `SEC-001` | violation |
 | `SKL-012` | The `SKILL.en.md` Section ID sequence differs from `SKILL.md` | violation |
 | `SKL-013` | A `complete` skill body is too short (zh < 2000 or en < 1500 characters) | violation |

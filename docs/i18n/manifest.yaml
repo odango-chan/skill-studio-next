@@ -63,3 +63,13 @@ pairs:
     zh: docs/governance/check-catalog.md
     en: docs/governance/check-catalog.en.md
     status: complete
+  - doc_id: GOV-VERIFICATION
+    kind: doc
+    zh: docs/governance/verification.md
+    en: docs/governance/verification.en.md
+    status: complete
+  - doc_id: GOV-HANDOVER
+    kind: doc
+    zh: docs/governance/pilot-handover.md
+    en: docs/governance/pilot-handover.en.md
+    status: complete
