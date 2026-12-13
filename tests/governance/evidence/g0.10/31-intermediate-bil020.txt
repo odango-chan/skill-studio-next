@@ -1,0 +1,8 @@
+# CP-1 intermediate state: English pair exists, manifest NOT yet updated
+head: 30a94ad6fed918b65ab6101963450ddfb72566eb
+captured_at_utc: 2026-12-13T14:39:48Z
+command: node scripts/governance/check-bilingual.mjs
+FAIL BIL-020 docs/governance/check-catalog.md: document is not registered as a zh path in docs/i18n/manifest.yaml
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: FAIL (1 violations, 0 warnings)
+exit=1

@@ -1,0 +1,8 @@
+{
+  "check": "skill-structure",
+  "root": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next",
+  "ok": true,
+  "violations": [],
+  "warnings": [],
+  "notes": []
+}

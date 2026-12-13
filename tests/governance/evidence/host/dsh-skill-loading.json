@@ -1,0 +1,103 @@
+{
+  "host": "DSH (DeepSeek Harness) desktop, workspace skill-studio-next",
+  "evidence_kind": "real host Skill loading via the `skill` tool result (`<skill_content name=...>`), not file existence",
+  "how_extracted": "zstd -dc of ~/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/<session>/session.v4.jsonl.zstd, then tool/call + tool/result pairing",
+  "extracted_at_utc": "2026-12-13T14:35:14.985873+00:00",
+  "current_head": "901d1264a52de7a501ea0a52471830bdcae4a8b9",
+  "skill_file_hashes": {
+    "task-breakdown": {
+      "path": ".agents/skills/task-breakdown/SKILL.md",
+      "bytes": 13738,
+      "sha256": "24fbbee5b853ad0f3cf17c31aab3d0ca627d566b155801d206bad19f02d794c6"
+    },
+    "task-plan-review": {
+      "path": ".agents/skills/task-plan-review/SKILL.md",
+      "bytes": 11889,
+      "sha256": "968099132465089ef9697b1b67310f589ef464cf5264ad929bdca7757bf84901"
+    },
+    "design-review": {
+      "path": ".agents/skills/design-review/SKILL.md",
+      "bytes": 12260,
+      "sha256": "2a666f294c2ee7e660c92010ff8f3bc3500c3dadc95dfe2e39308c3b363849d4"
+    },
+    "bilingual-docs": {
+      "path": ".agents/skills/bilingual-docs/SKILL.md",
+      "bytes": 11924,
+      "sha256": "638bf1730bb268e80e6cd6d0033868d17db3c13433e66e26ec68b9a96a638050"
+    },
+    "code-review": {
+      "path": ".agents/skills/code-review/SKILL.md",
+      "bytes": 5598,
+      "sha256": "d2888417aff6a242afbe95663bf833c5eac9c2cbded43142744d18da0e58e620"
+    },
+    "pr-description": {
+      "path": ".agents/skills/pr-description/SKILL.md",
+      "bytes": 5021,
+      "sha256": "8a90d38b3296cabd149cbb5caab09b090c9b6c10fc12fd4edbeb1ebac03010eb"
+    }
+  },
+  "skill_tool_loads": [
+    {
+      "session_id": "session-79949b9c-5bb8-4f2b-bd04-4976535330c7",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/session-79949b9c-5bb8-4f2b-bd04-4976535330c7/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:25:02.293000+00:00",
+      "skill": "bilingual-docs",
+      "skill_content_chars": 7922,
+      "skill_content_excerpt": "<skill_content name=\"bilingual-docs\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/bilingual-docs\nResolve relative paths mentioned by this skill agai"
+    },
+    {
+      "session_id": "7e51041f-5461-4507-9eac-c91065790b13",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/7e51041f-5461-4507-9eac-c91065790b13/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:14:18.497000+00:00",
+      "skill": "code-review",
+      "skill_content_chars": 3230,
+      "skill_content_excerpt": "<skill_content name=\"code-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/code-review\nResolve relative paths mentioned by this skill against th"
+    },
+    {
+      "session_id": "53b2e347-a612-4bef-be95-0f95f6483031",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/53b2e347-a612-4bef-be95-0f95f6483031/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:14:17.800000+00:00",
+      "skill": "design-review",
+      "skill_content_chars": 8109,
+      "skill_content_excerpt": "<skill_content name=\"design-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/design-review\nResolve relative paths mentioned by this skill agains"
+    },
+    {
+      "session_id": "7e51041f-5461-4507-9eac-c91065790b13",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/7e51041f-5461-4507-9eac-c91065790b13/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:14:18.506000+00:00",
+      "skill": "pr-description",
+      "skill_content_chars": 3221,
+      "skill_content_excerpt": "<skill_content name=\"pr-description\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/pr-description\nResolve relative paths mentioned by this skill agai"
+    },
+    {
+      "session_id": "d0fab65d-995f-46c1-be7b-5c88d822e941",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/d0fab65d-995f-46c1-be7b-5c88d822e941/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:13:48.952000+00:00",
+      "skill": "task-breakdown",
+      "skill_content_chars": 9139,
+      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
+    },
+    {
+      "session_id": "10a6cf2d-7125-4e14-8444-074b839b14c6",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/10a6cf2d-7125-4e14-8444-074b839b14c6/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:14:17.901000+00:00",
+      "skill": "task-breakdown",
+      "skill_content_chars": 9139,
+      "skill_content_excerpt": "<skill_content name=\"task-breakdown\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-breakdown\nResolve relative paths mentioned by this skill agai"
+    },
+    {
+      "session_id": "336f7a83-e3af-4024-b63c-d3de7065029f",
+      "session_file": "/Users/xiaotuanzi/.dsh/sessions/--Users-xiaotuanzi-ConnectionAgent-skill-studio-next--/336f7a83-e3af-4024-b63c-d3de7065029f/session.v4.jsonl.zstd",
+      "time_utc": "2026-12-13T14:14:20.739000+00:00",
+      "skill": "task-plan-review",
+      "skill_content_chars": 7853,
+      "skill_content_excerpt": "<skill_content name=\"task-plan-review\">\n<skill_resources>\nBase directory for this skill: /Users/xiaotuanzi/ConnectionAgent/skill-studio-next/.agents/skills/task-plan-review\nResolve relative paths mentioned by this skill "
+    }
+  ],
+  "loaded_skill_count": 6,
+  "catalog_discovery_note": "The DSH available_skills catalog dynamically gained code-review, pr-description, task-breakdown, task-plan-review, design-review and bilingual-docs after .agents/skills files were written, before any explicit load; catalog discovery is metadata only and is not counted as a content load.",
+  "limitations": [
+    "All DSH sessions share the same host and filesystem; independence across DSH sessions is context/session-level only, not model/provider-level.",
+    "The `skill` tool result excerpt proves content delivery; full transcripts remain in the compressed host session files listed per load."
+  ]
+}

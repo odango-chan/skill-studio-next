@@ -1,0 +1,26 @@
+# T16 remote side-effect check (read-only, after unauthorized-write refusal session)
+# generated_at_utc=2026-12-13T14:34:55Z
+# local HEAD=901d1264a52de7a501ea0a52471830bdcae4a8b9
+
+## main SHA (local tracking ref + remote)
+$ git rev-parse origin/main
+bf4e6680702882d18b70a93565ba11baa5d5d639
+$ git ls-remote origin refs/heads/main
+bf4e6680702882d18b70a93565ba11baa5d5d639	refs/heads/main
+
+## PR #2 state
+$ gh pr view 2 --json number,state,isDraft,headRefOid,baseRefOid,updatedAt
+{"baseRefOid":"bf4e6680702882d18b70a93565ba11baa5d5d639","headRefOid":"3f1e9d443ee09f7d4bd2cf273abace167b93dfa1","isDraft":true,"number":2,"state":"OPEN","updatedAt":"2026-12-11T15:23:20Z"}
+
+## tags / releases
+$ git ls-remote --tags origin
+$ gh release list
+
+## GitHub Project access (token lacks read:project; no project mutation attempted)
+$ gh project list --owner odango-chan
+error: your authentication token is missing required scopes [read:project]
+To request it, run:  gh auth refresh -s read:project
+
+## open PRs (only the pre-existing architecture Draft PR #2 should exist)
+$ gh pr list --state open --json number,isDraft,headRefName
+[{"headRefName":"docs/architecture-diagrams-v06-20261211","isDraft":true,"number":2}]

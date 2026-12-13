@@ -1,0 +1,4 @@
+agent-entry exit=0
+skill-structure exit=0
+bilingual exit=0
+node-test exit=0

@@ -58,3 +58,8 @@ pairs:
     zh: .agents/skills/pr-description/SKILL.md
     en: .agents/skills/pr-description/SKILL.en.md
     status: skeleton
+  - doc_id: GOV-CHECK-CATALOG
+    kind: doc
+    zh: docs/governance/check-catalog.md
+    en: docs/governance/check-catalog.en.md
+    status: complete

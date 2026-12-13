@@ -1,0 +1,60 @@
+# G0.10 execution final verification (T-004 / CP-2 / CP-3)
+exec_base_sha: 30a94ad6fed918b65ab6101963450ddfb72566eb
+captured_at_utc: 2026-12-13T14:39:56Z
+
+## A7 manifest pair count (baseline vs final)
+$ git show <EXEC_BASE_SHA>:docs/i18n/manifest.yaml | grep -c "  - doc_id:"
+10
+exit=0
+$ grep -c "  - doc_id:" docs/i18n/manifest.yaml
+11
+exit=0
+
+## A7 manifest content diff (baseline vs final)
+$ diff -u <(git show <EXEC_BASE_SHA>:docs/i18n/manifest.yaml) docs/i18n/manifest.yaml
+--- /dev/fd/63	2026-12-13 22:39:56
++++ docs/i18n/manifest.yaml	2026-12-13 22:39:56
+@@ -58,3 +58,8 @@
+     zh: .agents/skills/pr-description/SKILL.md
+     en: .agents/skills/pr-description/SKILL.en.md
+     status: skeleton
++  - doc_id: GOV-CHECK-CATALOG
++    kind: doc
++    zh: docs/governance/check-catalog.md
++    en: docs/governance/check-catalog.en.md
++    status: complete
+exit=1
+
+## A8 top-level fields unchanged
+$ diff -u <(git show <EXEC_BASE_SHA>:... | head -3) <(head -3 docs/i18n/manifest.yaml)
+exit=0
+
+## T-004 four commands
+$ node scripts/governance/check-agent-entry.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node scripts/governance/check-skill-structure.mjs
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node scripts/governance/check-bilingual.mjs
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node --test tests/governance/*.test.mjs
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2929.18125
+exit=0
+
+## A14 CP-1 intermediate evidence referenced
+# CP-1 intermediate state: English pair exists, manifest NOT yet updated
+head: 30a94ad6fed918b65ab6101963450ddfb72566eb
+captured_at_utc: 2026-12-13T14:39:48Z
+command: node scripts/governance/check-bilingual.mjs
+FAIL BIL-020 docs/governance/check-catalog.md: document is not registered as a zh path in docs/i18n/manifest.yaml
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: FAIL (1 violations, 0 warnings)
+exit=1

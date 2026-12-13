@@ -1,0 +1,11 @@
+{
+  "check": "bilingual",
+  "root": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next",
+  "ok": true,
+  "violations": [],
+  "warnings": [],
+  "notes": [
+    "STRUCTURE_CHECK_ONLY: translation semantics require separate human review"
+  ],
+  "semantic_check": "not_performed"
+}

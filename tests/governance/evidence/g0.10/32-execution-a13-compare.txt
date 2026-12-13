@@ -1,0 +1,7 @@
+# A13 integrity comparison (pre -> post)
+pre_files=14 post_files=14
+missing_after=[]
+added_after=[]
+content_changed=[]
+excluded_execution_artifacts=['tests/governance/evidence/g0.10/30-execution-cp0.txt', 'tests/governance/evidence/g0.10/31-execution-a13-pre.txt', 'tests/governance/evidence/g0.10/31-intermediate-bil020.txt', 'tests/governance/evidence/g0.10/32-execution-final.txt', 'tests/governance/evidence/g0.10/32-execution-a13-post.txt']
+result=PASS: pre-existing files unchanged (status and content)

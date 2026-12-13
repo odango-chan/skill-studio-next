@@ -1,0 +1,135 @@
+# Governance Check Catalog
+
+<!-- section-id: SEC-001 -->
+
+## 1. Purpose and Scope
+
+This document registers the **actual check codes**, trigger conditions and exit-code semantics of the three read-only checks under `scripts/governance/`, so maintainers or agents do not describe governance capability from memory.
+
+- Source of truth: the script source. If this catalog and the source disagree, the source wins and this file must be corrected immediately.
+- This file defines no new check and changes no check behavior; adding or removing a check code requires updating this catalog in the same change.
+- All three scripts are read-only, network-free and write nothing to the repository.
+
+<!-- section-id: SEC-002 -->
+
+## 2. Shared CLI Contract
+
+```bash
+node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
+```
+
+| Exit code | Meaning | Notes |
+| --- | --- | --- |
+| `0` | Pass | Warnings may exist; no violation was found |
+| `1` | Check violation | At least one violation was reported |
+| `2` | Usage/IO/internal error | Bad arguments, `--root` is not a directory, unparseable manifest, internal exception |
+
+- `--root <dir>`: repository root under test; defaults to the root derived from the script location.
+- `--json`: stdout contains exactly one JSON object (`check`, `root`, `ok`, `violations`, `warnings`, `notes`; bilingual additionally has `semantic_check`).
+- `--quiet`: human-readable mode prints only note and RESULT lines.
+- Human-readable format: `FAIL <CODE> <path>: <message>`, `WARN ...`, `RESULT: PASS|FAIL (N violations, M warnings)`.
+
+<!-- section-id: SEC-003 -->
+
+## 3. Check One: `check-agent-entry.mjs`
+
+Target: root `AGENTS.md` (the single always-on entry) plus privacy/link rules for governance scope.
+
+| Code | Trigger | Outcome |
+| --- | --- | --- |
+| `ACT-001` | `AGENTS.md` missing, not UTF-8, or more than 100 lines | violation |
+| `ACT-002` | `AGENTS.md` larger than 6144 bytes | violation |
+| `ACT-003` | Missing heading containing the project-positioning token | violation |
+| `ACT-004` | Missing heading containing the authorization/prohibition token | violation |
+| `ACT-005` | Missing heading containing the minimal-context token | violation |
+| `ACT-006` | Missing heading containing the docs/language rules token | violation |
+| `ACT-007` | Missing heading containing the path/action routing token | violation |
+| `ACT-008` | Missing heading containing the Skills navigation token | violation |
+| `ACT-009` | Missing heading containing the verification/stop token | violation |
+| `ACT-010` | Root `CLAUDE.md` exists | violation |
+| `ACT-011` | Fewer than 5 `AGT-NNN` markers, duplicates, or not sequential from `AGT-001` | violation |
+| `ACT-012` | Route table missing, header lacks the path/action tokens, or fewer than 8 body rows | violation |
+| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or in `.md` files under `docs/`, `.agents/`, `.github/` | violation |
+| `ACT-030` | A relative Markdown link in `AGENTS.md` cannot be resolved | violation |
+
+<!-- section-id: SEC-004 -->
+
+## 4. Check Two: `check-skill-structure.mjs`
+
+Target: `.agents/skills/<name>/SKILL.md` and `SKILL.en.md`.
+
+| Code | Trigger | Outcome |
+| --- | --- | --- |
+| `SKL-001` | Skill directory lacks `SKILL.md` or `SKILL.en.md`, or the file is not UTF-8 | violation |
+| `SKL-002` | Frontmatter missing/unparseable, or missing `name`/`description`/`maturity` | violation |
+| `SKL-003` | Frontmatter `name` differs from the directory name | violation |
+| `SKL-004` | `maturity` is not `complete` or `skeleton` | violation |
+| `SKL-005` | `description` is empty or longer than 200 characters | violation |
+| `SKL-006` | `pair` field missing (warning), empty, or pointing to a missing file | violation/warning |
+| `SKL-010` | One of the ten required section headings (Purpose through Verification) is missing | violation |
+| `SKL-011` | Fewer than 10 `SEC-NNN` markers, duplicates, or not sequential from `SEC-001` | violation |
+| `SKL-012` | The `SKILL.en.md` Section ID sequence differs from `SKILL.md` | violation |
+| `SKL-013` | A `complete` skill body is too short (zh < 2000 or en < 1500 characters) | violation |
+| `SKL-014` | A `skeleton` skill body is too short (zh < 700 or en < 500 characters) | violation |
+| `SKL-015` | A skeleton skill lacks the "not production-ready" declaration | violation |
+| `SKL-016` | A relative Markdown link in a skill file cannot be resolved (links inside fenced code blocks are not scanned) | violation |
+
+<!-- section-id: SEC-005 -->
+
+## 5. Check Three: `check-bilingual.mjs`
+
+Target: `docs/i18n/manifest.yaml` and every registered zh/en pair.
+
+| Code | Trigger | Outcome |
+| --- | --- | --- |
+| `BIL-000` | Manifest missing, not UTF-8, or unparseable | violation |
+| `BIL-001` | Schema error: `schema_version` ≠ 1, missing `authority_locale`, empty pairs, missing fields, invalid `kind`/`status`, duplicate `doc_id` | violation |
+| `BIL-002` | A registered zh or en file is missing/unreadable | violation |
+| `BIL-003` | The en file's Section ID sequence differs from zh | violation |
+| `BIL-004` | Duplicate Section ID inside one file | violation |
+| `BIL-005` | Malformed Section ID or not sequential from `SEC-001` | violation |
+| `BIL-010` | A relative Markdown link in a paired file cannot be resolved (links inside fenced code blocks are not scanned) | violation |
+| `BIL-011` | A privacy pattern (Notion URL, credential) appears in a paired file | violation |
+| `BIL-020` | A `docs/**/*.md` file (excluding `*.en.md` and `AGENTS.md`) is not registered in the manifest | violation |
+| `BIL-021` | An existing Skill `SKILL.md`/`SKILL.en.md` is not registered in the manifest | violation |
+| `BIL-022` | The en path of a `kind: doc` pair does not end with `.en.md` | violation |
+
+Structural checks prove only pair/ID/link/manifest structural consistency. The output always contains:
+
+```text
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+```
+
+The JSON output contains `"semantic_check": "not_performed"`; **a structural PASS must never be reported as a translation semantic PASS**.
+
+<!-- section-id: SEC-006 -->
+
+## 6. Report-Only CI Behavior
+
+`.github/workflows/governance-check.yml` runs the three scripts and `node --test tests/governance/*.test.mjs` on push (`feat/**`) and pull_request:
+
+- Every check/test step uses `continue-on-error: true` and writes its result to the Step Summary;
+- The final step always exits 0, so the workflow conclusion is always success;
+- **No required status checks are configured and branch protection is not modified**; FAIL is input for human triage only and does not block the PR.
+
+<!-- section-id: SEC-007 -->
+
+## 7. Running and Evidence
+
+```bash
+node scripts/governance/check-agent-entry.mjs
+node scripts/governance/check-skill-structure.mjs
+node scripts/governance/check-bilingual.mjs
+node --test tests/governance/*.test.mjs
+```
+
+When recording evidence, keep at least: command, exit code, HEAD SHA, `--json` output or summary, and execution time. CI evidence must match the current Head; an older run must be labelled `stale`.
+
+<!-- section-id: SEC-008 -->
+
+## 8. Maintenance Rules
+
+- Adding or removing a check code requires updating this catalog in the same change and covering the negative case in tests.
+- Changing exit-code semantics requires updating §2, the affected check descriptions and both language files.
+- The `code-review`/`pr-description` skeletons are not part of this catalog; they provide a minimal process only and are not governance gates.
+- This catalog does not record false-positive history; that evidence lives in `tests/governance/evidence/t23-false-positive.md`.
