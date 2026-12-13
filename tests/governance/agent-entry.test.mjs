@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +24,7 @@ import {
   extractMarkdownLinks,
   findRouteTable,
   findSectionIds,
+  isPrivacyScanAllowlisted,
   MAX_BYTES,
   MAX_LINES,
   REQUIRED_HEADINGS,
@@ -31,6 +33,36 @@ import {
 
 const SCRIPT = 'check-agent-entry.mjs';
 const fixture = (name) => fixturePath('agent-entry', name);
+
+// Deliberately synthetic identifiers: they must never correspond to a real
+// private page. They exist so the negative tests can prove the scanner catches
+// the shapes without publishing private data.
+const SYNTHETIC_PAGE_ID = '0123456789abcdef0123456789abcdef';
+const SYNTHETIC_PRIVATE_URL = `https://app.notion.com/p/${SYNTHETIC_PAGE_ID}`;
+const FORTY_HEX_COMMIT = 'a14261a6b7fe36c714cfda5b3ef8328d46754d0b';
+
+/** Temporary repository root that otherwise passes checkAgentEntry. */
+function makeRepoCopy() {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-privacy-scan-'));
+  fs.cpSync(fixture('valid'), tmpRoot, { recursive: true });
+  return tmpRoot;
+}
+
+function writeRepoText(tmpRoot, relPath, content) {
+  const abs = path.join(tmpRoot, ...relPath.split('/'));
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+}
+
+/** ACT-020 findings of a JSON run. */
+function act020(run) {
+  return (run.json?.violations ?? []).filter((violation) => violation.code === 'ACT-020');
+}
+
+function lineOf(message) {
+  const match = /^line (\d+):/.exec(message);
+  return match ? Number(match[1]) : null;
+}
 
 test('valid fixture passes with the documented JSON contract', () => {
   const run = runCheck(SCRIPT, fixture('valid'));
@@ -104,6 +136,166 @@ test('private-link fixture reports exactly ACT-020 and never echoes the URL', ()
   }
 });
 
+test('P2-06: ACT-020 scans repository-level text files such as root README.md and scripts/', () => {
+  const tmpRoot = makeRepoCopy();
+  try {
+    writeRepoText(tmpRoot, 'README.md', `# demo\n\nInternal page: ${SYNTHETIC_PRIVATE_URL}\n`);
+    writeRepoText(tmpRoot, 'scripts/example.mjs', `export const internalPage = '${SYNTHETIC_PRIVATE_URL}';\n`);
+    const run = runCheck(SCRIPT, tmpRoot);
+    assert.equal(run.status, 1);
+
+    const hits = act020(run);
+    assert.deepEqual(
+      hits.map((violation) => violation.path),
+      ['README.md', 'scripts/example.mjs'],
+    );
+    for (const hit of hits) {
+      assert.match(hit.message, /^line \d+: private Notion URL/);
+    }
+    // Report must not echo the matched content (URL or page id).
+    assert.ok(!run.stdout.includes(SYNTHETIC_PRIVATE_URL));
+    assert.ok(!run.stdout.includes(SYNTHETIC_PAGE_ID));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('P2-06: ACT-020 catches JSON-escaped, percent-encoded and YAML-folded URLs', () => {
+  const tmpRoot = makeRepoCopy();
+  try {
+    // JSON escaped slashes: https:\/\/app.notion.com\/p\/<id>
+    writeRepoText(tmpRoot, 'data/inline.json', `{"source":"https:\\/\\/app.notion.com\\/p\\/${SYNTHETIC_PAGE_ID}"}\n`);
+    // URL encoding: https%3A%2F%2Fapp.notion.com%2Fp%2F<id>
+    writeRepoText(tmpRoot, 'data/encoded.txt', `${encodeURIComponent(SYNTHETIC_PRIVATE_URL)}\n`);
+    // YAML folded/hard-wrapped: URL split over two adjacent source lines.
+    writeRepoText(tmpRoot, 'data/folded.yaml', `url: >\n  https://app.notion.com/p/\n  ${SYNTHETIC_PAGE_ID}\n`);
+
+    const run = runCheck(SCRIPT, tmpRoot);
+    assert.equal(run.status, 1);
+    const hits = act020(run);
+    assert.deepEqual(
+      hits.map((violation) => violation.path),
+      ['data/encoded.txt', 'data/folded.yaml', 'data/inline.json'],
+    );
+    assert.deepEqual(
+      Object.fromEntries(hits.map((violation) => [violation.path, lineOf(violation.message)])),
+      { 'data/encoded.txt': 1, 'data/folded.yaml': 2, 'data/inline.json': 1 },
+    );
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('P2-06: arbitrary 32-hex/40-hex hashes are not page IDs; explicit context is', () => {
+  // Plain hashes and commit SHAs must never be reported.
+  assert.deepEqual(scanPrivacy(SYNTHETIC_PAGE_ID), []);
+  assert.deepEqual(scanPrivacy(`commit ${FORTY_HEX_COMMIT}`), []);
+  assert.deepEqual(scanPrivacy(`sha256: ${FORTY_HEX_COMMIT}`), []);
+  assert.deepEqual(scanPrivacy(`notion_page_id: ${FORTY_HEX_COMMIT}`), []);
+  // A bare page ID counts only with explicit Notion field/prose context.
+  assert.deepEqual(
+    scanPrivacy(`notion_page_id: ${SYNTHETIC_PAGE_ID}`).map((match) => match.id),
+    ['PRIVATE_NOTION_PAGE_ID'],
+  );
+  assert.deepEqual(
+    scanPrivacy(`page_id: ${SYNTHETIC_PAGE_ID}`).map((match) => match.id),
+    ['PRIVATE_NOTION_PAGE_ID'],
+  );
+});
+
+test('P2-06: public Notion help pages are not flagged as private workspace URLs', () => {
+  for (const url of [
+    'https://www.notion.com/help/understanding-block-usage',
+    'https://notion.so/help/understanding-block-usage',
+    'https://www.notion.so/help/guides/understanding-block-usage',
+  ]) {
+    assert.deepEqual(scanPrivacy(url), [], `${url} is a public help page`);
+  }
+
+  const tmpRoot = makeRepoCopy();
+  try {
+    writeRepoText(tmpRoot, 'docs/help.md', `See [help](https://www.notion.com/help/understanding-block-usage).\n`);
+    const run = runCheck(SCRIPT, tmpRoot);
+    assert.equal(run.status, 0);
+    assert.deepEqual(act020(run), []);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('P2-06: ACT-020 allowlist only exempts synthetic fixtures and test sources by exact path', () => {
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures/agent-entry/private-link/AGENTS.md'), true);
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/agent-entry.test.mjs'), true);
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures-extra/synthetic.md'), false);
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/nested/agent-entry.test.mjs'), false);
+  assert.equal(isPrivacyScanAllowlisted('fixtures/synthetic.md'), false);
+  assert.equal(isPrivacyScanAllowlisted('README.md'), false);
+
+  const tmpRoot = makeRepoCopy();
+  try {
+    writeRepoText(tmpRoot, 'tests/governance/fixtures/synthetic/AGENTS.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
+    writeRepoText(tmpRoot, 'tests/governance/synthetic.test.mjs', `const url = '${SYNTHETIC_PRIVATE_URL}';\n`);
+    // Sibling/prefix and nested look-alikes must NOT be exempt.
+    writeRepoText(tmpRoot, 'tests/governance/fixtures-extra/synthetic.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
+    writeRepoText(tmpRoot, 'tests/governance/nested/synthetic.test.mjs', `const url = '${SYNTHETIC_PRIVATE_URL}';\n`);
+    writeRepoText(tmpRoot, 'fixtures/synthetic.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
+
+    const run = runCheck(SCRIPT, tmpRoot);
+    assert.equal(run.status, 1);
+    assert.deepEqual(
+      act020(run).map((violation) => violation.path),
+      ['fixtures/synthetic.md', 'tests/governance/fixtures-extra/synthetic.md', 'tests/governance/nested/synthetic.test.mjs'],
+    );
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('P2-06: the default repository root has zero privacy violations', () => {
+  const run = runRaw(SCRIPT, ['--json']);
+  assert.equal(run.status, 0);
+  const json = JSON.parse(run.stdout);
+  assert.deepEqual(json.violations, []);
+  assert.deepEqual(act020({ json }), []);
+});
+
+test('P3-11: a symlinked checkout path still runs the check instead of silently exiting 0', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gov-symlink-'));
+  try {
+    // Directory symlink to the real repository checkout: `process.argv[1]` keeps
+    // the symlinked path while ESM resolves import.meta.url to the real file.
+    const linkedRoot = path.join(tmpDir, 'repo-link');
+    fs.symlinkSync(REPO_ROOT, linkedRoot, 'dir');
+    const linkedScript = path.join(linkedRoot, 'scripts', 'governance', SCRIPT);
+
+    const jsonRun = spawnSync(process.execPath, [linkedScript, '--root', fixture('dangling-link'), '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(jsonRun.status, 1, `expected exit 1 via symlinked dir, got ${jsonRun.status} (stdout: ${jsonRun.stdout})`);
+    const json = JSON.parse(jsonRun.stdout);
+    assert.equal(json.check, 'agent-entry');
+    assert.deepEqual(json.violations.map((violation) => violation.code), ['ACT-030']);
+
+    const humanRun = spawnSync(process.execPath, [linkedScript, '--root', fixture('dangling-link')], {
+      encoding: 'utf8',
+    });
+    assert.equal(humanRun.status, 1);
+    assert.match(humanRun.stdout, /^FAIL ACT-030 AGENTS\.md: /m);
+    assert.match(humanRun.stdout, /RESULT: FAIL/);
+
+    // Same guarantee for a symlink to the script file itself.
+    const linkedFile = path.join(tmpDir, 'check-agent-entry.mjs');
+    fs.symlinkSync(path.join(REPO_ROOT, 'scripts', 'governance', SCRIPT), linkedFile, 'file');
+    const fileRun = spawnSync(process.execPath, [linkedFile, '--root', fixture('dangling-link'), '--json'], {
+      encoding: 'utf8',
+    });
+    assert.equal(fileRun.status, 1, `expected exit 1 via symlinked file, got ${fileRun.status}`);
+    assert.deepEqual(JSON.parse(fileRun.stdout).violations.map((violation) => violation.code), ['ACT-030']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('claude-md fixture reports exactly ACT-010', () => {
   const run = runCheck(SCRIPT, fixture('claude-md'));
   assert.equal(run.status, 1);
@@ -146,7 +338,7 @@ test('findSectionIds only counts standalone marker lines (inline examples do not
   assert.deepEqual(findSectionIds(text), ['AGT-001', 'AGT-002']);
 });
 
-test('extractMarkdownLinks scans raw lines', () => {
+test('extractMarkdownLinks extracts links outside code fences', () => {
   const text = '[a](b.md)\n[c](https://example.com/x)\n[d](#anchor)\n[e](folder/f.md#sec-1)';
   assert.deepEqual(
     extractMarkdownLinks(text).map((link) => link.raw),

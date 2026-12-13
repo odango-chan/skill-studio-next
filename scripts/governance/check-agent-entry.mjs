@@ -41,8 +41,96 @@ export const MAX_BYTES = 6144;
 export const AGENT_SECTION_MIN = 5;
 export const ROUTE_TABLE_MIN_ROWS = 8;
 export const ROUTE_HEADING_TOKEN = '路径与动作路由';
-export const PRIVACY_SCAN_DIRS = ['docs', '.agents', '.github', 'tests/governance/evidence'];
-export const PRIVACY_TEXT_EXTENSIONS = new Set(['.md', '.json', '.yaml', '.yml', '.txt', '.log']);
+export const PRIVACY_TEXT_EXTENSIONS = new Set([
+  '.md',
+  '.json',
+  '.yaml',
+  '.yml',
+  '.txt',
+  '.log',
+  '.mjs',
+  '.js',
+  '.cjs',
+  '.ts',
+  '.tsx',
+  '.sh',
+  '.svg',
+  '.html',
+  '.css',
+  '.xml',
+  '.toml',
+]);
+
+/**
+ * ACT-020 path allowlist.
+ *
+ * Only deliberately synthetic privacy data is exempt: fake private links that
+ * negative tests and their fixtures must embed in order to prove the scanner
+ * catches them. Real deliverables (docs, workflows, evidence logs, scripts) are
+ * never exempt. Patterns match the repository-relative POSIX path with
+ * path-segment semantics: `*` never crosses a `/` and `**` matches zero or more
+ * whole segments, so `tests/governance/fixtures/**` cannot leak into a sibling
+ * directory such as `tests/governance/fixtures-extra/`.
+ */
+export const PRIVACY_SCAN_ALLOWLIST = [
+  // Synthetic fixture trees for the governance checks, including the fake
+  // private-link fixture that must still trip ACT-020 when scanned directly.
+  'tests/governance/fixtures/**',
+  // Node test sources: they must embed fake URLs / page ids to exercise
+  // scanPrivacy and the repository-level scan itself.
+  'tests/governance/*.test.mjs',
+];
+
+function matchPathSegment(globSegment, value) {
+  const source = globSegment
+    .split('*')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/]*');
+  return new RegExp(`^${source}$`).test(value);
+}
+
+function allowlistPatternMatches(relPath, pattern) {
+  const pathSegments = relPath.split('/');
+  const patternSegments = pattern.split('/');
+  const matchFrom = (patternIndex, pathIndex) => {
+    if (patternIndex === patternSegments.length) return pathIndex === pathSegments.length;
+    const segment = patternSegments[patternIndex];
+    if (segment === '**') {
+      for (let next = pathIndex; next <= pathSegments.length; next += 1) {
+        if (matchFrom(patternIndex + 1, next)) return true;
+      }
+      return false;
+    }
+    if (pathIndex >= pathSegments.length) return false;
+    return matchPathSegment(segment, pathSegments[pathIndex]) && matchFrom(patternIndex + 1, pathIndex + 1);
+  };
+  return matchFrom(0, 0);
+}
+
+/** True when a repository-relative POSIX path is exempt from the ACT-020 scan. */
+export function isPrivacyScanAllowlisted(relPath) {
+  const normalized = String(relPath).split(path.sep).join('/');
+  return PRIVACY_SCAN_ALLOWLIST.some((pattern) => allowlistPatternMatches(normalized, pattern));
+}
+
+/**
+ * Sorted repository-relative POSIX paths of the text files in the ACT-020 scan
+ * scope: a walk from the repository root (the shared `walkFiles` helper skips
+ * `.git`, `node_modules` and symlinks), filtered by the text extension set and
+ * the synthetic-data allowlist.
+ */
+export function listPrivacyScanFiles(root) {
+  const rootAbs = path.resolve(root);
+  const found = [];
+  for (const absFile of walkFiles(rootAbs)) {
+    if (!PRIVACY_TEXT_EXTENSIONS.has(path.extname(absFile).toLowerCase())) continue;
+    const relPath = relativePosix(rootAbs, absFile);
+    if (isPrivacyScanAllowlisted(relPath)) continue;
+    found.push(relPath);
+  }
+  found.sort();
+  return found;
+}
 
 /** Required topical headings, matched case-insensitively as substrings. */
 export const REQUIRED_HEADINGS = [
@@ -208,18 +296,11 @@ export function checkAgentEntry(options = {}) {
     violations.push(finding('ACT-012', AGENTS_FILE, routeTable.reason));
   }
 
-  // ACT-020: privacy scan for text deliverables, including publicly committed
-  // evidence files and GitHub YAML configs. Test fixtures/source are excluded
-  // because deliberately synthetic private URLs belong in negative tests.
-  const privacyFiles = [AGENTS_FILE];
-  for (const relDir of PRIVACY_SCAN_DIRS) {
-    for (const absFile of walkFiles(absoluteFromRel(root, relDir))) {
-      if (!PRIVACY_TEXT_EXTENSIONS.has(path.extname(absFile).toLowerCase())) continue;
-      privacyFiles.push(relativePosix(root, absFile));
-    }
-  }
-  privacyFiles.sort();
-  for (const relPath of privacyFiles) {
+  // ACT-020: repository-level privacy scan for public text files. The scope is
+  // the whole repository walk (text extensions only) with an explicit allowlist
+  // for synthetic test fixtures/sources; see listPrivacyScanFiles. Findings carry
+  // only code/path/line/label and never echo the matched content.
+  for (const relPath of listPrivacyScanFiles(root)) {
     const read = relPath === AGENTS_FILE ? agentsRead : readTextFile(absoluteFromRel(root, relPath));
     if (!read.ok) {
       if (read.exists) {

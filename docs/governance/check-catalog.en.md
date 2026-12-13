@@ -49,8 +49,10 @@ Target: root `AGENTS.md` (the single always-on entry) plus privacy/link rules fo
 | `ACT-010` | Root `CLAUDE.md` exists | violation |
 | `ACT-011` | Fewer than 5 `AGT-NNN` markers, duplicates, or not sequential from `AGT-001` | violation |
 | `ACT-012` | Route table missing, header lacks the path/action tokens, or fewer than 8 body rows | violation |
-| `ACT-020` | A privacy pattern (Notion URL, credential) appears in `AGENTS.md` or text deliverables (`.md`, `.json`, `.yaml`, `.yml`, `.txt`, `.log`) under `docs/`, `.agents/`, `.github/` and `tests/governance/evidence/`; or an applicable file exists but cannot be read. Synthetic negative-test source and fixtures are excluded | violation |
+| `ACT-020` | Repository-root recursive scan of text files (extensions `.md`, `.json`, `.yaml`, `.yml`, `.txt`, `.log`, `.mjs`, `.js`, `.cjs`, `.ts`, `.tsx`, `.sh`, `.svg`, `.html`, `.css`, `.xml`, `.toml`; skips `.git`, `node_modules` and symlinks) matching a privacy pattern (private Notion URL, bare page ID in explicit Notion context, credential), or an applicable file exists but cannot be read. Before matching, JSON escapes (`\/`, `\u002F`), percent-encoding and adjacent-line folding are normalised; ordinary 32/40-hex hashes are not treated as page IDs and public `/help/` pages are not private. The only explicit exceptions are `tests/governance/fixtures/**` (synthetic fixtures) and `tests/governance/*.test.mjs` (synthetic test sources) | violation |
 | `ACT-030` | A relative Markdown link in `AGENTS.md` cannot be resolved | violation |
+
+Scan scope and counts (P2-06, measured 2026-12-14): 148 text files walked, 43 exempted by the allowlist, **105 actually scanned**; root `README.md`, `scripts/`, `.github/`, `docs/`, `.agents/`, `assets/` and `tests/governance/evidence/` are all in scope. The recomputation command is in §7. Findings report only `code`/`path`/`line`/`label` and never echo matched content; synthetic fixtures and test sources are exempt by exact path and are not a coverage gap.
 
 <!-- section-id: SEC-004 -->
 
@@ -108,9 +110,10 @@ The JSON output contains `"semantic_check": "not_performed"`; **a structural PAS
 
 `.github/workflows/governance-check.yml` runs the three scripts and `node --test tests/governance/*.test.mjs` on push (`feat/**`) and pull_request:
 
-- Every check/test step uses `continue-on-error: true` and writes its result to the Step Summary;
+- Every check/test step uses `continue-on-error: true` and runs through `scripts/governance/ci-step.sh`: the helper disables `errexit` around the pipeline, reads the real exit code from `${PIPESTATUS[0]}`, **writes the Step Summary (`PASS`/`FAIL` + exit code + failure diagnostics) first and only then exits with that code**; so a failing check still produces a summary and a FAIL is never masked as PASS;
 - When check/test steps fail the workflow still succeeds (`continue-on-error` plus a final step that always exits 0); if another step (e.g. checkout, setup-node) itself fails the workflow can still fail, so this is not a guarantee against arbitrary failures;
 - **No required status checks are configured and branch protection is not modified**; FAIL is input for human triage only and does not block the PR.
+- Real local evidence for both the failure and success paths (under the same `bash --noprofile --norc -e -o pipefail` flags as the GitHub runner) is in `tests/governance/evidence/ci/`.
 
 <!-- section-id: SEC-007 -->
 
@@ -124,6 +127,12 @@ node --test tests/governance/*.test.mjs
 ```
 
 When recording evidence, keep at least: command, exit code, HEAD SHA, `--json` output or summary, and execution time. CI evidence must match the current Head; an older run must be labelled `stale`.
+
+Privacy-scan coverage recount (read-only):
+
+```bash
+node --input-type=module -e "import { listPrivacyScanFiles, PRIVACY_TEXT_EXTENSIONS } from './scripts/governance/check-agent-entry.mjs'; import { walkFiles } from './scripts/governance/lib.mjs'; import path from 'node:path'; const all=walkFiles('.'); const text=all.filter((f)=>PRIVACY_TEXT_EXTENSIONS.has(path.extname(f).toLowerCase())); const scanned=listPrivacyScanFiles('.'); console.log({walked:all.length,text:text.length,scanned:scanned.length,allowlisted:text.length-scanned.length});"
+```
 
 <!-- section-id: SEC-008 -->
 

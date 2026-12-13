@@ -1,0 +1,73 @@
+# CI 成功路径 Step Summary 证据（P2-04 回归对照）
+
+run_at_local: 2026-12-14T00:35:31+08:00
+repo_head: 3af5d7711569f2922354d796632e2ab4f06dcea4
+branch: feat/stage0-governance-pilot
+node_version: v26.10.0
+bash_version: GNU bash, version 3.2.57(1)-release (arm64-apple-darwin26)
+runner_shell_equivalent: bash --noprofile --norc -e -o pipefail
+working_directory: <REPO_ROOT>
+success_source: 真实检查器 check-agent-entry.mjs --root tests/governance/fixtures/agent-entry/valid（退出码 0）
+sanitization: 仅将绝对仓库根路径替换为 <REPO_ROOT>；Summary 其余内容逐字保留。
+purpose: 证明修复后成功路径与原 workflow 行为等价：Summary 含 PASS、退出码 0 与原始 JSON 输出。
+secrets: 本文件不含凭据、私有 Notion URL 或页面 ID。
+
+## 1. 完整命令（在仓库根目录执行）
+
+````bash
+$ GITHUB_STEP_SUMMARY=/tmp/ci-step-evidence/success-summary.md \
+    bash --noprofile --norc -e -o pipefail scripts/governance/ci-step.sh \
+      --title 'check-agent-entry.mjs' \
+      --label 'Agent entry check (report-only)' \
+      --format json \
+      -- node scripts/governance/check-agent-entry.mjs \
+           --root tests/governance/fixtures/agent-entry/valid --json
+````
+
+## 2. 真实退出码
+
+````text
+helper_exit=0
+````
+
+说明：检查器本身 exit 0（PASS），helper 退出码与之一致，Summary 含完整 JSON 输出。
+
+## 3. helper 控制台输出（stdout/stderr，路径已按上文 sanitization 处理）
+
+````text
+ci-step: Agent entry check (report-only): running: node scripts/governance/check-agent-entry.mjs --root tests/governance/fixtures/agent-entry/valid --json
+{
+  "check": "agent-entry",
+  "root": "<REPO_ROOT>/tests/governance/fixtures/agent-entry/valid",
+  "ok": true,
+  "violations": [],
+  "warnings": [],
+  "notes": []
+}
+ci-step: Agent entry check (report-only): PASS (exit 0)
+````
+
+## 4. 生成的 $GITHUB_STEP_SUMMARY 原文（仅仓库根路径替换为 <REPO_ROOT>）
+
+````markdown
+### check-agent-entry.mjs
+
+Agent entry check (report-only)
+
+**Result: PASS** (exit code `0`)
+
+**Command:** `node scripts/governance/check-agent-entry.mjs --root tests/governance/fixtures/agent-entry/valid --json`
+
+#### Output
+
+```json
+{
+  "check": "agent-entry",
+  "root": "<REPO_ROOT>/tests/governance/fixtures/agent-entry/valid",
+  "ok": true,
+  "violations": [],
+  "warnings": [],
+  "notes": []
+}
+```
+````

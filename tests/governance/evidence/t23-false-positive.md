@@ -15,7 +15,7 @@
 - CI run：https://github.com/odango-chan/skill-studio-next/actions/runs/49119756609
 - 工作流结论：`success`（report-only）
 - 步骤实际结果（日志证据）：
-  - `Skill structure check (report-only)` → `SKILL-016`，退出码 1。
+  - `Skill structure check (report-only)` → `SKL-016`，退出码 1。
   - `Bilingual structure check (report-only)` → `BIL-010`，退出码 1。
 - 结论：检查报告 FAIL，但工作流不阻断（report-only 语义成立）。本地同样复现：
   `node scripts/governance/check-skill-structure.mjs` → exit 1；

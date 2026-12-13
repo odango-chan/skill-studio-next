@@ -104,7 +104,8 @@ function pushSectionIdChecks(fileLabel, text, violations) {
 }
 
 function pushLinkChecks(root, fileRel, text, violations) {
-  // v1 rule: scan raw lines without code-fence special-casing.
+  // v2 rule: extractMarkdownLinks skips fenced code blocks (``` / ~~~), so only
+  // links outside fences — real navigation targets — are resolved here.
   for (const link of extractMarkdownLinks(text)) {
     const target = classifyLinkTarget(link.raw);
     if (target.kind !== 'relative') continue;

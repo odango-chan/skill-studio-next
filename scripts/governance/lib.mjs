@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Error class for invalid CLI usage (maps to exit code 2). */
 export class UsageError extends Error {
@@ -23,12 +23,24 @@ export class UsageError extends Error {
   }
 }
 
-/** True when the module described by `metaUrl` is the process entry point. */
+/**
+ * True when the module described by `metaUrl` is the process entry point.
+ *
+ * Both sides are resolved through `fs.realpathSync` before comparing, because
+ * `process.argv[1]` keeps the path the caller typed while ESM resolves
+ * `import.meta.url` to the physical file. Without this, running a check through
+ * a symlinked checkout (or macOS `/tmp` -> `/private/tmp`) silently compared
+ * unequal, so the CLI body never ran and the process exited 0 with no output
+ * (a fake PASS). Errors while resolving fall back to false rather than throwing.
+ */
 export function isMainModule(metaUrl) {
   const entry = process.argv[1];
   if (!entry) return false;
   try {
-    return pathToFileURL(path.resolve(entry)).href === metaUrl;
+    const metaPath = fileURLToPath(metaUrl);
+    const entryAbs = fs.realpathSync(path.resolve(entry));
+    const metaAbs = fs.realpathSync(metaPath);
+    return pathToFileURL(entryAbs).href === pathToFileURL(metaAbs).href;
   } catch {
     return false;
   }
@@ -344,14 +356,37 @@ export function parseFrontmatter(text) {
 
 /**
  * Credential / private-URL patterns for the privacy scan.
+ *
+ * Matching is normalization-first (see `scanPrivacy`): JSON-escaped slashes
+ * (`\/`), percent-encoding (`%3A`, `%2F`, ...) and folded/hard-wrapped lines
+ * (a URL split over two adjacent lines) are handled before the patterns run, and
+ * findings still point at the original 1-based source line.
+ *
+ * Notion detection is intentionally narrower than "any 32-hex token":
+ *   - PRIVATE_NOTION_URL requires a notion host followed by a URL path
+ *     (`/...`). A bare domain mention without a path is prose, not a URL. Public
+ *     help pages (`/help/...` on notion[.]com or notion[.]so) are documentation,
+ *     not private workspace content, and are not flagged. `app[.]notion[.]com/p/`
+ *     with an 8+ character id (or a 32-hex id inside the path) stays flagged.
+ *   - PRIVATE_NOTION_PAGE_ID: a bare 32-hex page id only counts when the same
+ *     logical line carries explicit Notion context (`notion`, `notion_page_id`,
+ *     `page_id`/`pageId`, `database_id`/`databaseId`). Arbitrary 32-hex/40-hex
+ *     hashes and commit SHAs are deliberately ignored.
+ *
  * The patterns never echo matched content back to the caller (only labels and
- * line numbers), so scan output cannot leak the secret it detected.
+ * line numbers), so scan output cannot leak the secret it detected. The labels
+ * must also stay free of matchable literals: this module is itself inside the
+ * repository-level scan scope, so domain literals use the `notion[.]so` /
+ * `notion[.]site` style on purpose.
  */
 export const PRIVACY_PATTERNS = [
   {
     id: 'PRIVATE_NOTION_URL',
-    label: 'private Notion URL (app.notion.com, notion.so, notion.site)',
-    regex: /\b(?:app\.notion\.com\/p\/[A-Za-z0-9_-]{8,}|(?:www\.)?notion\.(?:so|site))\b/i,
+    label: 'private Notion URL (app[.]notion[.]com/p/, notion[.]so, notion[.]com, notion[.]site)',
+  },
+  {
+    id: 'PRIVATE_NOTION_PAGE_ID',
+    label: 'bare Notion page ID in an explicit Notion field context',
   },
   {
     id: 'GITHUB_TOKEN',
@@ -370,15 +405,145 @@ export const PRIVACY_PATTERNS = [
   },
 ];
 
-/** Scan text for privacy/credential patterns; returns [{ id, label, line }]. */
+// Notion hosts: the private app host plus the legacy/public workspace domains.
+const NOTION_HOST_SOURCE = '(?:app\\.notion\\.com|(?:www\\.)?notion\\.(?:so|com|site))';
+const NOTION_URL_PATTERN = new RegExp(`\\b${NOTION_HOST_SOURCE}(\\/[^\\s<>"'\`)\\]]*)?`, 'gi');
+// Public documentation paths are not private workspace content.
+const NOTION_HELP_PATH = /^\/help(?:$|[/?#]|[^\w-])/i;
+// app.notion.com private page URLs: /p/<id> or a path ending in a 32-hex id.
+const NOTION_APP_PRIVATE_PATH = /^\/p\/[A-Za-z0-9_-]{8,}/;
+const NOTION_PATH_PAGE_ID = /(?:^|[-/])[0-9a-fA-F]{32}(?:$|[?#/])/;
+// Explicit field/prose context required before a bare 32-hex token counts.
+const NOTION_ID_CONTEXT = /(?:notion|page[_-]?id|database[_-]?id)/i;
+const HEX32_TOKEN = /(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])/;
+
+/** Decode percent-encoding, tolerating malformed input (ASCII pairs only then). */
+function decodePercent(text) {
+  const value = String(text);
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value.replace(/%([0-9a-fA-F]{2})/g, (whole, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return code >= 0x20 && code < 0x7f ? String.fromCharCode(code) : whole;
+    });
+  }
+}
+
+/** Unescape JSON-style escapes: `https:\/\/host\/p\/id` -> `https://host/p/id`. */
+function unescapeJsonSlashes(text) {
+  return String(text)
+    .replace(/\\\//g, '/')
+    .replace(/\\u002[fF]/g, '/')
+    .replace(/\\u003[aA]/g, ':');
+}
+
+/** All normalized views of one logical line; duplicates removed. */
+function privacyVariants(text) {
+  const variants = new Set([String(text)]);
+  const unescaped = unescapeJsonSlashes(text);
+  variants.add(unescaped);
+  variants.add(decodePercent(text));
+  variants.add(decodePercent(unescaped));
+  variants.add(unescapeJsonSlashes(decodePercent(text)));
+  return [...variants];
+}
+
+/** True when the text contains a private Notion URL (public help pages excluded). */
+function hasPrivateNotionUrl(text) {
+  NOTION_URL_PATTERN.lastIndex = 0;
+  let match = NOTION_URL_PATTERN.exec(String(text));
+  while (match !== null) {
+    const rawPath = match[1] ?? '';
+    const host = match[0].slice(0, match[0].length - rawPath.length).toLowerCase();
+    match = NOTION_URL_PATTERN.exec(String(text));
+    // A bare domain mention without a path is not a URL.
+    if (rawPath === '') continue;
+    // Public help/documentation pages are not private workspace content.
+    if (NOTION_HELP_PATH.test(rawPath)) continue;
+    if (host === 'app.notion.com') {
+      if (NOTION_APP_PRIVATE_PATH.test(rawPath) || NOTION_PATH_PAGE_ID.test(rawPath)) return true;
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+/** True when a bare 32-hex token appears together with explicit Notion context. */
+function hasContextualPageId(text) {
+  const value = String(text);
+  return NOTION_ID_CONTEXT.test(value) && HEX32_TOKEN.test(value);
+}
+
+/** Privacy flags for one logical line: { notionUrl, pageId, credentials }. */
+function privacyFlags(text) {
+  const flags = { notionUrl: false, pageId: false, credentials: new Set() };
+  for (const variant of privacyVariants(text)) {
+    if (!flags.notionUrl && hasPrivateNotionUrl(variant)) flags.notionUrl = true;
+    if (!flags.pageId && hasContextualPageId(variant)) flags.pageId = true;
+    for (const pattern of PRIVACY_PATTERNS) {
+      if (!pattern.regex) continue;
+      if (pattern.regex.test(variant)) flags.credentials.add(pattern.id);
+    }
+  }
+  return flags;
+}
+
+/**
+ * Scan text for privacy/credential patterns; returns [{ id, label, line }].
+ *
+ * Each source line is matched as-is. Adjacent non-blank lines are then also
+ * matched as one folded logical line (YAML `>` folding / hard-wrapped URLs);
+ * such a finding is only reported when neither component line matches on its
+ * own, so folding never duplicates or misattributes a plain single-line match.
+ * Reported line numbers always refer to the first original line of the logical
+ * line. A private Notion URL takes precedence over the contextual bare page-id
+ * rule so one identifier cannot produce two findings.
+ */
 export function scanPrivacy(text) {
   const matches = [];
+  const seen = new Set();
+  const record = (id, line) => {
+    const key = `${id}:${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const pattern = PRIVACY_PATTERNS.find((entry) => entry.id === id);
+    matches.push({ id, label: pattern ? pattern.label : id, line });
+  };
+  const recordFlags = (flags, line) => {
+    if (flags.notionUrl) {
+      record('PRIVATE_NOTION_URL', line);
+    } else if (flags.pageId) {
+      record('PRIVATE_NOTION_PAGE_ID', line);
+    }
+    for (const id of [...flags.credentials].sort()) record(id, line);
+  };
+
   const lines = String(text).split(/\r\n|\r|\n/);
+  const lineFlags = lines.map((line) => privacyFlags(line));
   for (let index = 0; index < lines.length; index += 1) {
-    for (const pattern of PRIVACY_PATTERNS) {
-      if (pattern.regex.test(lines[index])) {
-        matches.push({ id: pattern.id, label: pattern.label, line: index + 1 });
-      }
+    recordFlags(lineFlags[index], index + 1);
+  }
+
+  for (let index = 0; index + 1 < lines.length; index += 1) {
+    const first = lines[index].trimEnd();
+    const second = lines[index + 1].trimStart();
+    // Blank lines cannot be part of a folded logical line.
+    if (first === '' || second === '') continue;
+    const joined = privacyFlags(`${first}${second}`);
+    const joinedWithSpace = privacyFlags(`${first} ${second}`);
+    const left = lineFlags[index];
+    const right = lineFlags[index + 1];
+    const notionUrl = joined.notionUrl || joinedWithSpace.notionUrl;
+    const pageId = joined.pageId || joinedWithSpace.pageId;
+    if (notionUrl && !left.notionUrl && !right.notionUrl) {
+      record('PRIVATE_NOTION_URL', index + 1);
+    } else if (pageId && !notionUrl && !left.pageId && !right.pageId && !left.notionUrl && !right.notionUrl) {
+      record('PRIVATE_NOTION_PAGE_ID', index + 1);
+    }
+    for (const id of [...joined.credentials, ...joinedWithSpace.credentials].sort()) {
+      if (!left.credentials.has(id) && !right.credentials.has(id)) record(id, index + 1);
     }
   }
   return matches;

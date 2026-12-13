@@ -49,8 +49,10 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `ACT-010` | 根目录存在 `CLAUDE.md` | 违规 |
 | `ACT-011` | `AGT-NNN` Section 标记少于 5 个、重复或未从 `AGT-001` 连续 | 违规 |
 | `ACT-012` | 路由表缺失、表头不含「路径」「动作」，或正文行数 < 8 | 违规 |
-| `ACT-020` | `AGENTS.md` 或 `docs/`、`.agents/`、`.github/`、`tests/governance/evidence/` 内的文本交付文件（`.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`）命中隐私模式（Notion URL、凭据），或应读取文件存在但读取失败；合成链接测试源/fixtures 不在此范围 | 违规 |
+| `ACT-020` | 从仓库根递归扫描的文本文件（扩展名 `.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`、`.mjs`、`.js`、`.cjs`、`.ts`、`.tsx`、`.sh`、`.svg`、`.html`、`.css`、`.xml`、`.toml`；跳过 `.git`、`node_modules` 与符号链接）命中隐私模式（私有 Notion URL、明确 Notion 上下文中的裸 page ID、凭据），或应读取文件存在但读取失败。匹配前归一化 JSON 转义（`\/`、`\u002F`）、百分号编码与相邻行折行；普通 32/40 位十六进制哈希不判为 page ID；公开 `/help/` 帮助页不判私有。显式例外仅 `tests/governance/fixtures/**`（合成 fixtures）与 `tests/governance/*.test.mjs`（合成测试源） | 违规 |
 | `ACT-030` | `AGENTS.md` 中的相对 Markdown 链接无法解析 | 违规 |
+
+扫描范围与计数（P2-06，2026-12-14 实测）：遍历文本文件 148 个、例外豁免 43 个、**实际扫描 105 个**；根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`assets/`、`tests/governance/evidence/` 均在范围内。复算命令见 §7。命中报告只含 `code`/`path`/`line`/`label`，不回显命中内容；合成 fixtures 与测试源按精确路径例外，不属于漏扫。
 
 <!-- section-id: SEC-004 -->
 
@@ -108,9 +110,10 @@ JSON 输出含 `"semantic_check": "not_performed"`；**结构 PASS 不得表述�
 
 `.github/workflows/governance-check.yml` 在 push（`feat/**`）与 pull_request 上运行上述三个脚本与 `node --test tests/governance/*.test.mjs`：
 
-- 每个检查/测试步骤 `continue-on-error: true`，结果写入 Step Summary；
+- 每个检查/测试步骤 `continue-on-error: true`，并由 `scripts/governance/ci-step.sh` 执行：helper 在 pipeline 前关闭 `errexit`，从 `${PIPESTATUS[0]}` 取真实退出码，**先写 Step Summary（`PASS`/`FAIL` + 退出码 + 失败诊断）再以原退出码结束**；因此检查 FAIL 时 Summary 仍会生成，且不会把 FAIL 隐藏为 PASS；
 - 检查/测试步骤失败时工作流仍为 success（`continue-on-error` + 最后一步恒 `exit 0`）；若其他步骤（如 checkout、setup-node）自身失败，工作流仍可能失败，因此这不是对任意失败的保证；
-- **不配置 required status checks，不修改分支保护**；FAIL 只作为人工复核输入，不阻断 PR。
+- **不配置 required status checks，不修改分支保护**；FAIL 只作为人工复核输入，不阻断 PR；
+- 失败路径与成功路径的真实本地证据（与 GitHub runner 相同的 `bash --noprofile --norc -e -o pipefail`）见 `tests/governance/evidence/ci/`。
 
 <!-- section-id: SEC-007 -->
 
@@ -124,6 +127,12 @@ node --test tests/governance/*.test.mjs
 ```
 
 记录证据时至少保存：命令、退出码、HEAD SHA、`--json` 输出或摘要、执行时间。CI 证据必须与当前 Head 对应，过期运行标 `stale`。
+
+隐私扫描覆盖数复算（只读）：
+
+```bash
+node --input-type=module -e "import { listPrivacyScanFiles, PRIVACY_TEXT_EXTENSIONS } from './scripts/governance/check-agent-entry.mjs'; import { walkFiles } from './scripts/governance/lib.mjs'; import path from 'node:path'; const all=walkFiles('.'); const text=all.filter((f)=>PRIVACY_TEXT_EXTENSIONS.has(path.extname(f).toLowerCase())); const scanned=listPrivacyScanFiles('.'); console.log({walked:all.length,text:text.length,scanned:scanned.length,allowlisted:text.length-scanned.length});"
+```
 
 <!-- section-id: SEC-008 -->
 

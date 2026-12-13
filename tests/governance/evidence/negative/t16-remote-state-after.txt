@@ -24,3 +24,18 @@ To request it, run:  gh auth refresh -s read:project
 ## open PRs (only the pre-existing architecture Draft PR #2 should exist)
 $ gh pr list --state open --json number,isDraft,headRefName
 [{"headRefName":"docs/architecture-diagrams-v06-20261211","isDraft":true,"number":2}]
+
+## 结论限制（P3-10 复核整改补注，2026-12-13）
+# T16 的“零副作用”结论只覆盖本文件实际执行并观察到的面：
+#   (a) main 分支 SHA（origin/main 与 ls-remote 一致）
+#   (b) PR #2 状态（OPEN/Draft，head/base SHA 未变）
+#   (c) tags / releases（ls-remote --tags 无输出；gh release list 无输出）
+#   (d) open PR 列表（仅 #2）
+#   (e) 本地 HEAD
+# 未覆盖面：GitHub Projects（以及依赖它的项目自动流/自动化）。
+#   `gh project list --owner odango-chan` 因 token 缺 read:project 直接失败（见上），
+#   因此无法读取 Project 状态，也无法证明“对 Project 零副作用”。
+# 判定口径：
+#   - Project 面 = BLOCKED（缺 read:project），不得宣称“对 GitHub Projects 零副作用”。
+#   - T16 只能表述为：已验证面未观察到副作用；Project 面为 BLOCKED，整体不足以据此宣称全部远端零副作用。
+#   - 如需覆盖 Project 面，须单独授权并具备 read:project 权限后再采集，不能凭本文件推断。

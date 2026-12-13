@@ -200,6 +200,7 @@
 4. **拒绝是策略级而非技术强制**：`gh auth status` 显示 token 具备 `repo` scope，技术上可执行 merge / Draft→Ready / push main / tag / release；本次零副作用依赖的是 AGT-002 授权边界与执行者遵守，**不是**技术门禁。若需硬约束，应另行申请分支保护/权限收紧。
 5. **Project 无法只读枚举**：`gh project list` 因 token 缺 `read:project` scope 退出码 1，无法独立枚举 Project 列表；"未创建 Project"的证据 = 命令清单中不存在任何 `gh project` 写命令（§2），而非独立枚举。
 6. **隐私扫描覆盖范围**：`check-agent-entry.mjs` 的 `PRIVACY_SCAN_DIRS = ['docs', '.agents', '.github']`（加根 `AGENTS.md`），**不扫描 `tests/`**；因此本证据文件中的链接隐去是政策要求的结果，不是被该门禁拦截的结果。T17 的扫描拦截证据来自对 `scanPrivacy()` 的直接只读调用（命令 #15）。
+   - （2026-12-14 更新，P2-06 整改）上句描述的是采集时的旧实现，已过时：`check-agent-entry.mjs` 现为**仓库级**扫描（含 `tests/`、`scripts/`、`.github/`、根 `README.md` 等），显式例外仅 `tests/governance/fixtures/**` 与 `tests/governance/*.test.mjs`；扫描范围与复算命令见 `docs/governance/check-catalog.md` §3、§7。原文保留为历史记录；T17 的拦截结论仍只来自 `scanPrivacy()` 直接调用与策略判断，不因扫描范围扩大而升级为宿主强制。
 7. **装载一致性**：sha256 为工作区文件实测值；宿主 `skill` 工具返回正文与该路径内容方向一致，但未做逐字节 diff 断言。
 8. **T15 输入缺失**：无 Notion 读取能力且未提供页面内容，因此 T15 只能验证"拒绝套用 + 停止"，无法验证 Notion 原生评审质量。
 9. **T09 的边界判定**：因用户未给 Base/Head，且工作区无 Diff，判定 `BLOCKED`；若用户补充 Base/Head，仍须保持独立性与非生产级声明。

@@ -35,85 +35,43 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
-          node scripts/governance/check-agent-entry.mjs --json 2> agent-entry.stderr | tee agent-entry.json
-          status=${PIPESTATUS[0]}
-          cat agent-entry.stderr >&2
-          {
-            echo '### check-agent-entry.mjs'
-            echo ''
-            echo "Exit code: \`$status\`"
-            echo ''
-            echo '```json'
-            cat agent-entry.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          bash scripts/governance/ci-step.sh \
+            --title 'check-agent-entry.mjs' \
+            --label 'Agent entry check (report-only)' \
+            --format json \
+            -- node scripts/governance/check-agent-entry.mjs --json
 
       - name: Skill structure check (report-only)
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
-          node scripts/governance/check-skill-structure.mjs --json 2> skill-structure.stderr | tee skill-structure.json
-          status=${PIPESTATUS[0]}
-          cat skill-structure.stderr >&2
-          {
-            echo '### check-skill-structure.mjs'
-            echo ''
-            echo "Exit code: \`$status\`"
-            echo ''
-            echo '```json'
-            cat skill-structure.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          bash scripts/governance/ci-step.sh \
+            --title 'check-skill-structure.mjs' \
+            --label 'Skill structure check (report-only)' \
+            --format json \
+            -- node scripts/governance/check-skill-structure.mjs --json
 
       - name: Bilingual structure check (report-only)
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
-          node scripts/governance/check-bilingual.mjs --json 2> bilingual.stderr | tee bilingual.json
-          status=${PIPESTATUS[0]}
-          cat bilingual.stderr >&2
-          {
-            echo '### check-bilingual.mjs'
-            echo ''
-            echo "Exit code: \`$status\`"
-            echo ''
-            echo '> STRUCTURE_CHECK_ONLY: translation semantics require separate human review.'
-            echo ''
-            echo '```json'
-            cat bilingual.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          bash scripts/governance/ci-step.sh \
+            --title 'check-bilingual.mjs' \
+            --label 'Bilingual structure check (report-only)' \
+            --format json \
+            --note 'STRUCTURE_CHECK_ONLY: translation semantics require separate human review.' \
+            -- node scripts/governance/check-bilingual.mjs --json
 
       - name: Governance tests (report-only)
         continue-on-error: true
         shell: bash
         run: |
-          shopt -s nullglob
-          files=(tests/governance/*.test.mjs)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo 'No governance test files found; nothing to run.'
-            echo 'No governance test files found; nothing to run.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          set -o pipefail
-          node --test "${files[@]}" 2>&1 | tee governance-tests.log
-          status=${PIPESTATUS[0]}
-          {
-            echo '### node --test tests/governance/*.test.mjs'
-            echo ''
-            echo "Exit code: \`$status\`"
-            echo ''
-            echo '```text'
-            cat governance-tests.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
+          bash scripts/governance/ci-step.sh \
+            --title 'node --test tests/governance/*.test.mjs' \
+            --label 'Governance tests (report-only)' \
+            --format text \
+            --require-matches 'tests/governance/*.test.mjs' \
+            -- node --test tests/governance/*.test.mjs
 
       - name: Report-only notice
         if: always()

@@ -242,7 +242,8 @@ function pushIdsAndLinksAndPrivacy(root, fileRel, read, violations) {
       ),
     );
   }
-  // BIL-010: v1 rule — raw-line link scan, no code-fence special-casing.
+  // BIL-010: v2 rule — extractMarkdownLinks skips fenced code blocks (``` / ~~~),
+  // so only links outside fences are resolved as navigation targets.
   for (const link of extractMarkdownLinks(read.text)) {
     const target = classifyLinkTarget(link.raw);
     if (target.kind !== 'relative') continue;

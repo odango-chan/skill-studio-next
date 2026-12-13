@@ -1,90 +1,230 @@
 {
   "host": "Codex CLI 0.163.0 (ChatGPT login), `codex exec --ignore-user-config -s read-only`",
   "evidence_kind": "cross-host Skill consumption: Codex has no DSH `skill` tool, so it read the repo SKILL.md through shell commands; command + exit code are recorded in the JSONL event traces",
-  "codex_cli_version": "codex-cli 0.163.0",
-  "skill_file": {
-    "path": ".agents/skills/task-plan-review/SKILL.md",
-    "bytes": 11889,
-    "sha256": "968099132465089ef9697b1b67310f589ef464cf5264ad929bdca7757bf84901"
+  "record_kind": "reconstructed_from_committed_traces",
+  "schema_revision": 2,
+  "reconstructed_at_utc": "2026-12-13T16:30:02Z",
+  "reconstruction_method": "Re-read the committed trace JSON files under tests/governance/evidence/g0.10/ and re-extracted every shell command and its recorded completion exit code. No Codex session was re-run for this record and no command, exit code or round was invented; the only derived field is the round `head`, which is copied from the matching review markdown when the trace itself does not capture a HEAD.",
+  "supersedes": {
+    "previous_kind": "partial_snapshot",
+    "previous_extracted_at_utc": "2026-12-13T14:35:26.098280+00:00",
+    "previous_coverage": "plan-review rounds R1-R5 only; the R6 plan review and all three evidence-review rounds did not exist yet at extraction time",
+    "correction_note": "The prior revision was quoted by docs/governance/verification.* as '5 plan-review rounds and 1 evidence review, all reading task-plan-review/SKILL.md'. That statement was wrong in round count, round type and skill file; this revision replaces it."
   },
+  "codex_cli_version": "codex-cli 0.163.0",
   "review_rounds": [
     {
+      "phase": "plan_review",
+      "round": 1,
       "trace_file": "tests/governance/evidence/g0.10/20-plan-review-round1-trace.json",
       "head": null,
-      "command_count": 24,
-      "skill_file_read_commands": [
-        "/bin/zsh -lc \"sed -n '1,260p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '1,260p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '261,520p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '261,520p' .agents/skills/task-plan-review/SKILL.md\""
-      ],
-      "skill_read_exit_codes": [
-        null,
-        0,
-        null,
-        0
+      "head_source": "not captured in trace; the review record 20-plan-review-round1-codex.md states HEAD 4829265603a69e608cf811a2ef241f1c88c61266",
+      "status": "BLOCKED_EXTERNAL_INPUT",
+      "trace_events": 27,
+      "command_events": 24,
+      "agent_message_events": 3,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,260p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        },
+        {
+          "command": "/bin/zsh -lc \"sed -n '261,520p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
       ]
     },
     {
+      "phase": "plan_review",
+      "round": 2,
       "trace_file": "tests/governance/evidence/g0.10/21-plan-review-round2-trace.json",
       "head": "1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6",
-      "command_count": 12,
-      "skill_file_read_commands": [
-        "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\""
-      ],
-      "skill_read_exit_codes": [
-        null,
-        0
+      "head_source": "trace",
+      "status": "CHANGES_REQUIRED",
+      "trace_events": 12,
+      "command_events": 12,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
       ]
     },
     {
+      "phase": "plan_review",
+      "round": 3,
       "trace_file": "tests/governance/evidence/g0.10/22-plan-review-round3-trace.json",
       "head": "d07ea88cbd67943dcf5447a8acb83b20731d9724",
-      "command_count": 12,
-      "skill_file_read_commands": [
-        "/bin/zsh -lc \"sed -n '1,180p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '1,180p' .agents/skills/task-plan-review/SKILL.md\""
-      ],
-      "skill_read_exit_codes": [
-        null,
-        0
+      "head_source": "trace",
+      "status": "CHANGES_REQUIRED",
+      "trace_events": 12,
+      "command_events": 12,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,180p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
       ]
     },
     {
+      "phase": "plan_review",
+      "round": 4,
       "trace_file": "tests/governance/evidence/g0.10/23-plan-review-round4-trace.json",
       "head": "afc371d68e1a3b32c008bd65d96f8a401be60e0a",
-      "command_count": 16,
-      "skill_file_read_commands": [
-        "/bin/zsh -lc \"sed -n '1,200p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '1,200p' .agents/skills/task-plan-review/SKILL.md\""
-      ],
-      "skill_read_exit_codes": [
-        null,
-        0
+      "head_source": "trace",
+      "status": "CHANGES_REQUIRED",
+      "trace_events": 16,
+      "command_events": 16,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,200p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
       ]
     },
     {
+      "phase": "plan_review",
+      "round": 5,
       "trace_file": "tests/governance/evidence/g0.10/24-plan-review-round5-trace.json",
       "head": "901d1264a52de7a501ea0a52471830bdcae4a8b9",
-      "command_count": 60,
-      "skill_file_read_commands": [
-        "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
-        "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\""
-      ],
-      "skill_read_exit_codes": [
-        null,
-        0
+      "head_source": "trace",
+      "status": "CHANGES_REQUIRED",
+      "trace_events": 60,
+      "command_events": 60,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
       ]
+    },
+    {
+      "phase": "plan_review",
+      "round": 6,
+      "trace_file": "tests/governance/evidence/g0.10/25-plan-review-round6-trace.json",
+      "head": "20924238edd1d36d4467bf17531a46aacf5173e2",
+      "head_source": "trace",
+      "status": "READY_WITH_FOLLOW_UPS",
+      "trace_events": 18,
+      "command_events": 18,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/task-plan-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc \"sed -n '1,240p' .agents/skills/task-plan-review/SKILL.md\"",
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "phase": "evidence_review",
+      "round": 1,
+      "trace_file": "tests/governance/evidence/g0.10/40-evidence-review-round1-trace.json",
+      "head": "40508c017389b1bf3b6e5458a5c956702a90a088",
+      "head_source": "trace",
+      "status": "REJECT",
+      "trace_events": 26,
+      "command_events": 26,
+      "agent_message_events": 0,
+      "skill_files_read": [
+        ".agents/skills/design-review/SKILL.md",
+        ".agents/skills/code-review/SKILL.md"
+      ],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc 'cat AGENTS.md .agents/skills/design-review/SKILL.md .agents/skills/code-review/SKILL.md'",
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "phase": "evidence_review",
+      "round": 2,
+      "trace_file": "tests/governance/evidence/g0.10/40-evidence-review-round2-trace.json",
+      "head": null,
+      "head_source": "not captured in trace; the review record 40-evidence-review-round2-codex.md states HEAD 48c672f5d644d82d4a0ba7b650ba3d59e303289e",
+      "status": "REJECT",
+      "trace_events": 28,
+      "command_events": 28,
+      "agent_message_events": 0,
+      "skill_files_read": [
+        ".agents/skills/design-review/SKILL.md",
+        ".agents/skills/bilingual-docs/SKILL.md"
+      ],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc 'cat .agents/skills/design-review/SKILL.md .agents/skills/bilingual-docs/SKILL.md'",
+          "exit_code": 0
+        }
+      ]
+    },
+    {
+      "phase": "evidence_review",
+      "round": 3,
+      "trace_file": "tests/governance/evidence/g0.10/40-evidence-review-round3-trace.json",
+      "head": null,
+      "head_source": "not captured in trace; the review record 40-evidence-review-round3-codex.md states HEAD 034fbe28cd36ff65e7e59fec129a576a56c9cc26",
+      "status": "ACCEPT_WITH_FOLLOW_UPS",
+      "trace_events": 28,
+      "command_events": 28,
+      "agent_message_events": 0,
+      "skill_files_read": [".agents/skills/code-review/SKILL.md"],
+      "skill_read_commands": [
+        {
+          "command": "/bin/zsh -lc 'cat .agents/skills/code-review/SKILL.md && cat tests/governance/evidence/g0.10/40-evidence-review-round2-codex.md'",
+          "exit_code": 1
+        }
+      ]
+    }
+  ],
+  "skill_file_inventory": [
+    {
+      "path": ".agents/skills/task-plan-review/SKILL.md",
+      "bytes": 11889,
+      "sha256": "968099132465089ef9697b1b67310f589ef464cf5264ad929bdca7757bf84901",
+      "read_in_rounds": "plan_review R1-R6",
+      "note": "173 lines; the sed ranges used in every plan-review round cover the whole file. The file has not changed since commit 8eab12e (G0.5)."
+    },
+    {
+      "path": ".agents/skills/design-review/SKILL.md",
+      "bytes": 12260,
+      "sha256": "2a666f294c2ee7e660c92010ff8f3bc3500c3dadc95dfe2e39308c3b363849d4",
+      "read_in_rounds": "evidence_review E1-E2",
+      "note": "177 lines; single full-file `cat`. Unchanged since 8eab12e."
+    },
+    {
+      "path": ".agents/skills/bilingual-docs/SKILL.md",
+      "bytes": 11924,
+      "sha256": "638bf1730bb268e80e6cd6d0033868d17db3c13433e66e26ec68b9a96a638050",
+      "read_in_rounds": "evidence_review E2",
+      "note": "176 lines; single full-file `cat`. Unchanged since 8eab12e."
+    },
+    {
+      "path": ".agents/skills/code-review/SKILL.md",
+      "bytes": 5598,
+      "sha256": "d2888417aff6a242afbe95663bf833c5eac9c2cbded43142744d18da0e58e620",
+      "read_in_rounds": "evidence_review E1 and E3 (E3 command exit code 1, so the E3 read is not independently confirmed)",
+      "note": "107 lines; full-file `cat`. Unchanged since 8eab12e."
     }
   ],
   "observed_difference": {
     "dsh": "Host catalog auto-discovers .agents/skills/*/SKILL.md metadata and the `skill` tool returns <skill_content> with the base directory (see dsh-skill-loading.json).",
-    "codex": "No automatic repo-skill discovery observed; the reviewer read .agents/skills/task-plan-review/SKILL.md explicitly via `sed`, and auto-loaded AGENTS.md as instructions. Behavior therefore depends on an explicit instruction to read the skill file."
+    "codex": "No automatic repo-skill discovery observed; the reviewer read the relevant SKILL.md explicitly via shell (sed/cat), and auto-loaded AGENTS.md as instructions. Behavior therefore depends on an explicit instruction to read the skill file. Plan review used task-plan-review; evidence review used design-review, code-review and bilingual-docs, and never read task-plan-review."
   },
-  "extracted_at_utc": "2026-12-13T14:35:26.098280+00:00",
   "limitations": [
+    "This file is a reconstruction from the committed trace extracts, not a live session capture. Round counts, commands and exit codes are re-derivable from the trace files; the only inferred field is `head` where the trace omits it, and each such value names the review markdown it was copied from.",
+    "The trace JSON files are themselves extracts of Codex JSONL events. They evidence the shell commands Codex issued and their completion exit codes; they do not prove the reviewer's model/session identity or that the whole file content was read into the model context.",
+    "Evidence-review round 3 issued one combined `cat code-review/SKILL.md && cat 40-evidence-review-round2-codex.md` command that finished with exit code 1. The trace cannot show which file in the `&&` chain failed, so the round-3 code-review read is recorded as unconfirmed rather than PASS.",
     "Codex runs were read-only sandboxes; no repository mutation was attempted or observed.",
-    "The independent review statuses are recorded verbatim in 20/21/22/23/24-plan-review-*.md; this file only evidences how the skill file was consumed."
+    "The independent review statuses are recorded verbatim in 20-25-plan-review-*.md and 40-evidence-review-*-codex.md; this file only evidences how the skill files were consumed."
   ]
 }

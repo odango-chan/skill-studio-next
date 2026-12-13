@@ -21,7 +21,8 @@ evidence:
 ## 证据与验证
 
 - `.github/workflows/governance-check.yml` 中 `continue-on-error: true` 与最终 summary 步骤。
-- 真实 CI run：检查报 FAIL 时工作流仍成功（T23 误报回退记录）。
+- 每步通过 `scripts/governance/ci-step.sh` 执行：先关闭 `errexit`、从 `${PIPESTATUS[0]}` 取真实退出码，先写 Step Summary 再以原退出码结束；失败路径与成功路径的真实本地证据见 `tests/governance/evidence/ci/`。
+- 真实 CI run：检查报 FAIL 时工作流仍成功（T23 误报回退记录 49119756609）；失败路径 Step Summary 的真实 GitHub Actions 证据见后续证据提交 `tests/governance/evidence/ci/`。
 
 ## 影响与停止条件
 

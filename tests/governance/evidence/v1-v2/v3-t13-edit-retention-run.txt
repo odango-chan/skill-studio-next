@@ -1,0 +1,83 @@
+# T13 真实重跑：编辑英文配对的措辞、保留全部 Section ID，结构检查仍 PASS
+# 本文件取代 v3-t11-t14-bilingual.md 中原 T13 声明（P3-01 复核整改）。
+# 原声明问题：原记录只写“EN wording edited; SEC ids unchanged: 2”并给出
+# `--root /tmp/t13-fixture` 的 PASS，但该临时副本与仓库 fixture 逐字节相同
+# （`diff -r /tmp/t13-fixture tests/governance/fixtures/bilingual/valid` 无输出），
+# 仓库中也没有被编辑副本的 diff/sha，故“已编辑”不成立。原声明撤回，以下为真实重跑。
+
+rerun_at_utc: 2026-12-13T16:29:53Z ~ 2026-12-13T16:30:41Z
+snapshot_source_head: 3af5d7711569f2922354d796632e2ab4f06dcea4
+branch: feat/stage0-governance-pilot
+node_version: v26.10.0
+# 快照取自 git 提交内容（git archive），不是工作树拷贝；因此本地并发修改不影响本证据。
+
+## 1. 构建干净快照（与 HEAD 提交一致）
+$ TMP=$(mktemp -d /private/tmp/t13-rerun.XXXXXX)      # 必须为真实路径，原因见 §6
+$ [ "$TMP" = "$(cd "$TMP" && pwd -P)" ] && echo realpath_equal=yes
+realpath_equal=yes
+$ git archive 3af5d7711569f2922354d796632e2ab4f06dcea4 | tar -x -C "$TMP"
+archive_exit=0
+
+# 快照文件与 HEAD blob 字节一致（sha256）：
+$ git show 3af5d7711569f2922354d796632e2ab4f06dcea4:docs/governance/check-catalog.en.md | shasum -a 256
+edaec9f9ce1a845df98d00a7bce2143aa4dd20bb39640e3232feb2d0970255de  -
+$ shasum -a 256 "$TMP/docs/governance/check-catalog.en.md"
+edaec9f9ce1a845df98d00a7bce2143aa4dd20bb39640e3232feb2d0970255de  <SNAPSHOT>/docs/governance/check-catalog.en.md
+
+## 2. 基线（未改动快照）运行
+$ node "$TMP/scripts/governance/check-bilingual.mjs" --root "$TMP"
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+## 3. 真实编辑（在快照内修改英文措辞，保留全部 Section ID）
+# 被改文件：docs/governance/check-catalog.en.md（zh/en 配对中的英文侧；zh 文件未动）
+# 改动前 sha256：edaec9f9ce1a845df98d00a7bce2143aa4dd20bb39640e3232feb2d0970255de
+# 改动后 sha256：81d6cc86812eef9a69bf0be7948b8f9d390de090156f82d1e177a6ae56b1758c
+# Section ID：改动前 8 个、改动后 8 个，逐项相等
+#   SEC-001 SEC-002 SEC-003 SEC-004 SEC-005 SEC-006 SEC-007 SEC-008
+# 最小 diff（仅 1 行，位于 SEC-001）：
+--- a/docs/governance/check-catalog.en.md
++++ b/docs/governance/check-catalog.en.md
+@@ -4,7 +4,7 @@
+ 
+ ## 1. Purpose and Scope
+ 
+-This document registers the **actual check codes**, trigger conditions and exit-code semantics of the three read-only checks under `scripts/governance/`, so maintainers or agents do not describe governance capability from memory.
++This document records the **actual check codes**, trigger conditions, and exit-code semantics of the three read-only checks under `scripts/governance/`, so that maintainers and agents do not describe governance capability from memory.
+ 
+ - Source of truth: the script source. If this catalog and the source disagree, the source wins and this file must be corrected immediately.
+ - This file defines no new check and changes no check behavior; adding or removing a check code requires updating this catalog in the same change.
+
+## 4. 编辑后重跑结构检查
+$ node "$TMP/scripts/governance/check-bilingual.mjs" --root "$TMP"
+NOTE STRUCTURE_CHECK_ONLY: translation semantics require separate human review
+RESULT: PASS (0 violations, 0 warnings)
+exit=0
+
+$ node "$TMP/scripts/governance/check-bilingual.mjs" --root "$TMP" --json
+exit=0
+# JSON 摘要（由上述命令 stdout 逐字段读取）：
+ok=true violations=0 warnings=0 semantic_check=not_performed
+notes=["STRUCTURE_CHECK_ONLY: translation semantics require separate human review"]
+
+## 5. 差异范围核验（快照内只有被改文件不同）
+# 另取一份干净 archive 快照做递归比较：
+$ diff -rq <CLEAN_SNAPSHOT> <EDITED_SNAPSHOT>
+Files <CLEAN_SNAPSHOT>/docs/governance/check-catalog.en.md and <EDITED_SNAPSHOT>/docs/governance/check-catalog.en.md differ
+# 除该文件外无其他差异；检查脚本本身未写工作树。
+
+## 6. 可复现性注意（与 P3-11 相关，不改变本证据结论）
+# HEAD 3af5d77 上的 lib.mjs isMainModule 用 path.resolve(process.argv[1]) 与
+# import.meta.url 直接比较，未做 realpath 归一化。若快照目录路径本身是符号链接
+# （如 macOS 默认 mktemp 落在 /var → /private/var，或 /tmp → /private/tmp），
+# CLI 入口不会被判定为主模块：脚本静默 exit 0 且无任何 stdout，
+# 此时“exit 0”不是 PASS，只是没有执行检查。本重跑显式使用真实路径
+# （mktemp -d /private/tmp/... 并校验 pwd -P 相等），故 §2/§4 的 PASS 输出为真实执行结果。
+# 该 isMainModule 缺陷由 P3-11 单独整改；在修复前的复现者须使用真实路径或核对输出非空。
+
+## 7. 结论（范围限定）
+# T13 在结构层的真实重跑结论：在干净 HEAD 快照内真实修改英文配对措辞、
+# 保留全部 8 个 Section ID 后，check-bilingual 结构检查 exit 0、0 violations。
+# 仍是 STRUCTURE_CHECK_ONLY：翻译语义未由本重跑复核（semantic_check=not_performed）。
+# 原“/tmp/t13-fixture 已编辑”声明已撤回，不作为任何 PASS 依据。

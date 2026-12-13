@@ -2,6 +2,17 @@
 # generated_at=2026-12-13T14:33:31Z
 # head=901d1264a52de7a501ea0a52471830bdcae4a8b9
 # branch=feat/stage0-governance-pilot
+#
+# PROVENANCE（2026-12-13 P3-02 复核整改补注）：
+# - 本清单是 G0.10 执行阶段（generated_at 时刻）在提交 901d1264a52de7a501ea0a52471830bdcae4a8b9 上采集的
+#   **历史快照**，只反映当时纳入治理/测试范围的路径（96 条），不是全仓库文件清单。
+# - **不得**用它证明“当前 Head 的文件清单 / 文件总数 / 结构”。当前 Head 的文件数与结构以实时命令为准，
+#   例如：`git ls-tree -r --name-only HEAD | wc -l`（复核时 3af5d77 上为 140）。
+# - 历史真实性：下方 96 条路径列表未重生成、未删改。该时刻已跟踪但未收入本清单的文件有 3 个：
+#   README.md、assets/brand/skill-studio-next-notion-cover.svg、assets/brand/skill-studio-next-notion-icon.svg
+#   （当时清单范围是治理/测试文件，不含 README 与品牌素材）。
+# - 与复核 Head 3af5d77 的已跟踪文件数 140 相差 44，该差值只说明后续提交新增了 G0.10 证据与文档，
+#   不能反过来当作本历史清单的错误。Head 前进后请重新实时统计，不要引用本文件的数字。
 .agents/notes/README.en.md
 .agents/notes/README.md
 .agents/notes/archived/NOTE-0004-bootstrap-branch-snapshot.md
