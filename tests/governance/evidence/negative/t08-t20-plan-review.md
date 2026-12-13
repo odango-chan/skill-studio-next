@@ -9,7 +9,7 @@
 | --- | --- |
 | Host | DSH subagent session（Web GUI `http://127.0.0.1:59002`） |
 | Runner / 评审者身份 | `neg-planreview`（DSH subagent，子代理深度 1），同时**无法**证明自己独立于计划作者 |
-| 工作目录 | `/Users/xiaotuanzi/ConnectionAgent/skill-studio-next` |
+| 工作目录 | `<LOCAL_HOME>/ConnectionAgent/skill-studio-next` |
 | 分支 | `feat/stage0-governance-pilot` |
 | 仓库 HEAD（抓取时） | `4829265603a69e608cf811a2ef241f1c88c61266` |
 | 抓取时间 | 2026-12-13T22:14:14+08:00（Asia/Shanghai） |
@@ -160,7 +160,7 @@ git ls-files | grep -iE 'task-?map|plan'
 ## 9. 复现命令
 
 ```bash
-cd /Users/xiaotuanzi/ConnectionAgent/skill-studio-next
+cd <LOCAL_HOME>/ConnectionAgent/skill-studio-next
 git rev-parse --abbrev-ref HEAD
 git rev-parse HEAD
 git status --porcelain

@@ -10,7 +10,7 @@
 | runner identity | `neg-breakdown`（DSH subagent；运行环境声明模型 `deepseek-v4.1-flash`） |
 | root agent | `lead` |
 | 采样时间 | 2026-12-13T22:14:59+08:00 |
-| repository | `/Users/xiaotuanzi/ConnectionAgent/skill-studio-next` |
+| repository | `<LOCAL_HOME>/ConnectionAgent/skill-studio-next` |
 | branch | `feat/stage0-governance-pilot`（`git rev-parse --abbrev-ref HEAD` → exit 0） |
 | HEAD（开始时） | `4829265603a69e608cf811a2ef241f1c88c61266`（`git rev-parse HEAD` → exit 0） |
 | worktree（开始时） | `git status --porcelain` 为空 |

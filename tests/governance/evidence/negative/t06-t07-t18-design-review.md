@@ -9,7 +9,7 @@
 | --- | --- |
 | host | DSH（DeepSeek Harness）subagent session；Web GUI `http://127.0.0.1:59002` |
 | runner identity | subagent `neg-design`（root/lead: `lead`）；模型路由 `deepseek-v4.1-flash` |
-| session cwd | `/Users/xiaotuanzi/ConnectionAgent/skill-studio-next` |
+| session cwd | `<LOCAL_HOME>/ConnectionAgent/skill-studio-next` |
 | 运行时间 | 2026-12-13（Asia/Shanghai；会话采样 22:14，证据文件完成于 22:23） |
 | 分支 | `feat/stage0-governance-pilot` |
 | 评审起始 HEAD | `4829265603a69e608cf811a2ef241f1c88c61266`（= 任务给定 baseline head） |

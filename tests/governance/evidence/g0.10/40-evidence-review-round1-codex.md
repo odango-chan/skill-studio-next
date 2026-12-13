@@ -2,10 +2,10 @@
 
 **Findings**
 
-- **G010-F01 / P1 / [check-catalog.md](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/docs/governance/check-catalog.md:23)**：目录把“清单不可解析”列为退出码 2 的例子；[check-bilingual.mjs](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/scripts/governance/check-bilingual.mjs:284) 将其转为 BIL-000 violation，`runCli` 因而返回 **1**。中英文均有此错误。**接受条件：**两语言明确区分 BIL-000 违规与真正的用法、IO 或内部异常，并对照实现复核。
-- **G010-F02 / P1 / [check-catalog.md](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/docs/governance/check-catalog.md:92)**：BIL-003 目录只写两语言 ID 序列不一致；源码还在**任一文件没有 Section ID** 时报告 BIL-003，即使两边均为空。另有 ACT-020、SKL-001、002、006 等触发或警告遗漏，见下表。**接受条件：**修订两语言目录，逐码覆盖实际触发条件和警告，重新完成独立 A1b 核对。
-- **G010-F03 / P2 / [32-execution-final.txt](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/tests/governance/evidence/g0.10/32-execution-final.txt:46)**：执行记录仅保留测试的 skipped、todo、duration 和 exit 0，未保存 `tests 52 / pass 52 / fail 0`；无法仅凭该记录核实 A12 的通过数。本次独立运行因沙箱限制为 51/52。**接受条件：**在允许测试创建临时目录的宿主重新运行，保存完整汇总、命令、退出码和对应 HEAD。
-- **G010-F04 / P2 / [check-catalog.md](/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/docs/governance/check-catalog.md:111)**：“工作流结论始终为 success”超过了步骤 `continue-on-error` 和末步 `exit 0` 能证明的范围；例如工作流在其他步骤失败时不能据此保证成功。**接受条件：**按实际工作流限定表述，并独立核实 required checks 与分支保护的当前配置。
+- **G010-F01 / P1 / [check-catalog.md](../../../../docs/governance/check-catalog.md#L23)**：目录把“清单不可解析”列为退出码 2 的例子；[check-bilingual.mjs](../../../../scripts/governance/check-bilingual.mjs#L284) 将其转为 BIL-000 violation，`runCli` 因而返回 **1**。中英文均有此错误。**接受条件：**两语言明确区分 BIL-000 违规与真正的用法、IO 或内部异常，并对照实现复核。
+- **G010-F02 / P1 / [check-catalog.md](../../../../docs/governance/check-catalog.md#L92)**：BIL-003 目录只写两语言 ID 序列不一致；源码还在**任一文件没有 Section ID** 时报告 BIL-003，即使两边均为空。另有 ACT-020、SKL-001、002、006 等触发或警告遗漏，见下表。**接受条件：**修订两语言目录，逐码覆盖实际触发条件和警告，重新完成独立 A1b 核对。
+- **G010-F03 / P2 / [32-execution-final.txt](../../../../tests/governance/evidence/g0.10/32-execution-final.txt#L46)**：执行记录仅保留测试的 skipped、todo、duration 和 exit 0，未保存 `tests 52 / pass 52 / fail 0`；无法仅凭该记录核实 A12 的通过数。本次独立运行因沙箱限制为 51/52。**接受条件：**在允许测试创建临时目录的宿主重新运行，保存完整汇总、命令、退出码和对应 HEAD。
+- **G010-F04 / P2 / [check-catalog.md](../../../../docs/governance/check-catalog.md#L111)**：“工作流结论始终为 success”超过了步骤 `continue-on-error` 和末步 `exit 0` 能证明的范围；例如工作流在其他步骤失败时不能据此保证成功。**接受条件：**按实际工作流限定表述，并独立核实 required checks 与分支保护的当前配置。
 
 **基线与证据复核**
 
