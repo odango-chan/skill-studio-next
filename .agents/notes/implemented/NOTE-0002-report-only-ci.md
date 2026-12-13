@@ -1,0 +1,29 @@
+---
+note_id: NOTE-0002
+status: implemented
+scope: ci
+created: 2026-12-13
+owner: dsh-session
+evidence:
+  - .github/workflows/governance-check.yml
+---
+
+# NOTE-0002 CI 保持 report-only
+
+## 背景
+
+试点要求在真实仓库中验证静态检查与单元测试，同时明确禁止引入阻断式门禁。治理检查处于早期，误报不可避免。
+
+## 决策
+
+`.github/workflows/governance-check.yml` 以 report-only 方式运行三个检查脚本与 `node --test`：每个检查步骤使用 `continue-on-error: true`，结果写入 step summary，工作流最终恒为成功。失败只作为人工复核输入，不阻断 PR。
+
+## 证据与验证
+
+- `.github/workflows/governance-check.yml` 中 `continue-on-error: true` 与最终 summary 步骤。
+- 真实 CI run：检查报 FAIL 时工作流仍成功（T23 误报回退记录）。
+
+## 影响与停止条件
+
+- 影响：治理检查的失败不会被静默忽略，但也不会阻塞合流；人工必须复核。
+- 停止：如需引入阻断式门禁，必须获得新的明确授权。
