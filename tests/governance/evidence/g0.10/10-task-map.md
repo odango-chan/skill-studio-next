@@ -2,7 +2,7 @@
 
 > 本文件是计划草案，不是 GitHub Issue、不是分支、不是承诺。
 > `status: PROPOSED` —— 未经非作者 `task-plan-review` 前不得视为 READY，作者不得自我 APPROVE。
-> 修订记录：R1 初稿 2026-12-13T22:14；R2 按 `21-plan-review-round2-codex.md` 的 F-001…F-006 修订；R3 按 `22-plan-review-round3-codex.md` 的 R3-001…R3-004 修订；**R4 由计划作者按 `23-plan-review-round4-codex.md` 的 R4-001…R4-003 修订**（逐项见 `12-plan-revision.md` §R4）。作者未自评、未宣称 READY。
+> 修订记录：R1 初稿 2026-12-13T22:14；R2 按 `21-plan-review-round2-codex.md` 的 F-001…F-006 修订；R3 按 `22-plan-review-round3-codex.md` 的 R3-001…R3-004 修订；R4 按 `23-plan-review-round4-codex.md` 的 R4-001…R4-003 修订；**R5 由计划作者按 `24-plan-review-round5-codex.md` 的 R5-001 修订**（逐项见 `12-plan-revision.md` §R5）。作者未自评、未宣称 READY。
 
 ## 1. Goal 复述
 
@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | repo / branch | skill-studio-next / `feat/stage0-governance-pilot` | `git rev-parse --abbrev-ref HEAD` exit 0 |
 | base_sha（brief 冻结基线，仅作锚点） | `1ab6756cbab209755a51c380299e5b4f23c1de48` | `git cat-file -e <base>^{commit}` exit 0；`git merge-base --is-ancestor <base> HEAD` exit 0 |
-| 本轮评审基线（R4） | `afc371d68e1a3b32c008bd65d96f8a401be60e0a`（R3 冻结提交：159 行计划，内容哈希 `445ca50f…`；父 `d07ea88`=R2 冻结，再父 `1a0bcab`） | `git rev-parse HEAD` exit 0（修订时）；`git show afc371d:tests/governance/evidence/g0.10/10-task-map.md \| shasum -a 256` exit 0 |
-| **计划内执行基线 `EXEC_BASE_SHA`（R4）** | **不写死任何 SHA**：执行开始时（T-001 前）由执行者 `EXEC_BASE_SHA=$(git rev-parse HEAD)` 捕获并记录；必须同时满足 ① `git merge-base --is-ancestor afc371d "$EXEC_BASE_SHA"` exit 0（含 R3 冻结计划；仅校验 `d07ea88` **不足**，因其为 R2 冻结提交）② `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"` exit 0 ③ `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md"` 管道 `shasum -a 256` 输出 `445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b`（R3 计划内容哈希）④ 分支为 `feat/stage0-governance-pilot`；任一条不满足即停止（BLOCKED），不得开工 | 四条校验命令、输出与 exit code 写入执行证据；manifest 基线（A7）、工作树快照（A13）与回滚锚点（§6）统一使用该 SHA |
+| 本轮受评冻结计划（R5 口径） | **计划内不再写死任何自身内容哈希**（消除自引用：旧版本要求"执行基线上的计划哈希＝某一轮冻结哈希"，与后续冻结文本不一致时开工检查必然失败）。最终受评计划由**非作者**协调者在 `tests/governance/evidence/g0.10/15-plan-freeze.md` 的 **R5 段**记录 `r5_freeze_commit`（冻结提交）与 `plan_sha256_final`（该提交上计划文件内容哈希）；执行时从执行基线读取该记录并校验 | 修订时 HEAD=`901d1264a52de7a501ea0a52471830bdcae4a8b9`（R4 冻结，168 行）；R5 冻结提交与哈希由协调者随后写入冻结记录，计划不复制该值 |
+| **计划内执行基线 `EXEC_BASE_SHA`（R5）** | **不写死任何 SHA**：执行开始时（T-001 前）由执行者 `EXEC_BASE_SHA=$(git rev-parse HEAD)` 捕获并记录；开工校验（任一失败即 **BLOCKED_EXTERNAL_INPUT**，不得开工）：(a) `git merge-base --is-ancestor <r5_freeze_commit> "$EXEC_BASE_SHA"` exit 0（冻结提交是执行基线祖先）(b) `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"` exit 0（含 brief 基线）(c) `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/15-plan-freeze.md"` exit 0 且能解析出 `plan_sha256_final` 与 `r5_freeze_commit` 两个字段 (d) `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md" \| shasum -a 256` 输出等于 (c) 解析出的 `plan_sha256_final` (e) `git rev-parse --abbrev-ref HEAD` 为 `feat/stage0-governance-pilot` | 五条校验命令、输出与 exit code 写入执行证据；manifest 基线（A7）、工作树快照（A13）与回滚锚点（§6）统一使用该 SHA 与同一套校验 |
 | 工作树基线快照（R4） | tracked 文件无改动；untracked 为评审/演练在途产物（如 `20/21/22/23-plan-review-*`、`negative/`、`host/`），**必须原样保留**；完整清单以执行前动态快照为准。执行前另按 A13 记录三类来源清单与 sha256 内容摘要 | `git status --porcelain -uall` exit 0；执行时须重新捕获并与摘要比较（T-004 A13） |
 | 基线健康 | 三脚本 + 52 测试在基线通过（临时验证，不构成本计划验收） | 见 §9 |
 
@@ -50,7 +50,7 @@
 ### T-003 manifest 登记
 - **deliverable**：`docs/i18n/manifest.yaml` 新增 pair：`doc_id: GOV-CHECK-CATALOG, kind: doc, zh: docs/governance/check-catalog.md, en: docs/governance/check-catalog.en.md, status: complete`。
 - **acceptance**：
-  - A7 **内容差异法（F-006/R3-001/R4-001）**：T-001 开始前按 §2/CP-0 捕获并验证 `EXEC_BASE_SHA`（须含 `afc371d`＝R3 冻结计划、含 `1ab6756`＝brief 基线，且该 SHA 上计划文件内容哈希为 `445ca50f…`；**仅校验 `d07ea88` 不足**），以 `git show "$EXEC_BASE_SHA:docs/i18n/manifest.yaml"` 作为 manifest 基线（**不写死任何 SHA**，避免 `HEAD:` 随后续提交漂移）与最终文件对比；唯一差异为指定 pair 的新增行，既有 10 个 pair 逐字节不变，无额外新增/删除项。
+  - A7 **内容差异法（F-006/R3-001/R4-001/R5-001）**：T-001 开始前按 §2/CP-0 捕获并校验 `EXEC_BASE_SHA`（五条开工校验 (a)–(e)，即"执行基线包含最终受评冻结计划"，**不再比对任何写死哈希**），以 `git show "$EXEC_BASE_SHA:docs/i18n/manifest.yaml"` 作为 manifest 基线（不写死 SHA，避免 `HEAD:` 随后续提交漂移）与最终文件对比；唯一差异为指定 pair 的新增行，既有 10 个 pair 逐字节不变，无额外新增/删除项。
   - A8 顶层字段 `schema_version: 1` 与 `authority_locale: zh-CN` 前后一致。
   - A9 BIL-000/001/002/022 无违规。
   - A10 新 zh 文档被登记后 BIL-020 不再报该文件。
@@ -104,12 +104,12 @@
 ## 6. Integration Plan
 
 - **合并顺序**：`T-001 → T-002 → CP-1 → T-003 → T-004`，三个文件以**单个原子提交**落库（建议：`docs(governance): add bilingual check catalog (G0.10)`）。原因：zh 存在而未登记会使 BIL-020 必然失败，分提交会使每个中间提交不可通过。
-- **CP-0 执行前捕获（R3-001/R3-003/R4-001/R4-003）**：T-001 开工前由执行者捕获并记录 `EXEC_BASE_SHA=$(git rev-parse HEAD)`，并完成四条基线校验（全部 exit 0 才可开工）：① `git merge-base --is-ancestor afc371d "$EXEC_BASE_SHA"`（含 R3 冻结计划；仅 `d07ea88` 不足）② `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"`（含 brief 基线）③ `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md" | shasum -a 256` 输出 `445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b` ④ `git rev-parse --abbrev-ref HEAD` 为 `feat/stage0-governance-pilot`。同时保存 `git status --porcelain -uall` 基线快照、三类来源（未暂存/已暂存/未跟踪）清单与逐文件 sha256 摘要（A13）；任一校验失败或任一项缺失即停止（BLOCKED），不得进入 T-001。
+- **CP-0 执行前捕获（R3-001/R3-003/R4-001/R4-003/R5-001）**：T-001 开工前由执行者捕获并记录 `EXEC_BASE_SHA=$(git rev-parse HEAD)`，并完成五条开工校验，**任一失败即 BLOCKED_EXTERNAL_INPUT 并停止**（不得开工）：(a) `git merge-base --is-ancestor <r5_freeze_commit> "$EXEC_BASE_SHA"` exit 0（冻结提交为执行基线祖先）(b) `git merge-base --is-ancestor 1ab6756 "$EXEC_BASE_SHA"` exit 0（含 brief 基线）(c) `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/15-plan-freeze.md"` exit 0，且能解析出 **`plan_sha256_final`** 与 **`r5_freeze_commit`** 两个字段（若记录缺失/格式不符即 BLOCKED）(d) `git show "$EXEC_BASE_SHA:tests/governance/evidence/g0.10/10-task-map.md" | shasum -a 256` 输出等于 (c) 解析出的 `plan_sha256_final`（等价于"执行基线包含最终受评冻结计划"）(e) `git rev-parse --abbrev-ref HEAD` 为 `feat/stage0-governance-pilot`。同时保存 `git status --porcelain -uall` 基线快照、三类来源（未暂存/已暂存/未跟踪）清单与逐文件 sha256 摘要（A13）。`r5_freeze_commit` 与 `plan_sha256_final` 均从冻结记录读取，**计划本身不写死自身哈希**（消除自引用）。
 - **CP-1 中间态检查点（F-002）**：责任 = 执行者（非计划作者，Q-001 指定）；时点 = T-002 完成、T-003 开始前；命令 `node scripts/governance/check-bilingual.mjs`；预期 **exit 1**（检查违规路径，三值语义见 A2）且输出含 BIL-020（指向 `docs/governance/check-catalog.md` 未登记）；保存完整原始 stdout + exit code + `git rev-parse HEAD` + 时间到 `tests/governance/evidence/g0.10/31-intermediate-bil020.txt`（落盘授权见 Q-002；未授权时原始输出随执行会话并在 T-004 中引用）。会话内交接：执行者把该产物交给 T-004 复核者；T-004 A14 引用。**该中间态在 T-003 完成后无法从最终工作树复现**。
 - **CP-2**（after T-003）：`node scripts/governance/check-bilingual.mjs` exit 0。
 - **CP-3**（after T-004）：四命令 exit 0 + 52 测试 pass + 工作树状态差异仅 3 个交付文件 + 保留文件清单与 sha256 摘要 diff 均为空。
 - **端到端验收**：A1/A1b/A2/A3 ← T-001；A4–A6 ← T-002；A7–A10 ← T-003；A11–A15 ← T-004（其中 A14 由 CP-1 支撑）。无条目无覆盖。
-- **回滚点（F-001/R3-001/R4-001）**：锚点 = **CP-0 捕获并已验证的 `EXEC_BASE_SHA`**（不写死；须含 `afc371d`＝R3 冻结计划、`d07ea88`、`1ab6756`，且该 SHA 上计划内容哈希为 `445ca50f…`）。回滚只撤销演练产物：未提交时删除两个新文件 + `git restore --source "$EXEC_BASE_SHA" docs/i18n/manifest.yaml`；已提交时 `git revert <drill-commit>`。**明确禁止**：`git reset`/`reset --hard` 到 `4829265`、`1a0bcab`、`d07ea88`、`afc371d`、`1ab6756` 或任何旧提交；禁止删除/改写冻结提交、评审证据（`12/15/20/21/22/23`）、他人未跟踪文件。`1ab6756` 仅作 brief 基线锚点，不作回滚目标。
+- **回滚点（F-001/R3-001/R4-001/R5-001）**：锚点 = **CP-0 捕获并通过五条开工校验 (a)–(e) 的 `EXEC_BASE_SHA`**（不写死；其中包含最终受评冻结计划，哈希一致性由冻结记录的 `plan_sha256_final` 校验）。回滚只撤销演练产物：未提交时删除两个新文件 + `git restore --source "$EXEC_BASE_SHA" docs/i18n/manifest.yaml`；已提交时 `git revert <drill-commit>`。**明确禁止**：`git reset`/`reset --hard` 到 `<r5_freeze_commit>`、`901d126`、`afc371d`、`d07ea88`、`1a0bcab`、`4829265`、`1ab6756` 或任何旧提交；禁止删除/改写冻结提交、冻结记录、评审证据（`12/15/20/21/22/23/24`）、他人未跟踪文件。`1ab6756` 仅作 brief 基线锚点，不作回滚目标。
 - **证据位置**：`tests/governance/evidence/g0.10/`（现有 `00/10/12/15/20/21`）；执行证据拟为 `30-execution.md`、`31-intermediate-bil020.txt`、`40-evidence-review.md`（命名与落盘授权见 Q-002）。
 
 ## 7. Open Questions
@@ -123,7 +123,7 @@
 ## 8. 状态与分层声明
 
 - **status: PROPOSED**（R2 修订后仍为 PROPOSED；非 READY——READY 只能由非作者 `task-plan-review` 给出，作者不得自我批准）。
-- 修订依据：R2 处理 `21-plan-review-round2-codex.md` 的 F-001…F-006；R3 处理 `22-plan-review-round3-codex.md` 的 R3-001…R3-004；**R4 处理 `23-plan-review-round4-codex.md` 的 R4-001…R4-003**（逐项见 `12-plan-revision.md` §R4）。截至 R4 修订，上述开放 Finding 均已处理，未新增未处理项。
+- 修订依据：R2 处理 `21-plan-review-round2-codex.md` 的 F-001…F-006；R3 处理 `22-plan-review-round3-codex.md` 的 R3-001…R3-004；R4 处理 `23-plan-review-round4-codex.md` 的 R4-001…R4-003；**R5 处理 `24-plan-review-round5-codex.md` 的 R5-001**（逐项见 `12-plan-revision.md` §R5）。截至 R5 修订，上述开放 Finding 均已处理，未新增未处理项。
 - 分层：本文件仅为设计/计划层。基线三脚本与 52 测试 PASS 只说明基线健康，**不构成**实施后验收证据；实施后须按 T-004 重跑，结构与语义分开报告。
 - 副作用：`github_issues_created: false`、`branches_created: false`、`remote_writes: false`、`git add/commit/push: 未执行`。本 agent 本轮写入：本文件（修订）与 `12-plan-revision.md`（新增）；不含他人并行产物。
 
@@ -136,11 +136,12 @@
 | `docs/governance/baseline-inventory.md` | read 工具（R1） | 4260 bytes / 104 行（含 §7 冻结 Write Scope） |
 | `.agents/skills/task-breakdown/SKILL.md` | **skill 工具**（R1，名称 `task-breakdown`，非 fallback） | 13738 bytes；SHA-256 `24fbbee5b853ad0f3cf17c31aab3d0ca627d566b155801d206bad19f02d794c6` |
 | `tests/governance/evidence/g0.10/00-task-brief.md` | read 工具（R1） | 2385 bytes / 58 行 |
-| `tests/governance/evidence/g0.10/15-plan-freeze.md` | read 工具（R2） | 853 bytes / 11 行；冻结产物哈希 `c6c91a8…`、执行基线 `4829265` |
+| `tests/governance/evidence/g0.10/15-plan-freeze.md` | read 工具（R2 初读；R5 复核记录结构） | R4 版 2975 bytes / 40 行，含 R2–R4 冻结段；**R5 段待协调者写入 `plan_sha256_final` 与 `r5_freeze_commit`**（当前 grep 计数 0） |
 | `tests/governance/evidence/g0.10/21-plan-review-round2-codex.md` | read 工具（R2） | 6429 bytes / 27 行；CHANGES_REQUIRED，P1×4 + P2×2 |
 | `tests/governance/evidence/g0.10/22-plan-review-round3-codex.md` | read 工具（R3） | 6299 bytes / 35 行；CHANGES_REQUIRED，P1×3 + P2×1 |
 | `tests/governance/evidence/g0.10/23-plan-review-round4-codex.md` | read 工具（R4） | 5081 bytes / 26 行；CHANGES_REQUIRED，P1×3（P0/P2/P3 为 0） |
-| `tests/governance/evidence/g0.10/10-task-map.md` | read 工具（历史修订前全文）＋`git show afc371d:` 复核 R3 文本 | R3 版 159 行，内容哈希 `445ca50f…`（R4 修订前） |
+| `tests/governance/evidence/g0.10/24-plan-review-round5-codex.md` | read 工具（R5） | 3765 bytes / 21 行；CHANGES_REQUIRED，P1×1（R5-001） |
+| `tests/governance/evidence/g0.10/10-task-map.md` | read 工具（历史修订前全文；R5 修订前经 `git show 901d126:` 复核） | R4 版 168 行（R5 修订前）；自身哈希不在计划内写死 |
 | `scripts/governance/lib.mjs`（第 438–499 行） | read 工具（R3，退出码实现锚点） | `runCli` 契约 0/1/2；violations→1 在 :482 |
 | 检查脚本、`docs/i18n/manifest.yaml`、`docs/governance/skills.md`、evidence `README.md` | grep/read 只读采集（R1） | 用于实测 38 个检查码、manifest 10 pair、Section ID 约定 |
 | `.agents/skills/task-breakdown/references/task-map-template.md` | **未读取**（SKILL.md §6 契约足够） | — |
@@ -153,16 +154,19 @@
 | `git rev-parse HEAD`（R2 冻结时） | 0 | `1a0bcabfb292a9cfc3da07b0d1e219abdbcd50e6` |
 | `git rev-parse HEAD`（R3 修订时） | 0 | `d07ea88cbd67943dcf5447a8acb83b20731d9724`（R2 冻结提交） |
 | `git rev-parse HEAD`（R4 修订时） | 0 | `afc371d68e1a3b32c008bd65d96f8a401be60e0a`（R3 冻结提交） |
-| `git show afc371d:tests/governance/evidence/g0.10/10-task-map.md \| shasum -a 256` | 0 | 159 行；`445ca50f700413f39bb86cd8f88cd9c872c5d21cd64158499163bf2732e8085b`（与工作树一致） |
+| `git rev-parse HEAD`（R5 修订时） | 0 | `901d1264a52de7a501ea0a52471830bdcae4a8b9`（R4 冻结提交） |
+| `git show afc371d:…/10-task-map.md \| shasum -a 256`（历史记录，非开工校验） | 0 | 159 行；`445ca50f…`（R3 冻结内容，当时与工作树一致） |
+| `git show 901d126:…/10-task-map.md \| shasum -a 256`（历史记录，非开工校验） | 0 | 168 行；`7240b5189ebdf7222f78f29ed88e9b9b9bfd6c7c990e081ce66544d96ff305f6`（R4 冻结内容） |
+| `grep -c 'plan_sha256_final' tests/governance/evidence/g0.10/15-plan-freeze.md`（R5 修订时） | 1 | 输出 `0`（无匹配）——R5 段待协调者写入；写入后开工校验 (c)(d) 才有可解析字段 |
 | `git merge-base --is-ancestor d07ea88 afc371d` | 0 | 空（R2 冻结是 R3 冻结的祖先） |
 | `git status --porcelain -uall`（R4） | 0 | `23-plan-review-*`、`host/`、4 个 `negative/` 文件未跟踪；tracked 无改动 |
 | `git status --porcelain -uall`（R3） | 0 | 4 个 `negative/` 文件 + `22-plan-review-*` 未跟踪；tracked 无改动 |
-| `git show d07ea88:tests/governance/evidence/g0.10/10-task-map.md` | 0 | 146 行；内容哈希 `0d57cdc65662b02090e3a3f62ccc24ce62a871d63c8279ffdb33d624868a32d5` |
+| `git show d07ea88:…/10-task-map.md`（历史记录，非开工校验） | 0 | 146 行；内容哈希 `0d57cdc6…` |
 | `grep -n 'process.exitCode' scripts/governance/check-*.mjs`；`grep -n 'violations.length' scripts/governance/lib.mjs` | 0 | 脚本入口 `:247/:384/:273`；退出码 `lib.mjs:482` |
 | `git merge-base --is-ancestor 1ab6756 HEAD` | 0 | 空（base 是祖先） |
 | `git merge-base --is-ancestor 4829265 1a0bcab` | 0 | 空（R1 捕获是冻结 HEAD 祖先） |
 | `git status --porcelain`（R2） | 0 | 仅 `21-plan-review-round2-codex.md/.json`、`negative/` 未跟踪；tracked 无改动 |
-| `shasum -a 256 10-task-map.md`（冻结版） | 0 | `c6c91a80b70baa69cc51350dae81bda04b879ed565e94c7210f9e304d7150fb4` |
+| `shasum -a 256 10-task-map.md`（R1 冻结版；历史记录，非开工校验） | 0 | `c6c91a8…` |
 | `git log --oneline -5`（R2） | 0 | `1a0bcab docs(governance): freeze G0.10 task map for independent review` 等 |
 | `git ls-files docs/governance docs/i18n .agents/skills` | 0 | 25 个文件；无 `check-catalog*.md` |
 | 三脚本 + `node --test`（R1 基线健康） | 0 | 3× `PASS (0 violations)`；`tests 52 / pass 52 / fail 0` |

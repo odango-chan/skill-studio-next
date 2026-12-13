@@ -1,0 +1,246 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "head": "901d1264a52de7a501ea0a52471830bdcae4a8b9",
+  "events": [
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,220p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'shasum -a 256 tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/23-plan-review-round4-codex.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/23-plan-review-round4-codex.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse --abbrev-ref HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 901d1264a52de7a501ea0a52471830bdcae4a8b9 HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git cat-file -e '901d1264a52de7a501ea0a52471830bdcae4a8b9\"'^{commit}'\"'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git ls-files docs/governance/check-catalog.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md | wc -l'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse --abbrev-ref HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git cat-file -e '901d1264a52de7a501ea0a52471830bdcae4a8b9\"'^{commit}'\"'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 901d1264a52de7a501ea0a52471830bdcae4a8b9 HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md | wc -l'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git show 901d126:tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git ls-files docs/governance/check-catalog.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/23-plan-review-round4-codex.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/23-plan-review-round4-codex.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,75p' tests/governance/evidence/g0.10/10-task-map.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '430,485p' scripts/governance/lib.mjs\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,75p' tests/governance/evidence/g0.10/10-task-map.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '430,485p' scripts/governance/lib.mjs\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n 'process.exitCode' scripts/governance/check-*.mjs\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n 'process.exitCode' scripts/governance/check-*.mjs\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor afc371d HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 1ab6756 HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show HEAD:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git show HEAD:tests/governance/evidence/g0.10/10-task-map.md | shasum -a 256'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor afc371d HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 1ab6756 HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/15-plan-freeze.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba scripts/governance/lib.mjs | sed -n '440,483p'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"nl -ba scripts/governance/lib.mjs | sed -n '440,483p'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n 'R4|901d|445ca|7240' tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"rg -n 'R4|901d|445ca|7240' tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 1ab6756cbab209755a51c380299e5b4f23c1de48 HEAD'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git cat-file -e '1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}'\"'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git diff --name-only'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git diff --cached --name-only'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"git status --porcelain -uall | sed -n 's/\"'^?? //p'\"'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git merge-base --is-ancestor 1ab6756cbab209755a51c380299e5b4f23c1de48 HEAD'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git diff --name-only'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git diff --cached --name-only'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git cat-file -e '1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}'\"'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"git status --porcelain -uall | sed -n 's/\"'^?? //p'\"'\"",
+      "exit_code": 0
+    }
+  ]
+}
