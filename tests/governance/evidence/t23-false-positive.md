@@ -36,7 +36,19 @@
 
 ## 5. 修正后的真实 CI 运行
 
-（由修正提交推送后补记；见最终 PR/verification 记录。）
+- 修正 commit：`1ab6756cbab209755a51c380299e5b4f23c1de48`
+- CI run 2：https://github.com/odango-chan/skill-studio-next/actions/runs/49119945257
+- 结果：工作流 `success`；三个检查 JSON 均为 `"ok": true`（3/3）；`node --test` 52/52 pass；无 `##[error]`。
+- 对比结论：同一误报输入保留、仅修正扫描器后，检查从 FAIL 变为 PASS，说明回退有效且输入未被删除或篡改。
+
+## 5.1 本地复现（修正后）
+
+```bash
+node scripts/governance/check-skill-structure.mjs   # exit 0, RESULT: PASS
+node scripts/governance/check-bilingual.mjs         # exit 0, RESULT: PASS
+node --test tests/governance/*.test.mjs             # exit 0, 52 pass
+```
+
 
 ## 6. 复现命令
 
