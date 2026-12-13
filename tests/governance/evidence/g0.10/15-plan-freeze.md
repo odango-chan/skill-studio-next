@@ -38,3 +38,13 @@
 - Artifact SHA-256（R4）：`7240b5189ebdf7222f78f29ed88e9b9b9bfd6c7c990e081ce66544d96ff305f6`
 - 执行基线：`EXEC_BASE_SHA`（捕获的实际 SHA；必须包含 `afc371d` 且计划内容哈希为 R3 的 `445ca50f…`）
 - 状态：`PROPOSED`（等待第五轮非作者独立评审）
+
+## R5 冻结（按第五轮独立评审修订后）
+
+- 修订原因：Codex 第五轮评审 `CHANGES_REQUIRED`（仅 R5-001；见 `24-plan-review-round5-codex.md`）。
+- 修订由计划作者 `drill-planner` 完成（`12-plan-revision.md` 的 R5 小节）。
+- Plan artifact（R5）：`tests/governance/evidence/g0.10/10-task-map.md`
+- plan_sha256_final: `161ee967b87354fb8a0e95acd39d6f40381a97a34e0fc047dc4c82e1f3ce3e3f`
+- r5_freeze_commit: `54b7d8abd4db34531a7b116b549d96bd8203b0f8`（包含 R5 计划与修订记录的提交）
+- 说明：本 R5 冻结段由协调者（非作者）写入；内容引用先于本段存在的计划提交，避免自引用哈希。
+- 状态：`PROPOSED`（等待第六轮非作者独立评审；评审通过后方可执行）
