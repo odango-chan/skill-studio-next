@@ -172,3 +172,5 @@ The CI run for the final Head is recorded in the PR #4 description and the Issue
 2. Codex requires explicit skill reads; automatic discovery is not verified there.
 3. The structural link check still scans links inside inline code (known low-risk limitation).
 4. Merge, AGOV Effective and Stage 1 each require new explicit Owner authorization.
+
+**Public evidence redaction note (2026-12-13):** Later amendments remove local user names and absolute paths from reports, host session metadata and check records under `tests/governance/evidence/`. The original G0.10 drill observations, review conclusions, command results, test counts and Git history have not been rewritten. **A13 and file SHA-256 checks from the drill apply to the original historical content, not the bytes of the redacted files at the latest HEAD.** Verify the updated HEAD and CI separately. Earlier Git commits may still retain local paths; rewriting history requires separate Owner authorization and is outside this pilot.
