@@ -31,6 +31,9 @@
   "main": "./dist/src/extension.js",
   "activationEvents": [
     "onStartupFinished",
+    "onView:skillStudio.dshChat",
+    "onCommand:skillStudio.openDshChat",
+    "onCommand:skillStudio.reconnectDshChat",
     "onCommand:skillStudio.startDsh",
     "onCommand:skillStudio.stopDsh",
     "onCommand:skillStudio.restartDsh",
@@ -40,6 +43,16 @@
   ],
   "contributes": {
     "commands": [
+      {
+        "command": "skillStudio.openDshChat",
+        "title": "Open DSH Chat",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.reconnectDshChat",
+        "title": "Reconnect DSH Chat",
+        "category": "SKILL Studio"
+      },
       {
         "command": "skillStudio.startDsh",
         "title": "Start Local DSH",
@@ -62,7 +75,7 @@
       },
       {
         "command": "skillStudio.dshDiagnostics",
-        "title": "Show DSH Instance Diagnostics",
+        "title": "Show DSH Chat Diagnostics",
         "category": "SKILL Studio"
       },
       {
@@ -71,9 +84,60 @@
         "category": "SKILL Studio"
       }
     ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "skillStudioDshChat",
+          "title": "DSH Chat",
+          "icon": "resources/dsh-chat.svg"
+        }
+      ]
+    },
+    "views": {
+      "skillStudioDshChat": [
+        {
+          "type": "webview",
+          "id": "skillStudio.dshChat",
+          "name": "DSH Chat",
+          "icon": "resources/dsh-chat.svg",
+          "contextualTitle": "DeepSeek Harness"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "skillStudio.reconnectDshChat",
+          "when": "view == skillStudio.dshChat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "skillStudio.restartDsh",
+          "when": "view == skillStudio.dshChat",
+          "group": "navigation@2"
+        },
+        {
+          "command": "skillStudio.stopDsh",
+          "when": "view == skillStudio.dshChat",
+          "group": "navigation@3"
+        },
+        {
+          "command": "skillStudio.dshDiagnostics",
+          "when": "view == skillStudio.dshChat",
+          "group": "navigation@4"
+        }
+      ]
+    },
     "configuration": {
       "title": "SKILL Studio",
       "properties": {
+        "skillStudio.dshChat.adapterPort": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 65535,
+          "markdownDescription": "Preferred loopback port for the DSH connection bridge. `0` reuses the instance's remembered port (or a free port for a new instance) so the DSH origin and its current session survive an extension-host restart. The bridge only ever binds 127.0.0.1."
+        },
         "skillStudio.dshChat.autoStartCommand": {
           "type": "string",
           "default": "",

@@ -321,8 +321,24 @@ export class DshInstanceManager {
    * path); only a provably gone record lets a new instance be started.
    */
   async ensureInstance(): Promise<ManagerHostInfo> {
-    if (this.hostInfo && (this.launchedHost.running || this.record)) {
-      return { ...this.hostInfo, started: false };
+    if (this.hostInfo && this.record) {
+      // A cached host must still be alive before it is reused: a crash between two
+      // connect attempts (or a forced reconnect) must never hand the Chat a dead
+      // upstream. The ChildProcess handle is the wrapper, so the recorded service
+      // process is probed as well.
+      const service = recordedService(this.record);
+      const pid = service?.pid ?? this.record.pid;
+      const live = await this.probeProcess(pid, { platform: this.platform }).catch(() => null);
+      const serviceAlive = live !== null && !isProbeFailed(live);
+      // With a recorded service identity, only the service process proves liveness:
+      // the launcher wrapper may still look alive while the service already exited.
+      const alive = service ? serviceAlive : this.launchedHost.running;
+      if (alive) {
+        return { ...this.hostInfo, started: false };
+      }
+      this.log("instance.ensure.stale-host", { instanceId: this.record.instanceId, pid });
+      this.hostInfo = null;
+      this.ownsHost = false;
     }
     let restored: { host: ManagerHostInfo } | null = null;
     try {
@@ -1127,12 +1143,16 @@ export class DshInstanceManager {
       this.log("instance.exit-during-stop", { code, signal });
       return;
     }
+    // Capture the record this exit belongs to: a concurrent restart may install a
+    // NEW record while the probe below runs, and the exit of the old wrapper must
+    // never touch the new instance's state.
+    const recordAtExit = this.record;
     // The ChildProcess is the launcher wrapper. On Windows the wrapper may exit while
     // the service it started keeps serving (the exact case that used to look
     // "process-gone"). Probe the socket owner before declaring the instance dead.
-    const service = this.record ? recordedService(this.record) : null;
-    if (service && this.record) {
-      const authority = await inspectAuthority(this.record, {
+    const service = recordAtExit ? recordedService(recordAtExit) : null;
+    if (service && recordAtExit) {
+      const authority = await inspectAuthority(recordAtExit, {
         probeListener: this.probeListener,
         platform: this.platform,
       });
@@ -1140,7 +1160,7 @@ export class DshInstanceManager {
         this.log("instance.wrapper-exited-service-alive", {
           wrapperPid: this.launchedHost.child?.pid ?? null,
           servicePid: service.pid,
-          port: this.record.port,
+          port: recordAtExit.port,
         });
         return;
       }
@@ -1152,12 +1172,16 @@ export class DshInstanceManager {
         return;
       }
     }
+    if (this.record !== recordAtExit) {
+      this.log("instance.exit-stale", { code, signal });
+      return;
+    }
     this.log("instance.exited", { code, signal });
     this.hostInfo = null;
     this.ownsHost = false;
     this.lastError = `DSH instance exited (${signal ?? code})`;
-    if (this.record) {
-      this.registry.touch(this.record.instanceId, {
+    if (recordAtExit) {
+      this.registry.touch(recordAtExit.instanceId, {
         state: "exited",
         exitCode: code,
         exitSignal: signal ?? null,

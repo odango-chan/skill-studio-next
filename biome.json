@@ -23,6 +23,8 @@
       "extensions/dsh-for-vscode/**",
       "scripts/dsh-for-vscode/**",
       "!extensions/dsh-for-vscode/dist",
+      "!extensions/dsh-for-vscode/resources",
+      "!extensions/dsh-for-vscode/evidence",
       "!tests/theme-vscode/fixtures",
       "!dsh/plugins/dsh-theme/lib",
       "!dsh/plugins/dsh-theme/test/fixtures",

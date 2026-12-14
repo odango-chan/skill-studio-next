@@ -1,0 +1,296 @@
+{
+  "schema": 1,
+  "slice": "FD-C-01 / C2",
+  "layer": "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
+  "at": "2026-12-14T12:14:05.971Z",
+  "environment": {
+    "vscode": "1.150.0",
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "extensionPath": "<extension>",
+    "codeExecutable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
+    "browser": "Chrome/150.0.7871.250",
+    "electron": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+    "build": "dist built by `pnpm run build:extension` before this run"
+  },
+  "summary": {
+    "total": 11,
+    "passed": 11,
+    "failed": 0,
+    "blocked": 0,
+    "notRun": 0,
+    "requiredFailures": 0,
+    "status": "PASS",
+    "ms": 30403
+  },
+  "claim": {
+    "chatOpenedByRealKeyboardAutomation": true,
+    "realDshDocumentFramedInChatWebview": true,
+    "userMessageTypedIntoCdsComposer": true,
+    "realAgentReplyVisibleInDshUi": true,
+    "httpTransportThroughLoopbackAdapter": true,
+    "webSocketTransportThroughLoopbackAdapter": true,
+    "loopbackOnly": true
+  },
+  "steps": [
+    {
+      "id": "GUI.00",
+      "name": "the built extension entry point is present",
+      "required": true,
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "entry": "<extension>/dist/src/extension.js"
+      }
+    },
+    {
+      "id": "GUI.01",
+      "name": "the real VS Code 1.150.0 executable is located",
+      "required": true,
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "executable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
+        "source": "download-cache",
+        "version": "1.150.0"
+      }
+    },
+    {
+      "id": "GUI.02",
+      "name": "a real VS Code Desktop window runs the extension under development, CDP attached",
+      "required": true,
+      "status": "PASS",
+      "ms": 5191,
+      "detail": {
+        "debugPort": 52237,
+        "workbench": {
+          "title": "[Extension Development Host] workspace - Visual Studio Code",
+          "url": "vscode-file://vscode-app/<temp>/skill-studio-next-vscode-cache/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
+        },
+        "browser": "Chrome/150.0.7871.250",
+        "electron": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36"
+      }
+    },
+    {
+      "id": "GUI.03",
+      "name": "DSH Chat is opened by real keyboard automation (Command Palette)",
+      "required": true,
+      "status": "PASS",
+      "ms": 990,
+      "detail": {
+        "paletteRows": [
+          "SKILL Studio: Open DSH Chat",
+          "DSH Chat: Focus on DSH Chat View similar commands",
+          "SKILL Studio: Open the Managed DSH in a Browser",
+          "SKILL Studio: Reconnect DSH Chat",
+          "SKILL Studio: Show DSH Chat Diagnostics"
+        ],
+        "webviewTargetLoaded": true
+      }
+    },
+    {
+      "id": "GUI.04",
+      "name": "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
+      "required": true,
+      "status": "PASS",
+      "ms": 5844,
+      "detail": {
+        "shellWebviewTarget": "vscode-webview://1rlhrdk1f8ncljs6pmutlh873k7id93smetk0euq861etbhm4cvr/index.html?id=b41f0112-130b-4a3c-9570-63c3555e235d&parentId=1&origin=2c9c26f9-07cb-4fad-b985-7af7da7c7cd1&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=cadeb1fe-b3a8-4b90-8765-67c77eaabf83&purpose=webviewView",
+        "dshFrame": {
+          "title": "DeepSeek Harness",
+          "origin": "http://127.0.0.1:58605",
+          "path": "/dsh-55a546fef07b2caf5ccabfcd/",
+          "adapterSecret": "<redacted>"
+        },
+        "shellFrameElement": {
+          "note": "shell iframe element was not readable over CDP"
+        },
+        "dshModel": null,
+        "dshWorkspace": "Choose workspace",
+        "composerPresent": true,
+        "instance": {
+          "instanceId": "156283cec381b17346b7da2f",
+          "servicePid": 4484,
+          "port": 58600,
+          "state": "running",
+          "dshHome": "<temp>\\ssn-c2-gui-DgEjBs\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\156283cec381b17346b7da2f\\home"
+        }
+      }
+    },
+    {
+      "id": "GUI.05",
+      "name": "a message is typed into the REAL DSH composer and submitted with a real key event",
+      "required": true,
+      "status": "PASS",
+      "ms": 1412,
+      "detail": {
+        "composerSelector": "[data-composer-input=\"true\"]",
+        "prompt": "Reply with exactly: FD-C-01-C2-GUI-OK",
+        "submittedVia": "enter-key",
+        "composerEmptied": true,
+        "conversation": {
+          "chatVisible": true,
+          "workingIndicatorSeen": true,
+          "userMessageVisible": true,
+          "bodyTail": "Workspaces\nReply with exactly: FD-C-01-C2-GUI-OK\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n20:13\nContext injection\nruntime-context\nContext injection\nskill-catalog\nContext injection\ntime-context\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
+        }
+      }
+    },
+    {
+      "id": "GUI.06",
+      "name": "the REAL Agent reply is rendered in the DSH UI",
+      "required": true,
+      "status": "PASS",
+      "ms": 3598,
+      "detail": {
+        "expectedToken": "FD-C-01-C2-GUI-OK",
+        "replyText": "FD-C-01-C2-GUI-OK",
+        "exactTokenMatch": true,
+        "assistantMatches": 1,
+        "elapsedMs": 3598,
+        "conversationTail": "Workspaces\nReply with exactly: FD-C-01-C2-GUI-OK\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n20:13\nCompleted\nCompleted in 3s\n\nFD-C-01-C2-GUI-OK\n\n20:13\nMessage or run a task, / commands, @ files or sessions\n1 turns 1 steps·152 tok/s\n10.2K tok·Cache hit 3%\n1%"
+      }
+    },
+    {
+      "id": "GUI.07",
+      "name": "the Chat<->DSH transport is HTTP + WebSocket, loopback only",
+      "required": true,
+      "status": "PASS",
+      "ms": 6,
+      "detail": {
+        "adapterOrigin": "http://127.0.0.1:58605",
+        "adapterPrefix": "<adapter-prefix>",
+        "upstreamAuthority": "127.0.0.1:58600",
+        "adapterStatus": {
+          "requests": 51,
+          "assets": 13,
+          "apiRequests": 35,
+          "webSocketOpens": 1,
+          "refused": 0,
+          "failures": 0
+        },
+        "http": {
+          "responses": 39,
+          "statuses": {
+            "200": 39
+          },
+          "apiResponses": 35,
+          "documentResponses": 0,
+          "eventStreams": 1,
+          "samples": [
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/settings/describe"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/dynamicCordisRunner/syncInspectManifest"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/dynamicCordisRunner/inventory"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/credentials/describe"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/web/listProviders"
+            },
+            {
+              "status": 200,
+              "resourceType": "EventSource",
+              "mimeType": "text/event-stream",
+              "path": "<adapter-prefix>/plugins/events"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/session/modelCatalog"
+            }
+          ]
+        },
+        "webSocket": {
+          "created": 1,
+          "handshakes": 1,
+          "framesSent": 8,
+          "framesReceived": 59
+        },
+        "loopbackOnly": true,
+        "websocketCounter": 1,
+        "httpCounter": 35
+      }
+    },
+    {
+      "id": "GUI.08",
+      "name": "optional: the Agent runs a trivial tool command",
+      "required": false,
+      "status": "PASS",
+      "ms": 7454,
+      "detail": {
+        "matches": [
+          "The command's output is:\n\nCode block\nFD-C-01-TOOL-OK"
+        ],
+        "bodyTail": "Workspaces\nExact reply token test\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n20:13\nCompleted\nCompleted in 3s\n\nFD-C-01-C2-GUI-OK\n\n20:13\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n20:13\nCompleted\nCompleted in 5s\n\nThe command's output is:\n\nCode block\nFD-C-01-TOOL-OK\n20:13\nMessage or run a task, / commands, @ files or sessions\n2 turns 3 steps·112 tok/s\n30.7K tok·Cache hit 67%\n1%"
+      }
+    },
+    {
+      "id": "GUI.09",
+      "name": "cleanup: managed instance stopped, window closed, temp data removed",
+      "required": false,
+      "status": "PASS",
+      "ms": 5903,
+      "detail": {
+        "instanceId": "156283cec381b17346b7da2f",
+        "servicePid": 4484,
+        "port": 58600,
+        "stateBeforeStop": "running",
+        "stopCommand": {
+          "recordGone": false,
+          "processGone": true
+        },
+        "managedServiceGone": true,
+        "windowExited": true,
+        "removed": true,
+        "attempts": 1
+      }
+    },
+    {
+      "id": "GUI.10",
+      "name": "the evidence contains no credential material",
+      "required": true,
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "checkedPatterns": [
+          "adapter entry secret",
+          "launch token",
+          "session cookie",
+          "user home path",
+          "repository path",
+          "secret field"
+        ],
+        "leaks": [],
+        "evidenceBytes": 10152
+      }
+    }
+  ]
+}

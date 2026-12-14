@@ -14,6 +14,7 @@
     "build:extension": "tsc -p extensions/dsh-for-vscode/tsconfig.json",
     "test:extension-host": "pnpm run build:extension && node scripts/dsh-for-vscode/run-host.mjs",
     "test:extension-lifecycle": "pnpm run build:extension && node scripts/dsh-for-vscode/instance-lifecycle.mjs",
+    "test:extension-gui": "pnpm run build:extension && node scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
     "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
     "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",
     "check:theme": "node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs",

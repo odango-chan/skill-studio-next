@@ -1,20 +1,21 @@
 /**
- * SKILL Studio for VS Code: extension entry point (C1 slice).
+ * SKILL Studio for VS Code: extension entry point (C1 + C2 slices).
  *
- * This activation wires the managed DSH instance lifecycle to VS Code:
+ * Wiring:
+ *  - one identity-verified managed DSH instance per VS Code window (`instance/`);
+ *  - the real DSH Chat in the Secondary Side Bar, framed through an authenticated
+ *    loopback adapter (`chat/` + `transport/`);
+ *  - commands for open / reconnect / restart / stop / diagnostics.
  *
- *  - one isolated, identity-verified DSH instance per VS Code window;
- *  - adoption of this window's own instance after an extension-host reload;
- *  - explicit start / stop / restart / diagnostics commands;
- *  - a detached reaper on shutdown so a real window close cleans up while a reload
- *    keeps the session.
- *
- * The Chat Webview and its loopback adapter are the C2 slice; this entry point
- * already exposes the manager they will consume.
+ * The Chat must always show the real DSH Web UI; nothing here implements a chat
+ * renderer or an agent loop.
  */
 
 import * as vscode from "vscode";
+import { DshChatView } from "./chat/chat-view.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import type { AuthenticatedHost } from "./transport/dsh-auth.js";
+import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
 
 /** Output channel name; all structured lifecycle events go here. */
 const OUTPUT_CHANNEL = "SKILL Studio DSH";
@@ -64,7 +65,6 @@ export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
 ): DshInstanceManager {
-  const configuration = () => vscode.workspace.getConfiguration("skillStudio.dshChat");
   const folders = workspaceFolderFacts();
   return new DshInstanceManager({
     extensionPath: context.extensionPath,
@@ -84,10 +84,8 @@ export function createManager(
       },
     },
     log,
-    getAutoStartCommand: () => String(configuration().get<string>("autoStartCommand", "")),
-    getAutoStartTimeoutMs: () => Number(configuration().get<number>("autoStartTimeoutMs", 45_000)),
-    getStopOnExit: () => configuration().get<boolean>("stopOnExit", true) !== false,
-    isTrusted: () => vscode.workspace.isTrusted,
+    // C2: the real DSH launch-token handshake; never writes the token anywhere.
+    redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
   });
 }
 
@@ -105,22 +103,88 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   });
 
   const manager = createManager(context, log);
-  context.subscriptions.push({ dispose: () => void manager.dispose() });
+  // Activation adoption: an extension-host reload must re-adopt the live instance
+  // before the Chat view resolves. This never starts a host.
+  const activationAdoption = manager
+    .initialize()
+    .then(() => manager.adopt())
+    .then((result) => {
+      log("extension.activation-adoption", { ...result });
+      return result;
+    })
+    .catch((error: unknown) => {
+      log("extension.activation-adoption-failed", { error: String(error) });
+      return { status: "error", reason: String(error) };
+    });
 
-  const showStatus = (): void => {
-    const status = manager.status();
-    output.appendLine(JSON.stringify(status, null, 2));
-    output.show(true);
+  const view = new DshChatView({
+    context,
+    manager,
+    log,
+    output,
+    activationAdoption,
+    authenticate: async (): Promise<AuthenticatedHost | null> => {
+      const host = await manager.authenticate();
+      return host
+        ? {
+            port: host.port,
+            authority: host.authority,
+            cookie: host.cookie,
+            source: host.source ?? "launch-token",
+          }
+        : null;
+    },
+    getAdapterPort: () =>
+      Number(vscode.workspace.getConfiguration("skillStudio.dshChat").get("adapterPort", 0)),
+  });
+  context.subscriptions.push(view.register());
+  // Shutdown: dispose the adapter, then hand the instance to the detached reaper.
+  context.subscriptions.push({
+    dispose: () => {
+      view.dispose();
+      void manager.dispose();
+    },
+  });
+
+  // Reveal the Secondary Side Bar container first; focusing the auxiliary bar is
+  // required because revealing a container alone leaves the view collapsed when the
+  // bar is hidden.
+  const revealChat = async (): Promise<void> => {
+    try {
+      await vscode.commands.executeCommand("workbench.action.focusAuxiliaryBar");
+    } catch (error) {
+      log("extension.open-chat.auxiliary-bar-failed", { error: String(error) });
+    }
+    try {
+      await vscode.commands.executeCommand("workbench.view.extension.skillStudioDshChat");
+    } catch (error) {
+      log("extension.open-chat.container-failed", { error: String(error) });
+    }
   };
 
   context.subscriptions.push(
+    vscode.commands.registerCommand("skillStudio.openDshChat", async () => {
+      await revealChat();
+      const result = await view.connect({ reason: "command-open" });
+      return { ...result, view: await view.diagnostics() };
+    }),
+    vscode.commands.registerCommand("skillStudio.reconnectDshChat", async () => {
+      await revealChat();
+      return { ...(await view.reconnect()), view: await view.diagnostics() };
+    }),
+    vscode.commands.registerCommand("skillStudio.restartDsh", async () => {
+      await revealChat();
+      return { ...(await view.restart()), view: await view.diagnostics() };
+    }),
     vscode.commands.registerCommand("skillStudio.startDsh", async () => {
+      await revealChat();
       try {
-        const host = await manager.ensureInstance();
+        const result = await view.connect({ reason: "command-start", force: true });
+        if (result.error) throw new Error(result.error);
         vscode.window.showInformationMessage(
-          `Managed DSH is ${host.started ? "running" : "adopted"} at ${host.authority}.`,
+          `Managed DSH is at ${result.upstream ?? "127.0.0.1"}.`,
         );
-        return host;
+        return { ...result, view: await view.diagnostics() };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         log("extension.command.start-failed", { error: message });
@@ -129,24 +193,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       }
     }),
     vscode.commands.registerCommand("skillStudio.stopDsh", async () => {
-      const result = await manager.stop("stop-command");
+      const result = await view.stopManagedHost();
       vscode.window.showInformationMessage(
-        result.action === "kill" || result.action === "cleanup"
+        result.stopped
           ? "The DSH instance started by SKILL Studio has been stopped."
           : `SKILL Studio refused to stop the DSH instance (${result.reason}).`,
       );
-      return result;
+      return { ...result, view: await view.diagnostics() };
     }),
-    vscode.commands.registerCommand("skillStudio.restartDsh", async () => manager.restart()),
-    vscode.commands.registerCommand("skillStudio.restoreDsh", async () => manager.ensureInstance()),
+    vscode.commands.registerCommand("skillStudio.restoreDsh", async () => {
+      await revealChat();
+      return {
+        ...(await view.connect({ reason: "command-restore", force: true })),
+        view: await view.diagnostics(),
+      };
+    }),
     vscode.commands.registerCommand("skillStudio.dshDiagnostics", async () => {
-      const diagnostics = await manager.diagnostics();
+      const diagnostics = await view.diagnostics();
       output.appendLine(JSON.stringify(diagnostics, null, 2));
       output.show(true);
       return diagnostics;
     }),
     vscode.commands.registerCommand("skillStudio.openDshInBrowser", async () => {
-      const url = manager.browserUrl();
+      const url = view.browserUrl();
       if (!url) {
         vscode.window.showErrorMessage("SKILL Studio: no managed DSH instance is running.");
         return false;
@@ -156,46 +225,38 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     }),
     vscode.commands.registerCommand("skillStudio.dshStatus", () => manager.status()),
     vscode.commands.registerCommand("skillStudio.dshShowStatus", () => {
-      showStatus();
+      output.appendLine(JSON.stringify(manager.status(), null, 2));
+      output.show(true);
       return manager.status();
     }),
     vscode.commands.registerCommand("skillStudio.dshTestManager", () => manager),
+    vscode.commands.registerCommand("skillStudio.dshTestView", () => view),
   );
-
-  // Activation adoption: an extension-host reload must re-adopt the live instance
-  // before the Chat view resolves, otherwise the reaper would stop a healthy
-  // instance and its session. This never starts a host.
-  void manager
-    .initialize()
-    .then(() => manager.adopt())
-    .then((result) => log("extension.activation-adoption", { ...result }))
-    .catch((error: unknown) =>
-      log("extension.activation-adoption-failed", { error: String(error) }),
-    );
 
   return {
     manager,
+    view,
     /** Test hooks consumed by the real Extension Host test suite. */
     __testHooks: {
       manager,
+      view,
+      activationAdoption,
       status: () => manager.status(),
-      diagnostics: () => manager.diagnostics(),
+      diagnostics: () => view.diagnostics(),
       ensureInstance: () => manager.ensureInstance(),
       adopt: () => manager.adopt(),
+      connect: (force?: boolean) => view.connect({ reason: "test", force }),
       stop: (reason?: string) => manager.stop(reason ?? "stop-command"),
-      restart: () => manager.restart(),
-      simulateShutdown: () => manager.dispose(),
+      restart: () => view.restart(),
+      simulateShutdown: async () => {
+        view.dispose();
+        await manager.dispose();
+      },
     },
   };
 }
 
-/** Extension shutdown: hand the instance to the reaper instead of stopping it. */
+/** Extension shutdown: the registered subscription disposes adapter and instance. */
 export async function deactivate(): Promise<void> {
-  const channel = vscode.window.createOutputChannel(OUTPUT_CHANNEL);
-  try {
-    channel.appendLine(`${new Date().toISOString()} extension.deactivate`);
-  } finally {
-    channel.dispose();
-  }
-  // The manager subscription's dispose already marks dormant and spawns the reaper.
+  // Kept exported for VS Code; the actual cleanup is the context subscription.
 }

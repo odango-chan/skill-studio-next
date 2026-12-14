@@ -1,0 +1,1565 @@
+/**
+ * FD-C-01 / C2 GUI acceptance: real UI automation against a real VS Code window.
+ *
+ * This is the authoritative T01/T04 evidence layer for the DSH Chat. It does not
+ * import the extension, does not call its test hooks and does not mock a chat: it
+ * launches the downloaded VS Code Desktop, drives the *real* workbench through the
+ * Chrome DevTools Protocol (keyboard automation for the Command Palette), reaches
+ * the webview shell and the REAL DeepSeek Harness Web UI it frames, types a
+ * message into the real DSH composer with real input events, submits it, and waits
+ * for an actual Agent reply rendered in the DSH DOM.
+ *
+ * What it proves (each item becomes one evidence step):
+ *
+ *   GUI.03  the Chat is opened by a real user action (Ctrl+Shift+P + palette text)
+ *   GUI.04  the Chat webview shell frames the loopback adapter URL, and the framed
+ *           document is the real DSH Web UI (document title, model label, composer)
+ *   GUI.05  a message is typed into the real DSH composer and submitted by Enter
+ *   GUI.06  the real Agent reply is visible in the DSH DOM (`FD-C-01-C2-GUI-OK`)
+ *   GUI.07  the Chat<->DSH transport used HTTP + WebSocket, loopback only
+ *   GUI.08  optional: does the Agent run a trivial shell tool (honest BLOCKED if an
+ *           approval prompt blocks it)
+ *
+ * The model/credentials come from the user's own read-only configuration, wired by
+ * the managed instance the extension starts; no credential is read or written here.
+ *
+ * Evidence: extensions/dsh-for-vscode/evidence/gui-chat.json
+ * Run: `pnpm run build:extension && node scripts/dsh-for-vscode/gui-chat-acceptance.mjs`
+ */
+
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
+const extensionEntry = path.join(extensionPath, "dist", "src", "extension.js");
+const evidencePath = path.join(extensionPath, "evidence", "gui-chat.json");
+const vscodeCachePath = path.join(os.tmpdir(), "skill-studio-next-vscode-cache");
+const vscodeVersion = "1.150.0";
+const tempPrefix = "ssn-c2-gui-";
+
+const replyToken = "FD-C-01-C2-GUI-OK";
+const toolToken = "FD-C-01-TOOL-OK";
+const replyPrompt = `Reply with exactly: ${replyToken}`;
+const toolPrompt = `Run the shell command echo ${toolToken} and tell me its output.`;
+
+const openChatCommand = "SKILL Studio: Open DSH Chat";
+const stopInstanceCommand = "SKILL Studio: Stop the DSH Instance Started by This Extension";
+
+const composerSelector = '[data-composer-input="true"]';
+const sendButtonSelector = '[aria-label="Send message"]';
+
+const replyTimeoutMs = 180_000;
+const toolTimeoutMs = 90_000;
+
+/** Every acceptance item, in reporting order. */
+const STEP_DEFINITIONS = [
+  { id: "GUI.00", name: "the built extension entry point is present", required: true },
+  { id: "GUI.01", name: "the real VS Code 1.150.0 executable is located", required: true },
+  {
+    id: "GUI.02",
+    name: "a real VS Code Desktop window runs the extension under development, CDP attached",
+    required: true,
+  },
+  {
+    id: "GUI.03",
+    name: "DSH Chat is opened by real keyboard automation (Command Palette)",
+    required: true,
+  },
+  {
+    id: "GUI.04",
+    name: "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
+    required: true,
+  },
+  {
+    id: "GUI.05",
+    name: "a message is typed into the REAL DSH composer and submitted with a real key event",
+    required: true,
+  },
+  { id: "GUI.06", name: "the REAL Agent reply is rendered in the DSH UI", required: true },
+  {
+    id: "GUI.07",
+    name: "the Chat<->DSH transport is HTTP + WebSocket, loopback only",
+    required: true,
+  },
+  { id: "GUI.08", name: "optional: the Agent runs a trivial tool command", required: false },
+  {
+    id: "GUI.09",
+    name: "cleanup: managed instance stopped, window closed, temp data removed",
+    required: false,
+  },
+  { id: "GUI.10", name: "the evidence contains no credential material", required: true },
+];
+
+const stepById = new Map(STEP_DEFINITIONS.map((definition) => [definition.id, definition]));
+const results = new Map();
+const startedAt = Date.now();
+
+// ---------------------------------------------------------------------------
+// Redaction: the evidence file must never contain a credential or user path.
+// ---------------------------------------------------------------------------
+
+const home = os.homedir();
+const tempRootPath = os.tmpdir();
+
+function redactText(value) {
+  if (typeof value !== "string") return value;
+  let text = value;
+  text = text.split(extensionPath).join("<extension>").split(root).join("<repo>");
+  // Long/short Windows temp forms before the home split, so a managed instance's
+  // DSH_HOME becomes `<temp>\...` instead of a partially redacted home path.
+  text = text.replace(/[A-Za-z]:[\\/](?:[^\\/"\s]+[\\/])*?AppData[\\/]Local[\\/]Temp/gu, "<temp>");
+  text = text.split(tempRootPath).join("<temp>");
+  text = text.split(home).join("<user-home>");
+  text = text.replace(/[A-Za-z]:[\\/]Users[\\/][^\\/"\s]+/gu, "<user-home>");
+  text = text.replace(/([?&]__adapter=)[^&\s"']+/gu, "$1<redacted>");
+  text = text.replace(/([?&](?:token|secret|apikey|api_key)=)[^&\s"']+/giu, "$1<redacted>");
+  text = text.replace(/dsh-auth-[A-Za-z0-9._-]+/gu, "dsh-auth-<redacted>");
+  return text;
+}
+
+const secretKeyPattern = /cookie|secret|token|credential|authorization|password|apikey/iu;
+/** Keys that carry the non-sensitive acceptance token on purpose. */
+const safeTokenKeys = new Set(["expectedToken", "exactTokenMatch", "toolToken"]);
+
+function redactDeep(value, key = "") {
+  if (secretKeyPattern.test(key) && !safeTokenKeys.has(key)) return "<redacted>";
+  if (typeof value === "string") return redactText(value);
+  if (Array.isArray(value)) return value.map((entry) => redactDeep(entry));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [entryKey, entryValue] of Object.entries(value)) {
+      out[entryKey] = redactDeep(entryValue, entryKey);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Problems that would mean the evidence itself leaks a credential. */
+function findCredentialLeaks(text) {
+  const leaks = [];
+  if (/([?&]__adapter=)(?!<redacted>)[^&\s"]+/u.test(text)) leaks.push("adapter-secret");
+  if (/([?&](?:token|secret)=)(?!<redacted>)[^&\s"']+/iu.test(text)) leaks.push("launch-token");
+  if (/dsh-auth-(?!<redacted>)/u.test(text)) leaks.push("session-cookie");
+  if (text.includes(home)) leaks.push("user-home-path");
+  if (/[A-Za-z]:[\\/]Users[\\/](?!<user-home>)/u.test(text)) leaks.push("user-home-path");
+  if (text.includes(root)) leaks.push("repo-path");
+  if (/"(?:cookie|password|launchToken|authorization)"\s*:/iu.test(text))
+    leaks.push("secret-field");
+  return leaks;
+}
+
+// ---------------------------------------------------------------------------
+// Small utilities.
+// ---------------------------------------------------------------------------
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorText(error) {
+  return redactText(error instanceof Error ? error.message : String(error));
+}
+
+async function waitFor(producer, timeoutMs, intervalMs = 500) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await producer();
+    if (value) return value;
+    if (Date.now() >= deadline) return null;
+    await delay(intervalMs);
+  }
+}
+
+function runProcess(command, args, options = {}) {
+  return spawnSync(command, args, {
+    windowsHide: true,
+    timeout: options.timeoutMs ?? 30_000,
+    encoding: "utf8",
+    ...options,
+  });
+}
+
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error && typeof error === "object" && error.code === "EPERM";
+  }
+}
+
+function killProcessTree(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  runProcess("taskkill", ["/pid", String(pid), "/T", "/F"], { timeoutMs: 15_000 });
+  return true;
+}
+
+function findCodeExecutable(directory) {
+  const stack = [directory];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let entries = [];
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name === "Code.exe") return full;
+    }
+  }
+  return null;
+}
+
+async function getFreePort() {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = address && typeof address === "object" ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Minimal CDP client: browser-level WebSocket + flattened sessions.
+// ---------------------------------------------------------------------------
+
+const interestingNetworkEvent = new Set([
+  "Network.webSocketCreated",
+  "Network.webSocketWillSendHandshakeRequest",
+  "Network.webSocketHandshakeResponseReceived",
+  "Network.webSocketFrameSent",
+  "Network.webSocketFrameReceived",
+  "Network.webSocketClosed",
+  "Network.responseReceived",
+  "Network.requestWillBeSent",
+  "Network.loadingFailed",
+]);
+
+/** Keep only the facts the acceptance needs; never keep payloads or headers. */
+function sanitizeNetworkEvent(method, params) {
+  if (!params || typeof params !== "object") return {};
+  switch (method) {
+    case "Network.webSocketCreated":
+      return { url: params.url };
+    case "Network.webSocketWillSendHandshakeRequest":
+      return { url: params.request?.url };
+    case "Network.webSocketHandshakeResponseReceived":
+      return { status: params.response?.status };
+    case "Network.webSocketFrameSent":
+    case "Network.webSocketFrameReceived":
+      return {
+        opcode: params.response?.opcode,
+        payloadLength:
+          typeof params.response?.payloadData === "string" ? params.response.payloadData.length : 0,
+      };
+    case "Network.webSocketClosed":
+      return {};
+    case "Network.responseReceived":
+      return params.response
+        ? {
+            url: params.response.url,
+            status: params.response.status,
+            mimeType: params.response.mimeType,
+            resourceType: params.type,
+          }
+        : {};
+    case "Network.requestWillBeSent":
+      return { url: params.request?.url, resourceType: params.type };
+    case "Network.loadingFailed":
+      return { errorText: params.errorText };
+    default:
+      return {};
+  }
+}
+
+class CdpClient {
+  constructor(socket) {
+    this.socket = socket;
+    this.sequence = 0;
+    this.pending = new Map();
+    this.handlers = new Map();
+    this.events = [];
+    socket.addEventListener("message", (event) => {
+      let message;
+      try {
+        message = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (message.id !== undefined) {
+        const entry = this.pending.get(message.id);
+        if (!entry) return;
+        this.pending.delete(message.id);
+        if (message.error) entry.reject(new Error(JSON.stringify(message.error)));
+        else entry.resolve(message.result);
+        return;
+      }
+      if (typeof message.method !== "string") return;
+      if (interestingNetworkEvent.has(message.method)) {
+        if (this.events.length < 20_000) {
+          this.events.push({
+            method: message.method,
+            params: sanitizeNetworkEvent(message.method, message.params),
+            sessionId: message.sessionId,
+          });
+        }
+      }
+      for (const handler of this.handlers.get(message.method) ?? []) {
+        handler(message.params ?? {}, message.sessionId);
+      }
+    });
+  }
+
+  static async connect(url) {
+    const socket = new WebSocket(url);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener("error", () => reject(new Error(`CDP socket failed: ${url}`)), {
+        once: true,
+      });
+    });
+    return new CdpClient(socket);
+  }
+
+  on(method, handler) {
+    const list = this.handlers.get(method) ?? [];
+    list.push(handler);
+    this.handlers.set(method, list);
+  }
+
+  send(method, params = {}, sessionId) {
+    const id = ++this.sequence;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      const payload = { id, method, params };
+      if (sessionId) payload.sessionId = sessionId;
+      try {
+        this.socket.send(JSON.stringify(payload));
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch {
+      // closing an already-closed socket is not an error
+    }
+  }
+}
+
+async function evaluate(client, sessionId, expression) {
+  const result = await client.send(
+    "Runtime.evaluate",
+    { expression, returnByValue: true, awaitPromise: true },
+    sessionId,
+  );
+  if (result.exceptionDetails) {
+    throw new Error(
+      `Runtime.evaluate failed: ${JSON.stringify(result.exceptionDetails).slice(0, 400)}`,
+    );
+  }
+  return result.result === undefined ? undefined : result.result.value;
+}
+
+async function pressKey(client, sessionId, { key, code, virtualKeyCode, modifiers = 0 }) {
+  const base = {
+    key,
+    code,
+    windowsVirtualKeyCode: virtualKeyCode,
+    nativeVirtualKeyCode: virtualKeyCode,
+    modifiers,
+  };
+  await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base }, sessionId);
+  await client.send("Input.dispatchKeyEvent", { type: "keyUp", ...base }, sessionId);
+}
+
+async function clickAt(client, sessionId, x, y) {
+  const base = { x, y, button: "left", clickCount: 1 };
+  await client.send("Input.dispatchMouseEvent", { type: "mousePressed", ...base }, sessionId);
+  await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base }, sessionId);
+}
+
+async function clickSelector(client, sessionId, selector) {
+  const rect = await evaluate(
+    client,
+    sessionId,
+    `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return null;
+      element.scrollIntoView({ block: "center" });
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+    })()`,
+  );
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+  await clickAt(client, sessionId, rect.x, rect.y);
+  return rect;
+}
+
+// ---------------------------------------------------------------------------
+// DOM expressions used by the acceptance.
+// ---------------------------------------------------------------------------
+
+const paletteVisibleExpression = `(() => {
+  const widget = document.querySelector(".quick-input-widget");
+  return Boolean(widget) && widget.offsetParent !== null;
+})()`;
+
+const paletteRowsExpression = `(() => {
+  const rows = [...document.querySelectorAll(".quick-input-list .monaco-list-row")];
+  return rows.slice(0, 8).map((row) => (row.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 160));
+})()`;
+
+const composerExistsExpression = `Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`;
+
+const composerTextExpression = `(() => {
+  const input = document.querySelector(${JSON.stringify(composerSelector)});
+  return input ? input.innerText : "";
+})()`;
+
+const composerFocusedExpression = `(() => {
+  const active = document.activeElement;
+  return Boolean(active) && active.getAttribute && active.getAttribute("data-composer-input") === "true";
+})()`;
+
+const dshIdentityExpression = `(() => {
+  const model = document.querySelector('[aria-label^="Select model"]');
+  const workspace = document.querySelector('[aria-label="Choose workspace"]');
+  const preset = document.querySelector('[aria-label="Choose workspace"]')
+    ? null
+    : document.querySelector('[class*="seat"]');
+  return {
+    title: document.title,
+    url: location.href,
+    composerPresent: Boolean(document.querySelector(${JSON.stringify(composerSelector)})),
+    modelLabel: model ? model.getAttribute("aria-label") : null,
+    workspaceLabel: workspace ? (workspace.innerText || "").trim() : null,
+    presetLabel: preset ? (preset.innerText || "").trim().slice(0, 80) : null,
+    bodyTail: document.body ? document.body.innerText.slice(-600) : "",
+  };
+})()`;
+
+/**
+ * Find an assistant message that renders a token outside the user bubble.
+ *
+ * The primary evidence is the assistant markdown renderer; the text-node fallback
+ * keeps the assertion honest for tool cards or step renderers that do not use it.
+ * A token echoed inside the user bubble or the chat chrome (sidebar/crumb/input)
+ * never counts as an Agent reply.
+ */
+function assistantReplyExpression(token) {
+  return `(() => {
+    const token = ${JSON.stringify(token)};
+    const userBubble = '[class*="userRow"], [class*="userStack"], [data-role="user"]';
+    const chrome = 'nav, [class*="GAkraW"], [class*="an3WzG_crumb"], [class*="crumb"], [contenteditable="true"], textarea, .quick-input-widget';
+    const excluded = (element) =>
+      Boolean(element) &&
+      (Boolean(element.closest(userBubble)) || Boolean(element.closest(chrome)));
+    const matches = [];
+    const collect = (element) => {
+      const text = (element.innerText || "").trim();
+      const clipped = text.slice(0, 2000);
+      if (text.includes(token) && !matches.includes(clipped)) matches.push(clipped);
+    };
+    const markers = '[class*="markdown"], [data-role="assistant"], [class*="assistant"], [class*="Assistant"]';
+    for (const element of document.querySelectorAll(markers)) {
+      if (!excluded(element)) collect(element);
+    }
+    // Fallback: any text node holding the token, outside the user bubble/chrome.
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      if (node.nodeValue && node.nodeValue.includes(token) && !excluded(node.parentElement)) {
+        collect(node.parentElement);
+      }
+      node = walker.nextNode();
+    }
+    const body = document.body ? document.body.innerText : "";
+    return {
+      found: matches.length > 0,
+      exact: matches.some((text) => text === token),
+      matches: matches.slice(0, 3),
+      tokenOccurrences: body.split(token).length - 1,
+      markerCount: document.querySelectorAll(markers).length,
+      bodyLength: body.length,
+      working: /Deep diving|Working/u.test(body),
+      completed: /Completed/u.test(body),
+      bodyTail: body.slice(-1200),
+    };
+  })()`;
+}
+
+function toolOutcomeExpression(token) {
+  return `(() => {
+    const token = ${JSON.stringify(token)};
+    const userBubble = '[class*="userRow"], [class*="userStack"], [data-role="user"]';
+    const chrome = 'nav, [class*="GAkraW"], [class*="an3WzG_crumb"], [class*="crumb"], [contenteditable="true"], textarea';
+    const matches = [];
+    for (const element of document.querySelectorAll('[class*="markdown"], [class*="tool"], [class*="Tool"], [data-tool]')) {
+      if (element.closest(userBubble) || element.closest(chrome)) continue;
+      const text = (element.innerText || "").trim();
+      if (text.includes(token)) matches.push(text.slice(0, 1200));
+    }
+    const approval = [];
+    for (const element of document.querySelectorAll('button, [role="button"], [class*="approval"], [class*="Approval"]')) {
+      const label = ((element.innerText || "") + " " + (element.getAttribute("aria-label") || "")).trim();
+      if (/^(allow|approve|allow once|run|deny)/iu.test(label)) approval.push(label.slice(0, 80));
+    }
+    const body = document.body ? document.body.innerText : "";
+    if (/approval required|needs? approval|requires approval|permission to run|waiting for approval/iu.test(body)) {
+      approval.push("body:approval-required");
+    }
+    return {
+      found: matches.length > 0,
+      matches: matches.slice(0, 3),
+      approvalHints: [...new Set(approval)].slice(0, 6),
+      bodyTail: body.slice(-1200),
+    };
+  })()`;
+}
+
+// ---------------------------------------------------------------------------
+// Evidence steps.
+// ---------------------------------------------------------------------------
+
+function recordStep(id, status, detail = null, error = null, ms = null) {
+  const definition = stepById.get(id);
+  const entry = {
+    id,
+    name: definition ? definition.name : id,
+    required: definition ? definition.required : true,
+    status,
+  };
+  if (ms !== null) entry.ms = ms;
+  if (detail !== null && detail !== undefined) entry.detail = redactDeep(detail);
+  if (error !== null && error !== undefined) entry.error = redactText(error);
+  results.set(id, entry);
+  const suffix = entry.error ? `: ${entry.error}` : "";
+  console.log(`${status}  ${id} ${entry.name}${suffix}`);
+  if (entry.detail && status === "PASS") {
+    console.log(`        ${redactText(JSON.stringify(entry.detail)).slice(0, 400)}`);
+  }
+}
+
+async function runStep(id, fn) {
+  const startedStepAt = Date.now();
+  try {
+    const detail = await fn();
+    recordStep(id, "PASS", detail ?? null, null, Date.now() - startedStepAt);
+    return { ok: true, detail };
+  } catch (error) {
+    recordStep(id, "FAIL", null, errorText(error), Date.now() - startedStepAt);
+    return { ok: false, error: errorText(error) };
+  }
+}
+
+function assertCondition(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+// ---------------------------------------------------------------------------
+// VS Code launch and workbench attach.
+// ---------------------------------------------------------------------------
+
+const state = {
+  client: null,
+  child: null,
+  pageSession: null,
+  shellTargetUrl: null,
+  dsh: null,
+  tempRoot: null,
+  workspace: null,
+  userDataDir: null,
+  extensionsDir: null,
+  browserFacts: null,
+  instanceRecord: null,
+  aborted: false,
+};
+
+async function locateCodeExecutable() {
+  const found = findCodeExecutable(vscodeCachePath);
+  if (found) return { path: found, source: "download-cache" };
+  // Fall back to the same helper the Extension Host script uses; only if the
+  // cached archive is missing. @vscode/test-electron is already a devDependency.
+  const testElectron = await import("@vscode/test-electron");
+  const executable = await testElectron.downloadAndUnzipVSCode({
+    version: vscodeVersion,
+    cachePath: vscodeCachePath,
+  });
+  return { path: executable, source: "downloaded" };
+}
+
+async function waitForCdpVersion(port, timeoutMs) {
+  return await waitFor(
+    async () => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+        if (response.ok) return await response.json();
+      } catch {
+        // not listening yet
+      }
+      return null;
+    },
+    timeoutMs,
+    250,
+  );
+}
+
+async function attachWorkbench(client) {
+  const target = await waitFor(
+    async () => {
+      const targets = (await client.send("Target.getTargets")).targetInfos;
+      return targets.find((entry) => entry.type === "page" && /workbench\.html/u.test(entry.url));
+    },
+    90_000,
+    500,
+  );
+  assertCondition(target, "no VS Code workbench page target appeared over CDP");
+  const attached = await client.send("Target.attachToTarget", {
+    targetId: target.targetId,
+    flatten: true,
+  });
+  const pageSession = attached.sessionId;
+  await client.send("Runtime.enable", {}, pageSession);
+  await client.send("Page.enable", {}, pageSession);
+  await client.send("Network.enable", {}, pageSession);
+  // Auto-attach child frames (webviews) to the workbench page so target churn is
+  // observable; the DSH document itself is attached explicitly below.
+  await client.send(
+    "Target.setAutoAttach",
+    { autoAttach: true, waitForDebuggerOnStart: false, flatten: true },
+    pageSession,
+  );
+  const ready = await waitFor(
+    async () => {
+      const value = await evaluate(
+        client,
+        pageSession,
+        `Boolean(document.querySelector(".monaco-workbench")) && document.readyState === "complete"`,
+      );
+      return value === true;
+    },
+    120_000,
+    500,
+  );
+  assertCondition(ready, "the VS Code workbench did not finish loading");
+  await delay(2500);
+  const title = await evaluate(client, pageSession, "document.title");
+  return { pageSession, targetUrl: target.url, title };
+}
+
+async function runCommandFromPalette(client, pageSession, commandTitle) {
+  // Move DOM focus out of any webview/iframe into the workbench editor first.
+  await clickAt(client, pageSession, 600, 300);
+  await delay(300);
+  await pressKey(client, pageSession, {
+    key: "P",
+    code: "KeyP",
+    virtualKeyCode: 80,
+    modifiers: 10,
+  });
+  const paletteOpen = await waitFor(
+    async () => await evaluate(client, pageSession, paletteVisibleExpression),
+    15_000,
+    300,
+  );
+  assertCondition(paletteOpen === true, "the Command Palette did not open from Ctrl+Shift+P");
+  await client.send("Input.insertText", { text: commandTitle }, pageSession);
+  const rows = await waitFor(
+    async () => {
+      const value = await evaluate(client, pageSession, paletteRowsExpression);
+      return Array.isArray(value) && value.length > 0 ? value : null;
+    },
+    15_000,
+    300,
+  );
+  assertCondition(rows, `the Command Palette showed no result for "${commandTitle}"`);
+  await pressKey(client, pageSession, {
+    key: "Enter",
+    code: "Enter",
+    virtualKeyCode: 13,
+  });
+  return rows;
+}
+
+function isDshTarget(target) {
+  return (
+    target.type === "iframe" && /^http:\/\/127\.0\.0\.1:\d+\/dsh-[a-z0-9-]+\//u.test(target.url)
+  );
+}
+
+async function waitForShellTarget(client, timeoutMs) {
+  return await waitFor(
+    async () => {
+      const targets = (await client.send("Target.getTargets")).targetInfos;
+      return (
+        targets.find(
+          (entry) => entry.type === "iframe" && entry.url.startsWith("vscode-webview://"),
+        ) ?? null
+      );
+    },
+    timeoutMs,
+    500,
+  );
+}
+
+/**
+ * Attach to the REAL DSH document target.
+ *
+ * The shell re-renders once the extension finishes connecting, which replaces the
+ * framed document (and its CDP target). Wait for a target, attach, and prove the
+ * session works; retry against a newer target when the old one is gone.
+ */
+async function attachDshDocument(client, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    const targets = (await client.send("Target.getTargets")).targetInfos.filter(isDshTarget);
+    const target = targets[targets.length - 1];
+    if (!target) {
+      await delay(500);
+      continue;
+    }
+    try {
+      const attached = await client.send("Target.attachToTarget", {
+        targetId: target.targetId,
+        flatten: true,
+      });
+      const sessionId = attached.sessionId;
+      await client.send("Runtime.enable", {}, sessionId);
+      await client.send("Network.enable", {}, sessionId);
+      const title = await evaluate(client, sessionId, "document.title");
+      // Let the shell settle: if a newer DSH target replaced this one, re-attach.
+      await delay(1200);
+      const newest = (await client.send("Target.getTargets")).targetInfos.filter(isDshTarget).pop();
+      if (newest && newest.targetId !== target.targetId) {
+        await delay(500);
+        continue;
+      }
+      return { sessionId, targetUrl: target.url, title };
+    } catch (error) {
+      lastError = error;
+      await delay(400);
+    }
+  }
+  throw new Error(
+    `could not attach to a stable real DSH document target: ${lastError ? String(lastError) : "timeout"}`,
+  );
+}
+
+/** A DSH document handle whose evaluate() re-attaches after target churn. */
+function createDshHandle(client, initial) {
+  const handle = {
+    sessionId: initial.sessionId,
+    targetUrl: initial.targetUrl,
+    title: initial.title,
+    async eval(expression) {
+      try {
+        return await evaluate(client, handle.sessionId, expression);
+      } catch {
+        const next = await attachDshDocument(client, 60_000);
+        handle.sessionId = next.sessionId;
+        handle.targetUrl = next.targetUrl;
+        handle.title = next.title;
+        return await evaluate(client, handle.sessionId, expression);
+      }
+    },
+  };
+  return handle;
+}
+
+function adapterFacts(dsh) {
+  const parsed = new URL(dsh.targetUrl);
+  const prefix = parsed.pathname.replace(/\/$/u, "");
+  return {
+    origin: parsed.origin,
+    prefix,
+    statusUrl: `${parsed.origin}${prefix}/__status`,
+    documentPath: `${prefix}/`,
+  };
+}
+
+/** Read the extension's own instance record (no credential) for cleanup facts. */
+function readInstanceRecord(userDataDir) {
+  const registryDirectory = path.join(
+    userDataDir,
+    "User",
+    "globalStorage",
+    "odango-chan.skill-studio-dsh",
+    "dsh-instances",
+  );
+  try {
+    const file = fs
+      .readdirSync(registryDirectory)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => path.join(registryDirectory, name))
+      .sort()
+      .pop();
+    if (!file) return null;
+    const record = JSON.parse(fs.readFileSync(file, "utf8"));
+    return {
+      instanceId: record.instanceId,
+      pid: record.pid,
+      state: record.state,
+      port: record.port,
+      authority: record.authority,
+      dshHome: record.dshHome,
+      instanceDirectory: record.instanceDirectory,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Real chat interaction inside the DSH DOM.
+// ---------------------------------------------------------------------------
+
+async function typeIntoComposer(dsh, text) {
+  let typed = false;
+  for (let attempt = 0; attempt < 3 && !typed; attempt += 1) {
+    await clickSelector(state.client, dsh.sessionId, composerSelector);
+    await delay(250);
+    const focused = await dsh.eval(composerFocusedExpression);
+    if (!focused) continue;
+    await state.client.send("Input.insertText", { text }, dsh.sessionId);
+    typed = await waitFor(
+      async () => {
+        const current = await dsh.eval(composerTextExpression);
+        return typeof current === "string" && current.includes(text);
+      },
+      5_000,
+      200,
+    );
+  }
+  assertCondition(typed, "the message text did not reach the real DSH composer");
+}
+
+async function sendChatMessage(dsh, text) {
+  const composerReady = await waitFor(
+    async () => await dsh.eval(composerExistsExpression),
+    90_000,
+    500,
+  );
+  assertCondition(composerReady === true, "the real DSH composer did not appear");
+  await delay(800);
+  await typeIntoComposer(dsh, text);
+  // Enter submits in the DSH composer; Shift+Enter would insert a newline.
+  await pressKey(state.client, dsh.sessionId, {
+    key: "Enter",
+    code: "Enter",
+    virtualKeyCode: 13,
+  });
+  let submitted = await waitFor(
+    async () => {
+      const value = await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        const body = document.body ? document.body.innerText : "";
+        const emptied = !input || input.innerText.trim() === "";
+        return emptied && body.includes(${JSON.stringify(text)}) ? { composerEmptied: true } : null;
+      })()`);
+      return value ?? null;
+    },
+    15_000,
+    300,
+  );
+  if (!submitted) {
+    const clicked = await clickSelector(state.client, dsh.sessionId, sendButtonSelector);
+    assertCondition(clicked, "could not submit the message with Enter or the Send button");
+    submitted = await waitFor(
+      async () => {
+        const value = await dsh.eval(`(() => {
+          const input = document.querySelector(${JSON.stringify(composerSelector)});
+          const body = document.body ? document.body.innerText : "";
+          const emptied = !input || input.innerText.trim() === "";
+          return emptied && body.includes(${JSON.stringify(text)}) ? { composerEmptied: true, viaSendButton: true } : null;
+        })()`);
+        return value ?? null;
+      },
+      15_000,
+      300,
+    );
+  }
+  return submitted;
+}
+
+async function waitForAssistantReply(dsh, token, timeoutMs) {
+  const expression = assistantReplyExpression(token);
+  const deadline = Date.now() + timeoutMs;
+  const replyStartedAt = Date.now();
+  let last = null;
+  let nextProgressAt = replyStartedAt + 10_000;
+  while (Date.now() < deadline) {
+    last = await dsh.eval(expression);
+    if (last && last.found === true) return last;
+    if (Date.now() >= nextProgressAt) {
+      nextProgressAt = Date.now() + 10_000;
+      const seconds = Math.round((Date.now() - replyStartedAt) / 1000);
+      console.log(
+        `        GUI.06 waiting ${seconds}s (working=${last?.working ? "yes" : "no"} ` +
+          `completed=${last?.completed ? "yes" : "no"} ` +
+          `tokenOccurrences=${last ? last.tokenOccurrences : "?"} ` +
+          `markers=${last ? last.markerCount : "?"} bodyLength=${last ? last.bodyLength : "?"})`,
+      );
+    }
+    await delay(500);
+  }
+  return { found: false, exact: false, matches: [], diagnostics: last };
+}
+
+async function runToolCall(dsh) {
+  await sendChatMessage(dsh, toolPrompt);
+  const expression = toolOutcomeExpression(toolToken);
+  const deadline = Date.now() + toolTimeoutMs;
+  let last = null;
+  let approvalHints = [];
+  while (Date.now() < deadline) {
+    last = await dsh.eval(expression);
+    if (last && Array.isArray(last.approvalHints) && last.approvalHints.length > 0) {
+      approvalHints = last.approvalHints;
+    }
+    if (last && last.found === true) {
+      return { status: "PASS", detail: { matches: last.matches, bodyTail: last.bodyTail } };
+    }
+    await delay(1000);
+  }
+  if (approvalHints.length > 0) {
+    return {
+      status: "BLOCKED",
+      detail: {
+        reason: "the Agent asked for tool/permission approval that this script must not click",
+        approvalHints,
+        bodyTail: last ? last.bodyTail : "",
+      },
+    };
+  }
+  return {
+    status: "NOT_RUN",
+    detail: {
+      reason: "no tool output or approval prompt was observed within the timeout",
+      bodyTail: last ? last.bodyTail : "",
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Transport evidence.
+// ---------------------------------------------------------------------------
+
+function transportFacts(client, dsh, adapter) {
+  const sessionId = dsh.sessionId;
+  const events = client.events.filter((entry) => entry.sessionId === sessionId);
+  const of = (method) => events.filter((entry) => entry.method === method);
+  const responses = of("Network.responseReceived")
+    .map((entry) => entry.params)
+    .filter((entry) => typeof entry.url === "string");
+  const adapterResponses = responses.filter((entry) => entry.url.startsWith(adapter.origin));
+  const statuses = {};
+  for (const entry of adapterResponses) {
+    statuses[entry.status] = (statuses[entry.status] ?? 0) + 1;
+  }
+  const apiResponses = adapterResponses.filter((entry) =>
+    new URL(entry.url).pathname.startsWith(`${adapter.prefix}/api/`),
+  );
+  const documentResponses = adapterResponses.filter((entry) => entry.resourceType === "Document");
+  const eventStreams = adapterResponses.filter((entry) => entry.resourceType === "EventSource");
+  const samples = adapterResponses.slice(0, 8).map((entry) => ({
+    status: entry.status,
+    resourceType: entry.resourceType,
+    mimeType: entry.mimeType,
+    path: new URL(entry.url).pathname.replace(adapter.prefix, "<adapter-prefix>"),
+  }));
+  const wsCreated = of("Network.webSocketCreated");
+  const framesSent = of("Network.webSocketFrameSent").length;
+  const framesReceived = of("Network.webSocketFrameReceived").length;
+  const handshakes = of("Network.webSocketWillSendHandshakeRequest").length;
+  return {
+    sessionId,
+    adapterOrigin: adapter.origin,
+    adapterPrefix: "<adapter-prefix>",
+    http: {
+      responses: adapterResponses.length,
+      statuses,
+      apiResponses: apiResponses.length,
+      documentResponses: documentResponses.length,
+      eventStreams: eventStreams.length,
+      samples,
+    },
+    webSocket: {
+      created: wsCreated.length,
+      handshakes,
+      framesSent,
+      framesReceived,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Cleanup.
+// ---------------------------------------------------------------------------
+
+async function stopManagedInstance() {
+  const detail = {};
+  const recordBeforeStop = readInstanceRecord(state.userDataDir);
+  if (recordBeforeStop) {
+    detail.instanceId = recordBeforeStop.instanceId;
+    detail.servicePid = recordBeforeStop.pid;
+    detail.port = recordBeforeStop.port;
+    detail.stateBeforeStop = recordBeforeStop.state;
+  }
+  // 1. Stop through the extension's own command, from the real Command Palette.
+  if (state.client && state.pageSession) {
+    try {
+      await runCommandFromPalette(state.client, state.pageSession, stopInstanceCommand);
+      const stopped = await waitFor(
+        async () => {
+          const record = readInstanceRecord(state.userDataDir);
+          if (!record) return { recordGone: true };
+          if (!isProcessAlive(record.pid)) return { recordGone: false, processGone: true };
+          return null;
+        },
+        25_000,
+        500,
+      );
+      if (stopped) detail.stopCommand = stopped;
+      else detail.stopCommand = { recordGone: false, processGone: false };
+    } catch (error) {
+      detail.stopCommand = { error: errorText(error) };
+    }
+  } else {
+    detail.stopCommand = { error: "no CDP session to run the stop command" };
+  }
+  // 2. Fallback: kill only the PET process this run's registry identified.
+  const record = readInstanceRecord(state.userDataDir);
+  const pids = [record?.pid, recordBeforeStop?.pid].filter(
+    (pid) => Number.isInteger(pid) && pid > 0,
+  );
+  const killed = [];
+  for (const pid of new Set(pids)) {
+    if (!isProcessAlive(pid)) continue;
+    killProcessTree(pid);
+    killed.push(pid);
+    await delay(1000);
+  }
+  if (killed.length > 0) {
+    detail.fallbackKilledPids = killed;
+    detail.processGoneAfterFallback = killed.every((pid) => !isProcessAlive(pid));
+  }
+  // 3. Prove the managed service is gone.
+  const finalRecord = readInstanceRecord(state.userDataDir);
+  detail.managedServiceGone = !finalRecord || !isProcessAlive(finalRecord.pid);
+  return detail;
+}
+
+async function closeWindow() {
+  const detail = {};
+  if (state.client) {
+    try {
+      await Promise.race([state.client.send("Browser.close").catch(() => undefined), delay(5000)]);
+    } catch {
+      // the connection usually drops while the window closes
+    }
+    state.client.close();
+  }
+  if (state.child) {
+    let exited = await waitFor(() => (state.child.exitCode !== null ? true : null), 12_000, 300);
+    if (!exited) {
+      killProcessTree(state.child.pid);
+      exited = await waitFor(() => (state.child.exitCode !== null ? true : null), 10_000, 300);
+      detail.forcedKill = true;
+    }
+    detail.windowExited = Boolean(exited);
+  } else {
+    detail.windowExited = true;
+  }
+  return detail;
+}
+
+function removeTempData() {
+  if (!state.tempRoot) return { removed: true, note: "no temp directory was created" };
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      fs.rmSync(state.tempRoot, { recursive: true, force: true });
+    } catch {
+      // a detached reaper can briefly hold a file; retry
+    }
+    if (!fs.existsSync(state.tempRoot)) return { removed: true, attempts: attempt + 1 };
+    spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 500)"], { windowsHide: true });
+  }
+  return { removed: !fs.existsSync(state.tempRoot) };
+}
+
+async function runCleanupStep() {
+  const detail = {};
+  const startedCleanupAt = Date.now();
+  try {
+    Object.assign(detail, await stopManagedInstance());
+    Object.assign(detail, await closeWindow());
+    Object.assign(detail, removeTempData());
+    const ok =
+      detail.windowExited === true &&
+      detail.removed === true &&
+      detail.managedServiceGone !== false;
+    recordStep("GUI.09", ok ? "PASS" : "BLOCKED", detail, null, Date.now() - startedCleanupAt);
+  } catch (error) {
+    recordStep("GUI.09", "FAIL", detail, errorText(error), Date.now() - startedCleanupAt);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main acceptance run.
+// ---------------------------------------------------------------------------
+
+async function runAcceptance() {
+  const builtStep = await runStep("GUI.00", async () => {
+    assertCondition(
+      fs.existsSync(extensionEntry),
+      "the extension is not built; run `pnpm run build:extension` first",
+    );
+    return { entry: "<extension>/dist/src/extension.js" };
+  });
+  if (!builtStep.ok) return;
+
+  const codeStep = await runStep("GUI.01", async () => {
+    const located = await locateCodeExecutable();
+    assertCondition(fs.existsSync(located.path), "the VS Code executable does not exist");
+    state.codeExecutable = located.path;
+    return {
+      executable: redactText(located.path),
+      source: located.source,
+      version: vscodeVersion,
+    };
+  });
+  if (!codeStep.ok) return;
+
+  const launchStep = await runStep("GUI.02", async () => {
+    state.tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), tempPrefix));
+    state.workspace = path.join(state.tempRoot, "workspace");
+    state.userDataDir = path.join(state.tempRoot, "user-data");
+    state.extensionsDir = path.join(state.tempRoot, "extensions");
+    fs.mkdirSync(state.workspace, { recursive: true });
+
+    const port = await getFreePort();
+    state.debugPort = port;
+    const childEnvironment = { ...process.env };
+    delete childEnvironment.ELECTRON_RUN_AS_NODE;
+    state.child = spawn(
+      state.codeExecutable,
+      [
+        `--remote-debugging-port=${port}`,
+        `--user-data-dir=${state.userDataDir}`,
+        `--extensions-dir=${state.extensionsDir}`,
+        `--extensionDevelopmentPath=${extensionPath}`,
+        "--disable-workspace-trust",
+        "--disable-updates",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--no-sandbox",
+        "--disable-gpu-sandbox",
+        "--disable-gpu",
+        state.workspace,
+      ],
+      { env: childEnvironment, stdio: "ignore", windowsHide: true },
+    );
+    assertCondition(state.child.pid, "the VS Code process did not start");
+
+    const cdpVersion = await waitForCdpVersion(port, 90_000);
+    assertCondition(cdpVersion, "the VS Code debugger endpoint did not come up");
+    state.browserFacts = {
+      browser: cdpVersion.Browser,
+      userAgent: cdpVersion["User-Agent"],
+    };
+    state.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+    const attached = await attachWorkbench(state.client);
+    state.pageSession = attached.pageSession;
+    return {
+      debugPort: port,
+      workbench: { title: attached.title, url: attached.targetUrl },
+      browser: cdpVersion.Browser,
+      electron: cdpVersion["User-Agent"],
+    };
+  });
+  if (!launchStep.ok) return;
+
+  const chatStep = await runStep("GUI.03", async () => {
+    const rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+    assertCondition(
+      rows.some((row) => row.includes("Open DSH Chat")),
+      `the Command Palette did not offer "${openChatCommand}"`,
+    );
+    const shellTarget = await waitForShellTarget(state.client, 90_000);
+    assertCondition(shellTarget, "the DSH Chat webview did not load after opening it");
+    state.shellTargetUrl = shellTarget.url;
+    return { paletteRows: rows, webviewTargetLoaded: true };
+  });
+  if (!chatStep.ok) return;
+
+  const frameStep = await runStep("GUI.04", async () => {
+    const attached = await attachDshDocument(state.client, 150_000);
+    state.dsh = createDshHandle(state.client, attached);
+    const adapter = adapterFacts(state.dsh);
+    state.adapter = adapter;
+    state.instanceRecord = readInstanceRecord(state.userDataDir);
+
+    const identity = await state.dsh.eval(dshIdentityExpression);
+    assertCondition(
+      identity && identity.title === "DeepSeek Harness",
+      `the framed document is not the DSH Web UI (title ${identity ? identity.title : "none"})`,
+    );
+    assertCondition(
+      identity.composerPresent === true,
+      "the real DSH composer is not present in the framed document",
+    );
+    const frameUrl = new URL(state.dsh.targetUrl);
+    assertCondition(
+      frameUrl.hostname === "127.0.0.1",
+      `the DSH frame is not loopback (${frameUrl.hostname})`,
+    );
+
+    // Read the Chat shell's own iframe element: it must frame the loopback adapter.
+    const shellFrame = await readShellFrameElement();
+    if (shellFrame) {
+      const src = new URL(shellFrame.src);
+      assertCondition(src.hostname === "127.0.0.1", "the shell frames a non-loopback URL");
+      assertCondition(
+        src.pathname.startsWith(`${adapter.prefix}/`),
+        "the shell frame URL does not point at the loopback adapter",
+      );
+    }
+
+    return {
+      shellWebviewTarget: state.shellTargetUrl,
+      dshFrame: {
+        title: identity.title,
+        origin: frameUrl.origin,
+        path: `${adapter.prefix}/`,
+        adapterSecret: "<redacted>",
+      },
+      shellFrameElement: shellFrame
+        ? { src: shellFrame.src, sandbox: shellFrame.sandbox }
+        : { note: "shell iframe element was not readable over CDP" },
+      dshModel: identity.modelLabel,
+      dshWorkspace: identity.workspaceLabel,
+      composerPresent: identity.composerPresent,
+      instance: state.instanceRecord
+        ? {
+            instanceId: state.instanceRecord.instanceId,
+            servicePid: state.instanceRecord.pid,
+            port: state.instanceRecord.port,
+            state: state.instanceRecord.state,
+            dshHome: state.instanceRecord.dshHome,
+          }
+        : null,
+    };
+  });
+  if (!frameStep.ok) return;
+
+  const sendStep = await runStep("GUI.05", async () => {
+    const submitted = await sendChatMessage(state.dsh, replyPrompt);
+    assertCondition(submitted, "the message was typed but not submitted to the real DSH chat");
+    const conversation = await state.dsh.eval(`(() => {
+      const body = document.body ? document.body.innerText : "";
+      return {
+        chatVisible: /Chat/u.test(body),
+        workingIndicatorSeen: /Deep diving|Working/u.test(body),
+        userMessageVisible: body.includes(${JSON.stringify(replyPrompt)}),
+        bodyTail: body.slice(-800),
+      };
+    })()`);
+    return {
+      composerSelector,
+      prompt: replyPrompt,
+      submittedVia: submitted.viaSendButton ? "send-button" : "enter-key",
+      composerEmptied: true,
+      conversation,
+    };
+  });
+
+  const replyStep = await runStep("GUI.06", async () => {
+    assertCondition(sendStep.ok, "the message was not sent, so no Agent reply can exist");
+    const repliedAt = Date.now();
+    const reply = await waitForAssistantReply(state.dsh, replyToken, replyTimeoutMs);
+    const diagnostics = reply.diagnostics
+      ? {
+          tokenOccurrences: reply.diagnostics.tokenOccurrences,
+          markerCount: reply.diagnostics.markerCount,
+          bodyLength: reply.diagnostics.bodyLength,
+          working: reply.diagnostics.working,
+          completed: reply.diagnostics.completed,
+          bodyTail: reply.diagnostics.bodyTail,
+        }
+      : null;
+    state.replyDiagnostics = diagnostics;
+    assertCondition(
+      reply && reply.found === true,
+      `no assistant reply containing ${replyToken} appeared within ${replyTimeoutMs} ms; ` +
+        `last observed DSH DOM: ${JSON.stringify(diagnostics)}`,
+    );
+    const elapsedMs = Date.now() - repliedAt;
+    const exact = reply.exact === true;
+    return {
+      expectedToken: replyToken,
+      replyText: reply.matches[0] ?? "",
+      exactTokenMatch: exact,
+      assistantMatches: reply.matches.length,
+      elapsedMs,
+      conversationTail: reply.bodyTail,
+    };
+  });
+
+  await runStep("GUI.07", async () => {
+    const adapter = state.adapter;
+    assertCondition(adapter, "no adapter facts were collected");
+    const facts = transportFacts(state.client, state.dsh, adapter);
+    let adapterStatus = null;
+    try {
+      const response = await fetch(adapter.statusUrl);
+      adapterStatus = { httpStatus: response.status, body: await response.json() };
+    } catch (error) {
+      adapterStatus = { error: errorText(error) };
+    }
+    const statusOk = Boolean(adapterStatus?.body && adapterStatus.body.ok === true);
+    const stats = statusOk ? adapterStatus.body.stats : null;
+    const wsFrames = facts.webSocket.framesSent + facts.webSocket.framesReceived;
+    const httpOk = facts.http.responses > 0 && (facts.http.statuses["200"] ?? 0) > 0;
+    const wsOk = Boolean(stats && (stats.webSocketOpens ?? 0) > 0) || wsFrames > 0;
+    const loopbackOnly =
+      new URL(adapter.origin).hostname === "127.0.0.1" &&
+      typeof adapterStatus.body.upstream === "string" &&
+      adapterStatus.body.upstream.startsWith("127.0.0.1:");
+    assertCondition(httpOk, "no HTTP response through the loopback adapter was observed");
+    assertCondition(
+      wsOk,
+      "no WebSocket activity through the loopback adapter was observed (adapter stats + frames)",
+    );
+    assertCondition(loopbackOnly, "the DSH transport is not loopback only");
+    return {
+      adapterOrigin: adapter.origin,
+      adapterPrefix: "<adapter-prefix>",
+      upstreamAuthority: adapterStatus.body.upstream,
+      adapterStatus: stats,
+      http: facts.http,
+      webSocket: facts.webSocket,
+      loopbackOnly,
+      websocketCounter: stats ? (stats.webSocketOpens ?? 0) : null,
+      httpCounter: stats ? (stats.apiRequests ?? 0) : null,
+    };
+  });
+
+  if (replyStep.ok) {
+    const toolStartedAt = Date.now();
+    try {
+      const tool = await runToolCall(state.dsh);
+      recordStep("GUI.08", tool.status, tool.detail, null, Date.now() - toolStartedAt);
+    } catch (error) {
+      recordStep("GUI.08", "FAIL", null, errorText(error), Date.now() - toolStartedAt);
+    }
+  } else {
+    recordStep("GUI.08", "NOT_RUN", { reason: "the main reply step did not pass" }, null, 0);
+  }
+}
+
+/** Read the Chat shell's own `<iframe id="frame">` through the webview document. */
+async function readShellFrameElement() {
+  const targets = (await state.client.send("Target.getTargets")).targetInfos.filter(
+    (target) => target.type === "iframe" && target.url.startsWith("vscode-webview://"),
+  );
+  for (const target of targets.reverse()) {
+    let sessionId = null;
+    try {
+      const attached = await state.client.send("Target.attachToTarget", {
+        targetId: target.targetId,
+        flatten: true,
+      });
+      sessionId = attached.sessionId;
+      await state.client.send("Runtime.enable", {}, sessionId);
+      const frame = await evaluate(
+        state.client,
+        sessionId,
+        `(() => {
+          const all = [...document.querySelectorAll("iframe")];
+          const element =
+            document.getElementById("frame") ||
+            all.find((entry) => (entry.getAttribute("src") || "").startsWith("http://127.0.0.1:"));
+          if (!element) return null;
+          return {
+            src: element.getAttribute("src") || "",
+            sandbox: element.getAttribute("sandbox") || "",
+            frameCount: all.length,
+          };
+        })()`,
+      );
+      if (frame && typeof frame.src === "string" && frame.src.startsWith("http://127.0.0.1:")) {
+        return frame;
+      }
+    } catch {
+      // a webview target that is not the shell; try the next one
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Evidence assembly.
+// ---------------------------------------------------------------------------
+
+function fillMissingSteps() {
+  // GUI.10 is recorded after the other steps, once the evidence is assembled.
+  const missing = STEP_DEFINITIONS.filter(
+    (definition) => definition.id !== "GUI.10" && !results.has(definition.id),
+  );
+  for (const definition of missing) {
+    recordStep(
+      definition.id,
+      "NOT_RUN",
+      { reason: "a previous required step failed or the run ended early" },
+      null,
+      0,
+    );
+  }
+}
+
+function buildEvidence(extraStep = null) {
+  const stepEntries = STEP_DEFINITIONS.map((definition) => results.get(definition.id)).filter(
+    Boolean,
+  );
+  if (extraStep) stepEntries.push(extraStep);
+  const counts = { passed: 0, failed: 0, blocked: 0, notRun: 0 };
+  for (const entry of stepEntries) {
+    if (entry.status === "PASS") counts.passed += 1;
+    else if (entry.status === "FAIL") counts.failed += 1;
+    else if (entry.status === "BLOCKED") counts.blocked += 1;
+    else counts.notRun += 1;
+  }
+  const requiredFailures = stepEntries.filter(
+    (entry) => entry.required && entry.status === "FAIL",
+  ).length;
+  const requiredBlocked = stepEntries.filter(
+    (entry) => entry.required && entry.status === "BLOCKED",
+  ).length;
+  const status = requiredFailures
+    ? "FAIL"
+    : requiredBlocked
+      ? "BLOCKED"
+      : counts.blocked + counts.notRun > 0
+        ? "PARTIAL"
+        : "PASS";
+  const claim = {
+    chatOpenedByRealKeyboardAutomation: statusOf("GUI.03") === "PASS",
+    realDshDocumentFramedInChatWebview: statusOf("GUI.04") === "PASS",
+    userMessageTypedIntoCdsComposer: statusOf("GUI.05") === "PASS",
+    realAgentReplyVisibleInDshUi:
+      statusOf("GUI.06") === "PASS" && results.get("GUI.06")?.detail?.exactTokenMatch === true,
+    httpTransportThroughLoopbackAdapter: statusOf("GUI.07") === "PASS",
+    webSocketTransportThroughLoopbackAdapter: statusOf("GUI.07") === "PASS",
+    loopbackOnly: statusOf("GUI.07") === "PASS",
+  };
+  return {
+    schema: 1,
+    slice: "FD-C-01 / C2",
+    layer:
+      "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
+    at: new Date().toISOString(),
+    environment: {
+      vscode: vscodeVersion,
+      platform: `${process.platform}-${process.arch}`,
+      node: process.version,
+      extensionPath: "<extension>",
+      codeExecutable: state.codeExecutable ? redactText(state.codeExecutable) : null,
+      browser: state.browserFacts ? state.browserFacts.browser : null,
+      electron: state.browserFacts ? state.browserFacts.userAgent : null,
+      build: "dist built by `pnpm run build:extension` before this run",
+    },
+    summary: {
+      total: stepEntries.length,
+      ...counts,
+      requiredFailures,
+      status,
+      ms: Date.now() - startedAt,
+    },
+    claim,
+    steps: stepEntries,
+  };
+}
+
+function statusOf(id) {
+  const entry = results.get(id);
+  return entry ? entry.status : "NOT_RUN";
+}
+
+function writeEvidence(evidence) {
+  fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
+  fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
+}
+
+// ---------------------------------------------------------------------------
+// Entry point.
+// ---------------------------------------------------------------------------
+
+try {
+  await runAcceptance();
+} catch (error) {
+  console.error(`FATAL  ${errorText(error)}`);
+} finally {
+  await runCleanupStep();
+  fillMissingSteps();
+}
+
+// GUI.10 runs last: scan the serialized evidence for credential material.
+const provisional = redactDeep(buildEvidence());
+const serialized = JSON.stringify(provisional, null, 2);
+const leaks = findCredentialLeaks(serialized);
+const leakStep = {
+  id: "GUI.10",
+  name: stepById.get("GUI.10").name,
+  required: true,
+  status: leaks.length === 0 ? "PASS" : "FAIL",
+  detail: {
+    checkedPatterns: [
+      "adapter entry secret",
+      "launch token",
+      "session cookie",
+      "user home path",
+      "repository path",
+      "secret field",
+    ],
+    leaks,
+    evidenceBytes: Buffer.byteLength(serialized, "utf8"),
+  },
+  ms: 0,
+};
+recordStep(
+  "GUI.10",
+  leakStep.status,
+  leakStep.detail,
+  leaks.length === 0 ? null : `credential material leaked into evidence: ${leaks.join(", ")}`,
+  0,
+);
+
+const finalEvidence = redactDeep(buildEvidence());
+writeEvidence(finalEvidence);
+const summary = finalEvidence.summary;
+console.log("");
+console.log(
+  `C2 GUI chat acceptance: ${summary.passed} passed, ${summary.failed} failed, ` +
+    `${summary.blocked} blocked, ${summary.notRun} not run -> ${summary.status}`,
+);
+console.log(`Evidence: ${path.relative(root, evidencePath)}`);
+if (summary.requiredFailures > 0) process.exitCode = 1;

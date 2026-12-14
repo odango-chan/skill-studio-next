@@ -1,8 +1,8 @@
 {
-  "schema": 1,
-  "slice": "FD-C-01 / C1",
-  "layer": "real VS Code Desktop Extension Host + real DSH host",
-  "at": "2026-12-14T10:52:13.254Z",
+  "schema": 2,
+  "slice": "FD-C-01 / C2",
+  "layer": "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
+  "at": "2026-12-14T12:16:06.283Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -10,65 +10,68 @@
     "extensionPath": "<extension>"
   },
   "summary": {
-    "total": 7,
-    "passed": 7,
+    "total": 11,
+    "passed": 11,
+    "partial": 0,
     "failed": 0,
     "status": "PASS",
-    "ms": 21888
+    "ms": 31612
   },
   "steps": [
     {
-      "name": "HOST.01 the extension activates and contributes its commands",
+      "name": "HOST.01 activate, contribute the Secondary Side Bar Chat view and commands",
       "status": "PASS",
-      "detail": {
-        "commands": 6,
-        "vscode": "1.150.0"
-      }
+      "detail": "vscode 1.150.0"
     },
     {
-      "name": "HOST.02 the start command launches a real managed instance",
+      "name": "HOST.02 open DSH Chat starts one real managed instance and the adapter",
       "status": "PASS",
-      "detail": {
-        "authority": "127.0.0.1:51281",
-        "pid": 27560
-      }
+      "detail": "upstream 127.0.0.1:62418"
     },
     {
-      "name": "HOST.03 diagnostics are complete and contain no credential material",
+      "name": "HOST.03 the adapter serves the REAL DSH Web UI",
       "status": "PASS",
-      "detail": {
-        "dshVersion": "0.2.2-rc.5",
-        "dshCompatibility": true
-      }
+      "detail": "DSH native UI served"
     },
     {
-      "name": "HOST.04 reload simulation refuses a duplicate while authentication is not wired",
+      "name": "HOST.04 the loopback adapter refuses unauthorized HTTP and WebSocket access",
       "status": "PASS",
-      "detail": {
-        "adoption": "blocked",
-        "reason": "An existing DSH instance for this workspace could not be verified (launch-token-rejected); refusing to start a second instance. Use SKILL Studio: Stop DSH if it should be stopped."
-      }
+      "detail": "HTTP 403 / WS 403"
     },
     {
-      "name": "HOST.05 the verified stop cleans up the instance left by the reload simulation",
+      "name": "HOST.05 diagnostics are complete and contain no credential material",
       "status": "PASS",
-      "detail": {
-        "action": "kill"
-      }
+      "detail": "dshVersion ok=true"
     },
     {
-      "name": "HOST.06 the stop and status commands report an empty managed state",
+      "name": "HOST.05b hiding and reopening the Chat keeps the same running DSH instance",
       "status": "PASS",
-      "detail": {
-        "status": "idle"
-      }
+      "detail": "same instance while hidden and after reopen"
     },
     {
-      "name": "HOST.07 a second start after a verified stop gets a fresh isolated identity",
+      "name": "HOST.06 the Chat view renders the real DSH frame (headless may be PARTIAL)",
       "status": "PASS",
-      "detail": {
-        "instanceId": "160887876fac03fc80fb9534"
-      }
+      "detail": "shell rendered + frame loaded"
+    },
+    {
+      "name": "HOST.07 extension-host reload re-adopts the same live instance",
+      "status": "PASS",
+      "detail": "adopted aa36f154f6577ee1ae3f41d9"
+    },
+    {
+      "name": "HOST.08 reconnect re-adopts the same instance and the same DSH session",
+      "status": "PASS",
+      "detail": "upstream 127.0.0.1:62418"
+    },
+    {
+      "name": "HOST.09 a crashed DSH is detected and reconnect starts a NEW verified instance",
+      "status": "PASS",
+      "detail": "new verified instance"
+    },
+    {
+      "name": "HOST.10 stop removes the instance and the Chat reports an idle state",
+      "status": "PASS",
+      "detail": "idle"
     }
   ]
 }
