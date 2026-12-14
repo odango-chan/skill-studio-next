@@ -1,0 +1,6 @@
+{
+  "name": "@skill-studio-next/package-explorer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reserved A / read-only Package Explorer workspace. Not an installable product yet."
+}

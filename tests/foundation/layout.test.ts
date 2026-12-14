@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { classifyProductArea } from "../../scripts/foundation/layout.js";
+
+describe("source ownership", () => {
+  it("keeps VS Code extension, DSH plugin and integration boundaries distinct", () => {
+    expect(classifyProductArea("extensions/theme-vscode/themes/green.json")).toBe("A");
+    expect(classifyProductArea("extensions/package-explorer/src/extension.ts")).toBe("A");
+    expect(classifyProductArea("dsh/plugins/dsh-theme/src/index.ts")).toBe("B");
+    expect(classifyProductArea("extensions/dsh-for-vscode/src/theme/index.ts")).toBe("C");
+    expect(classifyProductArea("packages/")).toBe("shared");
+  });
+
+  it("normalizes Windows paths and rejects unrelated paths", () => {
+    expect(classifyProductArea("extensions\\dsh-for-vscode\\src\\bridge\\index.ts")).toBe("C");
+    expect(classifyProductArea("./docs/governance/skills.md")).toBe("unknown");
+  });
+
+  it("reserves the planned products without pretending they are installable", () => {
+    const products = [
+      "extensions/package-explorer",
+      "extensions/skill-python",
+      "extensions/theme-vscode",
+      "extensions/dsh-for-vscode",
+      "extensions/extension-pack",
+      "dsh/plugins/ca-mode",
+      "dsh/plugins/dsh-theme",
+    ];
+    for (const dir of products) {
+      const pkg = JSON.parse(readFileSync(`${dir}/package.json`, "utf8")) as {
+        private: boolean;
+        main?: string;
+        contributes?: unknown;
+      };
+      expect(pkg.private, dir).toBe(true);
+      expect(pkg.main, dir).toBeUndefined();
+      expect(pkg.contributes, dir).toBeUndefined();
+    }
+  });
+});
