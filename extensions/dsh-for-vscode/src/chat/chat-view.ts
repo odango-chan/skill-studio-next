@@ -614,6 +614,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       adapterPrefix: this.adapter?.prefix ?? null,
       adapterTraffic: this.adapter?.stats() ?? null,
       ownsHost: this.manager.ownsHost,
+      plugins: this.manager.plugins,
       bridge: {
         state: this.bridge.lastContextState(),
         contextConfigured: this.bridgeContext() !== null,

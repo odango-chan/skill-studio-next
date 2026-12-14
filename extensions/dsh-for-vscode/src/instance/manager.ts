@@ -21,10 +21,14 @@ import type { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
+import { PluginManager } from "../plugins/plugin-manager.js";
+import { request as dshRequest } from "../transport/dsh-auth.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
 import {
   findUserModelPatch,
   instanceLayout,
+  resolveUserDshHome,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
 } from "./config-overlay.js";
@@ -138,6 +142,8 @@ export interface InstanceManagerOptions {
   claimHelperScript?: string;
   reaperScriptPath?: (name: string) => string;
   reaperGraceSeconds?: number;
+  /** B plugin definitions the controlled profile should install/load (C4). */
+  pluginDefinitions?: PluginDefinition[];
 }
 
 /** Host facts the Chat transport needs. Contains no credential. */
@@ -177,6 +183,7 @@ export interface ManagerDiagnostics extends ManagerStatus {
   host: Record<string, unknown>;
   instance: Record<string, unknown> | null;
   registry: Record<string, unknown>[];
+  plugins: PluginStatus[];
 }
 
 /**
@@ -205,6 +212,10 @@ export class DshInstanceManager {
   lastError: string | null = null;
   dshVersion: string | null = null;
   compatibility: DshCompatibility;
+  /** Last observed B plugin statuses in the controlled profile (C4). */
+  plugins: PluginStatus[] = [];
+  private pluginManager: PluginManager | null = null;
+  private launcherForPlugins: LauncherCandidate | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
   private stopping = false;
   private initialized = false;
@@ -403,7 +414,37 @@ export class DshInstanceManager {
     // printing its launch URL. Create it explicitly instead of relying on an older
     // instance having populated the home.
     fs.mkdirSync(path.join(layout.home, "profiles"), { recursive: true });
-    const profileExists = fs.existsSync(path.join(layout.home, "profiles", MANAGED_PROFILE));
+    const profileDirectory = path.join(layout.home, "profiles", MANAGED_PROFILE);
+    let profileExists = fs.existsSync(profileDirectory);
+    // C4: the first managed instance bootstraps its own profile from the shipped
+    // web template and installs the independent B plugins into it BEFORE boot, so
+    // the plugins are loaded on the first page. Failures are logged and never
+    // block the real Chat.
+    const pluginManager = this.createPluginManager(layout.home, launcher);
+    if (!profileExists) {
+      const bootstrap = await pluginManager.ensureProfile().catch((error: unknown) => ({
+        created: false,
+        ok: false,
+        error: String(error),
+      }));
+      if (!bootstrap.ok) {
+        this.log("plugins.profile.bootstrap-failed", { error: bootstrap.error });
+      }
+      profileExists = fs.existsSync(profileDirectory);
+    }
+    if (profileExists) {
+      const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
+        statuses: this.plugins,
+        chatUsable: true,
+        summary: `plugin setup failed: ${String(error)}`,
+      }));
+      this.plugins = defaults.statuses;
+      this.log("plugins.first-instance.setup", {
+        summary: defaults.summary,
+        chatUsable: defaults.chatUsable,
+        states: defaults.statuses.map((status) => `${status.id}:${status.state}`),
+      });
+    }
     const patchPaths: string[] = [];
     // Read-only references to the user's own configuration; no credential content
     // is copied into this instance.
@@ -565,6 +606,10 @@ export class DshInstanceManager {
         pid: record.pid,
         launcher: launched.launcher,
         dshVersion: this.dshVersion,
+      });
+      // C4: verify the installed B plugins are actually loaded by the booted page.
+      await this.refreshPluginStatuses(true).catch((error: unknown) => {
+        this.log("plugins.verify.failed", { error: String(error) });
       });
       return host;
     } catch (error) {
@@ -754,6 +799,11 @@ export class DshInstanceManager {
     }
     if (!verifiedHost) return null;
     this.startHeartbeat();
+    // C4: an adopted instance was booted by a previous host; re-read the controlled
+    // profile and verify the B plugins against the live boot document.
+    await this.refreshPluginStatuses(true).catch((error: unknown) => {
+      this.log("plugins.verify.failed", { error: String(error) });
+    });
     return { host: verifiedHost };
   }
 
@@ -1276,6 +1326,114 @@ export class DshInstanceManager {
     return host;
   }
 
+  // ------------------------------------------------------------- B plugins
+
+  /** Create the plugin manager bound to one controlled instance home. */
+  private createPluginManager(home: string, launcher: LauncherCandidate | null): PluginManager {
+    const userDshHome = resolveUserDshHome(this.env, this.options.home ?? os.homedir());
+    const manager = new PluginManager({
+      dshHome: home,
+      profile: MANAGED_PROFILE,
+      launcherCommand: launcher?.command ?? "",
+      userDshHome,
+      pluginDefinitions: this.options.pluginDefinitions,
+      log: (event, data) => this.log(event, data),
+      platform: this.platform,
+    });
+    this.pluginManager = manager;
+    if (launcher) this.launcherForPlugins = launcher;
+    return manager;
+  }
+
+  /** Plugin manager for the current record, resolving the launcher lazily. */
+  private currentPluginManager(): PluginManager | null {
+    const record = this.record;
+    if (!record) return null;
+    if (this.pluginManager) return this.pluginManager;
+    const launcher = this.launcherForPlugins ?? this.findDshLauncher();
+    return this.createPluginManager(this.instanceHome(record.instanceId), launcher);
+  }
+
+  /**
+   * Read the controlled profile's plugin state and, when a booted page is reachable,
+   * verify which plugins the running DSH client actually loaded.
+   */
+  async refreshPluginStatuses(verifyLoaded: boolean): Promise<PluginStatus[]> {
+    const manager = this.currentPluginManager();
+    if (!manager) return this.plugins;
+    let statuses = await manager.status();
+    if (verifyLoaded) {
+      const bootDocument = await this.fetchBootDocument();
+      if (bootDocument !== null) {
+        const verified: PluginStatus[] = [];
+        for (const status of statuses) {
+          verified.push((await manager.verifyLoaded(status.id, bootDocument)) ?? status);
+        }
+        statuses = verified;
+      }
+    }
+    this.plugins = statuses;
+    return statuses;
+  }
+
+  /** Live plugin statuses (manifest + running-page load verification). */
+  async pluginStatuses(): Promise<PluginStatus[]> {
+    return this.refreshPluginStatuses(true).catch((error: unknown) => {
+      this.log("plugins.status.failed", { error: String(error) });
+      return this.plugins;
+    });
+  }
+
+  /**
+   * Install/repair the two independent B plugins in the controlled profile.
+   *
+   * A failure for one plugin never affects the other or the real Chat. A successful
+   * install that is not yet loaded means the instance must be restarted to load it.
+   */
+  async installBPlugins(): Promise<{
+    statuses: PluginStatus[];
+    chatUsable: boolean;
+    summary: string;
+    restartRequired: boolean;
+  }> {
+    const manager = this.currentPluginManager();
+    if (!manager) {
+      return {
+        statuses: [],
+        chatUsable: false,
+        summary: "no managed DSH instance is recorded for this window",
+        restartRequired: false,
+      };
+    }
+    const result = await manager.ensureDefaultPlugins();
+    // Re-verify against the running page so an already-loaded plugin does not look
+    // like it needs a restart after a plain manifest read.
+    const statuses = await this.refreshPluginStatuses(true).catch(() => result.statuses);
+    this.plugins = statuses;
+    return {
+      statuses,
+      chatUsable: result.chatUsable,
+      summary: result.summary,
+      restartRequired: statuses.some((status) => status.installed && status.state !== "loaded"),
+    };
+  }
+
+  /** The served DSH document (carries `__DSH_BOOT__`), or null when unreachable. */
+  async fetchBootDocument(): Promise<string | null> {
+    const host = await this.authenticate().catch(() => null);
+    if (!host) return null;
+    try {
+      const response = await dshRequest(`http://${host.authority}/`, {
+        headers: { host: host.authority, cookie: host.cookie },
+        timeoutMs: 10_000,
+      });
+      return response.status === 200 ? response.body : null;
+    } catch (error) {
+      this.log("plugins.boot-document.failed", { error: String(error) });
+      return null;
+    }
+  }
+
   private async acquireClaim(
     instanceId: string,
     waitMs?: number,
@@ -1362,6 +1520,7 @@ export class DshInstanceManager {
         windowId: entry.windowId,
         heartbeatAt: entry.heartbeatAt,
       })),
+      plugins: this.plugins,
     };
   }
 

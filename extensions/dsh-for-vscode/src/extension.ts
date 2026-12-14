@@ -11,9 +11,12 @@
  * renderer or an agent loop.
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import type { PluginDefinition } from "./plugins/plugin-manager.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
@@ -73,6 +76,43 @@ function workspaceRoots(): WorkspaceRoot[] {
   }));
 }
 
+/**
+ * Absolute path of one B plugin bundle shipped with, or beside, this extension.
+ *
+ * A packaged extension ships the bundles under `resources/b-plugins/`; in the
+ * development checkout the B plugin workspace is at `<repo>/dsh/plugins/<name>`.
+ */
+function resolveBundledPluginPath(extensionPath: string, name: string): string | null {
+  const candidates = [
+    path.join(extensionPath, "resources", "b-plugins", name),
+    path.resolve(extensionPath, "..", "..", "dsh", "plugins", name),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+  }
+  return null;
+}
+
+/** The two independent B plugins the controlled DSH profile manages (C4). */
+function bPluginDefinitions(extensionPath: string): PluginDefinition[] {
+  return [
+    {
+      id: "dsh-theme",
+      packageName: "@skill-studio-next/dsh-theme",
+      displayName: "SKILL Studio Theme",
+      sourcePath: resolveBundledPluginPath(extensionPath, "dsh-theme"),
+      entryId: "skill-studio-theme",
+    },
+    {
+      id: "ca-mode",
+      packageName: "@skill-studio-next/ca-mode",
+      displayName: "CA Mode",
+      sourcePath: null,
+      placeholder: true,
+    },
+  ];
+}
+
 export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
@@ -98,6 +138,8 @@ export function createManager(
     log,
     // C2: the real DSH launch-token handshake; never writes the token anywhere.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
+    // C4: only the independent B plugins shipped/side-loaded with this extension.
+    pluginDefinitions: bPluginDefinitions(context.extensionPath),
   });
 }
 
@@ -295,6 +337,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     vscode.commands.registerCommand("skillStudio.restoreDshFollowRoot", () =>
       binding.restoreFollow(),
     ),
+    vscode.commands.registerCommand("skillStudio.pluginStatus", () => manager.pluginStatuses()),
+    vscode.commands.registerCommand("skillStudio.installBPlugins", async () => {
+      const result = await manager.installBPlugins();
+      if (result.restartRequired) {
+        vscode.window.showInformationMessage(
+          "SKILL Studio: B plugin installed into the controlled DSH profile; restart the managed DSH to load it.",
+        );
+      }
+      return result;
+    }),
   );
 
   return {
@@ -317,6 +369,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       restart: () => view.restart(),
       handleBridgeMessage: (message: unknown) => view.handleMessage(message),
       bridgeContext: () => view.bridgeContext(),
+      plugins: () => manager.pluginStatuses(),
+      installBPlugins: () => manager.installBPlugins(),
       simulateShutdown: async () => {
         view.dispose();
         await manager.dispose();

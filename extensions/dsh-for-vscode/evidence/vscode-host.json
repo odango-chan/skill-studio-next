@@ -2,7 +2,7 @@
   "schema": 3,
   "slice": "FD-C-01 / C2 + C3 (C side)",
   "layer": "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
-  "at": "2026-12-14T12:42:53.829Z",
+  "at": "2026-12-14T13:06:34.228Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -10,13 +10,13 @@
     "extensionPath": "<extension>"
   },
   "summary": {
-    "total": 19,
-    "passed": 17,
+    "total": 21,
+    "passed": 19,
     "partial": 0,
     "blocked": 2,
     "failed": 0,
     "status": "PASS",
-    "ms": 34303
+    "ms": 40173
   },
   "steps": [
     {
@@ -27,12 +27,22 @@
     {
       "name": "HOST.02 open DSH Chat starts one real managed instance and the adapter",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:59454"
+      "detail": "upstream 127.0.0.1:55325"
     },
     {
       "name": "HOST.03 the adapter serves the REAL DSH Web UI",
       "status": "PASS",
       "detail": "DSH native UI served"
+    },
+    {
+      "name": "HOST.C4.01 the first managed instance auto-installs and loads the B theme plugin",
+      "status": "PASS",
+      "detail": "dsh-theme loaded; ca-mode PENDING_POC"
+    },
+    {
+      "name": "HOST.C4.02 plugin commands report the same honest state and keep Chat usable",
+      "status": "PASS",
+      "detail": "pluginStatus/installBPlugins consistent"
     },
     {
       "name": "HOST.04 the loopback adapter refuses unauthorized HTTP and WebSocket access",
@@ -57,12 +67,12 @@
     {
       "name": "HOST.07 extension-host reload re-adopts the same live instance",
       "status": "PASS",
-      "detail": "adopted 7ca5c546c7c90038f470a67c"
+      "detail": "adopted 7f899a3174e52a2e62e9ead1"
     },
     {
       "name": "HOST.08 reconnect re-adopts the same instance and the same DSH session",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:59454"
+      "detail": "upstream 127.0.0.1:55325"
     },
     {
       "name": "HOST.C3.01 workspace binding follows a single local root",

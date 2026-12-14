@@ -79,6 +79,31 @@
         "category": "SKILL Studio"
       },
       {
+        "command": "skillStudio.pluginStatus",
+        "title": "Show Managed B Plugin Status",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.installBPlugins",
+        "title": "Install or Repair Managed B Plugins",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.workspaceBindingStatus",
+        "title": "Show DSH Workspace Binding",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.selectDshActiveRoot",
+        "title": "Select the DSH Active Workspace Root",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.restoreDshFollowRoot",
+        "title": "Restore DSH Workspace Root Following",
+        "category": "SKILL Studio"
+      },
+      {
         "command": "skillStudio.openDshInBrowser",
         "title": "Open the Managed DSH in a Browser",
         "category": "SKILL Studio"

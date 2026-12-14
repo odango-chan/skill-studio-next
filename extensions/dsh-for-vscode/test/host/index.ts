@@ -69,6 +69,16 @@ interface Diag {
     registry: Array<{ instanceId: string; state: string }>;
   };
   health: { ok: boolean };
+  plugins?: Array<{
+    id: string;
+    packageName: string;
+    state: string;
+    installed: boolean;
+    bundleSelected: boolean;
+    loadedInBoot: boolean | null;
+    error: string | null;
+    reason: string | null;
+  }>;
   bridge?: {
     state: string;
     contextConfigured: boolean;
@@ -371,6 +381,67 @@ export async function run(): Promise<void> {
     assert.ok(!/dsh-auth-/u.test(entry.body), "the adapter leaked the DSH session cookie");
     return "DSH native UI served";
   });
+
+  await step(
+    "HOST.C4.01 the first managed instance auto-installs and loads the B theme plugin",
+    async () => {
+      const diagnostics = await waitForDiagnostics(
+        hooks,
+        (value) =>
+          (value.plugins ?? []).some(
+            (plugin) => plugin.id === "dsh-theme" && plugin.state === "loaded",
+          ),
+        30_000,
+      );
+      const plugins = diagnostics.plugins ?? [];
+      const theme = plugins.find((plugin) => plugin.id === "dsh-theme");
+      assert.ok(
+        theme,
+        `no dsh-theme plugin status was reported: ${JSON.stringify(diagnostics.plugins ?? [])}`,
+      );
+      assert.equal(theme.installed, true, "dsh-theme is not installed in the controlled profile");
+      assert.equal(theme.bundleSelected, true, "dsh-theme is not selected in the profile bundles");
+      assert.equal(theme.state, "loaded", `dsh-theme state is ${theme.state}`);
+      assert.equal(theme.loadedInBoot, true, "dsh-theme was not in the boot entries");
+      const caMode = plugins.find((plugin) => plugin.id === "ca-mode");
+      assert.ok(caMode, "no ca-mode plugin status was reported");
+      assert.equal(caMode.state, "PENDING_POC", `ca-mode state is ${caMode.state}`);
+      assert.equal(
+        caMode.installed,
+        false,
+        "the placeholder ca-mode package must not be installed",
+      );
+      return `dsh-theme loaded; ca-mode ${caMode.state}`;
+    },
+  );
+
+  await step(
+    "HOST.C4.02 plugin commands report the same honest state and keep Chat usable",
+    async () => {
+      const statuses = (await vscode.commands.executeCommand("skillStudio.pluginStatus")) as Array<{
+        id: string;
+        state: string;
+      }>;
+      assert.ok(
+        Array.isArray(statuses) && statuses.length >= 2,
+        "plugin status command returned nothing",
+      );
+      const installed = (await vscode.commands.executeCommand("skillStudio.installBPlugins")) as {
+        chatUsable: boolean;
+        restartRequired: boolean;
+        statuses: Array<{ id: string; state: string }>;
+      };
+      assert.equal(installed.chatUsable, true, "plugin maintenance broke Chat usability");
+      assert.equal(
+        installed.restartRequired,
+        false,
+        "an already-loaded plugin still requires a restart",
+      );
+      const theme = installed.statuses.find((entry) => entry.id === "dsh-theme");
+      assert.equal(theme?.state, "loaded", `theme state is ${theme?.state}`);
+      return "pluginStatus/installBPlugins consistent";
+    },
+  );
 
   await step(
     "HOST.04 the loopback adapter refuses unauthorized HTTP and WebSocket access",
