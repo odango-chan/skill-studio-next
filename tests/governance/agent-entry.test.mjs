@@ -25,8 +25,10 @@ import {
   findRouteTable,
   findSectionIds,
   isPrivacyScanAllowlisted,
+  listPrivacyScanFiles,
   MAX_BYTES,
   MAX_LINES,
+  PRIVACY_SCAN_ALLOWLIST,
   REQUIRED_HEADINGS,
   scanPrivacy,
 } from '../../scripts/governance/check-agent-entry.mjs';
@@ -37,8 +39,20 @@ const fixture = (name) => fixturePath('agent-entry', name);
 // Deliberately synthetic identifiers: they must never correspond to a real
 // private page. They exist so the negative tests can prove the scanner catches
 // the shapes without publishing private data.
-const SYNTHETIC_PAGE_ID = '0123456789abcdef0123456789abcdef';
-const SYNTHETIC_PRIVATE_URL = `https://app.notion.com/p/${SYNTHETIC_PAGE_ID}`;
+//
+// This test source is itself inside the ACT-020 scan scope (test sources are
+// NOT allowlisted), so every private-URL / page-ID / credential shape below is
+// assembled from runtime parts: the file must not contain a matchable literal.
+const NOTION_APP_HOST = ['app', 'notion', 'com'].join('.');
+const NOTION_COM_HOST = ['www', 'notion', 'com'].join('.');
+const NOTION_SO_HOST = ['www', 'notion', 'so'].join('.');
+const NOTION_SO_BARE_HOST = ['notion', 'so'].join('.');
+const SYNTHETIC_PAGE_ID = ['0123456789abcdef', '0123456789abcdef'].join('');
+const syntheticNotionUrl = (host, pathname) => `https://${host}/${pathname}`;
+const SYNTHETIC_PRIVATE_URL = syntheticNotionUrl(NOTION_APP_HOST, `p/${SYNTHETIC_PAGE_ID}`);
+const SYNTHETIC_PRIVATE_URL_JSON = SYNTHETIC_PRIVATE_URL.replaceAll('/', '\\/');
+const SYNTHETIC_HELP_URL = syntheticNotionUrl(NOTION_COM_HOST, 'help/understanding-block-usage');
+const SYNTHETIC_LEGACY_URL = syntheticNotionUrl(NOTION_SO_HOST, '');
 const FORTY_HEX_COMMIT = 'a14261a6b7fe36c714cfda5b3ef8328d46754d0b';
 
 /** Temporary repository root that otherwise passes checkAgentEntry. */
@@ -107,11 +121,11 @@ test('private-link fixture reports exactly ACT-020 and never echoes the URL', ()
   assert.equal(run.status, 1);
   assert.deepEqual(violationCodes(run), ['ACT-020']);
   assert.match(run.json.violations[0].message, /private Notion URL/);
-  assert.ok(!run.stdout.includes('www.notion.so'));
-  // A synthetic ID proves that the app.notion.com/p/ URL form is blocked without publishing a real page ID.
-  const syntheticPrivateUrl = 'https://app.notion.com/p/0123456789abcdef0123456789abcdef';
+  assert.ok(!run.stdout.includes(NOTION_SO_HOST));
+  // The synthetic app-host URL form is blocked without publishing a real page ID.
+  const syntheticPrivateUrl = SYNTHETIC_PRIVATE_URL;
   assert.deepEqual(scanPrivacy(syntheticPrivateUrl).map((match) => match.id), ['PRIVATE_NOTION_URL']);
-  assert.deepEqual(scanPrivacy('https://www.notion.com/help/understanding-block-usage'), []);
+  assert.deepEqual(scanPrivacy(SYNTHETIC_HELP_URL), []);
 
   // Integration check: Markdown-only scanning must not miss published evidence
   // JSON or GitHub workflow YAML. This temporary fixture contains no real ID.
@@ -163,12 +177,12 @@ test('P2-06: ACT-020 scans repository-level text files such as root README.md an
 test('P2-06: ACT-020 catches JSON-escaped, percent-encoded and YAML-folded URLs', () => {
   const tmpRoot = makeRepoCopy();
   try {
-    // JSON escaped slashes: https:\/\/app.notion.com\/p\/<id>
-    writeRepoText(tmpRoot, 'data/inline.json', `{"source":"https:\\/\\/app.notion.com\\/p\\/${SYNTHETIC_PAGE_ID}"}\n`);
-    // URL encoding: https%3A%2F%2Fapp.notion.com%2Fp%2F<id>
+    // JSON escaped slashes: `https:\/\/<synthetic host>\/p\/<id>`.
+    writeRepoText(tmpRoot, 'data/inline.json', `{"source":"${SYNTHETIC_PRIVATE_URL_JSON}"}\n`);
+    // Percent encoding of the same synthetic URL (built at runtime).
     writeRepoText(tmpRoot, 'data/encoded.txt', `${encodeURIComponent(SYNTHETIC_PRIVATE_URL)}\n`);
-    // YAML folded/hard-wrapped: URL split over two adjacent source lines.
-    writeRepoText(tmpRoot, 'data/folded.yaml', `url: >\n  https://app.notion.com/p/\n  ${SYNTHETIC_PAGE_ID}\n`);
+    // YAML folded/hard-wrapped: the synthetic URL is split over two lines.
+    writeRepoText(tmpRoot, 'data/folded.yaml', `url: >\n  https://${NOTION_APP_HOST}/p/\n  ${SYNTHETIC_PAGE_ID}\n`);
 
     const run = runCheck(SCRIPT, tmpRoot);
     assert.equal(run.status, 1);
@@ -205,16 +219,16 @@ test('P2-06: arbitrary 32-hex/40-hex hashes are not page IDs; explicit context i
 
 test('P2-06: public Notion help pages are not flagged as private workspace URLs', () => {
   for (const url of [
-    'https://www.notion.com/help/understanding-block-usage',
-    'https://notion.so/help/understanding-block-usage',
-    'https://www.notion.so/help/guides/understanding-block-usage',
+    SYNTHETIC_HELP_URL,
+    syntheticNotionUrl(NOTION_SO_BARE_HOST, 'help/understanding-block-usage'),
+    syntheticNotionUrl(NOTION_SO_HOST, 'help/guides/understanding-block-usage'),
   ]) {
     assert.deepEqual(scanPrivacy(url), [], `${url} is a public help page`);
   }
 
   const tmpRoot = makeRepoCopy();
   try {
-    writeRepoText(tmpRoot, 'docs/help.md', `See [help](https://www.notion.com/help/understanding-block-usage).\n`);
+    writeRepoText(tmpRoot, 'docs/help.md', `See [help](${SYNTHETIC_HELP_URL}).\n`);
     const run = runCheck(SCRIPT, tmpRoot);
     assert.equal(run.status, 0);
     assert.deepEqual(act020(run), []);
@@ -223,9 +237,16 @@ test('P2-06: public Notion help pages are not flagged as private workspace URLs'
   }
 });
 
-test('P2-06: ACT-020 allowlist only exempts synthetic fixtures and test sources by exact path', () => {
+test('P2-06: ACT-020 allowlist is one exact synthetic fixture path; test sources are scanned', () => {
+  // Any additional exemption is a coverage regression: update this assertion
+  // together with a written justification when one is genuinely required.
+  assert.deepEqual(PRIVACY_SCAN_ALLOWLIST, ['tests/governance/fixtures/agent-entry/private-link/AGENTS.md']);
   assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures/agent-entry/private-link/AGENTS.md'), true);
-  assert.equal(isPrivacyScanAllowlisted('tests/governance/agent-entry.test.mjs'), true);
+  // Test sources must stay in scope; they assemble synthetic values at runtime.
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/agent-entry.test.mjs'), false);
+  // Other fixture files are normal scanned text again.
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures/agent-entry/private-link/note.md'), false);
+  assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures/agent-entry/valid/AGENTS.md'), false);
   assert.equal(isPrivacyScanAllowlisted('tests/governance/fixtures-extra/synthetic.md'), false);
   assert.equal(isPrivacyScanAllowlisted('tests/governance/nested/agent-entry.test.mjs'), false);
   assert.equal(isPrivacyScanAllowlisted('fixtures/synthetic.md'), false);
@@ -233,9 +254,11 @@ test('P2-06: ACT-020 allowlist only exempts synthetic fixtures and test sources 
 
   const tmpRoot = makeRepoCopy();
   try {
-    writeRepoText(tmpRoot, 'tests/governance/fixtures/synthetic/AGENTS.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
+    // The single exact allowlisted path is exempt at repository level.
+    writeRepoText(tmpRoot, 'tests/governance/fixtures/agent-entry/private-link/AGENTS.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
+    // Test sources and every other fixture path are NOT exempt.
     writeRepoText(tmpRoot, 'tests/governance/synthetic.test.mjs', `const url = '${SYNTHETIC_PRIVATE_URL}';\n`);
-    // Sibling/prefix and nested look-alikes must NOT be exempt.
+    writeRepoText(tmpRoot, 'tests/governance/fixtures/agent-entry/private-link/note.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
     writeRepoText(tmpRoot, 'tests/governance/fixtures-extra/synthetic.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
     writeRepoText(tmpRoot, 'tests/governance/nested/synthetic.test.mjs', `const url = '${SYNTHETIC_PRIVATE_URL}';\n`);
     writeRepoText(tmpRoot, 'fixtures/synthetic.md', `private: ${SYNTHETIC_PRIVATE_URL}\n`);
@@ -244,11 +267,36 @@ test('P2-06: ACT-020 allowlist only exempts synthetic fixtures and test sources 
     assert.equal(run.status, 1);
     assert.deepEqual(
       act020(run).map((violation) => violation.path),
-      ['fixtures/synthetic.md', 'tests/governance/fixtures-extra/synthetic.md', 'tests/governance/nested/synthetic.test.mjs'],
+      [
+        'fixtures/synthetic.md',
+        'tests/governance/fixtures-extra/synthetic.md',
+        'tests/governance/fixtures/agent-entry/private-link/note.md',
+        'tests/governance/nested/synthetic.test.mjs',
+        'tests/governance/synthetic.test.mjs',
+      ],
     );
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test('P2-06: governance test sources are actually inside the default ACT-020 scan scope', () => {
+  const scanned = new Set(listPrivacyScanFiles(REPO_ROOT));
+  const testSources = fs
+    .readdirSync(path.join(REPO_ROOT, 'tests', 'governance'))
+    .filter((name) => name.endsWith('.test.mjs'))
+    .sort();
+  assert.equal(testSources.length, 6);
+  for (const name of testSources) {
+    assert.ok(scanned.has(`tests/governance/${name}`), `test source not scanned: ${name}`);
+  }
+  // Coverage boundary: only the one synthetic fixture URL is exempt; the rest
+  // of the fixture tree is scanned.
+  assert.ok(!scanned.has('tests/governance/fixtures/agent-entry/private-link/AGENTS.md'));
+  assert.ok(scanned.has('tests/governance/fixtures/agent-entry/private-link/note.md'));
+  assert.ok(scanned.has('tests/governance/fixtures/agent-entry/valid/AGENTS.md'));
+  // The test helpers are scanned too.
+  assert.ok(scanned.has('tests/governance/helpers.mjs'));
 });
 
 test('P2-06: the default repository root has zero privacy violations', () => {
@@ -348,18 +396,22 @@ test('extractMarkdownLinks extracts links outside code fences', () => {
 
 test('scanPrivacy ignores the ordinary word "Notion" but matches the private URL domain', () => {
   assert.deepEqual(scanPrivacy('Notion 原生文档评审流程不受影响'), []);
-  const matches = scanPrivacy('internal: https://www.notion.so/');
+  const matches = scanPrivacy(`internal: ${SYNTHETIC_LEGACY_URL}`);
   assert.equal(matches.length, 1);
   assert.equal(matches[0].id, 'PRIVATE_NOTION_URL');
 });
 
 test('scanPrivacy detects credential-shaped tokens without echoing them', () => {
-  const fakeToken = `ghp_${'a'.repeat(24)}`;
+  // Token prefixes are assembled at runtime so this scanned test source never
+  // contains a matchable credential literal.
+  const githubPrefix = ['g', 'hp_'].join('');
+  const apiKeyPrefix = ['s', 'k-'].join('');
+  const fakeToken = `${githubPrefix}${'a'.repeat(24)}`;
   const matches = scanPrivacy(`token=${fakeToken}`);
   assert.ok(matches.some((match) => match.id === 'GITHUB_TOKEN'));
   assert.ok(!JSON.stringify(matches).includes(fakeToken));
-  assert.deepEqual(scanPrivacy('sk-short'), []);
-  assert.ok(scanPrivacy(`sk-${'x'.repeat(20)}`).some((match) => match.id === 'API_KEY'));
+  assert.deepEqual(scanPrivacy(`${apiKeyPrefix}short`), []);
+  assert.ok(scanPrivacy(`${apiKeyPrefix}${'x'.repeat(20)}`).some((match) => match.id === 'API_KEY'));
 });
 
 test('findRouteTable finds the fixture route table with 8 body rows', () => {

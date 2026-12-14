@@ -64,21 +64,29 @@ export const PRIVACY_TEXT_EXTENSIONS = new Set([
 /**
  * ACT-020 path allowlist.
  *
- * Only deliberately synthetic privacy data is exempt: fake private links that
- * negative tests and their fixtures must embed in order to prove the scanner
- * catches them. Real deliverables (docs, workflows, evidence logs, scripts) are
- * never exempt. Patterns match the repository-relative POSIX path with
- * path-segment semantics: `*` never crosses a `/` and `**` matches zero or more
- * whole segments, so `tests/governance/fixtures/**` cannot leak into a sibling
+ * Only deliberately synthetic privacy data is exempt, and only at an exact
+ * path: the negative fixture that must embed a fake private workspace URL so
+ * the tests can prove ACT-020 catches it. Nothing else is exempt.
+ *
+ * Test sources (`tests/governance/*.test.mjs`) are deliberately NOT exempt:
+ * they are part of the repository-level scan scope, so they assemble synthetic
+ * Notion hosts, page IDs and credential-shaped tokens from runtime parts
+ * instead of storing a matchable literal. A future exemption needs its own
+ * justification and an updated allowlist test; widening a pattern back to a
+ * directory tree is a coverage regression, not a convenience.
+ *
+ * Patterns match the repository-relative POSIX path with path-segment
+ * semantics: `*` never crosses a `/` and `**` matches zero or more whole
+ * segments, so `tests/governance/fixtures/**` cannot leak into a sibling
  * directory such as `tests/governance/fixtures-extra/`.
  */
 export const PRIVACY_SCAN_ALLOWLIST = [
-  // Synthetic fixture trees for the governance checks, including the fake
-  // private-link fixture that must still trip ACT-020 when scanned directly.
-  'tests/governance/fixtures/**',
-  // Node test sources: they must embed fake URLs / page ids to exercise
-  // scanPrivacy and the repository-level scan itself.
-  'tests/governance/*.test.mjs',
+  // Fake private-link fixture: the only file that must contain a synthetic
+  // private URL. It is exempt at this exact repository-relative path only;
+  // running the check with `--root` on the fixture makes its path `AGENTS.md`,
+  // which is not allowlisted, so ACT-020 still fires and the URL is never
+  // echoed. Every other fixture file and all test sources stay scanned.
+  'tests/governance/fixtures/agent-entry/private-link/AGENTS.md',
 ];
 
 function matchPathSegment(globSegment, value) {
