@@ -35,11 +35,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Bootstrap dependencies (lockfile pending)
-        run: pnpm install --no-frozen-lockfile
-      - name: Lockfile payload for repository initialization (temporary)
-        if: runner.os == 'Linux'
-        run: node -e "console.log('SSN_LOCKFILE_BASE64='+require('node:fs').readFileSync('pnpm-lock.yaml').toString('base64'))"
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
       - name: Strict typecheck, unit tests, Biome, VS Code test build
         run: pnpm run check
       - name: Real VS Code Extension Host smoke (Windows)
