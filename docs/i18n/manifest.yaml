@@ -8,6 +8,7 @@
 schema_version: 1
 authority_locale: zh-CN
 pairs:
+  # 2026-12-14: GOV-BASELINE zh/en §7 annotated for Stage 1; pair and status unchanged.
   - doc_id: GOV-BASELINE
     kind: doc
     zh: docs/governance/baseline-inventory.md

@@ -4,20 +4,19 @@
 
 ## 1. 项目定位与当前阶段
 
-- SKILL Studio Next 是 TypeScript-first 的下一代 SKILL Studio 工作区。本仓库当前只做 **Stage 0 治理基础（受控试点）**，产品实现尚未开始。
+- SKILL Studio Next 是 TypeScript-first 的下一代工作区。**2026-12-14 Owner 已授权 Stage 1**：Stage 0 治理基线已合入，TypeScript Foundation 以独立 PR 建设；后续主题按已确认设计和具体任务授权实施。各阶段完成情况以实时分支与验收证据为准。
 - 事实来源优先级：仓库实时文件与提交 > GitHub Issue > 本文件。冲突时以最新仓库事实判断，并在 Issue/PR 中披露差异。
 - 本文件是唯一常驻规则入口。不新建 CLAUDE.md，也不建立第二套平行规则。
 
 <!-- section-id: AGT-002 -->
 
-## 2. 授权与禁令（Stage 0 试点）
+## 2. 授权与禁令（Stage 1，逐任务授权）
 
-- 只允许在 `feat/stage0-governance-pilot` 分支新增或修改纯治理文件：`AGENTS.md`、`docs/`、`.agents/`、`scripts/governance/`、`tests/governance/`、`.github/`。
-- 禁止：合并 PR、Draft 转 Ready、打 Tag、发布、部署、修改 `main` 或其他分支、删除分支、修改仓库/分支保护/权限。
-- 禁止：修改产品架构图、`chore/bootstrap-project-foundation`、业务 TypeScript、旧版兼容层。
-- 禁止：创建或修改 GitHub Project、项目自动流、定时/事件驱动任务、额外治理平台或服务。
-- 禁止：把私有 Notion URL、页面 ID、内部原文或凭据提交到本公开仓库。
-- 未获明确授权的外部写操作必须拒绝，并说明不产生远端副作用。
+- **只在获 Owner 授权的独立工作分支按任务限定范围写入**。Stage 1 Foundation（PR #5）范围：根 `package.json`、`pnpm-*`、`tsconfig*`、`biome.json`、`vitest.config.ts`、`.gitignore`、`.gitattributes`、`extensions/**`、`dsh/plugins/**`、`packages/**`（真实需要时）、`scripts/foundation/**`、`tests/foundation/**`、`tests/fixtures/**`、对应 Foundation CI，以及本次明确批准的治理阶段附记。列出路径不等于授权任意业务改动。
+- **未获单独明确授权，禁止**合并 PR、Draft 转 Ready、打 Tag、发布、部署、直接修改 `main`、删除分支或修改仓库/分支保护/权限；本次仅授权 Stage 1 最小规则切换，不授权合并。
+- 禁止未经授权修改产品架构图、历史 `chore/bootstrap-project-foundation` 或旧版兼容层；正式主题实现按各自任务批准的范围执行，不从 Foundation 授权推导其他产品的写权限。
+- 禁止创建或修改 GitHub Project、项目自动流、定时/事件驱动任务、额外治理数据库/服务，除非另获明确授权。
+- 禁止把私有 Notion URL、页面 ID、内部原文或凭据提交到本公开仓库；未获授权的外部写操作应停止且不产生副作用。
 
 <!-- section-id: AGT-003 -->
 
