@@ -1,0 +1,8 @@
+{
+  "check": "skill-structure",
+  "root": "<REPO_ROOT>",
+  "ok": true,
+  "violations": [],
+  "warnings": [],
+  "notes": []
+}

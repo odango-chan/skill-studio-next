@@ -1,0 +1,75 @@
+# docs/i18n/manifest.yaml
+# Stage 0 试点双语配对清单（结构检查的唯一事实源）。
+# 规则：
+#   - 中文（zh）为权威源；en 为英文配对，必须与 zh 拥有相同的 section-id 集合与顺序。
+#   - 根/局部 AGENTS.md 是中文单份例外，不登记在此。
+#   - .agents/notes/ 下的 NOTE-*.md 是工程记录而非正式文档，不要求英文配对；仅 notes README 配对。
+#   - kind: doc  → docs/ 下正式工程文档；kind: skill → .agents/skills/<name>/SKILL.md。
+schema_version: 1
+authority_locale: zh-CN
+pairs:
+  - doc_id: GOV-BASELINE
+    kind: doc
+    zh: docs/governance/baseline-inventory.md
+    en: docs/governance/baseline-inventory.en.md
+    status: complete
+  - doc_id: GOV-SKILLS
+    kind: doc
+    zh: docs/governance/skills.md
+    en: docs/governance/skills.en.md
+    status: complete
+  - doc_id: GOV-CANDIDATES
+    kind: doc
+    zh: docs/governance/candidates-g0.7-g0.8.md
+    en: docs/governance/candidates-g0.7-g0.8.en.md
+    status: complete
+  - doc_id: NOTE-LIFECYCLE
+    kind: doc
+    zh: .agents/notes/README.md
+    en: .agents/notes/README.en.md
+    status: complete
+  - doc_id: SKILL-TASK-BREAKDOWN
+    kind: skill
+    zh: .agents/skills/task-breakdown/SKILL.md
+    en: .agents/skills/task-breakdown/SKILL.en.md
+    status: complete
+  - doc_id: SKILL-TASK-PLAN-REVIEW
+    kind: skill
+    zh: .agents/skills/task-plan-review/SKILL.md
+    en: .agents/skills/task-plan-review/SKILL.en.md
+    status: complete
+  - doc_id: SKILL-DESIGN-REVIEW
+    kind: skill
+    zh: .agents/skills/design-review/SKILL.md
+    en: .agents/skills/design-review/SKILL.en.md
+    status: complete
+  - doc_id: SKILL-BILINGUAL-DOCS
+    kind: skill
+    zh: .agents/skills/bilingual-docs/SKILL.md
+    en: .agents/skills/bilingual-docs/SKILL.en.md
+    status: complete
+  - doc_id: SKILL-CODE-REVIEW
+    kind: skill
+    zh: .agents/skills/code-review/SKILL.md
+    en: .agents/skills/code-review/SKILL.en.md
+    status: skeleton
+  - doc_id: SKILL-PR-DESCRIPTION
+    kind: skill
+    zh: .agents/skills/pr-description/SKILL.md
+    en: .agents/skills/pr-description/SKILL.en.md
+    status: skeleton
+  - doc_id: GOV-CHECK-CATALOG
+    kind: doc
+    zh: docs/governance/check-catalog.md
+    en: docs/governance/check-catalog.en.md
+    status: complete
+  - doc_id: GOV-VERIFICATION
+    kind: doc
+    zh: docs/governance/verification.md
+    en: docs/governance/verification.en.md
+    status: complete
+  - doc_id: GOV-HANDOVER
+    kind: doc
+    zh: docs/governance/pilot-handover.md
+    en: docs/governance/pilot-handover.en.md
+    status: complete

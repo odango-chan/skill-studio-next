@@ -1,0 +1,6 @@
+# Malformed fixture manifest: tab indentation is outside the supported subset.
+schema_version: 1
+authority_locale: zh-CN
+pairs:
+	- doc_id: FIX-BROKEN
+	  kind: doc

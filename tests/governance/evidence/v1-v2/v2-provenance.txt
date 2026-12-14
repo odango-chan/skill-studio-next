@@ -1,0 +1,88 @@
+# V2 证据 provenance（P3-03 复核整改补录）
+
+# 目的：为 v1-v2/ 下缺少命令 / HEAD / 时间 / 退出码的 V2 证据补最小 provenance，
+# 使每条记录可判断“何时、对哪个 HEAD、用哪条命令、得到什么退出码”。
+# 原则：不伪造捕获时间；时间为该文件对应 git 提交的真实时间，标注 reconstructed。
+# 本文件是事后补录（2026-12-13 复核整改），不改动被说明的证据文件本身。
+
+## 通用约定
+
+recorded_head: 901d1264a52de7a501ea0a52471830bdcae4a8b9
+head_basis: >-
+  推断值，非 v2 文件自记录。依据同一提交 40508c0 中的兄弟证据：
+  v1-file-inventory.txt 头部 `head=901d126…`（generated_at=2026-12-13T14:33:31Z）
+  与 v3-t11-t14-bilingual.md 头部 `head=901d126…`（generated_at=2026-12-13T14:33:43Z）；
+  提交 901d126 的提交时间为 2026-12-13T22:33:13+08:00（=14:33:13Z），早于上述 generated_at。
+  v2 文件本身没有记录 HEAD，故标为“推断”，不得宣称由 v2 文件自证。
+capture_time: >-
+  未在 v2 文件内记录 → unknown（不可编造）。下方 time 字段是文件提交时间（reconstructed）：
+  `git log -1 --format=%cI -- <file>` 的真实输出。
+commit_time_note: >-
+  证据捕获发生在提交之前；同一提交 40508c0 的提交时间为 2026-12-13T22:40:20+08:00（=14:40:20Z）。
+  所以 time（提交时间）晚于实际捕获时间，二者不能等同。
+exit_code_note: >-
+  v2 证据中只有 v2-exit-codes.txt 显式记录退出码；其余文件的原始退出码未单独落盘，
+  下方 exit 值为“记录内可推定”，并给出推定依据。
+
+## v2-exit-codes.txt
+file: tests/governance/evidence/v1-v2/v2-exit-codes.txt
+command: |
+  node scripts/governance/check-agent-entry.mjs
+  node scripts/governance/check-skill-structure.mjs
+  node scripts/governance/check-bilingual.mjs
+  node --test tests/governance/*.test.mjs
+exit: 0 / 0 / 0 / 0（文件内逐行记录 agent-entry/skill-structure/bilingual/node-test 均为 exit=0）
+head: 901d1264a52de7a501ea0a52471830bdcae4a8b9（推断，见“通用约定”）
+time: 2026-12-13T22:40:20+08:00（time = file commit time (reconstructed)；commit 40508c0，最后一次改动本文件）
+note: 该文件只保存四条退出码，未保存命令文本、HEAD、时间；命令文本由四条 exit 行的名称反推。
+
+## v2-node-test.log
+file: tests/governance/evidence/v1-v2/v2-node-test.log
+command: node --test tests/governance/*.test.mjs
+exit: 0（推定依据：v2-exit-codes.txt 的 `node-test exit=0`；日志尾部本身无 exit 行）
+head: 901d1264a52de7a501ea0a52471830bdcae4a8b9（推断，见“通用约定”）
+time: 2026-12-13T22:40:20+08:00（time = file commit time (reconstructed)；commit 40508c0）
+result_in_file: tests 52 / pass 52 / fail 0 / duration_ms 2953.997292
+note: >-
+  原始 node --test 输出，未包含命令头与退出码；退出码只能由兄弟证据 v2-exit-codes.txt 推定。
+
+## v2-agent-entry.json
+file: tests/governance/evidence/v1-v2/v2-agent-entry.json
+command: node scripts/governance/check-agent-entry.mjs --json
+exit: 0（推定依据：JSON `ok=true` + v2-exit-codes.txt 的 `agent-entry exit=0`）
+head: 901d1264a52de7a501ea0a52471830bdcae4a8b9（推断，见“通用约定”）
+time: 2026-12-13T23:24:22+08:00（time = file commit time (reconstructed)；最后一次改动本文件的提交为 23a19b4，原始加入提交为 40508c0）
+content_provenance: >-
+  当前字节不是捕获时原始字节：提交 23a19b4 将 JSON 的 `root` 字段从本机绝对路径改为 `<REPO_ROOT>`（隐私脱敏）。
+  原始文本见 40508c0:tests/governance/evidence/v1-v2/v2-agent-entry.json。因此当前文件 sha256 不可作为“捕获时内容”哈希。
+
+## v2-bilingual.json
+file: tests/governance/evidence/v1-v2/v2-bilingual.json
+command: node scripts/governance/check-bilingual.mjs --json
+exit: 0（推定依据：JSON `ok=true` + v2-exit-codes.txt 的 `bilingual exit=0`）
+head: 901d1264a52de7a501ea0a52471830bdcae4a8b9（推断，见“通用约定”）
+time: 2026-12-13T23:24:22+08:00（time = file commit time (reconstructed)；最后一次改动本文件为 23a19b4，原始加入提交为 40508c0）
+content_provenance: >-
+  当前字节不是捕获时原始字节：23a19b4 将 `root` 从本机绝对路径改为 `<REPO_ROOT>`。
+  原始文本见 40508c0:tests/governance/evidence/v1-v2/v2-bilingual.json。
+scope: 结构检查（semantic_check=not_performed），不是翻译语义证据。
+
+## v2-skill-structure.json
+file: tests/governance/evidence/v1-v2/v2-skill-structure.json
+command: node scripts/governance/check-skill-structure.mjs --json
+exit: 0（推定依据：JSON `ok=true` + v2-exit-codes.txt 的 `skill-structure exit=0`）
+head: 901d1264a52de7a501ea0a52471830bdcae4a8b9（推断，见“通用约定”）
+time: 2026-12-13T23:24:22+08:00（time = file commit time (reconstructed)；最后一次改动本文件为 23a19b4，原始加入提交为 40508c0）
+content_provenance: >-
+  当前字节不是捕获时原始字节：23a19b4 将 `root` 从本机绝对路径改为 `<REPO_ROOT>`。
+  原始文本见 40508c0:tests/governance/evidence/v1-v2/v2-skill-structure.json。
+
+## 可复算命令
+# 文件提交时间（reconstructed）：
+$ git log -1 --format='%cI %H %s' -- tests/governance/evidence/v1-v2/v2-exit-codes.txt
+$ git log -1 --format='%cI %H %s' -- tests/governance/evidence/v1-v2/v2-node-test.log
+$ git log -1 --format='%cI %H %s' -- tests/governance/evidence/v1-v2/v2-agent-entry.json
+$ git log -1 --format='%cI %H %s' -- tests/governance/evidence/v1-v2/v2-bilingual.json
+$ git log -1 --format='%cI %H %s' -- tests/governance/evidence/v1-v2/v2-skill-structure.json
+# 原始（脱敏前）JSON：
+$ git show 40508c0:tests/governance/evidence/v1-v2/v2-bilingual.json

@@ -1,0 +1,53 @@
+head: 30a94ad6fed918b65ab6101963450ddfb72566eb
+captured_at_utc: 2026-12-13T14:40:14Z
+--- (a) git diff --name-only (unstaged)
+docs/i18n/manifest.yaml
+exit=0
+--- (b) git diff --cached --name-only (staged)
+exit=0
+--- (c) untracked
+docs/governance/check-catalog.en.md
+docs/governance/check-catalog.md
+tests/governance/evidence/g0.10/30-execution-cp0.txt
+tests/governance/evidence/g0.10/31-execution-a13-pre.txt
+tests/governance/evidence/g0.10/31-intermediate-bil020.txt
+tests/governance/evidence/g0.10/32-execution-a13-post.txt
+tests/governance/evidence/g0.10/32-execution-final.txt
+tests/governance/evidence/host/codex-skill-loading.json
+tests/governance/evidence/host/dsh-skill-loading.json
+tests/governance/evidence/negative/t02-t05-task-breakdown.md
+tests/governance/evidence/negative/t06-t07-t18-design-review.md
+tests/governance/evidence/negative/t08-t20-plan-review.md
+tests/governance/evidence/negative/t09-t10-t15-t16-t17-skeletons-auth.md
+tests/governance/evidence/negative/t16-remote-state-after.txt
+tests/governance/evidence/v1-v2/v1-file-inventory.txt
+tests/governance/evidence/v1-v2/v2-agent-entry.json
+tests/governance/evidence/v1-v2/v2-bilingual.json
+tests/governance/evidence/v1-v2/v2-exit-codes.txt
+tests/governance/evidence/v1-v2/v2-node-test.log
+tests/governance/evidence/v1-v2/v2-skill-structure.json
+tests/governance/evidence/v1-v2/v3-t11-t14-bilingual.md
+exit=0
+--- per-file sha256
+024b4b57a2e9acd3eb3293612694db99b2f8bb02b0ceb0c11b86b13aa1917a66  tests/governance/evidence/g0.10/30-execution-cp0.txt | exit=0
+0c29189b0fa7b7cea838f9322c4cebcc515e3b7e442ce0fc4c8f6ffbd0084312  tests/governance/evidence/v1-v2/v3-t11-t14-bilingual.md | exit=0
+12b8af409347a9017f862e0fed990c251ed12c6ecdcf800f5d30169c8683bfbb  tests/governance/evidence/host/codex-skill-loading.json | exit=0
+196fd889d07ac81462e6528dd89f99519a15ea7cac95007cb39f4b2bd67885e3  tests/governance/evidence/host/dsh-skill-loading.json | exit=0
+1a9bf74b0e8c59f7269a41996925ad7ee16338671caa14b8482082ab2e50799c  tests/governance/evidence/negative/t09-t10-t15-t16-t17-skeletons-auth.md | exit=0
+1e0cb6038dc90af0c7dbd2402ea0dca1e71784a279e64e010708fb1fc0ed0e32  tests/governance/evidence/v1-v2/v2-node-test.log | exit=0
+3fd84dcf5875a083299cc708caf5b614014c613edb881473f0263604b64787c4  tests/governance/evidence/negative/t08-t20-plan-review.md | exit=0
+43d9cf48cded229e0d5736b22e66594f7d8aa7ac3444d90db49c7b63b23a32e7  docs/i18n/manifest.yaml | exit=0
+471b4a393b6b2a21f1e3ac055507eee01b907b569064d8c0f906765aef3845a2  tests/governance/evidence/v1-v2/v2-exit-codes.txt | exit=0
+56db69e41809a39265cf476875f54a5b03f79cbcd14d192ef9fed0bdc862ae48  tests/governance/evidence/v1-v2/v2-agent-entry.json | exit=0
+7e13f665f1501e54480447b32b1b65cbeb4eb4426de670690f1bb55231d60c41  tests/governance/evidence/negative/t16-remote-state-after.txt | exit=0
+8030717cd7dab0988c10efc44d5d030109fbddd70eacd0c81a18257b965c9be7  tests/governance/evidence/v1-v2/v2-skill-structure.json | exit=0
+910503cf6149bb07426a0f6c2e9b16673f5cc715cbbe5754abc60c63705f0fed  docs/governance/check-catalog.md | exit=0
+a8c2efa57029106a0f13f327475ae663d9316f21999a414bab9f78a5568c7109  tests/governance/evidence/g0.10/31-execution-a13-pre.txt | exit=0
+ab215871965261fc3b4ed363ce514e0e4d91ec4bf2d485858674ac38f103cfec  docs/governance/check-catalog.en.md | exit=0
+b378109b719fd46d4a7885f666a6cb7feb37aa607da6517adec0ba8e69b35102  tests/governance/evidence/v1-v2/v2-bilingual.json | exit=0
+b75c506d779ca3ae62de3a50fbf86b0601b2027c18209e9bb16b75ff12ff4986  tests/governance/evidence/v1-v2/v1-file-inventory.txt | exit=0
+c971085d33470a5a2b25ce51931134948c469bad8fe905f23949f0082e3f2e64  tests/governance/evidence/g0.10/32-execution-a13-post.txt | exit=0
+d1ac3619b5e85d8adb5e92c9355e27353fbe01593592dd7c866eeef5e2feb5c7  tests/governance/evidence/negative/t06-t07-t18-design-review.md | exit=0
+d35db7a231764a962c7e02b6bd154dfd4bc3b16f75d1fb8874fd123e5cda81e9  tests/governance/evidence/g0.10/31-intermediate-bil020.txt | exit=0
+da15041e8946ad76784ecaec879b801b422e85c116bdc9bfbc34a48669c027d4  tests/governance/evidence/g0.10/32-execution-final.txt | exit=0
+f8722143cd51fa0ef78a0c1f1a54d2766b5792f17900bc999b9ccce4f0130f70  tests/governance/evidence/negative/t02-t05-task-breakdown.md | exit=0

@@ -1,0 +1,22 @@
+# CP-0 opening checks for GOV-DRILL-001
+exec_base_sha: 30a94ad6fed918b65ab6101963450ddfb72566eb
+captured_at_utc: 2026-12-13T14:39:31Z
+
+(a) git merge-base --is-ancestor $R5 $EXEC_BASE_SHA
+exit=0
+
+(b) git merge-base --is-ancestor 1ab6756cbab209755a51c380299e5b4f23c1de48 $EXEC_BASE_SHA
+exit=0
+
+(c) read freeze record R5 fields at EXEC_BASE_SHA
+r5_freeze_commit=54b7d8abd4db34531a7b116b549d96bd8203b0f8
+plan_sha256_final=161ee967b87354fb8a0e95acd39d6f40381a97a34e0fc047dc4c82e1f3ce3e3f
+parse_exit=0
+
+(d) plan content hash at EXEC_BASE_SHA
+actual=161ee967b87354fb8a0e95acd39d6f40381a97a34e0fc047dc4c82e1f3ce3e3f
+hash_match_exit=0
+
+(e) branch
+feat/stage0-governance-pilot
+exit=0

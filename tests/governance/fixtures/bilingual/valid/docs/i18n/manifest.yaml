@@ -1,0 +1,10 @@
+# docs/i18n/manifest.yaml — fixture (valid)
+# Minimal but real manifest used by tests/governance/bilingual.test.mjs.
+schema_version: 1
+authority_locale: zh-CN
+pairs:
+  - doc_id: FIX-EXAMPLE
+    kind: doc
+    zh: docs/example.md
+    en: docs/example.en.md
+    status: complete

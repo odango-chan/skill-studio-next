@@ -1,0 +1,127 @@
+name: Governance Task
+description: Stage 0 governance-only task with explicit scope, write scope, base SHA, deliverables, verification, and authorization boundaries.
+title: "[Governance] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Governance Task / 治理任务
+
+        Use this form for Stage 0 governance-only work on branch `feat/stage0-governance-pilot`.
+        本表单仅用于 `feat/stage0-governance-pilot` 分支的 Stage 0 纯治理任务。
+
+        Do not include private Notion URLs, page IDs, credentials, or internal-only text in this public repository.
+        禁止在本公开仓库写入私有 Notion URL、页面 ID、凭据或内部原文。
+
+        This task is not authorization to merge, release, tag, or change repository settings.
+        本任务不构成合并、发布、打 Tag 或修改仓库设置的授权。
+
+  - type: input
+    id: task-title
+    attributes:
+      label: Title / 标题
+      description: Short task title; the issue title prefix is applied automatically. / 简短任务名，Issue 标题前缀自动应用。
+      placeholder: "e.g. Add bilingual skeleton skill"
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope / 范围
+      description: What is in scope, and why now? / 本次范围与动因。
+      placeholder: |
+        In scope / 范围内:
+        - ...
+        Background / 背景:
+        - ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: write-scope
+    attributes:
+      label: Write Scope / 写范围
+      description: Exact paths or directories this task may create or modify. / 允许新增或修改的精确路径。
+      placeholder: |
+        Allowed write paths / 允许写入路径:
+        - ...
+        Explicitly untouched / 明确不改动:
+        - README.md
+        - docs/
+    validations:
+      required: true
+
+  - type: input
+    id: base-sha
+    attributes:
+      label: Base SHA / 基线
+      description: Full 40-character commit SHA of the base commit. / 基线提交的完整 40 位 SHA。
+      placeholder: "e.g. 0123456789abcdef0123456789abcdef01234567"
+    validations:
+      required: true
+
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: Deliverables / 交付物
+      description: Concrete files or outputs expected, with acceptance criteria. / 具体交付文件或输出及验收标准。
+      placeholder: |
+        - file / 文件: <path>
+          acceptance / 验收: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification / 验证
+      description: Real commands and expected results; mark anything not run as NOT_RUN. / 真实命令与预期结果，未运行标 NOT_RUN。
+      placeholder: |
+        Commands / 命令:
+        - node scripts/governance/check-skill-structure.mjs
+        Expected / 预期:
+        - exit code 0, JSON status ok
+        NOT_RUN:
+        - ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: authorization
+    attributes:
+      label: Authorization / 授权边界
+      description: Who authorized this task, and which actions are forbidden? / 授权来源与禁止动作。
+      placeholder: |
+        Authorized by / 授权来源: <Issue/PR link or instruction>
+        Forbidden / 禁止: merge, Draft to Ready, tag, release, deploy, or repository settings changes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of Scope / 不在范围
+      description: Explicitly excluded work. / 明确排除的工作。
+      placeholder: |
+        - ...
+        - Everything outside the write scope above / 上述写范围之外的一切内容
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks / 风险
+      description: Known risks, uncertainties, and mitigations. / 已知风险、不确定项与缓解方式。
+      placeholder: |
+        - Risk / 风险: ...
+          Mitigation / 缓解: ...
+
+  - type: textarea
+    id: ai-usage
+    attributes:
+      label: AI Usage / AI 使用
+      description: Tools or models used, their scope, and what a human verified. Write "none" if no AI was used. / 使用的工具或模型、范围与人工核验内容；未使用 AI 时写 none。
+      placeholder: |
+        Tools / 工具: ...
+        Scope / 范围: ...
+        Human verification / 人工核验: ...

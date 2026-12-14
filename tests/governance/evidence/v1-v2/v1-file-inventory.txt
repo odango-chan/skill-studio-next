@@ -1,0 +1,111 @@
+# V1 committed governance file inventory
+# generated_at=2026-12-13T14:33:31Z
+# head=901d1264a52de7a501ea0a52471830bdcae4a8b9
+# branch=feat/stage0-governance-pilot
+#
+# PROVENANCE（2026-12-13 P3-02 复核整改补注）：
+# - 本清单是 G0.10 执行阶段（generated_at 时刻）在提交 901d1264a52de7a501ea0a52471830bdcae4a8b9 上采集的
+#   **历史快照**，只反映当时纳入治理/测试范围的路径（96 条），不是全仓库文件清单。
+# - **不得**用它证明“当前 Head 的文件清单 / 文件总数 / 结构”。当前 Head 的文件数与结构以实时命令为准，
+#   例如：`git ls-tree -r --name-only HEAD | wc -l`（复核时 3af5d77 上为 140）。
+# - 历史真实性：下方 96 条路径列表未重生成、未删改。该时刻已跟踪但未收入本清单的文件有 3 个：
+#   README.md、assets/brand/skill-studio-next-notion-cover.svg、assets/brand/skill-studio-next-notion-icon.svg
+#   （当时清单范围是治理/测试文件，不含 README 与品牌素材）。
+# - 与复核 Head 3af5d77 的已跟踪文件数 140 相差 44，该差值只说明后续提交新增了 G0.10 证据与文档，
+#   不能反过来当作本历史清单的错误。Head 前进后请重新实时统计，不要引用本文件的数字。
+.agents/notes/README.en.md
+.agents/notes/README.md
+.agents/notes/archived/NOTE-0004-bootstrap-branch-snapshot.md
+.agents/notes/implemented/NOTE-0002-report-only-ci.md
+.agents/notes/proposed/NOTE-0001-governance-pilot-scope.md
+.agents/notes/rejected/NOTE-0003-extra-governance-service.md
+.agents/skills/bilingual-docs/SKILL.en.md
+.agents/skills/bilingual-docs/SKILL.md
+.agents/skills/bilingual-docs/references/checklist.md
+.agents/skills/code-review/SKILL.en.md
+.agents/skills/code-review/SKILL.md
+.agents/skills/design-review/SKILL.en.md
+.agents/skills/design-review/SKILL.md
+.agents/skills/design-review/references/review-record-template.md
+.agents/skills/pr-description/SKILL.en.md
+.agents/skills/pr-description/SKILL.md
+.agents/skills/task-breakdown/SKILL.en.md
+.agents/skills/task-breakdown/SKILL.md
+.agents/skills/task-breakdown/references/task-map-template.md
+.agents/skills/task-plan-review/SKILL.en.md
+.agents/skills/task-plan-review/SKILL.md
+.agents/skills/task-plan-review/references/findings-template.md
+.github/ISSUE_TEMPLATE/config.yml
+.github/ISSUE_TEMPLATE/governance-task.yml
+.github/pull_request_template.md
+.github/workflows/governance-check.yml
+AGENTS.md
+docs/AGENTS.md
+docs/governance/baseline-inventory.en.md
+docs/governance/baseline-inventory.md
+docs/governance/candidates-g0.7-g0.8.en.md
+docs/governance/candidates-g0.7-g0.8.md
+docs/governance/skills.en.md
+docs/governance/skills.md
+docs/i18n/manifest.yaml
+scripts/governance/check-agent-entry.mjs
+scripts/governance/check-bilingual.mjs
+scripts/governance/check-skill-structure.mjs
+scripts/governance/lib.mjs
+tests/governance/agent-entry.test.mjs
+tests/governance/bilingual.test.mjs
+tests/governance/evidence/README.md
+tests/governance/evidence/g0.10/00-task-brief.md
+tests/governance/evidence/g0.10/10-task-map.md
+tests/governance/evidence/g0.10/12-plan-revision.md
+tests/governance/evidence/g0.10/15-plan-freeze.md
+tests/governance/evidence/g0.10/20-plan-review-round1-codex.md
+tests/governance/evidence/g0.10/20-plan-review-round1-trace.json
+tests/governance/evidence/g0.10/21-plan-review-round2-codex.md
+tests/governance/evidence/g0.10/21-plan-review-round2-trace.json
+tests/governance/evidence/g0.10/22-plan-review-round3-codex.md
+tests/governance/evidence/g0.10/22-plan-review-round3-trace.json
+tests/governance/evidence/g0.10/23-plan-review-round4-codex.md
+tests/governance/evidence/g0.10/23-plan-review-round4-trace.json
+tests/governance/evidence/t23-false-positive.md
+tests/governance/fixtures/agent-entry/claude-md/AGENTS.md
+tests/governance/fixtures/agent-entry/claude-md/CLAUDE.md
+tests/governance/fixtures/agent-entry/claude-md/note.md
+tests/governance/fixtures/agent-entry/dangling-link/AGENTS.md
+tests/governance/fixtures/agent-entry/private-link/AGENTS.md
+tests/governance/fixtures/agent-entry/private-link/note.md
+tests/governance/fixtures/agent-entry/too-long/AGENTS.md
+tests/governance/fixtures/agent-entry/too-long/note.md
+tests/governance/fixtures/agent-entry/valid/AGENTS.md
+tests/governance/fixtures/agent-entry/valid/note.md
+tests/governance/fixtures/bilingual/broken-link/docs/example.en.md
+tests/governance/fixtures/bilingual/broken-link/docs/example.md
+tests/governance/fixtures/bilingual/broken-link/docs/i18n/manifest.yaml
+tests/governance/fixtures/bilingual/invalid-manifest/docs/example.md
+tests/governance/fixtures/bilingual/invalid-manifest/docs/i18n/manifest.yaml
+tests/governance/fixtures/bilingual/missing-en-section/docs/example.en.md
+tests/governance/fixtures/bilingual/missing-en-section/docs/example.md
+tests/governance/fixtures/bilingual/missing-en-section/docs/i18n/manifest.yaml
+tests/governance/fixtures/bilingual/orphan-doc/docs/example.en.md
+tests/governance/fixtures/bilingual/orphan-doc/docs/example.md
+tests/governance/fixtures/bilingual/orphan-doc/docs/governance/orphan.md
+tests/governance/fixtures/bilingual/orphan-doc/docs/i18n/manifest.yaml
+tests/governance/fixtures/bilingual/valid/docs/example.en.md
+tests/governance/fixtures/bilingual/valid/docs/example.md
+tests/governance/fixtures/bilingual/valid/docs/i18n/manifest.yaml
+tests/governance/fixtures/link-fences/example.md
+tests/governance/fixtures/skills/bad-skeleton/.agents/skills/skeleton-demo/SKILL.en.md
+tests/governance/fixtures/skills/bad-skeleton/.agents/skills/skeleton-demo/SKILL.md
+tests/governance/fixtures/skills/dup-id/.agents/skills/skeleton-demo/SKILL.en.md
+tests/governance/fixtures/skills/dup-id/.agents/skills/skeleton-demo/SKILL.md
+tests/governance/fixtures/skills/missing-en/.agents/skills/skeleton-demo/SKILL.md
+tests/governance/fixtures/skills/missing-section/.agents/skills/skeleton-demo/SKILL.en.md
+tests/governance/fixtures/skills/missing-section/.agents/skills/skeleton-demo/SKILL.md
+tests/governance/fixtures/skills/valid/.agents/skills/README.md
+tests/governance/fixtures/skills/valid/.agents/skills/demo-skill/SKILL.en.md
+tests/governance/fixtures/skills/valid/.agents/skills/demo-skill/SKILL.md
+tests/governance/fixtures/skills/valid/.agents/skills/demo-skill/references/checklist.md
+tests/governance/helpers.mjs
+tests/governance/link-extraction.test.mjs
+tests/governance/manifest-parser.test.mjs
+tests/governance/skill-structure.test.mjs

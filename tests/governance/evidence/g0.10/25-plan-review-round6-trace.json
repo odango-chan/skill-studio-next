@@ -1,0 +1,79 @@
+{
+  "reviewer": "codex-cli 0.163.0",
+  "head": "20924238edd1d36d4467bf17531a46aacf5173e2",
+  "status": "READY_WITH_FOLLOW_UPS",
+  "events": [
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,240p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '1,240p' .agents/skills/task-plan-review/SKILL.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/10-task-map.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/24-plan-review-round5-codex.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'cat tests/governance/evidence/g0.10/12-plan-revision.md tests/governance/evidence/g0.10/15-plan-freeze.md tests/governance/evidence/g0.10/24-plan-review-round5-codex.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'cat AGENTS.md docs/governance/baseline-inventory.md tests/governance/evidence/g0.10/00-task-brief.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD; git rev-parse --abbrev-ref HEAD; git status --porcelain -uall; git ls-files docs/governance/check-catalog.md'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git rev-parse HEAD; git rev-parse --abbrev-ref HEAD; git status --porcelain -uall; git ls-files docs/governance/check-catalog.md'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '45,145p' tests/governance/evidence/g0.10/10-task-map.md\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"sed -n '45,145p' tests/governance/evidence/g0.10/10-task-map.md\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc \"python3 -c 'import subprocess,hashlib,re; p=\\\"tests/governance/evidence/g0.10/\\\"; head=\\\"20924238edd1d36d4467bf17531a46aacf5173e2\\\"; cmds=[(\\\"head\\\",[\\\"rev-parse\\\",\\\"HEAD\\\"]),(\\\"branch\\\",[\\\"rev-parse\\\",\\\"--abbrev-ref\\\",\\\"HEAD\\\"]),(\\\"base object\\\",[\\\"cat-file\\\",\\\"-e\\\",\\\"1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}\"]),(\"head object\",[\"cat-file\",\"-e\",head+\"''^{commit}\"]),(\"freeze object\",[\"cat-file\",\"-e\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8''^{commit}\"]),(\"a\",[\"merge-base\",\"--is-ancestor\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8\",head]),(\"b\",[\"merge-base\",\"--is-ancestor\",\"1ab6756\",head]),(\"c\",[\"show\",head+\":\"+p+\"15-plan-freeze.md\"]),(\"d\",[\"show\",head+\":\"+p+\"10-task-map.md\"]),(\"freeze plan\",[\"show\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8:\"+p+\"10-task-map.md\"]),(\"catalog\",[\"ls-files\",\"docs/governance/check-catalog.md\"]),(\"status\",[\"status\",\"--porcelain\",\"-uall\"])]; results={}; [(results.update({n:subprocess.run([\"git\"]+a,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)})) for n,a in cmds]; [(print(n,\"exit\",r.returncode,\"output\", (hashlib.sha256(r.stdout).hexdigest()+\" lines=\"+str(len(r.stdout.splitlines())) if n in (\"d\",\"freeze plan\") else (\"R5=\"+repr(re.findall(rb\"(?:plan_sha256_final|r5_freeze_commit): `[''^`]+`\",r.stdout)) if n==\"c\" else r.stdout.decode().strip())))) for n,r in results.items()]'\"'\"",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc \"python3 -c 'import subprocess,hashlib,re; p=\\\"tests/governance/evidence/g0.10/\\\"; head=\\\"20924238edd1d36d4467bf17531a46aacf5173e2\\\"; cmds=[(\\\"head\\\",[\\\"rev-parse\\\",\\\"HEAD\\\"]),(\\\"branch\\\",[\\\"rev-parse\\\",\\\"--abbrev-ref\\\",\\\"HEAD\\\"]),(\\\"base object\\\",[\\\"cat-file\\\",\\\"-e\\\",\\\"1ab6756cbab209755a51c380299e5b4f23c1de48\"'^{commit}\"]),(\"head object\",[\"cat-file\",\"-e\",head+\"''^{commit}\"]),(\"freeze object\",[\"cat-file\",\"-e\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8''^{commit}\"]),(\"a\",[\"merge-base\",\"--is-ancestor\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8\",head]),(\"b\",[\"merge-base\",\"--is-ancestor\",\"1ab6756\",head]),(\"c\",[\"show\",head+\":\"+p+\"15-plan-freeze.md\"]),(\"d\",[\"show\",head+\":\"+p+\"10-task-map.md\"]),(\"freeze plan\",[\"show\",\"54b7d8abd4db34531a7b116b549d96bd8203b0f8:\"+p+\"10-task-map.md\"]),(\"catalog\",[\"ls-files\",\"docs/governance/check-catalog.md\"]),(\"status\",[\"status\",\"--porcelain\",\"-uall\"])]; results={}; [(results.update({n:subprocess.run([\"git\"]+a,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)})) for n,a in cmds]; [(print(n,\"exit\",r.returncode,\"output\", (hashlib.sha256(r.stdout).hexdigest()+\" lines=\"+str(len(r.stdout.splitlines())) if n in (\"d\",\"freeze plan\") else (\"R5=\"+repr(re.findall(rb\"(?:plan_sha256_final|r5_freeze_commit): `[''^`]+`\",r.stdout)) if n==\"c\" else r.stdout.decode().strip())))) for n,r in results.items()]'\"'\"",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'set -o pipefail; git show 2092423:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | shasum -a 256; print \"exit=$?\"'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall 2>/dev/null; print \"status_exit=$?\"; git rev-parse HEAD 2>/dev/null; print \"head_exit=$?\"'",
+      "exit_code": null
+    },
+    {
+      "command": "/bin/zsh -lc 'set -o pipefail; git show 2092423:tests/governance/evidence/g0.10/10-task-map.md 2>/dev/null | shasum -a 256; print \"exit=$?\"'",
+      "exit_code": 0
+    },
+    {
+      "command": "/bin/zsh -lc 'git status --porcelain -uall 2>/dev/null; print \"status_exit=$?\"; git rev-parse HEAD 2>/dev/null; print \"head_exit=$?\"'",
+      "exit_code": 0
+    }
+  ]
+}
