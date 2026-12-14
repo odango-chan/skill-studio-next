@@ -6,13 +6,8 @@
     "rootDir": "src",
     "outDir": "dist",
     "noEmit": false,
-    "types": [
-      "node",
-      "vscode"
-    ],
+    "types": ["node", "vscode"],
     "declaration": false
   },
-  "include": [
-    "src/**/*.ts"
-  ]
+  "include": ["src/**/*.ts"]
 }

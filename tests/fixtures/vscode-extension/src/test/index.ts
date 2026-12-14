@@ -8,8 +8,6 @@ export async function run(): Promise<void> {
   assert.ok(extension, "the smoke extension must be discoverable in the Extension Host");
   await extension.activate();
 
-  const response = await vscode.commands.executeCommand<string>(
-    "skillStudioNext.foundationPing",
-  );
+  const response = await vscode.commands.executeCommand<string>("skillStudioNext.foundationPing");
   assert.equal(response, "foundation-ok");
 }
