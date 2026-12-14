@@ -1,0 +1,982 @@
+[
+  {
+    "token": "--dsw-alias-brand-primary",
+    "brand": "primary",
+    "ids": [
+      "button.background",
+      "activityBarBadge.background",
+      "focusBorder"
+    ],
+    "hc": [
+      "button.background",
+      "focusBorder"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-brand-primary-invert",
+    "brand": "onColor",
+    "ids": [
+      "button.foreground"
+    ],
+    "hc": [
+      "button.foreground"
+    ],
+    "fallback": "onColor"
+  },
+  {
+    "token": "--dsw-alias-brand-primary-new-colorprimary-new-color",
+    "brand": "primary",
+    "ids": [
+      "button.background"
+    ],
+    "hc": [
+      "button.background"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-brand-text",
+    "brand": "ink",
+    "ids": [
+      "button.background",
+      "textLink.foreground"
+    ],
+    "hc": [
+      "button.background"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-button-primary-fill",
+    "brand": "primary",
+    "ids": [
+      "button.background"
+    ],
+    "hc": [
+      "button.background"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-button-primary-hover",
+    "brand": "hover",
+    "ids": [
+      "button.hoverBackground"
+    ],
+    "hc": [
+      "button.hoverBackground"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-button-primary-dimmed",
+    "brand": "dimmed",
+    "ids": [
+      "button.secondaryBackground"
+    ],
+    "hc": [
+      "button.secondaryBackground"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-button-info-fill",
+    "brand": "primary",
+    "ids": [
+      "button.background"
+    ],
+    "hc": [
+      "button.background"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-button-info-hover",
+    "brand": "hover",
+    "ids": [
+      "button.hoverBackground"
+    ],
+    "hc": [
+      "button.hoverBackground"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-border-selected",
+    "brand": "focus",
+    "ids": [
+      "focusBorder"
+    ],
+    "hc": [
+      "focusBorder"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-link",
+    "brand": "link",
+    "ids": [
+      "textLink.foreground",
+      "editorLink.activeForeground"
+    ],
+    "hc": [
+      "textLink.foreground"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-state-business-primary",
+    "brand": "primary",
+    "ids": [
+      "focusBorder",
+      "editorInfo.foreground"
+    ],
+    "hc": [
+      "focusBorder",
+      "editorInfo.foreground"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-state-business-tertiary",
+    "brand": "selected",
+    "ids": [
+      "editorInfo.foreground"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-label-deep-diving",
+    "brand": "primary",
+    "ids": [
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-label-deep-diving-shimmer",
+    "brand": "shimmerFaint",
+    "ids": [
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "secondary"
+  },
+  {
+    "token": "--dsw-alias-label-shimmer",
+    "brand": "shimmer",
+    "ids": [
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-specific-bubble-highlight",
+    "brand": "selected",
+    "ids": [
+      "list.activeSelectionBackground"
+    ],
+    "hc": [
+      "list.activeSelectionBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-specific-sidebar-nav-item-active-accent",
+    "brand": "selected",
+    "ids": [
+      "list.activeSelectionBackground"
+    ],
+    "hc": [
+      "list.activeSelectionBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-specific-sidebar-right-flash",
+    "brand": "primary",
+    "ids": [
+      "activityBarBadge.background"
+    ],
+    "hc": [
+      "activityBarBadge.background"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-label-primary-bluish",
+    "neutral": "ink",
+    "ids": [
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-specific-bubble",
+    "neutral": "bubble",
+    "ids": [
+      "list.inactiveSelectionBackground",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-button-tool-bar-fill",
+    "neutral": "subtle",
+    "ids": [
+      "button.secondaryBackground",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "button.secondaryBackground"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-button-tool-bar-hover",
+    "neutral": "subtleHover",
+    "ids": [
+      "toolbar.hoverBackground",
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "toolbar.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-button-floating-fill",
+    "neutral": "floatingFill",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "canvas"
+  },
+  {
+    "token": "--dsw-alias-button-floating-hover",
+    "neutral": "floatingHover",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-button-ghost-active-fill",
+    "neutral": "subtle",
+    "ids": [
+      "list.activeSelectionBackground"
+    ],
+    "hc": [
+      "list.activeSelectionBackground"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-button-ghost-active-hover",
+    "neutral": "subtleHover",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-button-ghost-active-border",
+    "neutral": "focus",
+    "ids": [
+      "focusBorder"
+    ],
+    "hc": [
+      "focusBorder"
+    ],
+    "fallback": "accent"
+  },
+  {
+    "token": "--dsw-alias-card-fill",
+    "neutral": "card",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-card-fill-hover",
+    "neutral": "cardHover",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-card-tile-fill",
+    "neutral": "tile",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-bg-module-platform",
+    "neutral": "module",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-specific-selector",
+    "neutral": "selector",
+    "ids": [
+      "dropdown.background",
+      "input.background"
+    ],
+    "hc": [
+      "dropdown.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-specific-tip",
+    "neutral": "subtle",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-specific-sidebar-nav-item-active",
+    "neutral": "subtle",
+    "ids": [
+      "list.inactiveSelectionBackground"
+    ],
+    "hc": [
+      "list.activeSelectionBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-switch-thumb",
+    "neutral": "switchThumb",
+    "ids": [
+      "button.foreground"
+    ],
+    "hc": [
+      "button.foreground"
+    ],
+    "fallback": "onColor"
+  },
+  {
+    "token": "--dsw-alias-interactive-bg-hover",
+    "neutral": "hoverWash",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-interactive-bg-hover-accent",
+    "neutral": "hoverWashAccent",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-interactive-bg-active",
+    "neutral": "activeWash",
+    "ids": [
+      "list.activeSelectionBackground"
+    ],
+    "hc": [
+      "list.activeSelectionBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-interactive-bg-hover-solid",
+    "neutral": "subtle",
+    "ids": [
+      "list.hoverBackground"
+    ],
+    "hc": [
+      "list.hoverBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-inline-code",
+    "neutral": "neutralInline",
+    "ids": [
+      "editor.background"
+    ],
+    "hc": [
+      "editor.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-placeholder",
+    "neutral": "neutralPlaceholder",
+    "ids": [
+      "editor.background"
+    ],
+    "hc": [
+      "editor.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-tag",
+    "neutral": "subtle",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-code-segment-selected",
+    "neutral": "floatingFill",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-markdown-code-segment-unselected",
+    "neutral": "neutralBlock",
+    "ids": [
+      "editorGroupHeader.tabsBackground",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorGroupHeader.tabsBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-bg-base",
+    "ids": [
+      "editor.background"
+    ],
+    "hc": [
+      "editor.background"
+    ],
+    "fallback": "canvas"
+  },
+  {
+    "token": "--dsw-alias-bg-layer-1",
+    "ids": [
+      "sideBar.background"
+    ],
+    "hc": [
+      "sideBar.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-bg-layer-2",
+    "ids": [
+      "editorWidget.background",
+      "sideBar.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-bg-layer-3",
+    "ids": [
+      "editorHoverWidget.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorHoverWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-bg-overlay",
+    "ids": [
+      "notifications.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "notifications.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-bg-skeleton",
+    "ids": [
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-border-l1",
+    "ids": [
+      "panel.border",
+      "sideBar.border"
+    ],
+    "hc": [
+      "contrastBorder",
+      "panel.border"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-border-l2",
+    "ids": [
+      "sideBar.border",
+      "panel.border"
+    ],
+    "hc": [
+      "contrastBorder",
+      "panel.border"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-border-l2-darkmode-thin",
+    "ids": [
+      "sideBar.border",
+      "panel.border"
+    ],
+    "hc": [
+      "contrastBorder",
+      "panel.border"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-border-l3",
+    "ids": [
+      "editorGroup.border",
+      "panel.border"
+    ],
+    "hc": [
+      "contrastBorder",
+      "editorGroup.border"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-border-l4",
+    "ids": [
+      "editorWidget.border",
+      "panel.border"
+    ],
+    "hc": [
+      "contrastBorder",
+      "editorWidget.border"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-label-primary",
+    "ids": [
+      "foreground",
+      "editor.foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-label-primary-dimmed",
+    "ids": [
+      "foreground",
+      "editor.foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-label-primary-foreground",
+    "ids": [
+      "button.foreground",
+      "editor.background"
+    ],
+    "hc": [
+      "button.foreground"
+    ],
+    "fallback": "onColor"
+  },
+  {
+    "token": "--dsw-alias-label-primary-inverted",
+    "ids": [
+      "editor.background",
+      "sideBar.background"
+    ],
+    "hc": [
+      "editor.background"
+    ],
+    "fallback": "canvas"
+  },
+  {
+    "token": "--dsw-alias-label-secondary",
+    "ids": [
+      "descriptionForeground",
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "secondary"
+  },
+  {
+    "token": "--dsw-alias-label-tertiary",
+    "ids": [
+      "disabledForeground",
+      "descriptionForeground"
+    ],
+    "hc": [
+      "descriptionForeground"
+    ],
+    "fallback": "tertiary"
+  },
+  {
+    "token": "--dsw-alias-label-caption",
+    "ids": [
+      "descriptionForeground",
+      "foreground"
+    ],
+    "hc": [
+      "descriptionForeground"
+    ],
+    "fallback": "tertiary"
+  },
+  {
+    "token": "--dsw-alias-label-dimmed",
+    "ids": [
+      "disabledForeground",
+      "descriptionForeground"
+    ],
+    "hc": [
+      "disabledForeground"
+    ],
+    "fallback": "tertiary"
+  },
+  {
+    "token": "--dsw-alias-label-on-color",
+    "ids": [
+      "button.foreground",
+      "editor.background"
+    ],
+    "hc": [
+      "button.foreground"
+    ],
+    "fallback": "onColor"
+  },
+  {
+    "token": "--dsw-alias-state-error-primary",
+    "ids": [
+      "errorForeground",
+      "editorError.foreground"
+    ],
+    "hc": [
+      "errorForeground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-state-success-primary",
+    "ids": [
+      "gitDecoration.addedResourceForeground",
+      "terminal.ansiGreen"
+    ],
+    "hc": [
+      "gitDecoration.addedResourceForeground"
+    ],
+    "fallback": "accent",
+    "hcFallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-state-warn-primary",
+    "ids": [
+      "editorWarning.foreground",
+      "list.warningForeground"
+    ],
+    "hc": [
+      "editorWarning.foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-state-warn-label",
+    "ids": [
+      "editorWarning.foreground",
+      "list.warningForeground"
+    ],
+    "hc": [
+      "editorWarning.foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-state-idle-primary",
+    "ids": [
+      "disabledForeground",
+      "descriptionForeground"
+    ],
+    "hc": [
+      "disabledForeground"
+    ],
+    "fallback": "tertiary"
+  },
+  {
+    "token": "--dsw-alias-markdown-code-block",
+    "ids": [
+      "textCodeBlock.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "textCodeBlock.background",
+      "editor.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-code-block-banner",
+    "ids": [
+      "editorGroupHeader.tabsBackground",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorGroupHeader.tabsBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-markdown-citation",
+    "ids": [
+      "editorWidget.background",
+      "editor.background"
+    ],
+    "hc": [
+      "editorWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-menu-group-header-fill",
+    "ids": [
+      "menu.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "menu.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-menu-icon",
+    "ids": [
+      "foreground",
+      "menu.foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-alias-tooltip-bg",
+    "ids": [
+      "editorHoverWidget.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "editorHoverWidget.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-tooltip-label",
+    "ids": [
+      "editorHoverWidget.foreground",
+      "foreground"
+    ],
+    "hc": [
+      "editorHoverWidget.foreground"
+    ],
+    "fallback": "foreground"
+  },
+  {
+    "token": "--dsw-specific-menu",
+    "ids": [
+      "menu.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "menu.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-menu-surface-fill",
+    "ids": [
+      "menu.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "menu.background"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-specific-input-major",
+    "ids": [
+      "input.background",
+      "editorWidget.background"
+    ],
+    "hc": [
+      "input.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-specific-sidebar-fill",
+    "ids": [
+      "sideBar.background"
+    ],
+    "hc": [
+      "sideBar.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-bg-document-preview",
+    "ids": [
+      "editorWidget.background",
+      "editor.background"
+    ],
+    "hc": [
+      "editor.background"
+    ],
+    "fallback": "surface"
+  },
+  {
+    "token": "--dsw-alias-label-document-preview",
+    "ids": [
+      "descriptionForeground",
+      "foreground"
+    ],
+    "hc": [
+      "foreground"
+    ],
+    "fallback": "secondary"
+  },
+  {
+    "token": "--dsw-alias-bg-document-selection",
+    "ids": [
+      "editor.selectionBackground"
+    ],
+    "hc": [
+      "editor.selectionBackground"
+    ],
+    "fallback": "raised"
+  },
+  {
+    "token": "--dsw-alias-scrollbar-bg-l1",
+    "ids": [
+      "scrollbarSlider.background"
+    ],
+    "hc": [
+      "scrollbarSlider.background"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-scrollbar-bg-l2",
+    "ids": [
+      "scrollbarSlider.background"
+    ],
+    "hc": [
+      "scrollbarSlider.background"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-scrollbar-hover-l1",
+    "ids": [
+      "scrollbarSlider.hoverBackground",
+      "scrollbarSlider.background"
+    ],
+    "hc": [
+      "scrollbarSlider.hoverBackground"
+    ],
+    "fallback": "border"
+  },
+  {
+    "token": "--dsw-alias-scrollbar-hover-l2",
+    "ids": [
+      "scrollbarSlider.hoverBackground",
+      "scrollbarSlider.background"
+    ],
+    "hc": [
+      "scrollbarSlider.hoverBackground"
+    ],
+    "fallback": "border"
+  }
+]

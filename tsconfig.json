@@ -1,4 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["scripts/foundation/**/*.ts", "tests/foundation/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "scripts/foundation/**/*.ts",
+    "tests/foundation/**/*.ts",
+    "dsh/plugins/dsh-theme/src/**/*.ts",
+    "dsh/plugins/dsh-theme/test/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

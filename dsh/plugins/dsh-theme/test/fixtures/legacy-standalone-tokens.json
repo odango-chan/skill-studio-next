@@ -1,0 +1,182 @@
+{
+  "--dsw-alias-brand-primary": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-brand-primary-invert": {
+    "light": "#FFFFFF",
+    "dark": "#0B1714"
+  },
+  "--dsw-alias-brand-primary-new-colorprimary-new-color": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-brand-text": {
+    "light": "#0B7165",
+    "dark": "#7FD9C4"
+  },
+  "--dsw-alias-button-primary-fill": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-button-primary-hover": {
+    "light": "#056D64",
+    "dark": "#28A08B"
+  },
+  "--dsw-alias-button-primary-dimmed": {
+    "light": "#C7E3DC",
+    "dark": "#274740"
+  },
+  "--dsw-alias-button-info-fill": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-button-info-hover": {
+    "light": "#056D64",
+    "dark": "#28A08B"
+  },
+  "--dsw-alias-border-selected": {
+    "light": "#31A795",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-link": {
+    "light": "#087E72",
+    "dark": "#3FC9B0"
+  },
+  "--dsw-alias-state-business-primary": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-state-business-tertiary": {
+    "light": "#E5F6EF",
+    "dark": "#1F3A35"
+  },
+  "--dsw-alias-label-deep-diving": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-label-deep-diving-shimmer": {
+    "light": "#7FBFB3",
+    "dark": "#2A7A6D"
+  },
+  "--dsw-alias-label-shimmer": {
+    "light": "rgba(12, 142, 123, 0.38)",
+    "dark": "rgba(47, 179, 156, 0.45)"
+  },
+  "--dsw-specific-bubble-highlight": {
+    "light": "#E5F6EF",
+    "dark": "#1F3A35"
+  },
+  "--dsw-specific-sidebar-nav-item-active-accent": {
+    "light": "#E5F6EF",
+    "dark": "#1F3A35"
+  },
+  "--dsw-specific-sidebar-right-flash": {
+    "light": "#087E72",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-label-primary-bluish": {
+    "light": "#0B7165",
+    "dark": "#7FD9C4"
+  },
+  "--dsw-specific-bubble": {
+    "light": "#F0F6F4",
+    "dark": "#1F3A35"
+  },
+  "--dsw-alias-button-tool-bar-fill": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-alias-button-tool-bar-hover": {
+    "light": "#E3F1EC",
+    "dark": "#232D2A"
+  },
+  "--dsw-alias-button-floating-fill": {
+    "light": "#FFFFFF",
+    "dark": "#23292B"
+  },
+  "--dsw-alias-button-floating-hover": {
+    "light": "#F0F6F4",
+    "dark": "#2B3431"
+  },
+  "--dsw-alias-button-ghost-active-fill": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-alias-button-ghost-active-hover": {
+    "light": "#E3F1EC",
+    "dark": "#232D2A"
+  },
+  "--dsw-alias-button-ghost-active-border": {
+    "light": "#31A795",
+    "dark": "#2FB39C"
+  },
+  "--dsw-alias-card-fill": {
+    "light": "#F7F9F8",
+    "dark": "#1E2426"
+  },
+  "--dsw-alias-card-fill-hover": {
+    "light": "#EFF4F2",
+    "dark": "#242C2E"
+  },
+  "--dsw-alias-card-tile-fill": {
+    "light": "rgba(240, 246, 244, 0.6)",
+    "dark": "rgba(255, 255, 255, 0.05)"
+  },
+  "--dsw-alias-bg-module-platform": {
+    "light": "#F5F9F7",
+    "dark": "#1B1E24"
+  },
+  "--dsw-specific-selector": {
+    "light": "#EDF3F0",
+    "dark": "#262E31"
+  },
+  "--dsw-specific-tip": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-specific-sidebar-nav-item-active": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-alias-switch-thumb": {
+    "light": "#FFFFFF",
+    "dark": "#E6EBF2"
+  },
+  "--dsw-alias-interactive-bg-hover": {
+    "light": "rgba(12, 142, 123, 0.08)",
+    "dark": "rgba(47, 179, 156, 0.14)"
+  },
+  "--dsw-alias-interactive-bg-hover-accent": {
+    "light": "rgba(12, 142, 123, 0.16)",
+    "dark": "rgba(47, 179, 156, 0.22)"
+  },
+  "--dsw-alias-interactive-bg-active": {
+    "light": "rgba(12, 142, 123, 0.14)",
+    "dark": "rgba(47, 179, 156, 0.20)"
+  },
+  "--dsw-alias-interactive-bg-hover-solid": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-alias-markdown-inline-code": {
+    "light": "#EFF4F2",
+    "dark": "#20262A"
+  },
+  "--dsw-alias-markdown-placeholder": {
+    "light": "#E6EDEA",
+    "dark": "#1A1F22"
+  },
+  "--dsw-alias-markdown-tag": {
+    "light": "#F0F6F4",
+    "dark": "#1D2326"
+  },
+  "--dsw-alias-markdown-code-segment-selected": {
+    "light": "#FFFFFF",
+    "dark": "#23292B"
+  },
+  "--dsw-alias-markdown-code-segment-unselected": {
+    "light": "#F3F6F5",
+    "dark": "#1B1F23"
+  }
+}

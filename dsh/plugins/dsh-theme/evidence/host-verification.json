@@ -1,0 +1,364 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "dsh-theme-real-host-acceptance",
+  "generatedAt": "2026-12-14T08:32:29.989Z",
+  "completedAt": "2026-12-14T08:33:30.857Z",
+  "result": "PASS",
+  "environment": {
+    "dshVersion": "0.2.2-rc.5",
+    "dshInstallDir": "<DSH_INSTALL_DIR>",
+    "node": "v24.18.0",
+    "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "platform": "win32 x64",
+    "isolatedDshHome": "<temporary DSH_HOME, removed after the run>",
+    "vsCodePresent": false,
+    "caModePresent": false
+  },
+  "plugin": {
+    "name": "@skill-studio-next/dsh-theme",
+    "version": "0.1.0",
+    "layerSource": "@skill-studio-next/dsh-theme",
+    "mappedTokens": 88,
+    "appliedStandaloneTokens": 45,
+    "contractVersion": "2.0",
+    "verifiedDshVersion": "0.2.2-rc.5"
+  },
+  "previewNotice": {
+    "shown": true,
+    "dismissed": true,
+    "matchedTitle": true,
+    "method": "clicked the \"继续\" button in the preview notice dialog"
+  },
+  "signInDialog": {
+    "shown": true,
+    "dismissed": true,
+    "method": "clicked the \"关闭\" close button in the sign-in dialog"
+  },
+  "firstRunDismissed": true,
+  "screenshots": [
+    {
+      "file": "screenshots/01-enabled-light.png",
+      "phase": "enabled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#087E72",
+      "bytes": 39721,
+      "sha256": "261c2a53e00e3ae6f493dae132f8620c4010570ab2a4fb5cc1b09a5d617a9a84"
+    },
+    {
+      "file": "screenshots/02-enabled-dark.png",
+      "phase": "enabled",
+      "scheme": "dark",
+      "mediaDark": true,
+      "bodyBackground": "rgb(21, 21, 23)",
+      "brandPrimary": "#2FB39C",
+      "bytes": 39319,
+      "sha256": "23753e689d76627c24e2c366bb07f583d1eb804692940f6fc0e30375fecf7c2d"
+    },
+    {
+      "file": "screenshots/03-disabled-native-light.png",
+      "phase": "disabled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#0f1115",
+      "bytes": 39616,
+      "sha256": "97d2a23f09c6980cacc3102dd80f57505a8d0d494e31523c6490e9dd5d075e7f"
+    },
+    {
+      "file": "screenshots/04-uninstalled-native-light.png",
+      "phase": "uninstalled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#0f1115",
+      "bytes": 39576,
+      "sha256": "8c9f1da4310aa313517005db33fe4b781545d5c0744581831ecba7b6e276296c"
+    }
+  ],
+  "commands": [
+    {
+      "phase": "install",
+      "command": "dsh plugin --profile web add <CHECKOUT>/dsh/plugins/dsh-theme",
+      "exitCode": 0
+    },
+    {
+      "phase": "uninstall",
+      "command": "dsh plugin --profile web remove @skill-studio-next/dsh-theme",
+      "exitCode": 0
+    }
+  ],
+  "checks": [
+    {
+      "id": "TH-B-01",
+      "description": "The bundle installs independently into a fresh DSH profile (no VS Code, no ca-mode)",
+      "pass": true,
+      "expected": "profile dependency @skill-studio-next/dsh-theme = link:<checkout>",
+      "actual": "@skill-studio-next/dsh-theme = link:<CHECKOUT>/dsh/plugins/dsh-theme"
+    },
+    {
+      "id": "TH-B-02",
+      "description": "Installing the bundle selects it in the profile without hand-editing the loader",
+      "pass": true,
+      "expected": "dsh.profile.bundles contains @skill-studio-next/dsh-theme",
+      "actual": "bundles=[\"@deepseek-ai/dsh-base\",\"@deepseek-ai/dsh-web-app\",\"@skill-studio-next/dsh-theme\"]"
+    },
+    {
+      "id": "TH-B-03",
+      "description": "DSH serves the installed client module into the real page",
+      "pass": true,
+      "expected": "window.__DSH_BOOT__.entries contains @skill-studio-next/dsh-theme",
+      "actual": "contains=true"
+    },
+    {
+      "id": "TH-B-04",
+      "description": "The light brand values equal the verified legacy palette",
+      "pass": true,
+      "expected": "{\"brandPrimary\":\"#087E72\",\"brandText\":\"#0B7165\",\"bubble\":\"#F0F6F4\",\"labelPrimaryBluish\":\"#0B7165\"}",
+      "actual": "{\"brandPrimary\":\"#087E72\",\"brandText\":\"#0B7165\",\"bubble\":\"#F0F6F4\",\"labelPrimaryBluish\":\"#0B7165\"}"
+    },
+    {
+      "id": "TH-B-05",
+      "description": "The dark brand values equal the verified legacy palette",
+      "pass": true,
+      "expected": "{\"brandPrimary\":\"#2FB39C\",\"brandText\":\"#7FD9C4\",\"bubble\":\"#1F3A35\",\"labelPrimaryBluish\":\"#7FD9C4\"}",
+      "actual": "{\"brandPrimary\":\"#2FB39C\",\"brandText\":\"#7FD9C4\",\"bubble\":\"#1F3A35\",\"labelPrimaryBluish\":\"#7FD9C4\"}"
+    },
+    {
+      "id": "TH-B-06",
+      "description": "DSH's own scheme state is unchanged (the plugin never writes presenter attributes)",
+      "pass": true,
+      "expected": "data-ds-theme-source = \"system\" in both schemes",
+      "actual": "light=system, dark=system"
+    },
+    {
+      "id": "TH-B-07",
+      "description": "The chat UI still renders with the theme applied (composer, buttons and text only; no message round trip)",
+      "pass": true,
+      "expected": "composer present, buttons present, non-empty chat surface; no Agent message round trip",
+      "actual": "{\"composerCount\":1,\"buttonCount\":24,\"textLength\":110}"
+    },
+    {
+      "id": "TH-B-08",
+      "description": "Light to Dark switches the brand pair inside the same page (no reload)",
+      "pass": true,
+      "expected": "#087E72 -> #2FB39C",
+      "actual": "#087E72 -> #2FB39C"
+    },
+    {
+      "id": "TH-B-09",
+      "description": "Disabling the bundle restores DSH's native theme",
+      "pass": true,
+      "expected": "brand-primary is no longer #087E72/#2FB39C",
+      "actual": "light=#0f1115, dark=#f9fafb"
+    },
+    {
+      "id": "TH-B-10",
+      "description": "Enabling the theme never replaced DSH's host-owned base palette or typography",
+      "pass": true,
+      "expected": "host tokens, fonts and chat unchanged versus the native phase",
+      "actual": "{\"bgBase\":[\"#fff\",\"#fff\"],\"labelPrimary\":[\"#0f1115\",\"#0f1115\"],\"borderL1\":[\"#0000000a\",\"#0000000a\"],\"fonts\":[[\"14px\",\"11px\"],[\"14px\",\"11px\"]]}"
+    },
+    {
+      "id": "TH-B-11",
+      "description": "Re-enabling the bundle applies the brand again",
+      "pass": true,
+      "expected": "#087E72",
+      "actual": "#087E72"
+    },
+    {
+      "id": "TH-B-12",
+      "description": "Uninstalling the package removes it from the profile",
+      "pass": true,
+      "expected": "no @skill-studio-next/dsh-theme dependency",
+      "actual": "[]"
+    },
+    {
+      "id": "TH-B-13",
+      "description": "Uninstalling restores DSH's native theme",
+      "pass": true,
+      "expected": "brand-primary back to the native value",
+      "actual": "light=#0f1115, dark=#f9fafb"
+    },
+    {
+      "id": "TH-B-14",
+      "description": "The native theme after uninstall equals the native theme after disable",
+      "pass": true,
+      "expected": "disable and uninstall leave the same native palette",
+      "actual": "disable=#0f1115/#f9fafb, uninstall=#0f1115/#f9fafb"
+    }
+  ],
+  "samples": {
+    "enabled": {
+      "light": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": false,
+        "tokens": {
+          "brandPrimary": "#087E72",
+          "brandText": "#0B7165",
+          "bubble": "#F0F6F4",
+          "labelPrimaryBluish": "#0B7165",
+          "bgBase": "#fff",
+          "labelPrimary": "#0f1115",
+          "borderL1": "#0000000a",
+          "stateErrorPrimary": "#ec1313",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(255, 255, 255)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": true
+      },
+      "dark": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": true,
+        "tokens": {
+          "brandPrimary": "#2FB39C",
+          "brandText": "#7FD9C4",
+          "bubble": "#1F3A35",
+          "labelPrimaryBluish": "#7FD9C4",
+          "bgBase": "#151517",
+          "labelPrimary": "#f9fafb",
+          "borderL1": "#ffffff0f",
+          "stateErrorPrimary": "#f25a5a",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(21, 21, 23)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": true
+      },
+      "origin": "http://127.0.0.1:59444",
+      "bootEntriesIncludePlugin": true
+    },
+    "disabled": {
+      "light": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": false,
+        "tokens": {
+          "brandPrimary": "#0f1115",
+          "brandText": "#0f1115",
+          "bubble": "#edf3fe",
+          "labelPrimaryBluish": "#0e3074",
+          "bgBase": "#fff",
+          "labelPrimary": "#0f1115",
+          "borderL1": "#0000000a",
+          "stateErrorPrimary": "#ec1313",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(255, 255, 255)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": false
+      },
+      "dark": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": true,
+        "tokens": {
+          "brandPrimary": "#f9fafb",
+          "brandText": "#f9fafb",
+          "bubble": "#2c2c2e",
+          "labelPrimaryBluish": "#f9fafb",
+          "bgBase": "#151517",
+          "labelPrimary": "#f9fafb",
+          "borderL1": "#ffffff0f",
+          "stateErrorPrimary": "#f25a5a",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(21, 21, 23)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": false
+      },
+      "bundleSelected": false
+    },
+    "reenabled": {
+      "light": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": false,
+        "tokens": {
+          "brandPrimary": "#087E72",
+          "brandText": "#0B7165",
+          "bubble": "#F0F6F4",
+          "labelPrimaryBluish": "#0B7165",
+          "bgBase": "#fff",
+          "labelPrimary": "#0f1115",
+          "borderL1": "#0000000a",
+          "stateErrorPrimary": "#ec1313",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(255, 255, 255)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": true
+      }
+    },
+    "uninstalled": {
+      "light": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": false,
+        "tokens": {
+          "brandPrimary": "#0f1115",
+          "brandText": "#0f1115",
+          "bubble": "#edf3fe",
+          "labelPrimaryBluish": "#0e3074",
+          "bgBase": "#fff",
+          "labelPrimary": "#0f1115",
+          "borderL1": "#0000000a",
+          "stateErrorPrimary": "#ec1313",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(255, 255, 255)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": false
+      },
+      "dark": {
+        "ready": true,
+        "scheme": "system",
+        "mediaDark": true,
+        "tokens": {
+          "brandPrimary": "#f9fafb",
+          "brandText": "#f9fafb",
+          "bubble": "#2c2c2e",
+          "labelPrimaryBluish": "#f9fafb",
+          "bgBase": "#151517",
+          "labelPrimary": "#f9fafb",
+          "borderL1": "#ffffff0f",
+          "stateErrorPrimary": "#f25a5a",
+          "contentFontSize": "14px",
+          "codeFontSize": "11px"
+        },
+        "bodyBackground": "rgb(21, 21, 23)",
+        "composerCount": 1,
+        "buttonCount": 24,
+        "textLength": 110,
+        "bootEntriesIncludePlugin": false
+      }
+    }
+  },
+  "notes": [
+    "Absolute local paths are replaced with <DSH_INSTALL_DIR> / <CHECKOUT> / <USER_HOME> before this file is written; the script refuses to write a payload that still contains a local path or access token.",
+    "The one-time preview notice and the first-run sign-in dialog were closed through their real UI buttons before sampling and before every screenshot; screenshots are only captured while no dialog is visible.",
+    "TH-B-07 only proves that the Chat UI renders; no message is sent and no Agent reply is received in this run."
+  ]
+}

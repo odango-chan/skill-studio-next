@@ -1,6 +1,34 @@
 {
   "name": "@skill-studio-next/dsh-theme",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Reserved B / DSH Theme Cordis plugin workspace. Not an installable product yet."
+  "description": "Standalone DSH theme plugin: applies the verified SKILL Studio brand through the official ctx.theme API.",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "DETAIL.md",
+    "README.md",
+    "icon.svg"
+  ],
+  "scripts": {
+    "build": "node ../../../scripts/theme-plugin/build-theme-plugin.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
 }
