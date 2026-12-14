@@ -9,7 +9,7 @@
 | 仓库 | `odango-chan/skill-studio-next` |
 | 基点 | `origin/main` `bf4e6680702882d18b70a93565ba11baa5d5d639` |
 | 治理分支 | `feat/stage0-governance-pilot` |
-| 最终 Head | 见 PR #4 实时 Head（本轮最终 Head 与对应 CI run 见 PR #4 描述与 `verification.md` §9） |
+| 最终 Head | 见 PR #4 实时 Head（上一轮收尾 Head `c9842c1` 的 push/PR CI 见 `verification.md` §9；本轮交付 Head 的 CI 见 PR #4 与交付报告） |
 | Draft PR | https://github.com/odango-chan/skill-studio-next/pull/4 |
 | Issue | #3（保持 OPEN，不关闭） |
 | 状态 | `DRAFT_PR_OPEN` / 未合并 / 未转 Ready / 未打 Tag / 未发布 |
@@ -28,7 +28,7 @@
 | G0.6 | DONE | Issue Form + PR 模板 |
 | G0.7 | NOT_RUN | 仅候选说明；未创建 GitHub Project |
 | G0.8 | NOT_RUN | 仅候选说明；未配置自动化 |
-| G0.9 | DONE | 3 个检查脚本、62 个测试（52 基线 + 本轮 10 个回归）、report-only CI（真实 run 记录） |
+| G0.9 | DONE | 3 个检查脚本、62 个测试（52 基线 + 本轮 10 个回归；P2-06 收窄后 63 个）、report-only CI（真实 run 记录） |
 | G0.10 | DONE（验收边界见 §5、§8） | GOV-DRILL-001 演练：拆分→6 轮独立计划评审→执行→3 轮证据复核（ACCEPT_WITH_FOLLOW_UPS，仅绑定 `034fbe2`） |
 
 <!-- section-id: SEC-003 -->
@@ -74,7 +74,7 @@
 2. 复跑：`node scripts/governance/check-agent-entry.mjs`、`check-skill-structure.mjs`、`check-bilingual.mjs`、`node --test tests/governance/*.test.mjs`，对照 `docs/governance/verification.md` §3。
 3. 核对 CI run 与 Head SHA 的对应关系（§9），确认 report-only 语义未被改成阻断。
 4. 抽查 `tests/governance/evidence/host/` 的 Skill 装载证据与 `g0.10/` 演练证据。
-5. 核对验收基线边界（§8）：Codex `ACCEPT_WITH_FOLLOW_UPS` 仅覆盖 `034fbe2`；其后源码/测试/CI 变更只有作者侧自检 + 最终 Head CI。
+5. 核对验收基线边界（§8）：Codex `ACCEPT_WITH_FOLLOW_UPS` 仅覆盖 `034fbe2`；其后源码/测试/CI 变更只有作者侧自检 + 已知 Head CI。
 6. 核对授权范围：`git diff --name-only <base>..<head>` 是否全部落在 `baseline-inventory.md` §7。
 7. 若发现 P0/P1、隐私泄露或越权，停止并报告，不合并。
 
@@ -93,9 +93,9 @@
 本节把三类事实分开，避免把历史验收、作者自检与 CI 运行混成一个"工程验收 PASS"：
 
 1. **原始验收固定 Head**：G0.10 证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 只绑定 `034fbe28cd36ff65e7e59fec129a576a56c9cc26`（见 `g0.10/40-evidence-review-round3-codex.md`）。
-2. **其后真实提交**：`90289f3`、`144548b`、`611924a`、`1b1a5ff`、`23a19b4`、`080fc3c`、`3af5d77`；本轮整改提交为 `67196c8`、`dab8e56`/`459fcad`（仅失败路径证据的临时探针，已由 `30553dd` 回退）、`30553dd`，最终 Head 为 CI 证据提交；完整清单用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
+2. **其后真实提交**：`90289f3`、`5d3a807`（验证提交的 CI run 记录）、`144548b`、`611924a`、`1b1a5ff`、`23a19b4`、`080fc3c`、`3af5d77`；本轮整改提交为 `67196c8`、`dab8e56`/`94a4c43`/`459fcad`（仅失败路径证据的临时探针链：故意失败测试、临时 Step Summary dump、同 step 重跑，均已由 `30553dd` 回退）、`30553dd`、`c9842c1`；本轮收尾提交（P1-02 时间线补录 + P2-06 豁免收窄）为本文件所在提交，其自身 push/PR CI 见 PR #4 与交付报告；完整清单用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
 3. **源码/测试/CI 变更**：`144548b`（隐私正则 + 测试）、`080fc3c`（扫描范围 + 测试 + 目录描述）；本轮整改进一步修改源码、测试与 CI 工作流。
-4. **仅作者侧整改**：上述 docs/evidence 脱敏、`codex-skill-loading.json` 按 trace 重建、V3 证据等级、T01–T23 修正、CI 失败路径修复、ACT-020 覆盖扩展与 P3 证据修订；均无针对最终 Head 的非作者复核。
-5. **最终 Head 的真实 CI**：`verification.md` §9 与 `tests/governance/evidence/ci/`；只证明检查/测试在 CI 环境通过，不等于非作者验收。
+4. **仅作者侧整改**：上述 docs/evidence 脱敏、`codex-skill-loading.json` 按 trace 重建、V3 证据等级、T01–T23 修正、CI 失败路径修复、ACT-020 覆盖扩展与 P3 证据修订；均无针对本轮交付 Head 的非作者复核。
+5. **已知 Head 的真实 CI**：`verification.md` §9（`c9842c1` 的 push/PR run）与 `tests/governance/evidence/ci/`；只证明检查/测试在 CI 环境通过，不等于非作者验收。
 6. **仍缺非作者独立验收**：`034fbe2` 之后全部源码/测试/CI 变更与证据修订。CI success、作者自检、历史 Codex `ACCEPT_WITH_FOLLOW_UPS` 不得合并表述为一个工程验收结论。
-7. 本轮最终 Head 需要新的、不同于本轮修改者的非作者复核；PR 保持 OPEN / Draft，不 APPROVE、不转 Ready、不合并、不打 Tag、不发布。
+7. 本轮交付 Head 需要新的、不同于本轮修改者的非作者复核；PR 保持 OPEN / Draft，不 APPROVE、不转 Ready、不合并、不打 Tag、不发布。

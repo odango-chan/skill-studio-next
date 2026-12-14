@@ -1,21 +1,23 @@
 # GitHub Actions 失败路径 Step Summary 真实证据（P2-04 / report-only）
 
-recorded_at_utc: 2026-12-13T16:47Z
+recorded_at_utc: 2026-12-13T16:47Z（2026-12-14 补记 `94a4c43` 探针提交身份）
 repo: odango-chan/skill-studio-next
 branch: feat/stage0-governance-pilot
 probe_head: 459fcad9120fc8db08bfea171a486f48ecb9ab7f
 earlier_probe_head: dab8e5666c634abd0cb97e540c4c254f8e4b8066
+dump_probe_head: 94a4c43f7c1770794cc9cebf9b8c3ffff7df37ed
 workflow: .github/workflows/governance-check.yml（report-only；每个检查/测试步骤 continue-on-error: true）
 runner: ubuntu-latest，Node v22.23.5，`shell: bash`（`bash --noprofile --norc -e -o pipefail`）
 
 ## 0. 方法与边界
 
-- 为了在**真实 GitHub Actions runner** 上证明"检查 FAIL 时 Step Summary 仍生成"，本次使用两个**临时**探针提交：
+- 为了在**真实 GitHub Actions runner** 上证明"检查 FAIL 时 Step Summary 仍生成"，本次使用三个**临时**探针提交：
   1. `dab8e56`：新增 `tests/governance/ci-failure-proof.test.mjs`（故意 `assert.equal(1,2)` 失败）。
-  2. `459fcad`：在测试步骤后增加一个仅用于证据的 dump step，用真实 `scripts/governance/ci-step.sh` 在同一 step 内重跑该失败测试，并 `cat "$GITHUB_STEP_SUMMARY"`。
-- 采集完成后（本证据提交）删除探针测试、还原 workflow 与 `ci-step.sh` 无关内容；**最终 Head 不包含探针文件或 dump step**。探针提交仍在公开 Git 历史中，这是可追溯的证据采集手段，不是交付物。
-- 为什么 dump 必须在同一 step：GitHub 为每个 step 提供独立的 `GITHUB_STEP_SUMMARY` 文件，独立 step 之间不可读取；Actions API 也不暴露 job summary 文本。第一次尝试（run 49136042453）在独立 step `cat` 得到空文件，恰好证明该限制；因此改用同 step dump。
-- 失败是**故意构造**的（测试内注释明确写 `INTENTIONAL FAILURE`），不是仓库真实检查失败；真实仓库最终 Head 三项检查与测试均通过（见 `verification.md` §9）。
+  2. `94a4c43`：临时增加 Step Summary dump 步骤（+11 行 workflow，run 49136042453）；该步骤在独立 step 中 `cat` 得到空文件，证明每个 step 的 Summary 文件互不可读。
+  3. `459fcad`：在同一 dump step 内用真实 `scripts/governance/ci-step.sh` 重跑该失败测试，并 `cat "$GITHUB_STEP_SUMMARY"`。
+- 采集完成后（本证据提交 `30553dd`）删除探针测试、还原 workflow（三个临时探针提交新增的 18 + 11 + 5 行全部回退），**交付 Head 不包含探针文件或 dump step**。探针提交仍在公开 Git 历史中，这是可追溯的证据采集手段，不是交付物。
+- 为什么 dump 必须在同一 step：GitHub 为每个 step 提供独立的 `GITHUB_STEP_SUMMARY` 文件，独立 step 之间不可读取；Actions API 也不暴露 job summary 文本。第一次尝试（head `94a4c43`，run 49136042453）在独立 step `cat` 得到空文件，恰好证明该限制；因此改用同 step dump（`459fcad`）。
+- 失败是**故意构造**的（测试内注释明确写 `INTENTIONAL FAILURE`），不是仓库真实检查失败；真实仓库交付 Head 三项检查与测试均通过（见 `verification.md` §9）。
 
 ## 1. Run 49135947090（head `dab8e56`）：测试步骤 FAIL、工作流仍 success
 

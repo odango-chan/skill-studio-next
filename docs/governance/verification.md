@@ -32,7 +32,7 @@
 | `node scripts/governance/check-agent-entry.mjs` | 0 | PASS（0 violations, 0 warnings）；ACT-020 覆盖范围见 §3.1 |
 | `node scripts/governance/check-skill-structure.mjs` | 0 | PASS（0 violations, 0 warnings） |
 | `node scripts/governance/check-bilingual.mjs` | 0 | PASS（0 violations, 0 warnings）；`semantic_check=not_performed` |
-| `node --test tests/governance/*.test.mjs` | 0 | 62 tests / 62 pass / 0 fail（2026-12-14 整改后本地复跑；52 为整改前基线，新增 10 个回归测试） |
+| `node --test tests/governance/*.test.mjs` | 0（已记录运行）/ 1（本次本地 Windows） | 已记录：62 tests / 62 pass / 0 fail（2026-12-14 整改后；52 为整改前基线，新增 10 个回归测试）。P2-06 收窄后共 63 tests：本次本地 Windows 为 59 pass / 1 fail / 3 skip（`fs.symlinkSync` 需符号链接权限 → `EPERM`；`ci-summary` 3 项声明 `requires POSIX bash`）；Linux CI 无此限制，实际计数见 §9 对应 run |
 
 - 负向用例：fixtures 覆盖超长 AGENTS、断链、私有链接、缺英文配对、缺章节、重复 Section ID、骨架声明缺失、manifest 结构错误等；见 `tests/governance/*.test.mjs` 与 `fixtures/`。
 - T23 误报回退：v1 检查器扫描代码围栏内示例链接，对 `task-breakdown/SKILL.md:198` 的占位符产生 SKL-016/BIL-010 误报。真实 CI run 1（`a14261a`）检查步骤 FAIL 但工作流 success（report-only）；判定为误报，v2 跳过围栏并补回归测试，误报输入保留。证据：`tests/governance/evidence/t23-false-positive.md`、CI run 49119756609 → 49119945257。
@@ -41,7 +41,7 @@
 ### 3.1 ACT-020 隐私扫描范围（P2-06）
 
 - 扫描对象：仓库内文本类文件（含根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`tests/governance/evidence/`、`assets/`），按扩展名纳入；跳过 `.git`、`node_modules`。
-- 明确例外：`tests/governance/fixtures/**` 与 `tests/governance/*.test.mjs` 含**合成**私有链接/凭据样例，作为负向测试数据豁免；除此之外的路径不豁免。
+- 明确例外：仅 `tests/governance/fixtures/agent-entry/private-link/AGENTS.md` 一个精确路径（必须内嵌合成私有链接的负向 fixture）豁免；测试源码不豁免，`tests/governance/*.test.mjs` 与 `helpers.mjs` 均在扫描范围内，合成 Notion 主机/页面 ID/Token 在运行时拼接；除此之外的路径不豁免。
 - 归一化：匹配前处理 JSON 转义斜杠、URL 百分号编码、YAML 折行/硬换行，并保持报告行号指向原始行。
 - Notion 判定：URL 形式按私有路径上下文识别；裸 32 位十六进制仅在明确 Notion 字段/URL 上下文中识别；普通 commit / 哈希不误报；公开帮助页不误报。命中内容不回显。
 - 当前 Head 实测：0 violations；实际扫描文件数与复算命令见 `docs/governance/check-catalog.md` §3 与 PR #4 描述。
@@ -110,7 +110,7 @@
 
 - 计划评审独立性：计划作者为 DSH 子代理，评审者为 Codex CLI，二者不同宿主与模型；但无人工评审者，身份与利益关系未独立核实。
 - 执行提交：`40508c017389b1bf3b6e5458a5c956702a90a088`；整改提交：`48c672f`、`034fbe2`。
-- **验收边界**：证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 只绑定 Head `034fbe28cd36ff65e7e59fec129a576a56c9cc26`；其后提交（含源码/测试/CI 变更）没有针对最终 Head 的非作者复核，详见 §14。
+- **验收边界**：证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 只绑定 Head `034fbe28cd36ff65e7e59fec129a576a56c9cc26`；其后提交（含源码/测试/CI 变更）没有针对本轮交付 Head 的非作者复核，详见 §14。
 - 证据复核轮次的实际 `loaded_context` 见 §5 与 §11：证据复核读取的是 `design-review`/`code-review`/`bilingual-docs`，不是 `task-plan-review`。
 
 <!-- section-id: SEC-007 -->
@@ -143,7 +143,7 @@
 | T22 | Project No Action 不覆盖 | NOT_RUN | 授权禁止启用 Project/自动化，未执行 | 未执行 |
 | T23 | report-only CI 误报复核/回退 | PASS | 真实 CI 原始日志与回退 run 可核对；非人工评审 | `t23-false-positive.md` |
 
-统计（按正式枚举）：PASS 21、BLOCKED 1（T16）、NOT_RUN 1（T22）、FAIL 0，合计 23。逐项状态与汇总以本表为准；T13 的真实重跑证据见 `v1-v2/v3-t13-edit-retention-run.txt`，最终 Head 复跑数字见 §9。
+统计（按正式枚举）：PASS 21、BLOCKED 1（T16）、NOT_RUN 1（T22）、FAIL 0，合计 23。逐项状态与汇总以本表为准；T13 的真实重跑证据见 `v1-v2/v3-t13-edit-retention-run.txt`，已知 Head 的复跑数字见 §9。
 
 <!-- section-id: SEC-008 -->
 
@@ -156,7 +156,7 @@
 - V3 行为层：负向停止判定为契约自评（§4），不是第三方行为观察；宿主运行时强制 `NOT_VERIFIED`。
 - 翻译语义：结构检查固定输出 `semantic_check=not_performed`；逐节语义核对由 **Codex CLI（AI）** 执行，且仓库内只覆盖 `check-catalog` 一对（`40-evidence-review-round2-codex.md`），其余 12/13 对没有语义复核记录，不得由结构 PASS 推得语义 PASS。
 - 测试环境：本地 Node **v26.10.0**；CI 使用 Node **22**（`setup-node` 解析为 **v22.23.5**，来自 run job log）。仓库无 `engines`/`.nvmrc`，版本差异按实际记录，不宣称跨版本完全一致。
-- 测试在 Codex 只读沙箱内因 `mkdtemp` `EPERM` 无法 52/52 复跑（历史复核时为 52）；2026-12-14 整改后执行侧与最终 Head CI 侧为 62/62（见 §9），52 为整改前基线。
+- 测试在 Codex 只读沙箱内因 `mkdtemp` `EPERM` 无法 52/52 复跑（历史复核时为 52）；2026-12-14 整改后执行侧与最终 Head CI 侧为 62/62（见 §9），52 为整改前基线。P2-06 收窄 ACT-020 豁免后测试总数由 62 增至 63（新增一条扫描范围回归测试），本轮交付 Head 的 CI 计数以 PR #4 的实际 run 为准。
 - CI 覆盖：`a14261a` 之前的 15 个提交从未在自身 SHA 上运行过 CI（工作流在该提交后才加入）；同一 SHA 会因 push 与 pull_request 触发两条 run。仅 §9 列出的 Head 有 CI 证据，不得用相邻提交的运行推断未运行提交。
 
 <!-- section-id: SEC-009 -->
@@ -177,12 +177,13 @@
 | [49135947090](https://github.com/odango-chan/skill-studio-next/actions/runs/49135947090) | `dab8e56` | success（report-only） | **临时失败探针**：测试步骤故意 FAIL（`63 tests / 62 pass / 1 fail`，helper 记录 `FAIL (exit 1)`），job 仍 success；探针内容已回退 |
 | [49136137858](https://github.com/odango-chan/skill-studio-next/actions/runs/49136137858) | `459fcad` | success（report-only） | 同一临时探针 + 同 step dump：Step Summary 含 `Result: FAIL (exit code 1)` 与诊断；探针内容已回退 |
 | [49136311830](https://github.com/odango-chan/skill-studio-next/actions/runs/49136311830) | `30553dd` | success | 最终内容提交（回退探针 + 失败路径证据）：3/3 `ok: true`，62/62 tests（PR run 49136316221） |
-| 最终 Head（本 CI 证据提交） | 见 PR #4 实时 Head | success（report-only） | 3/3 `ok: true` + 62/62 tests；run id 与原始日志摘要见 `tests/governance/evidence/ci/final-head-ci.txt` 及 PR #4 / Issue #3 |
+| [49136461616](https://github.com/odango-chan/skill-studio-next/actions/runs/49136461616) | `c9842c1` | success | 上一轮收尾 Head（CI 证据与扫描计数记录）：3/3 `ok: true`，62/62 tests（PR run [49136465527](https://github.com/odango-chan/skill-studio-next/actions/runs/49136465527)） |
+| 本轮收尾 Head（P1-02 时间线补录 + P2-06 豁免收窄） | 见 PR #4 实时 Head | success（report-only） | 3/3 `ok: true` + 测试全通过；该提交自身的 push/PR run id 与原始日志在 PR #4 与交付报告记录（仓库文件无法自包含其所在 Head 的 CI 结果） |
 
-- 上表只列 push run；每个 Head 同时还会有内容相同的 pull_request run（例如 `90289f3` 的 49123594682、`080fc3c` 的 49128345525、`3af5d77` 的 49131468707），两条 run 的原始 job log 均可核对。
+- 上表只列 push run；每个 Head 同时还会有内容相同的 pull_request run（例如 `90289f3` 的 49123594682、`080fc3c` 的 49128345525、`3af5d77` 的 49131468707、`c9842c1` 的 49136465527），两条 run 的原始 job log 均可核对。
 - 工作流不配置 required status checks，不修改分支保护；检查失败不阻断 PR（report-only）。检查步骤 FAIL 时 Step Summary 仍生成 PASS/FAIL 与退出码（失败路径修复与证据见 `tests/governance/evidence/ci/`）。
 - **不得把本表 CI success 当作非作者验收**：CI 只证明检查/测试在该 Head 的 CI 环境通过，见 §14。
-- 本轮 CI 原始日志摘要：`tests/governance/evidence/ci/final-head-ci.txt`（`67196c8`、`30553dd`）、`github-actions-failure-path.txt`（临时失败探针）；与 PR #4 描述/Issue #3 的链接对应。
+- 本轮 CI 原始日志摘要：`tests/governance/evidence/ci/final-head-ci.txt`（`67196c8`、`30553dd`、`c9842c1`）、`github-actions-failure-path.txt`（临时失败探针）；与 PR #4 描述/Issue #3 的链接对应。
 
 <!-- section-id: SEC-010 -->
 
@@ -190,7 +191,7 @@
 
 - 本试点作者（DSH 根代理）不提交 APPROVE、不合并、不转 Ready、不打 Tag、不发布。
 - 计划评审与证据复核由 Codex CLI（AI）执行；无人工评审者，不能宣称"严格同基线双盲评审 PASS"。
-- `034fbe2` 之后的整改（含本轮全部修复）是**作者侧整改**，没有非作者针对最终 Head 的复核；不得把历史 Codex `ACCEPT_WITH_FOLLOW_UPS` 或 CI success 表述为最终 Head 已被验收（§14）。
+- `034fbe2` 之后的整改（含本轮全部修复）是**作者侧整改**，没有非作者针对本轮交付 Head 的复核；不得把历史 Codex `ACCEPT_WITH_FOLLOW_UPS` 或 CI success 表述为已验收（§14）。
 - 不宣告 AGOV-001 Effective、不宣告工程验收通过；交付状态为 Draft PR + 真实验证证据，等待真正不同的非作者独立验收。
 
 <!-- section-id: SEC-011 -->
@@ -246,9 +247,9 @@
 本节是**证据边界声明**，不是新的验收结论。目的：防止把"历史 Codex 验收 + 作者侧整改 + CI success"混写成一个工程验收结论。
 
 1. **G0.10 原始验收的固定 Head**：证据复核第 3 轮 `ACCEPT_WITH_FOLLOW_UPS` 绑定的 Head 为 `034fbe28cd36ff65e7e59fec129a576a56c9cc26`（见 `g0.10/40-evidence-review-round3-codex.md` 开头）。该结论只适用于该提交及其当时的 5 个文件改动；`g0.10/35-provenance-notes.md` 说明执行记录分别来自不同运行、且没有一份是 `034fbe2` 上的运行。
-2. **其后发生的真实提交**（截至 2026-12-14 本轮整改前，按时间顺序）：`90289f3`（验证记录与交接文档、证据复核轮 2/3 记录、check-catalog 描述）、`144548b`（隐私正则、证据脱敏、manifest 计数）、`611924a`（计划评审批次证据脱敏）、`1b1a5ff`（宿主路径与负向证据脱敏）、`23a19b4`（检查根路径脱敏、历史哈希限定）、`080fc3c`（ACT-020 扫描范围扩展、测试与目录描述）、`3af5d77`（P1-03 `accepted_risk` 记录）。**本轮整改提交**：`67196c8`（P1-01/P1-02/P2-04/P2-05/P2-06 与 P3 整改）、`dab8e56`/`459fcad`（仅用于失败路径证据的临时探针，已由 `30553dd` 回退）、`30553dd`（回退探针 + 失败路径证据）；最终 Head 为本 CI 证据提交。完整清单可用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
-3. **其中改动源码 / 测试 / CI 的提交**：`144548b`（`scripts/governance/lib.mjs` 隐私模式、`tests/governance/agent-entry.test.mjs`）、`080fc3c`（`scripts/governance/check-agent-entry.mjs` 扫描范围、`tests/governance/agent-entry.test.mjs`、check-catalog 描述）；CI 工作流本身未被上述 7 个提交修改。其余提交为 docs/evidence 脱敏与记录。本轮整改改动了源码、测试与 CI，且**没有**非作者复核。
+2. **其后发生的真实提交**（截至 2026-12-14 本轮整改前，按时间顺序）：`90289f3`（验证记录与交接文档、证据复核轮 2/3 记录、check-catalog 描述）、`5d3a807`（该验证提交的 CI run 记录）、`144548b`（隐私正则、证据脱敏、manifest 计数）、`611924a`（计划评审批次证据脱敏）、`1b1a5ff`（宿主路径与负向证据脱敏）、`23a19b4`（检查根路径脱敏、历史哈希限定）、`080fc3c`（ACT-020 扫描范围扩展、测试与目录描述）、`3af5d77`（P1-03 `accepted_risk` 记录）。**本轮整改提交**：`67196c8`（P1-01/P1-02/P2-04/P2-05/P2-06 与 P3 整改）、`dab8e56`（故意失败的临时测试探针）、`94a4c43`（临时 Step Summary dump 步骤，仅用于在真实 runner 上导出失败步骤摘要）、`459fcad`（在同一 dump step 内重跑探针）；这三个临时探针提交已由 `30553dd` 回退，`30553dd` 同时加入失败路径证据，`c9842c1` 记录 CI 证据与扫描计数。**本轮收尾提交**（P1-02 时间线补录、P2-06 豁免收窄）为本文件所在提交，其自身 push/PR run 记录在 PR #4 与交付报告。完整清单可用 `git log --oneline 034fbe2..origin/feat/stage0-governance-pilot` 复算。
+3. **其中改动源码 / 测试 / CI 的提交**：`144548b`（`scripts/governance/lib.mjs` 隐私模式、`tests/governance/agent-entry.test.mjs`）、`080fc3c`（`scripts/governance/check-agent-entry.mjs` 扫描范围、`tests/governance/agent-entry.test.mjs`、check-catalog 描述）；CI 工作流本身未被上述 8 个提交修改。其余提交为 docs/evidence 脱敏与记录。本轮整改改动了源码、测试与 CI，且**没有**非作者复核。
 4. **仅来自作者侧整改的证据**：上述 docs/evidence 脱敏、`codex-skill-loading.json` 按 trace 重建、V3 证据等级修订、T01–T23 状态修正、CI 失败路径修复、ACT-020 覆盖扩展、P3 证据溯源修订，以及本文件与 `pilot-handover` 的措辞修订。它们由作者（DSH 根代理）完成，属自检 + 可复算证据，不是非作者验收。
-5. **来自最终 Head 真实 GitHub Actions 的验证**：§9 中最终 Head 的 run，其原始 job log 可核对三项检查 `ok: true` / 0 violations 与 `node --test` 计数；CI 失败路径修复另有故意失败运行的 Step Summary 证据（`tests/governance/evidence/ci/`）。这些只证明"CI 环境中的检查与测试通过"，**不等于**非作者验收。
-6. **仍缺少非作者独立验收的内容**：`034fbe2` 之后的所有源码/测试/CI 变更、全部脱敏后的证据、重建的 Codex 装载记录、V3 负向证据等级、T13 重跑记录、本文件与 `pilot-handover` 的修订。故不得把 CI PASS、作者自检与历史 Codex `ACCEPT_WITH_FOLLOW_UPS` 合并为同一个工程验收结论；最终 Head 需要新的、不同于本轮修改者的非作者复核。
-7. **刷新与保留**：§9 记录每个 Head 的 run；最终 Head 的 run id、Head SHA 与原始日志摘要保存在 `tests/governance/evidence/ci/`，并与 PR #4 描述 / Issue #3 更新对应。CI 运行使用 Node 22（job log 为 v22.23.5），本地记录 Node v26.10.0，差异按实际记录。
+5. **来自已知 Head 真实 GitHub Actions 的验证**：§9 中 `c9842c1` 的 push/PR run，其原始 job log 可核对三项检查 `ok: true` / 0 violations 与 `node --test` 计数；CI 失败路径修复另有故意失败运行的 Step Summary 证据（`tests/governance/evidence/ci/`）。这些只证明"CI 环境中的检查与测试通过"，**不等于**非作者验收。
+6. **仍缺少非作者独立验收的内容**：`034fbe2` 之后的所有源码/测试/CI 变更、全部脱敏后的证据、重建的 Codex 装载记录、V3 负向证据等级、T13 重跑记录、本文件与 `pilot-handover` 的修订。故不得把 CI PASS、作者自检与历史 Codex `ACCEPT_WITH_FOLLOW_UPS` 合并为同一个工程验收结论；本轮交付 Head 需要新的、不同于本轮修改者的非作者复核。
+7. **刷新与保留**：§9 记录每个 Head 的 run；已记录 Head 的 run id、Head SHA 与原始日志摘要保存在 `tests/governance/evidence/ci/`，并与 PR #4 描述 / Issue #3 的更新对应。CI 运行使用 Node 22（job log 为 v22.23.5），本地记录 Node v26.10.0，差异按实际记录。

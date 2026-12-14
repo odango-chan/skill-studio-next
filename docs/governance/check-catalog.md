@@ -49,10 +49,10 @@ node scripts/governance/<check>.mjs [--root <dir>] [--json] [--quiet]
 | `ACT-010` | 根目录存在 `CLAUDE.md` | 违规 |
 | `ACT-011` | `AGT-NNN` Section 标记少于 5 个、重复或未从 `AGT-001` 连续 | 违规 |
 | `ACT-012` | 路由表缺失、表头不含「路径」「动作」，或正文行数 < 8 | 违规 |
-| `ACT-020` | 从仓库根递归扫描的文本文件（扩展名 `.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`、`.mjs`、`.js`、`.cjs`、`.ts`、`.tsx`、`.sh`、`.svg`、`.html`、`.css`、`.xml`、`.toml`；跳过 `.git`、`node_modules` 与符号链接）命中隐私模式（私有 Notion URL、明确 Notion 上下文中的裸 page ID、凭据），或应读取文件存在但读取失败。匹配前归一化 JSON 转义（`\/`、`\u002F`）、百分号编码与相邻行折行；普通 32/40 位十六进制哈希不判为 page ID；公开 `/help/` 帮助页不判私有。显式例外仅 `tests/governance/fixtures/**`（合成 fixtures）与 `tests/governance/*.test.mjs`（合成测试源） | 违规 |
+| `ACT-020` | 从仓库根递归扫描的文本文件（扩展名 `.md`、`.json`、`.yaml`、`.yml`、`.txt`、`.log`、`.mjs`、`.js`、`.cjs`、`.ts`、`.tsx`、`.sh`、`.svg`、`.html`、`.css`、`.xml`、`.toml`；跳过 `.git`、`node_modules` 与符号链接）命中隐私模式（私有 Notion URL、明确 Notion 上下文中的裸 page ID、凭据），或应读取文件存在但读取失败。匹配前归一化 JSON 转义（`\/`、`\u002F`）、百分号编码与相邻行折行；普通 32/40 位十六进制哈希不判为 page ID；公开 `/help/` 帮助页不判私有。显式例外只有一个精确路径 `tests/governance/fixtures/agent-entry/private-link/AGENTS.md`（必须内嵌合成私有链接以证明扫描器命中的负向 fixture）；测试源码不豁免，`tests/governance/*.test.mjs` 与 `helpers.mjs` 均在扫描范围内，合成 Notion 主机、页面 ID 与 Token 在运行时拼接 | 违规 |
 | `ACT-030` | `AGENTS.md` 中的相对 Markdown 链接无法解析 | 违规 |
 
-扫描范围与计数（P2-06，2026-12-14 实测）：遍历文本文件 150 个、例外豁免 43 个、**实际扫描 107 个**；根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`assets/`、`tests/governance/evidence/` 均在范围内。复算命令见 §7。命中报告只含 `code`/`path`/`line`/`label`，不回显命中内容；合成 fixtures 与测试源按精确路径例外，不属于漏扫。
+扫描范围与计数（P2-06 收窄豁免后，2026-12-14 实测）：文本文件 150 个、例外豁免 1 个、**实际扫描 149 个**；根 `README.md`、`scripts/`、`.github/`、`docs/`、`.agents/`、`assets/`、`tests/governance/evidence/` 以及测试源码均在范围内。复算命令见 §7。命中报告只含 `code`/`path`/`line`/`label`，不回显命中内容；唯一例外是一个精确路径的合成负向 fixture，不属于漏扫。
 
 <!-- section-id: SEC-004 -->
 
