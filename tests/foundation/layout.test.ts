@@ -23,7 +23,6 @@ describe("source ownership", () => {
       "extensions/dsh-for-vscode",
       "extensions/extension-pack",
       "dsh/plugins/ca-mode",
-      "dsh/plugins/dsh-theme",
     ];
     for (const dir of products) {
       const pkg = JSON.parse(readFileSync(`${dir}/package.json`, "utf8")) as {
@@ -35,6 +34,25 @@ describe("source ownership", () => {
       expect(pkg.main, dir).toBeUndefined();
       expect(pkg.contributes, dir).toBeUndefined();
     }
+  });
+
+  it("keeps the B DSH theme plugin installable and self-contained", () => {
+    const pkg = JSON.parse(readFileSync("dsh/plugins/dsh-theme/package.json", "utf8")) as {
+      name: string;
+      private: boolean;
+      main?: string;
+      contributes?: unknown;
+      exports?: Record<string, string>;
+      dsh?: { bundle?: { patch?: string }; client?: { platform?: string } };
+    };
+    expect(pkg.name).toBe("@skill-studio-next/dsh-theme");
+    expect(pkg.private).toBe(true);
+    expect(pkg.main).toBeUndefined();
+    expect(pkg.contributes).toBeUndefined();
+    expect(pkg.exports?.["."]).toBe("./lib/index.js");
+    expect(pkg.exports?.["./client"]).toBe("./lib/client.js");
+    expect(pkg.dsh?.bundle?.patch).toBe("./cordis.patch.yml");
+    expect(pkg.dsh?.client?.platform).toBe("web");
   });
 
   it("keeps the A theme extension installable but declarative", () => {

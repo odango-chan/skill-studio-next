@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SKILL Studio theme",
+    "description": "Applies the SKILL Studio brand palette to DeepSeek Harness through the official theme API; DSH keeps its own surfaces, text and typography.",
+    "detail": "DETAIL.md"
+  }
+}

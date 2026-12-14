@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SKILL Studio 主题",
+    "description": "通过官方主题 API 将 SKILL Studio 品牌配色应用到 DeepSeek Harness；画布、文字与排版仍由 DSH 负责。",
+    "detail": "DETAIL.md"
+  }
+}

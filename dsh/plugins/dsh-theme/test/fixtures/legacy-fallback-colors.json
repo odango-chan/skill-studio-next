@@ -1,0 +1,24 @@
+{
+  "light": {
+    "canvas": "#FFFFFF",
+    "surface": "#FFFFFF",
+    "raised": "#F5F7F6",
+    "foreground": "#20314A",
+    "secondary": "#697E97",
+    "tertiary": "#8FA0B4",
+    "border": "#E1E7EF",
+    "accent": "#0C8E7B",
+    "onColor": "#FFFFFF"
+  },
+  "dark": {
+    "canvas": "#15171B",
+    "surface": "#1B1E24",
+    "raised": "#22262E",
+    "foreground": "#E6EBF2",
+    "secondary": "#98A4B3",
+    "tertiary": "#7D8896",
+    "border": "#2C313A",
+    "accent": "#2FB39C",
+    "onColor": "#101815"
+  }
+}

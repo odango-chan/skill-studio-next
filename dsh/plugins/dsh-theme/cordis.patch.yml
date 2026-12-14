@@ -1,0 +1,13 @@
+# Bundle patch for the standalone SKILL Studio DSH theme.
+#
+# The profile applies this layer after its shipped bundles. The inserted row
+# mounts the package's Host half; because the package declares `dsh.client`,
+# DSH's client-module registry then serves `./client` into the page, where it
+# applies the brand through the official `ctx.theme.overrideTokens` API.
+#
+# Keep the comment block contiguous and start the document with the sequence:
+# the loader's YAML reader rejects a comment-only preamble separated from the
+# sequence by a blank line.
+- insert:
+    - id: skill-studio-theme
+      name: "@skill-studio-next/dsh-theme"

@@ -1,0 +1,12 @@
+{
+  "contractVersion": "2.0",
+  "payloadSchema": "1.0",
+  "verifiedDshVersion": "0.2.2-rc.5",
+  "legacyLayerSource": "skill-studio-theme-bridge",
+  "brandRuleCount": 19,
+  "neutralRuleCount": 26,
+  "contextRuleCount": 43,
+  "tokenRuleCount": 88,
+  "allowedTokenCount": 155,
+  "standaloneTokenCount": 45
+}

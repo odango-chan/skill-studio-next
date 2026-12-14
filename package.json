@@ -16,7 +16,10 @@
     "check:theme": "node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs",
     "test:theme-package": "node scripts/theme-vscode/package-theme.mjs",
     "test:theme-host": "node scripts/theme-vscode/verify-vsix-install.mjs",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:smoke && pnpm run check:theme",
+    "build:theme-plugin": "node scripts/theme-plugin/build-theme-plugin.mjs",
+    "check:theme-plugin": "node scripts/theme-plugin/build-theme-plugin.mjs --check",
+    "test:theme-plugin-host": "node scripts/theme-plugin/verify-host.mjs",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:smoke && pnpm run check:theme && pnpm run check:theme-plugin",
     "check:governance": "node scripts/governance/check-agent-entry.mjs && node scripts/governance/check-skill-structure.mjs && node scripts/governance/check-bilingual.mjs && node --test tests/governance/*.test.mjs"
   },
   "devDependencies": {
