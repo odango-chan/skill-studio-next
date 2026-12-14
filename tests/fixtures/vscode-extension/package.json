@@ -1,0 +1,23 @@
+{
+  "name": "skill-studio-next-foundation-smoke",
+  "displayName": "SKILL Studio Next Foundation Smoke",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCommand:skillStudioNext.foundationPing"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "skillStudioNext.foundationPing",
+        "title": "Foundation Ping"
+      }
+    ]
+  }
+}

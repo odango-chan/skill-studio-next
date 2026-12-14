@@ -1,0 +1,27 @@
+{
+  "name": "skill-studio-next",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
+    "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:smoke",
+    "check:governance": "node scripts/governance/check-agent-entry.mjs && node scripts/governance/check-skill-structure.mjs && node scripts/governance/check-bilingual.mjs && node --test tests/governance/*.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "22.15.30",
+    "@types/vscode": "1.100.0",
+    "@vscode/test-electron": "2.4.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

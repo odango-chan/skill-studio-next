@@ -93,6 +93,8 @@ tests/governance/**
 
 Nothing outside this scope is modified. If execution requires an expansion, stop and report it instead of silently widening scope.
 
+**2026-12-14 Stage 1 authorization note (preserving the historical frozen scope above):** The Owner separately authorized the minimal Stage 1 governance transition and the TypeScript Foundation initialization in PR #5. The preceding path list applies only to the controlled Stage 0 pilot on 2026-12-13; it is no longer the global write scope for newly authorized Stage 1 engineering tasks. Follow root `AGENTS.md` §§1–2 together with the Owner's task-specific authorization. Foundation/theme acceptance and merge decisions remain separate: this note does not mean PR #5 has merged, the theme is implemented, AGOV has become effective, or a release is authorized.
+
 <!-- section-id: SEC-008 -->
 
 ## 8. Toolchain and Environment
