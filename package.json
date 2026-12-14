@@ -13,7 +13,10 @@
     "lint": "biome check .",
     "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
     "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:smoke",
+    "check:theme": "node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs",
+    "test:theme-package": "node scripts/theme-vscode/package-theme.mjs",
+    "test:theme-host": "node scripts/theme-vscode/verify-vsix-install.mjs",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:smoke && pnpm run check:theme",
     "check:governance": "node scripts/governance/check-agent-entry.mjs && node scripts/governance/check-skill-structure.mjs && node scripts/governance/check-bilingual.mjs && node --test tests/governance/*.test.mjs"
   },
   "devDependencies": {
@@ -21,6 +24,7 @@
     "@types/node": "22.15.30",
     "@types/vscode": "1.100.0",
     "@vscode/test-electron": "2.4.1",
+    "@vscode/vsce": "4.1.1",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

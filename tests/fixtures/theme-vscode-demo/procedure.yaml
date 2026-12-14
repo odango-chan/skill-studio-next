@@ -1,0 +1,26 @@
+# Procedure used by the visual acceptance fixture.
+# Comments should be muted italic; keys, strings and numbers keep their tokens.
+procedure: skill-studio-light-verification
+version: 1
+enabled: true
+retries: 3
+threshold: 0.75
+tags:
+  - theme
+  - vscode
+  - "standalone"
+phases:
+  precondition:
+    - name: profile_is_clean
+      expect: "no DSH and no other SKILL Studio extension installed"
+  operation:
+    - name: open_markdown_preview
+      shortcut: "Ctrl+K V"
+    - name: switch_theme
+      command: "Preferences: Color Theme"
+  observation:
+    - name: read_status_bar
+      colors: ["#F5F7FB", "#354C66"]
+  postcondition:
+    - name: verdict
+      value: PENDING_VISUAL_CONFIRMATION

@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  ADAPTED_COLOR_KEYS,
+  EXPECTED_EXTENSION_ID,
+  EXPECTED_THEME_LABEL,
+  LEGACY_THEME_SHA256,
+  PROVENANCE_COLORS,
+  THEME_EXTENSION_REL,
+  validateThemeExtension,
+} from "../../scripts/theme-vscode/validate-theme.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const SOURCE_EXTENSION = path.join(REPO_ROOT, THEME_EXTENSION_REL);
+const LEGACY_FIXTURE = path.join(
+  REPO_ROOT,
+  "tests/theme-vscode/fixtures/legacy-skill-studio-light-color-theme.json",
+);
+
+/** Copy the real extension and the legacy fixture into an isolated temp repo. */
+function tempRepo(t) {
+  const root = mkdtempSync(path.join(tmpdir(), "ssn-theme-check-"));
+  mkdirSync(path.join(root, "extensions"), { recursive: true });
+  cpSync(SOURCE_EXTENSION, path.join(root, THEME_EXTENSION_REL), { recursive: true });
+  const fixtureDir = path.join(root, "tests/theme-vscode/fixtures");
+  mkdirSync(fixtureDir, { recursive: true });
+  copyFileSync(LEGACY_FIXTURE, path.join(fixtureDir, "legacy-skill-studio-light-color-theme.json"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const extensionDir = path.join(root, THEME_EXTENSION_REL);
+  return { root, extensionDir };
+}
+
+function readJson(file) {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+function writeJson(file, value) {
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+function mutateManifest(extensionDir, mutate) {
+  const file = path.join(extensionDir, "package.json");
+  const manifest = readJson(file);
+  mutate(manifest);
+  writeJson(file, manifest);
+}
+
+function mutateTheme(extensionDir, mutate) {
+  const file = path.join(extensionDir, "themes/skill-studio-light-color-theme.json");
+  const theme = readJson(file);
+  mutate(theme);
+  writeJson(file, theme);
+}
+
+function codes(report) {
+  return report.errors.map((error) => error.code);
+}
+
+function hasError(report, code, fragment) {
+  return report.errors.some(
+    (error) => error.code === code && (!fragment || error.message.includes(fragment)),
+  );
+}
+
+test("delivers one standalone, code-free VS Code theme", () => {
+  const report = validateThemeExtension({ root: REPO_ROOT });
+  assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
+  assert.deepEqual(codes(report), []);
+  assert.equal(report.facts.extensionId, EXPECTED_EXTENSION_ID);
+  assert.equal(report.facts.version, "0.1.0");
+  assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
+  assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
+  assert.equal(report.facts.colorCount, 141);
+  assert.equal(report.facts.tokenRuleCount, 16);
+  assert.equal(report.facts.semanticTokenCount, 26);
+  assert.equal(report.facts.legacyColorCount, 134);
+  assert.equal(report.facts.legacyThemeSha256, LEGACY_THEME_SHA256);
+  assert.deepEqual(report.facts.adaptedColorKeys, [...ADAPTED_COLOR_KEYS]);
+});
+
+test("keeps every validated legacy color and adds only documented preview tokens", () => {
+  const report = validateThemeExtension({ root: REPO_ROOT });
+  assert.equal(report.ok, true);
+  const theme = readJson(path.join(SOURCE_EXTENSION, "themes/skill-studio-light-color-theme.json"));
+  for (const [key, value] of Object.entries(PROVENANCE_COLORS)) {
+    assert.equal(theme.colors[key], value, key);
+  }
+  const legacy = readJson(LEGACY_FIXTURE);
+  const added = Object.keys(theme.colors).filter((key) => !(key in legacy.colors));
+  assert.deepEqual(added.sort(), [...ADAPTED_COLOR_KEYS].sort());
+  assert.equal(theme.semanticHighlighting, true);
+  assert.deepEqual(theme.tokenColors, legacy.tokenColors);
+  assert.deepEqual(theme.semanticTokenColors, legacy.semanticTokenColors);
+});
+
+test("fails when the manifest references a missing theme JSON", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    manifest.contributes.themes[0].path = "./themes/missing-theme.json";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-004", "does not resolve to a file"));
+});
+
+test("fails when a theme path tries to escape the extension", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    manifest.contributes.themes[0].path = "./themes/../outside.json";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-004", "must stay inside the extension"));
+});
+
+test("fails when the theme label or uiTheme drifts", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    manifest.contributes.themes[0].label = "SKILL Studio Dark";
+    manifest.contributes.themes[0].uiTheme = "vs-dark";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-004", "theme label must be"));
+  assert.ok(hasError(report, "THM-004", 'uiTheme "vs"'));
+});
+
+test("fails when the theme contribution is removed", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    delete manifest.contributes;
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-004", "contributes.themes"));
+  assert.ok(hasError(report, "THM-009", 'only "themes"'));
+});
+
+test("fails when an activation entry or runtime dependency is added", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    manifest.main = "./dist/extension.js";
+    manifest.activationEvents = ["onStartupFinished"];
+    manifest.dependencies = { "dsh-theme": "1.0.0" };
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-009", '"main"'));
+  assert.ok(hasError(report, "THM-009", '"activationEvents"'));
+  assert.ok(hasError(report, "THM-009", '"dependencies"'));
+  assert.ok(hasError(report, "THM-009", "dsh-theme"));
+});
+
+test("fails when the manifest is not valid JSON", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  writeFileSync(path.join(extensionDir, "package.json"), '{ "name": ', "utf8");
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-001"));
+});
+
+test("fails when the theme JSON is not valid JSON", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  writeFileSync(
+    path.join(extensionDir, "themes/skill-studio-light-color-theme.json"),
+    '{ "name": ',
+    "utf8",
+  );
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-005"));
+});
+
+test("fails when a color value is not a valid hex color", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.colors["textLink.foreground"] = "#GGGGGG";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-006", "textLink.foreground"));
+});
+
+test("fails when a validated legacy color is dropped or changed", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    delete theme.colors["terminal.ansiGreen"];
+    theme.colors["statusBar.background"] = "#FFFFFF";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-020", "legacy color token was dropped: terminal.ansiGreen"));
+  assert.ok(hasError(report, "THM-020", 'legacy color "statusBar.background" changed'));
+});
+
+test("fails when an undocumented color token is added", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.colors["editor.findMatchBackground"] = "#F9E3A0";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-021", "ADAPT set"));
+});
+
+test("fails when a syntax token rule or semantic color is changed", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.tokenColors.pop();
+    theme.semanticTokenColors.function = "#123456";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-020", "legacy tokenColors rules were changed"));
+  assert.ok(hasError(report, "THM-020", "legacy semanticTokenColors were changed"));
+});
+
+test("fails when a syntax token rule uses an invalid foreground", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.tokenColors[0].settings.foreground = "blue";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-007", "tokenColors[0].settings.foreground must be a hex color"));
+});
+
+test("fails when the theme is not marked as a light theme with semantic highlighting", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.type = "dark";
+    theme.semanticHighlighting = false;
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-005", 'type must be "light"'));
+  assert.ok(hasError(report, "THM-005", "semanticHighlighting must be true"));
+});
+
+test("fails when the theme references a network resource", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateTheme(extensionDir, (theme) => {
+    theme.remoteAsset = "https://example.com/theme.png";
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-010"));
+});
+
+test("fails when the VSIX packaging hygiene files are missing", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  rmSync(path.join(extensionDir, "README.md"));
+  writeFileSync(path.join(extensionDir, ".vscodeignore"), "*.vsix\n", "utf8");
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-019", "README.md"));
+  assert.ok(hasError(report, "THM-019", "evidence/**"));
+});
+
+test("fails when the legacy provenance fixture is missing", (t) => {
+  const { root } = tempRepo(t);
+  rmSync(path.join(root, "tests/theme-vscode/fixtures/legacy-skill-studio-light-color-theme.json"));
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-020", "legacy provenance fixture is missing"));
+});
+
+test("fails when the legacy provenance fixture drifts", (t) => {
+  const { root } = tempRepo(t);
+  const fixture = path.join(
+    root,
+    "tests/theme-vscode/fixtures/legacy-skill-studio-light-color-theme.json",
+  );
+  writeFileSync(fixture, `${readFileSync(fixture, "utf8")}\n`, "utf8");
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-020", "legacy fixture drift"));
+});

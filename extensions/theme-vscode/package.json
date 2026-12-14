@@ -1,6 +1,35 @@
 {
-  "name": "@skill-studio-next/theme-vscode",
-  "version": "0.0.0",
+  "name": "skill-studio-theme",
+  "displayName": "SKILL Studio Theme",
+  "description": "Standalone SKILL Studio Light color theme for VS Code: green-brand workbench surfaces plus YAML/Python/JSON/Markdown syntax and semantic highlighting.",
+  "version": "0.1.0",
+  "publisher": "odango-chan",
   "private": true,
-  "description": "Reserved A / VS Code Theme workspace. Not an installable product yet."
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "keywords": [
+    "skill-studio",
+    "theme",
+    "light-theme",
+    "color-theme"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "SKILL Studio Light",
+        "uiTheme": "vs",
+        "path": "./themes/skill-studio-light-color-theme.json"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odango-chan/skill-studio-next.git",
+    "directory": "extensions/theme-vscode"
+  }
 }

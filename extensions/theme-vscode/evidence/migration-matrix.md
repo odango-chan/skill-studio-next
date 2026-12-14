@@ -1,0 +1,92 @@
+# SKILL Studio Light · 迁移矩阵（KEEP / ADAPT / REMOVE / DEFER）
+
+本文件记录 `extensions/theme-vscode` 对本仓之外已验证旧主题资源的真实迁移依据。
+所有结论都可以用仓库内文件复核。
+
+## 1. 旧资源来源
+
+| 项 | 值 |
+| --- | --- |
+| 旧工程 | `odango-chan/ca-skill-studio-demo`（公开仓库） |
+| 旧 HEAD | `9505e9f9bc4359be4438f2c5c39c49f93f9f785a` |
+| 旧扩展目录 | `extensions/skill-studio-theme/` |
+| 旧主题文件 | `extensions/skill-studio-theme/themes/skill-studio-light-color-theme.json` |
+| 旧主题 Git blob | `0d9a6e1bffb20f7422056338a68fa3ffc86b4b58` |
+| 本仓迁移基线 fixture | `tests/theme-vscode/fixtures/legacy-skill-studio-light-color-theme.json` |
+| Fixture Git blob | `0d9a6e1bffb20f7422056338a68fa3ffc86b4b58`（与旧 blob 完全一致） |
+
+旧扩展还包含 `icons/`（文件图标主题）、`styles/markdown-preview.css`，以及
+Theia 侧 shell icon 映射；这些在旧 README / ADR 中有记录，但不属于 VS Code
+原生 Color Theme 必需内容。
+
+## 2. 迁移分类
+
+### KEEP（逐字保留，验证过的视觉资源）
+
+| 资源 | 数量 | 说明 |
+| --- | --- | --- |
+| 主题身份 | 1 | `name: "SKILL Studio Light"`、`type: "light"`、`semanticHighlighting: true` |
+| Workbench / Editor 颜色 | 134 | 全部逐字保留：Activity Bar、Side Bar、List、Editor、Tab、Widget、Panel、Status Bar、Input、Button、Progress、Scrollbar、Breadcrumb、Terminal、Git、Diff、Minimap、Notifications、Quick Input 等 |
+| 语法高亮 `tokenColors` | 16 条规则 | comment / keyword / string / number / function / type / variable / tag / punctuation / Markdown heading/bold/italic/link/quote/list / invalid，逐字保留 |
+| 语义高亮 `semanticTokenColors` | 26 项 | 标准 semantic token（function/method/class/parameter/property/keyword/string/number/comment 等）逐字保留；`skill*` 选择器也逐字保留为**被动规则**——只有未来语言服务发出这些类型时才生效，本扩展不依赖任何语言服务 |
+| 无运行时入口的独立性 | — | 旧扩展即无 `main` / `browser` / activationEvents / dependencies，本扩展延续该属性 |
+
+颜色与 token 规则的逐字一致性由 `tests/theme-vscode/theme.test.mjs` 对 fixture
+做 deep-equal + 逐 key 断言，不是人工目测。
+
+### ADAPT（按当前 VS Code 原生机制调整）
+
+| 新 Key | 值 | 来源 / 调整理由 |
+| --- | --- | --- |
+| `textLink.foreground` | `#087E72` | 旧 `markdown-preview.css` 的 `--vscode-textLink-foreground` fallback 就是 `#087e72`，旧 Manifest 没有声明该 workbench token |
+| `textLink.activeForeground` | `#317DC0` | 旧 preview CSS 的 active link fallback `#317dc0` |
+| `textSeparator.foreground` | `#E1E7EF` | 旧 preview CSS 使用 `--vscode-panel-border` 的 `#e1e7ef` 作为分隔线 |
+| `textBlockQuote.background` | `#FBFCFE` | 旧 preview CSS 引用 blockquote 背景；取旧调色板的 `#FBFCFE`（旧 `sideBarSectionHeader.background` / `minimap.background` 同值） |
+| `textBlockQuote.border` | `#0C8E7B` | 旧 preview CSS 的 focus border fallback `#0c8e7b` |
+| `textCodeBlock.background` | `#F5F7FB` | 旧 canvas token `#F5F7FB`，对应旧 preview 中 code block 的浅色块 |
+| `textPreformat.foreground` | `#20314A` | 旧 preview 正文/正文文字 token `#20314A` |
+
+以上 7 个值全部来自旧资源中已经存在的颜色，没有引入新色相。它们被标记为
+`PENDING_VISUAL_CONFIRMATION`：需要人在真实 VS Code 中确认当前 Markdown
+Preview 的显示后再冻结。
+
+Manifest 适配：
+
+- `name` 使用合法 VS Code 扩展名 `skill-studio-theme`，发布者 `odango-chan`，扩展 ID `odango-chan.skill-studio-theme`。
+- `version` 从旧 `0.1.0` 起步；`engines.vscode` 从旧 `^1.88.0` 对齐本仓基线 `^1.100.0`。
+- 为 vsce 打包增加 `LICENSE`、`repository`；移除旧 `files` 字段（vsce 不允许同时使用 `files` 与 `.vscodeignore`），改用 `.vscodeignore` 排除 `evidence/**`。
+- 主题路径保持 `./themes/skill-studio-light-color-theme.json`。
+
+### REMOVE（旧实现中不迁移的非原生/无效机制）
+
+| 旧内容 | 处理 | 理由 |
+| --- | --- | --- |
+| `contributes.iconThemes` + `icons/*.svg` 文件图标主题 | 不迁移 | 属于另一个 VS Code contribution 类型，不是 Color Theme；本轮范围只交付独立 Color Theme |
+| Theia shell icon overlay / `site/icons.mjs` 映射 | 不迁移 | 非 VS Code 原生机制，属于旧 Theia 宿主定制 |
+| `styles/markdown-preview.css` | 不迁移 | 是对 Markdown Preview 的 CSS 改写；本轮遵守“不用 CSS 改写宿主 UI”，改为 7 个原生 preview/text token（见 ADAPT） |
+| Theia 内置插件预加载 / 默认 preferences | 不迁移 | 旧宿主构建机制，与独立 VSIX 无关 |
+| `files` 字段 | 移除 | 与 `.vscodeignore` 冲突，vsce 直接报错 |
+
+### DEFER（后续 B/C 或独立主题工作）
+
+| 内容 | 后续归属 |
+| --- | --- |
+| DSH Cordis Theme Plugin | B 线 |
+| VS Code ↔ DSH 主题同步 | C 线 |
+| DSH Chat 字体映射、UI 圆角整改 | B/C 后续 |
+| Dark 主题 | 旧版只有一套经过验证的 Light；未设计/验证 Dark，本轮不造新配色 |
+| 文件图标主题 | 可作为独立 contribution 的后续项，本轮不打包 |
+| `skill*` 语义 token 的真正来源（语言服务） | A 线语言扩展后续工作 |
+
+## 3. 与旧主题的行为差异
+
+| 行为 | 旧版 | 本版 |
+| --- | --- | --- |
+| 安装方式 | VSIX（IDE Host workflow artifact） | 标准 `vsce package` 独立 VSIX，可 `code --install-extension` |
+| Workbench/Editor 颜色 | 134 项 | 134 项逐字保留 |
+| 语法/语义高亮 | 16 条 + 26 项 | 逐字保留 |
+| 文件图标 | 随同一扩展交付 | 不随本扩展交付（DEFER） |
+| Theia shell icon | 支持 | 不支持（REMOVE） |
+| Markdown Preview | 依赖 preview CSS / 宿主机制 | 使用原生 Preview + 7 个原生 token |
+| 字体 / 圆角 | 不修改 | 不修改（与旧版一致） |
+| VS Code 版本 | `^1.88.0` | `^1.100.0`（本仓基线） |
