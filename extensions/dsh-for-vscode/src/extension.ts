@@ -16,6 +16,8 @@ import { DshChatView } from "./chat/chat-view.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
+import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
+import { WorkspaceBinding } from "./workspace/workspace-binding.js";
 
 /** Output channel name; all structured lifecycle events go here. */
 const OUTPUT_CHANNEL = "SKILL Studio DSH";
@@ -61,6 +63,16 @@ function workspaceFolderFacts(): { folders: string[]; fsPaths: string[] } {
   };
 }
 
+/** Map VS Code workspace folders to the binding's plain-root facts. */
+function workspaceRoots(): WorkspaceRoot[] {
+  return (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
+    uri: folder.uri.toString(),
+    fsPath: folder.uri.fsPath,
+    name: folder.name,
+    scheme: folder.uri.scheme,
+  }));
+}
+
 export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
@@ -103,6 +115,31 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   });
 
   const manager = createManager(context, log);
+  const binding = new WorkspaceBinding({
+    folders: workspaceRoots(),
+    log: (event, data) => log(event, data),
+  });
+  let bindingEventCount = 0;
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders((event) => {
+      // The callback may run before `workspace.workspaceFolders` reflects the new
+      // list, so compose the new set from the event payload instead of re-reading it.
+      const next = new Map<string, WorkspaceRoot>();
+      for (const root of workspaceRoots()) next.set(root.uri, root);
+      for (const folder of event.removed) next.delete(folder.uri.toString());
+      for (const folder of event.added) {
+        next.set(folder.uri.toString(), {
+          uri: folder.uri.toString(),
+          fsPath: folder.uri.fsPath,
+          name: folder.name,
+          scheme: folder.uri.scheme,
+        });
+      }
+      const snapshot = binding.updateFolders([...next.values()]);
+      bindingEventCount += 1;
+      log("workspaceBinding.folders-changed", { ...snapshot, bindingEventCount });
+    }),
+  );
   // Activation adoption: an extension-host reload must re-adopt the live instance
   // before the Chat view resolves. This never starts a host.
   const activationAdoption = manager
@@ -120,6 +157,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   const view = new DshChatView({
     context,
     manager,
+    binding,
     log,
     output,
     activationAdoption,
@@ -231,15 +269,44 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     }),
     vscode.commands.registerCommand("skillStudio.dshTestManager", () => manager),
     vscode.commands.registerCommand("skillStudio.dshTestView", () => view),
+    vscode.commands.registerCommand("skillStudio.workspaceBindingStatus", () => binding.snapshot()),
+    vscode.commands.registerCommand("skillStudio.selectDshActiveRoot", async () => {
+      const roots = workspaceRoots();
+      if (roots.length === 0) {
+        vscode.window.showInformationMessage(
+          "SKILL Studio: open a folder to bind the DSH workspace.",
+        );
+        return binding.snapshot();
+      }
+      const picked = await vscode.window.showQuickPick(
+        roots.map((root) => ({ label: root.name, description: root.fsPath, uri: root.uri })),
+        { title: "Select the DSH active workspace root" },
+      );
+      if (!picked) return binding.snapshot();
+      const result = binding.selectActiveRoot(picked.uri);
+      if (!result.ok) {
+        vscode.window.showWarningMessage(
+          `SKILL Studio: workspace root not found (${result.reason}).`,
+        );
+        return binding.snapshot();
+      }
+      return result.snapshot;
+    }),
+    vscode.commands.registerCommand("skillStudio.restoreDshFollowRoot", () =>
+      binding.restoreFollow(),
+    ),
   );
 
   return {
     manager,
     view,
+    binding,
     /** Test hooks consumed by the real Extension Host test suite. */
     __testHooks: {
       manager,
       view,
+      binding,
+      bindingEventCount: () => bindingEventCount,
       activationAdoption,
       status: () => manager.status(),
       diagnostics: () => view.diagnostics(),
@@ -248,6 +315,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       connect: (force?: boolean) => view.connect({ reason: "test", force }),
       stop: (reason?: string) => manager.stop(reason ?? "stop-command"),
       restart: () => view.restart(),
+      handleBridgeMessage: (message: unknown) => view.handleMessage(message),
+      bridgeContext: () => view.bridgeContext(),
       simulateShutdown: async () => {
         view.dispose();
         await manager.dispose();

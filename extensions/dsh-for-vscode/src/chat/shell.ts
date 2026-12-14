@@ -55,6 +55,10 @@ export const MESSAGE = Object.freeze({
   STATE: "state",
   /** Shell -> host: the user asked to retry the connection. */
   RETRY: "retry",
+  /** Frame -> shell -> host: the controlled DSH client asks to open a workspace file. */
+  EDITOR_OPEN: "ca/editor.open",
+  /** Host -> shell -> frame: the editor-open result for one `ca/editor.open` request. */
+  EDITOR_OPEN_RESULT: "ca/editor.open.result",
 } as const);
 
 /** Union of the wire values of `MESSAGE`. */
@@ -324,6 +328,14 @@ export function renderShell(options: ShellOptions): string {
   const overlayRetry = document.getElementById("overlay-retry");
   let frameLoaded = false;
   let currentUrl = frame.getAttribute("src") || "";
+  // Exact origin of the framed real DSH document; every frame -> host bridge
+  // message must come from this origin and from the frame's own window.
+  let currentFrameOrigin = "";
+  try {
+    if (currentUrl !== "" && currentUrl !== "about:blank") currentFrameOrigin = new URL(currentUrl).origin;
+  } catch {
+    currentFrameOrigin = "";
+  }
 
   function isLoopbackUrl(value) {
     if (typeof value !== "string" || value === "") return false;
@@ -360,6 +372,7 @@ export function renderShell(options: ShellOptions): string {
       return;
     }
     currentUrl = url;
+    currentFrameOrigin = new URL(url).origin;
     frameLoaded = false;
     showOverlay(
       label || "正在载入 DSH Chat…",
@@ -386,6 +399,39 @@ export function renderShell(options: ShellOptions): string {
   window.addEventListener("message", function (event) {
     const message = event.data;
     if (!message || typeof message.type !== "string") return;
+
+    // ---- frame -> shell -> host -------------------------------------------------
+    // Only the framed DSH document may ask the extension to open a workspace file.
+    // The check binds BOTH the source window and its exact loopback origin; a
+    // nested/foreign page can never reach the extension host through this path.
+    if (event.source === frame.contentWindow) {
+      if (currentFrameOrigin === "" || event.origin !== currentFrameOrigin) return;
+      if (message.type !== ${scriptLiteral(MESSAGE.EDITOR_OPEN)}) return;
+      const target = message.target;
+      vscode.postMessage({
+        type: ${scriptLiteral(MESSAGE.EDITOR_OPEN)},
+        protocolVersion: message.protocolVersion,
+        requestId: message.requestId,
+        instanceId: message.instanceId,
+        nonce: message.nonce,
+        source: message.source,
+        frameOrigin: event.origin,
+        target:
+          target && typeof target === "object"
+            ? { uri: target.uri, line: target.line, column: target.column }
+            : null,
+      });
+      return;
+    }
+
+    // ---- host -> shell ----------------------------------------------------------
+    if (message.type === ${scriptLiteral(MESSAGE.EDITOR_OPEN_RESULT)}) {
+      // Deliver the result only back into the framed real DSH document.
+      if (currentFrameOrigin !== "" && frame.contentWindow) {
+        frame.contentWindow.postMessage(message, currentFrameOrigin);
+      }
+      return;
+    }
     if (message.type !== ${scriptLiteral(MESSAGE.STATE)}) return;
     if (message.status === "connecting") {
       showOverlay(message.label || "正在连接本机 DSH…", message.detail || "", "", false);

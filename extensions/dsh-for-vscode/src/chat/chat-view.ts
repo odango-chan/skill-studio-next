@@ -17,12 +17,19 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
+import path from "node:path";
 import * as vscode from "vscode";
+import { EditorBridge } from "../bridge/editor-bridge.js";
+import type { EditorBridgeContext } from "../bridge/protocol.js";
+import { EDITOR_BRIDGE_SOURCE, EDITOR_OPEN_MESSAGE } from "../bridge/protocol.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
 import type { AuthenticatedHost } from "../transport/dsh-auth.js";
 import type { LocalAdapter } from "../transport/local-adapter.js";
 import { startLocalAdapter } from "../transport/local-adapter.js";
+import type { WorkspaceBinding } from "../workspace/workspace-binding.js";
 import { MESSAGE, renderShell } from "./shell.js";
 
 /** Contributed view id. */
@@ -30,11 +37,26 @@ export const VIEW_ID = "skillStudio.dshChat";
 /** How long the shell may take to report readiness before diagnostics say so. */
 const RENDER_TIMEOUT_MS = 20_000;
 
+/**
+ * Canonical text form of a local path for same-file checks.
+ *
+ * Resolves 8.3 short names and junctions where possible so two path spellings of
+ * the same file are recognised; falls back to a resolved lower-case path.
+ */
+function canonicalPathText(value: string): string {
+  try {
+    return realpathSync.native(value).toLowerCase();
+  } catch {
+    return path.resolve(value).toLowerCase();
+  }
+}
+
 export type ChatLogSink = (event: string, data?: Record<string, unknown>) => void;
 
 export interface ChatViewOptions {
   context: vscode.ExtensionContext;
   manager: DshInstanceManager;
+  binding: WorkspaceBinding;
   log: ChatLogSink;
   output: vscode.OutputChannel;
   /** Redeem the managed instance's launch token for its browser-session cookie. */
@@ -58,10 +80,15 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
   private readonly context: vscode.ExtensionContext;
   private readonly manager: DshInstanceManager;
+  private readonly binding: WorkspaceBinding;
   private readonly log: ChatLogSink;
   private readonly output: vscode.OutputChannel;
   private readonly authenticate: () => Promise<AuthenticatedHost | null>;
   private readonly getAdapterPort: () => number;
+  private readonly bridge: EditorBridge;
+  /** Routing nonce the controlled DSH client must echo in bridge messages. */
+  readonly bridgeNonce: string;
+  private lastBridgeResult: { requestId: string | null; ok: boolean; error?: string } | null = null;
 
   webviewView: vscode.WebviewView | null = null;
   webview: vscode.Webview | null = null;
@@ -82,11 +109,86 @@ export class DshChatView implements vscode.WebviewViewProvider {
   constructor(options: ChatViewOptions) {
     this.context = options.context;
     this.manager = options.manager;
+    this.binding = options.binding;
     this.log = options.log;
     this.output = options.output;
     this.authenticate = options.authenticate;
     this.getAdapterPort = options.getAdapterPort ?? (() => 0);
     this.activationAdoption = options.activationAdoption ?? null;
+    this.bridgeNonce = randomBytes(16).toString("hex");
+    this.bridge = new EditorBridge({
+      getContext: () => this.bridgeContext(),
+      getBinding: () => this.binding,
+      realpath: async (target) => realpath(target),
+      statFile: async (target) => stat(target),
+      openDocument: async (request) => this.openDocument(request),
+      log: (event, data) => this.log(`bridge.${event}`, data),
+    });
+  }
+
+  /** The exact context a bridge message must match, or null when unbound. */
+  bridgeContext(): EditorBridgeContext | null {
+    const record = this.manager.record;
+    if (!record || !this.adapter) return null;
+    return {
+      instanceId: record.instanceId,
+      nonce: this.bridgeNonce,
+      source: EDITOR_BRIDGE_SOURCE,
+      frameOrigin: this.adapter.origin,
+    };
+  }
+
+  /**
+   * Open one already-validated workspace file in the central editor.
+   *
+   * The editor group is the ACTIVE one (never a new/third column), the document is
+   * the original file on disk (no copy), and a dirty buffer is reused rather than
+   * replaced, so unsaved user edits are never overwritten.
+   */
+  private async openDocument(request: {
+    fsPath: string;
+    uri: string;
+    line: number;
+    column: number;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const groupsBefore = vscode.window.tabGroups.all.length;
+    try {
+      // Never replace an existing buffer for the same real file: a document may be
+      // open through a different path spelling (8.3 short name, symlinked folder)
+      // and may hold unsaved edits. Reuse that document instead of opening the file
+      // from disk again.
+      const target = canonicalPathText(request.fsPath);
+      const existing = vscode.workspace.textDocuments.find(
+        (document) =>
+          document.uri.scheme === "file" && canonicalPathText(document.uri.fsPath) === target,
+      );
+      const document = await vscode.window.showTextDocument(
+        existing?.uri ?? vscode.Uri.file(request.fsPath),
+        {
+          preview: false,
+          preserveFocus: false,
+          viewColumn: vscode.ViewColumn.Active,
+        },
+      );
+      const groupsAfter = vscode.window.tabGroups.all.length;
+      if (groupsAfter > Math.max(groupsBefore, 1)) {
+        return { ok: false, error: "extra-editor-column" };
+      }
+      if (request.line > 0) {
+        const position = new vscode.Position(
+          Math.max(0, request.line - 1),
+          Math.max(0, request.column - 1),
+        );
+        document.selection = new vscode.Selection(position, position);
+        await vscode.commands.executeCommand("revealLine", {
+          lineNumber: position.line,
+          at: "center",
+        });
+      }
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   /** Let the extension hand over a still-running activation adoption. */
@@ -456,6 +558,19 @@ export class DshChatView implements vscode.WebviewViewProvider {
       case MESSAGE.RETRY:
         await vscode.commands.executeCommand("skillStudio.reconnectDshChat");
         return;
+      case EDITOR_OPEN_MESSAGE: {
+        // The shell already proved this message came from the framed DSH document's
+        // exact loopback origin; the bridge proves it is addressed to this window's
+        // controlled instance with the right nonce before any path is touched.
+        const response = await this.bridge.handle(payload);
+        this.lastBridgeResult = {
+          requestId: typeof payload.requestId === "string" ? payload.requestId : null,
+          ok: response.ok,
+          error: response.error,
+        };
+        this.postMessage(response as unknown as Record<string, unknown>);
+        return;
+      }
       default:
         this.log("dshChat.message.unknown", { type: payload.type });
     }
@@ -499,6 +614,12 @@ export class DshChatView implements vscode.WebviewViewProvider {
       adapterPrefix: this.adapter?.prefix ?? null,
       adapterTraffic: this.adapter?.stats() ?? null,
       ownsHost: this.manager.ownsHost,
+      bridge: {
+        state: this.bridge.lastContextState(),
+        contextConfigured: this.bridgeContext() !== null,
+        lastResult: this.lastBridgeResult,
+      },
+      workspaceBinding: this.binding.snapshot(),
       instance: await this.manager.diagnostics(),
       health,
       lastError: this.lastError,

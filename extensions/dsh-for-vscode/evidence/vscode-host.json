@@ -1,8 +1,8 @@
 {
-  "schema": 2,
-  "slice": "FD-C-01 / C2",
+  "schema": 3,
+  "slice": "FD-C-01 / C2 + C3 (C side)",
   "layer": "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
-  "at": "2026-12-14T12:16:06.283Z",
+  "at": "2026-12-14T12:42:53.829Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -10,12 +10,13 @@
     "extensionPath": "<extension>"
   },
   "summary": {
-    "total": 11,
-    "passed": 11,
+    "total": 19,
+    "passed": 17,
     "partial": 0,
+    "blocked": 2,
     "failed": 0,
     "status": "PASS",
-    "ms": 31612
+    "ms": 34303
   },
   "steps": [
     {
@@ -26,7 +27,7 @@
     {
       "name": "HOST.02 open DSH Chat starts one real managed instance and the adapter",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:62418"
+      "detail": "upstream 127.0.0.1:59454"
     },
     {
       "name": "HOST.03 the adapter serves the REAL DSH Web UI",
@@ -56,12 +57,52 @@
     {
       "name": "HOST.07 extension-host reload re-adopts the same live instance",
       "status": "PASS",
-      "detail": "adopted aa36f154f6577ee1ae3f41d9"
+      "detail": "adopted 7ca5c546c7c90038f470a67c"
     },
     {
       "name": "HOST.08 reconnect re-adopts the same instance and the same DSH session",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:62418"
+      "detail": "upstream 127.0.0.1:59454"
+    },
+    {
+      "name": "HOST.C3.01 workspace binding follows a single local root",
+      "status": "PASS",
+      "detail": "FOLLOW <home>\\AppData\\Local\\Temp\\<temp-run>\\workspace"
+    },
+    {
+      "name": "HOST.C3.02 opens a real workspace file in the central editor",
+      "status": "PASS",
+      "detail": "original file opened, dirty buffer preserved"
+    },
+    {
+      "name": "HOST.C3.03 refuses a file outside the active workspace root",
+      "status": "PASS",
+      "detail": "outside-workspace"
+    },
+    {
+      "name": "HOST.C3.04 refuses a junction that escapes the workspace via its real path",
+      "status": "PASS",
+      "detail": "outside-workspace-realpath"
+    },
+    {
+      "name": "HOST.C3.05 refuses messages that are not bound to this instance/frame",
+      "status": "PASS",
+      "detail": "5 identity/protocol negatives"
+    },
+    {
+      "name": "HOST.C3.06 multi-root is UNBOUND_MULTI_ROOT until the user explicitly selects",
+      "status": "PASS",
+      "detail": "UNBOUND_MULTI_ROOT -> MANUAL -> UNBOUND_MULTI_ROOT -> FOLLOW"
+    },
+    {
+      "name": "HOST.C3.07 real multi-root window folder-change event (host harness)",
+      "status": "BLOCKED",
+      "detail": "the headless Extension Host test window is single-folder and did not emit onDidChangeWorkspaceFolders for a runtime-added folder (events=0); the binding rules are unit-tested and the binding was driven explicitly in HOST.C3.06. Real multi-root window verification requires an interactive multi-root workspace."
+    },
+    {
+      "name": "HOST.C3.08 real DSH/ca-mode client-hook end-to-end (B side)",
+      "status": "BLOCKED",
+      "detail": "ca-mode is a reserved placeholder package; the shell origin-checked forwarding and the editor bridge are unit-tested and exercised with the shell-equivalent message, but no real DSH client hook exists to send ca/editor.open yet."
     },
     {
       "name": "HOST.09 a crashed DSH is detected and reconnect starts a NEW verified instance",

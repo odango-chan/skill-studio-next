@@ -22,6 +22,7 @@ import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
 
@@ -40,7 +41,7 @@ const REQUIRED_COMMANDS = [
 
 const results: Array<{
   name: string;
-  status: "PASS" | "FAIL" | "PARTIAL";
+  status: "PASS" | "FAIL" | "PARTIAL" | "BLOCKED";
   detail?: unknown;
   error?: string;
 }> = [];
@@ -68,6 +69,17 @@ interface Diag {
     registry: Array<{ instanceId: string; state: string }>;
   };
   health: { ok: boolean };
+  bridge?: {
+    state: string;
+    contextConfigured: boolean;
+    lastResult: { requestId: string | null; ok: boolean; error?: string } | null;
+  };
+  workspaceBinding?: {
+    state: string;
+    activeRoot: { uri: string; fsPath: string } | null;
+    rootCount: number;
+    reason: string;
+  };
 }
 
 interface ViewHooks {
@@ -77,15 +89,35 @@ interface ViewHooks {
   diagnostics: () => Promise<Diag>;
 }
 
+interface BindingHooks {
+  snapshot(): NonNullable<Diag["workspaceBinding"]>;
+  selectActiveRoot(
+    uri: string,
+  ): { ok: true; snapshot: NonNullable<Diag["workspaceBinding"]> } | { ok: false; reason: string };
+  restoreFollow(): NonNullable<Diag["workspaceBinding"]>;
+  updateFolders(folders: unknown[]): NonNullable<Diag["workspaceBinding"]>;
+}
+
+interface BridgeContext {
+  instanceId: string;
+  nonce: string;
+  source: string;
+  frameOrigin: string;
+}
+
 interface Hooks {
   manager: {
     record: { instanceId: string; pid: number } | null;
     registry: { list: () => Array<{ instanceId: string; pid: number; state: string }> };
   };
   view: ViewHooks;
+  binding: BindingHooks;
+  bindingEventCount: () => number;
   adopt: () => Promise<{ status: string; reason?: string; instanceId?: string }>;
   simulateShutdown: () => Promise<void>;
   diagnostics: () => Promise<Diag>;
+  handleBridgeMessage: (message: unknown) => Promise<void>;
+  bridgeContext: () => BridgeContext | null;
 }
 
 async function step(name: string, fn: () => Promise<unknown> | unknown): Promise<void> {
@@ -170,6 +202,74 @@ function isAlive(pid: number): boolean {
   } catch {
     return false;
   }
+}
+
+/** Canonical absolute path: resolves 8.3 short names and junctions where possible. */
+function canonicalPath(value: string): string {
+  try {
+    return fs.realpathSync.native(value);
+  } catch {
+    return path.resolve(value);
+  }
+}
+
+/** Case-insensitive comparison of canonical Windows paths. */
+function samePath(left: string, right: string): boolean {
+  return canonicalPath(left).toLowerCase() === canonicalPath(right).toLowerCase();
+}
+
+function c3Paths(): { inner: string; outsideFile: string; junctionFile: string } {
+  const inner = process.env.SSN_C3_INNER_FILE ?? "";
+  const outsideFile = process.env.SSN_C3_OUTSIDE_FILE ?? "";
+  const junction = process.env.SSN_C3_JUNCTION ?? "";
+  assert.ok(inner && outsideFile && junction, "the C3 host fixture paths were not provided");
+  return {
+    inner,
+    outsideFile,
+    junctionFile: path.join(junction, path.basename(outsideFile)),
+  };
+}
+
+function bridgeMessage(
+  context: BridgeContext,
+  targetFile: string,
+  overrides: Partial<Record<string, unknown>> = {},
+): Record<string, unknown> {
+  return {
+    type: "ca/editor.open",
+    protocolVersion: "1.0",
+    requestId: `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    instanceId: context.instanceId,
+    nonce: context.nonce,
+    source: context.source,
+    frameOrigin: context.frameOrigin,
+    target: { uri: pathToFileURL(targetFile).href, line: 1, column: 1 },
+    ...overrides,
+  };
+}
+
+async function waitForBridgeResult(
+  hooks: Hooks,
+  requestId: unknown,
+): Promise<{ requestId: string | null; ok: boolean; error?: string }> {
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const diagnostics = await hooks.diagnostics();
+    const result = diagnostics.bridge?.lastResult ?? null;
+    if (result && result.requestId === requestId) return result;
+    if (Date.now() >= deadline) {
+      throw new Error(`bridge result ${String(requestId)} did not arrive`);
+    }
+    await delay(100);
+  }
+}
+
+async function activeEditorPath(): Promise<string | null> {
+  return vscode.window.activeTextEditor?.document.uri.fsPath ?? null;
+}
+
+function editorGroupCount(): number {
+  return vscode.window.tabGroups.all.length;
 }
 
 function delay(ms: number): Promise<void> {
@@ -450,6 +550,168 @@ export async function run(): Promise<void> {
     return `upstream ${result.view.upstream}`;
   });
 
+  await step("HOST.C3.01 workspace binding follows a single local root", async () => {
+    const binding = hooks.binding.snapshot();
+    assert.equal(binding.state, "FOLLOW", `unexpected binding state ${binding.state}`);
+    assert.equal(binding.rootCount, 1);
+    assert.ok(binding.activeRoot, "single root must be the active root");
+    return `FOLLOW ${binding.activeRoot.fsPath}`;
+  });
+
+  await step("HOST.C3.02 opens a real workspace file in the central editor", async () => {
+    const context = hooks.bridgeContext();
+    assert.ok(context, "no bridge context while connected");
+    const { inner } = c3Paths();
+    // Make the buffer dirty first: opening over it must not overwrite unsaved edits.
+    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(inner));
+    const editor = await vscode.window.showTextDocument(document, { preview: false });
+    await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), "// dirty-marker\n"));
+    assert.equal(document.isDirty, true);
+    const groupsBefore = editorGroupCount();
+
+    const message = bridgeMessage(context, inner);
+    await hooks.handleBridgeMessage(message);
+    const result = await waitForBridgeResult(hooks, message.requestId);
+    assert.equal(result.ok, true, `bridge rejected an in-workspace file: ${result.error}`);
+
+    const active = await activeEditorPath();
+    assert.ok(
+      active && samePath(active, inner),
+      `the editor opened ${String(active)} instead of the original file`,
+    );
+    const reopened = vscode.window.activeTextEditor?.document;
+    assert.equal(reopened?.isDirty, true, "the dirty buffer was replaced");
+    assert.ok(reopened?.getText().includes("dirty-marker"), "unsaved edits were lost");
+    assert.ok(
+      editorGroupCount() <= Math.max(groupsBefore, 1),
+      "opening a file must not create an extra editor column",
+    );
+    return "original file opened, dirty buffer preserved";
+  });
+
+  await step("HOST.C3.03 refuses a file outside the active workspace root", async () => {
+    const context = hooks.bridgeContext();
+    assert.ok(context);
+    const { inner, outsideFile } = c3Paths();
+    const message = bridgeMessage(context, outsideFile);
+    await hooks.handleBridgeMessage(message);
+    const result = await waitForBridgeResult(hooks, message.requestId);
+    assert.equal(result.ok, false, "an outside file was opened");
+    assert.equal(result.error, "outside-workspace");
+    const active = await activeEditorPath();
+    assert.ok(active && samePath(active, inner), "the refused path changed the active editor");
+    return "outside-workspace";
+  });
+
+  await step(
+    "HOST.C3.04 refuses a junction that escapes the workspace via its real path",
+    async () => {
+      const context = hooks.bridgeContext();
+      assert.ok(context);
+      const { junctionFile } = c3Paths();
+      assert.ok(fs.existsSync(junctionFile), "the junction fixture is missing");
+      const groupsBefore = editorGroupCount();
+      const message = bridgeMessage(context, junctionFile);
+      await hooks.handleBridgeMessage(message);
+      const result = await waitForBridgeResult(hooks, message.requestId);
+      assert.equal(result.ok, false, "a junction escape was opened");
+      assert.equal(result.error, "outside-workspace-realpath");
+      assert.ok(editorGroupCount() <= Math.max(groupsBefore, 1));
+      return "outside-workspace-realpath";
+    },
+  );
+
+  await step("HOST.C3.05 refuses messages that are not bound to this instance/frame", async () => {
+    const context = hooks.bridgeContext();
+    assert.ok(context);
+    const { inner } = c3Paths();
+    const cases: Array<[string, Partial<Record<string, unknown>>, string]> = [
+      ["wrong-nonce", { nonce: "0".repeat(32) }, "unauthorized"],
+      ["wrong-instance", { instanceId: "other-instance" }, "instance-mismatch"],
+      ["wrong-origin", { frameOrigin: "http://127.0.0.1:1" }, "frame-origin-mismatch"],
+      ["wrong-protocol", { protocolVersion: "9.9" }, "unsupported-protocol"],
+      ["wrong-source", { source: "not-ca-mode" }, "unsupported-source"],
+    ];
+    for (const [name, overrides, expected] of cases) {
+      const message = bridgeMessage(context, inner, overrides);
+      await hooks.handleBridgeMessage(message);
+      const result = await waitForBridgeResult(hooks, message.requestId);
+      assert.equal(result.ok, false, `${name} was accepted`);
+      assert.equal(result.error, expected, `${name} reported ${String(result.error)}`);
+    }
+    return "5 identity/protocol negatives";
+  });
+
+  await step(
+    "HOST.C3.06 multi-root is UNBOUND_MULTI_ROOT until the user explicitly selects",
+    async () => {
+      const outside = process.env.SSN_C3_OUTSIDE ?? "";
+      const workspace = process.env.SSN_C3_WORKSPACE ?? "";
+      assert.ok(outside && workspace, "missing C3 workspace fixtures");
+      // The headless test window is a single-folder window; VS Code updates its
+      // `workspaceFolders` list but does not emit `onDidChangeWorkspaceFolders` for a
+      // folder added at runtime (observed: events=0 below), so the binding state
+      // machine is driven directly here and the real window-event wiring is recorded
+      // separately as BLOCKED. The production subscription composes the folder list
+      // from the event payload (see extension.ts).
+      const first = {
+        uri: vscode.Uri.file(workspace).toString(),
+        fsPath: workspace,
+        name: "workspace",
+        scheme: "file",
+      };
+      const second = {
+        uri: vscode.Uri.file(outside).toString(),
+        fsPath: outside,
+        name: "outside",
+        scheme: "file",
+      };
+      const multi = hooks.binding.updateFolders([first, second]);
+      assert.equal(multi.state, "UNBOUND_MULTI_ROOT", `multi-root state is ${multi.state}`);
+      assert.equal(multi.activeRoot, null, "multi-root must not auto-select a root");
+
+      const selected = hooks.binding.selectActiveRoot(first.uri);
+      assert.equal(selected.ok, true, "explicit root selection failed");
+      if (selected.ok) {
+        assert.equal(selected.snapshot.state, "MANUAL");
+        assert.equal(selected.snapshot.activeRoot?.uri, first.uri);
+      }
+      const followed = hooks.binding.restoreFollow();
+      assert.equal(
+        followed.state,
+        "UNBOUND_MULTI_ROOT",
+        "restore-follow must not auto-select a multi-root",
+      );
+
+      const single = hooks.binding.updateFolders([first]);
+      assert.equal(single.state, "FOLLOW", `binding did not return to FOLLOW (${single.state})`);
+      return "UNBOUND_MULTI_ROOT -> MANUAL -> UNBOUND_MULTI_ROOT -> FOLLOW";
+    },
+  );
+
+  // The headless single-folder test window does not emit workspace-folder change
+  // events when a folder is added at runtime, so the production event subscription
+  // could not be exercised here. The state machine itself is fully unit-tested and
+  // driven directly above; a real multi-root window is the authoritative check.
+  results.push({
+    name: "HOST.C3.07 real multi-root window folder-change event (host harness)",
+    status: "BLOCKED",
+    detail:
+      "the headless Extension Host test window is single-folder and did not emit onDidChangeWorkspaceFolders for a runtime-added folder (events=0); the binding rules are unit-tested and the binding was driven explicitly in HOST.C3.06. Real multi-root window verification requires an interactive multi-root workspace.",
+  });
+
+  // The B/DSH side (`ca-mode` client hook) that would post `ca/editor.open` from the
+  // DSH UI into the shell is not implemented yet (ca-mode is still a placeholder
+  // package). The C side is fully implemented and the steps above exercise the same
+  // message the shell forwards, but the real end-to-end DSH->editor path stays
+  // BLOCKED until that hook exists.
+  results.push({
+    name: "HOST.C3.08 real DSH/ca-mode client-hook end-to-end (B side)",
+    status: "BLOCKED",
+    detail:
+      "ca-mode is a reserved placeholder package; the shell origin-checked forwarding and the editor bridge are unit-tested and exercised with the shell-equivalent message, but no real DSH client hook exists to send ca/editor.open yet.",
+  });
+
   await step(
     "HOST.09 a crashed DSH is detected and reconnect starts a NEW verified instance",
     async () => {
@@ -496,10 +758,19 @@ export async function run(): Promise<void> {
     return "idle";
   });
 
+  const redact = (value: string): string =>
+    value
+      .replace(/[A-Za-z]:\\Users\\[^\\"]+/gu, "<home>")
+      .replace(/ssn-dsh-vscode-host-[A-Za-z0-9]+/gu, "<temp-run>");
+  const evidenceSteps = results.map((entry) => ({
+    ...entry,
+    ...(typeof entry.detail === "string" ? { detail: redact(entry.detail) } : {}),
+    ...(typeof entry.error === "string" ? { error: redact(entry.error) } : {}),
+  }));
   const failedCount = results.filter((entry) => entry.status === "FAIL").length;
   const evidence = {
-    schema: 2,
-    slice: "FD-C-01 / C2",
+    schema: 3,
+    slice: "FD-C-01 / C2 + C3 (C side)",
     layer: "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
     at: new Date().toISOString(),
     environment: {
@@ -512,11 +783,12 @@ export async function run(): Promise<void> {
       total: results.length,
       passed: results.filter((entry) => entry.status === "PASS").length,
       partial: results.filter((entry) => entry.status === "PARTIAL").length,
+      blocked: results.filter((entry) => entry.status === "BLOCKED").length,
       failed: failedCount,
       status: failedCount === 0 ? "PASS" : "FAIL",
       ms: Date.now() - startedAt,
     },
-    steps: results,
+    steps: evidenceSteps,
   };
   const evidenceDirectory = path.join(extension.extensionPath, "evidence");
   fs.mkdirSync(evidenceDirectory, { recursive: true });
