@@ -16,8 +16,13 @@ on:
       - "dsh/plugins/**"
       - "packages/**"
       - "scripts/foundation/**"
+      - "scripts/theme-vscode/**"
       - "tests/foundation/**"
+      - "tests/theme-vscode/**"
       - "tests/fixtures/vscode-extension/**"
+      - "tests/fixtures/theme-vscode-host/**"
+      - "tests/fixtures/theme-vscode-driver/**"
+      - "tests/fixtures/theme-vscode-demo/**"
   workflow_dispatch:
 
 jobs:
@@ -42,9 +47,14 @@ jobs:
         run: pnpm run check
       - name: Repeat checks after build artifacts exist
         run: pnpm run check
+      - name: Theme extension VSIX packaging checks
+        run: pnpm run test:theme-package
       - name: Real VS Code Extension Host smoke (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:host
+      - name: Real VS Code theme install/uninstall acceptance (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm run test:theme-host
       - name: VS Code cache must not pollute checkout (Windows)
         if: runner.os == 'Windows'
         run: node -e "if (require('node:fs').existsSync('.vscode-test')) process.exit(1)"

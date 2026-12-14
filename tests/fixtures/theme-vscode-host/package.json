@@ -1,0 +1,11 @@
+{
+  "name": "skill-studio-next-theme-host",
+  "displayName": "SKILL Studio Next Theme Host Test",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.cjs"
+}

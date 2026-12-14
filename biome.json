@@ -9,10 +9,16 @@
       "biome.json",
       "vitest.config.ts",
       "scripts/foundation/**",
+      "scripts/theme-vscode/**",
       "tests/foundation/**",
+      "tests/theme-vscode/**",
       "tests/fixtures/vscode-extension/package.json",
       "tests/fixtures/vscode-extension/tsconfig.json",
-      "tests/fixtures/vscode-extension/src/**"
+      "tests/fixtures/vscode-extension/src/**",
+      "tests/fixtures/theme-vscode-host/**",
+      "tests/fixtures/theme-vscode-driver/**",
+      "extensions/theme-vscode/package.json",
+      "!tests/theme-vscode/fixtures"
     ]
   },
   "formatter": {

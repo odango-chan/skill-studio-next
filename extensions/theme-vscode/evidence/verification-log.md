@@ -1,0 +1,188 @@
+# SKILL Studio Light · 验证记录
+
+本文件只记录**实际执行过**的命令、退出码与可观察结果；未执行项必须显式标
+`NOT_RUN`。结论对应分支 `feat/theme-vscode-20261214` 的实际 Head（最终 Head 以
+PR 记录为准；本文件不伪造自身 commit SHA）。
+
+## 1. 环境
+
+| 项 | 值 |
+| --- | --- |
+| 日期（本地 Asia/Shanghai） | 2026-12-14 |
+| 实施基线 `main` | `93e7f67b38070dc198fc9b54e329ce35c59c22fa`（PR #5 合并后） |
+| 功能分支 | `feat/theme-vscode-20261214` |
+| OS | Windows（x64，DPI 120，显示器工作区 1536×912） |
+| Node.js | `v24.18.0` |
+| pnpm | `10.34.10` |
+| VS Code（真实主机验证） | `1.150.0`，commit `c1c08d4bc39acf595a956a93846b9cd257d466af` |
+| 隔离 Profile | 每次运行新建 `%TEMP%\ssn-theme-*`；运行后删除 |
+| 扩展 ID / 版本 | `odango-chan.skill-studio-theme` / `0.1.0` |
+
+## 2. 静态检查与打包
+
+| 命令 | 退出码 | 结果 |
+| --- | --- | --- |
+| `pnpm install --frozen-lockfile` | 0 | Lockfile 一致；干净安装后 Windows Biome native binary 可执行（E2E 复验） |
+| `pnpm run check` | 0 | typecheck + vitest（4 tests）+ Biome（24 files）+ `build:smoke` + `check:theme`（19 tests）全部通过 |
+| `node scripts/theme-vscode/validate-theme.mjs --json` | 0 | `ok: true`；1 套主题、141 个颜色、16 条 token 规则、26 项 semantic token；旧 fixture 134 色全部保留 + 7 个记录在案的 ADAPT token；旧 fixture 的 Git blob / SHA-256 被强校验 |
+| `node --test tests/theme-vscode/*.test.mjs` | 0 | 19 pass / 0 fail；含缺主题文件、路径逃逸、错误 label/uiTheme、非法 hex、丢旧 token、未登记新 token、语法/语义 token 被改、加入 `main`/dependencies、Manifest/Theme JSON 非法、网络资源、缺 README/打包排除规则、旧 fixture 缺失/漂移等 17 个负例 |
+| `pnpm run test:theme-package` | 0 | `vsce` 真实打包成功；VSIX 6 个 entry、6807 bytes；打包内 theme JSON 与仓库源文件逐字节一致；Manifest 无 `main`；`evidence/**` 未进入 VSIX |
+| 同一命令重复执行 | 0 | 退出码和 entry 内容稳定；VSIX 字节级 SHA256 每次不同（`vsce` zip 时间戳），因此不把 SHA256 当作可复现构建哈希 |
+
+打包限制：`vsce` 4.1.1；未签名（`@vscode/vsce-sign` 的 install script 被 pnpm 忽略），
+本 Demo 不发布 Marketplace，`*.vsix` 由 `.gitignore` 排除。
+
+## 3. 真实 VS Code 安装 / 切换 / 卸载（TH-01）
+
+命令：
+
+```text
+node scripts/theme-vscode/verify-vsix-install.mjs --json
+```
+
+隔离 Profile 中只用真实 VS Code CLI 安装**主题 VSIX**；Test Host 所需的
+`tests/fixtures/theme-vscode-host` 只提供测试入口，不含产品代码，不构成主题依赖。
+
+| 步骤 | 实际结果 |
+| --- | --- |
+| 1. 干净 Profile 安装 VSIX | `Extension 'skill-studio-theme-0.1.0.vsix' was successfully installed.` |
+| 2. 出现在原生扩展列表 | `--list-extensions --show-versions` 输出 `odango-chan.skill-studio-theme@0.1.0` |
+| 3. 安装后的 payload | 解包目录 `odango-chan.skill-studio-theme-0.1.0`；安装后的 Manifest 仍只有 1 个 `contributes.themes`，无 `main`；安装后的 theme JSON 颜色数 141、token 规则 16 |
+| 4. 原生主题加载 + 切换 | Extension Host 中 `getExtension()` 可发现；`isActive === false`（声明式主题不需要激活入口）；把 `workbench.colorTheme` 设为 `SKILL Studio Light` 后 `activeColorTheme.kind === Light`；再切到内置 `Dark 2026` 后 `kind === Dark` |
+| 5. 卸载 | `--uninstall-extension` 成功；扩展列表为空 |
+| 6. 卸载后不影响其他主题 | 卸载后 Extension Host 再次启动：主题扩展不可发现；仍可选内置 `Dark 2026` 且 `kind === Dark` |
+| 7. 不依赖 DSH / B / C | Manifest 无 `main`/`browser`/activationEvents/dependencies；Profile 中只有主题 VSIX（Test Host 为测试 fixture）；未启动 DSH |
+
+事实 JSON 关键字段（该次运行的 VSIX SHA256 只用于定位本次产物，不代表可复现哈希；
+机器可读的脱敏副本见 [`host-verification.json`](host-verification.json)）：
+
+```json
+{
+  "vsixBytes": 6807,
+  "installedExtensions": ["odango-chan.skill-studio-theme@0.1.0"],
+  "installedThemeColorCount": 141,
+  "installedThemeTokenRuleCount": 16,
+  "extensionHost": "PASS",
+  "uninstalled": true,
+  "installedDirectoryCleanup": "leftover-files-cleaned-by-vscode-on-next-start",
+  "extensionHostAfterUninstall": "PASS"
+}
+```
+
+说明：Windows 上卸载后 VS Code 保留了扩展文件目录并把注册表清空（CLI 列表为空），
+VS Code 会在下一次启动时清理该目录；这不影响“卸载后主题不可用/其他主题正常”的结论。
+
+宿主测试的 API 限制：VS Code 公开 API 只暴露 `activeColorTheme.kind`
+（Light/Dark/HighContrast），不暴露主题 label。因此自动断言证明的是
+“设置被写入 + 对应 light/dark 主题成为 active”；主题身份另外由截图 04（原生列表
+含 **SKILL Studio Light**）与 `inspect().globalValue` 提供证据。未使用私有 API。
+
+Windows CLI 路径处理：`verify-vsix-install.mjs` 不再通过 `.cmd` + shell 拼接，
+而是用 `Code.exe` + `ELECTRON_RUN_AS_NODE=1` 直接调用真实 `cli.js`。已手工用包含
+空格的 profile 路径验证安装/列表成功（`--extensions-dir`、`--user-data-dir`）。
+残余限制：Extension Host 启动依赖 `@vscode/test-electron`，其 `launchArgs` 由上游以
+shell 拼接，`%TEMP%` 路径含空格时宿主测试不保证；CI 与默认 Windows TEMP/仓库路径
+均无空格，本轮不把该上游限制当作产品缺陷。
+
+**TH-01 状态：`PASS`（真实 VS Code 1.150.0，隔离 Profile）。**
+
+## 4. 真实截图与视觉检查（TH-02）
+
+截图来自真实 VS Code 窗口（隔离 Profile，已安装 VSIX），不是旧截图或网页 mock。
+生成命令：
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/theme-vscode/capture-evidence.ps1
+```
+
+该命令使用 `PrintWindow` 直接截取窗口；UI 状态由已安装的 evidence-only driver 扩展
+通过公开 VS Code 命令/设置驱动（不改 DOM、不注入 CSS），窗口标题为普通
+`theme-vscode-demo - Visual Studio Code`，不是 Extension Development Host。
+
+| 截图 | 覆盖点 |
+| --- | --- |
+| [01-editor-yaml-selection-light.png](screenshots/01-editor-yaml-selection-light.png) | YAML 语法高亮、当前行、绿色选中区域、Activity Bar、Side Bar、Explorer、Tab、Minimap |
+| [02-editor-python-syntax-light.png](screenshots/02-editor-python-syntax-light.png) | Python 语法/语义高亮：注释、关键字、字符串、数字、函数、类型、decorator |
+| [03-markdown-preview-light.png](screenshots/03-markdown-preview-light.png) | 原生 Markdown Preview：标题、正文、引用、表格、行内代码、代码块；与 Source 左右对照 |
+| [04-native-theme-picker.png](screenshots/04-native-theme-picker.png) | 原生 `Preferences: Color Theme` 列表中出现并选中 **SKILL Studio Light** |
+| [05-problems-error-warning.png](screenshots/05-problems-error-warning.png) | JSON 语法错误（Trailing comma）+ `.vscode/settings.json` schema warning；Problems 面板、Explorer 错误/警告徽标 |
+| [06-find-widget-focus.png](screenshots/06-find-widget-focus.png) | 编辑器内 Find 控件获得焦点时的 focus border |
+| [07-built-in-dark-theme-switch.png](screenshots/07-built-in-dark-theme-switch.png) | 切到内置 `Dark 2026` 后的真实窗口，用于证明主题切换由 VS Code 原生机制完成 |
+
+截图内固定区域采样（`PrintWindow` 抓取，采样均避开文字/图标；原值见
+[sampled-colors.json](screenshots/sampled-colors.json)）：
+
+| 采样点 | 截图值 | 主题 token / 说明 |
+| --- | --- | --- |
+| `editor.background` | `#FFFFFF` | 主题 `editor.background` 同为 `#FFFFFF` |
+| `sideBar.background` | `#FFFFFF` | 主题 `sideBar.background` 同为 `#FFFFFF` |
+| `activityBar.background` | `#FFFFFF` | 主题 `activityBar.background` 同为 `#FFFFFF` |
+| `markdown.preview.background` | `#FFFFFF` | 原生 Preview 使用 editor 背景 |
+| `dark.editor.background` | `#121314` | 内置 `Dark 2026` 的值，不是本主题 token（用于切换对比） |
+
+宿主环境中的 `workbench.statusBar.visible` 解析为 `true`（见
+[environment.json](screenshots/environment.json)），但这台 VS Code 1.150.0 的窗口
+**没有渲染底部 Status Bar**（同一窗口的欢迎页也没有；非主题导致）。因此本轮没有
+Status Bar 的真实截图，**不做视觉 PASS 声明**。
+
+### TH-02 逐项状态
+
+| 检查点 | 状态 | 依据 / 说明 |
+| --- | --- | --- |
+| 编辑器背景、前景、光标 | `PASS` | 截图 01/02/03；光标颜色 `#087E72` 由主题 JSON 提供，静态断言覆盖 |
+| 当前行与选中区域 | `PASS` | 截图 01：当前行 `#F7FAFC`、选中区域 `#CDEDE2` |
+| 语法高亮 | `PASS` | 截图 01/02/03；16 条 token 规则逐字保留 |
+| 语义高亮 | `PASS`（映射）/ `PENDING_VISUAL_CONFIRMATION`（Screenshot 证据） | 26 项 semanticTokenColors 逐字保留；当前 Profile 未安装语言服务，截图不能独立证明每个 semantic token 的实际着色 |
+| 侧边栏与 Workbench | `PASS` | 截图 01/05/06；Activity Bar、Explorer、Tab、Editor Group 颜色可见 |
+| Status Bar | `PENDING_VISUAL_CONFIRMATION` | 本机 VS Code 1.150.0 窗口未渲染 Status Bar；颜色只在主题 JSON/静态断言中确认 |
+| Markdown 正文、引用、表格、代码块 | `PASS`（可读性）/ `PENDING_VISUAL_CONFIRMATION`（新增 token 的最终视觉） | 截图 03；7 个 ADAPT preview token 需要人工确认 |
+| 错误、警告、焦点 | `PASS` | 截图 05（错误 + 警告）、06（焦点） |
+
+### 组件例外与视觉偏差
+
+1. **Status Bar 未出现在截图中**：宿主窗口自身的布局行为；`workbench.statusBar.visible`
+   为 true。主题仍保留旧版全部 Status Bar 颜色 token，但视觉验收待人工确认。
+2. **7 个 ADAPT preview/text token**：`textLink.foreground`、`textLink.activeForeground`、
+   `textSeparator.foreground`、`textBlockQuote.background`、`textBlockQuote.border`、
+   `textCodeBlock.background`、`textPreformat.foreground`。值来自旧资源，但“在当前
+   VS Code 原生 Preview 中的最终观感”未冻结 → `PENDING_VISUAL_CONFIRMATION`。
+3. **Explorer 的 `U` 标记**：截图工作区是仓库内 fixture 目录，文件相对仓库是
+   untracked；这是真实 Git 装饰（顺便验证 `gitDecoration` 颜色），不是主题异常。
+4. **通知浮层**：早期截图曾捕获到 VS Code 的通知 toast；最终截图前用原生
+   `notifications.clearAll` 清理，最终 7 张截图无干扰浮层。
+5. **未见 Dark 主题**：旧版只有一套经过验证的 Light 主题，本轮不造 Dark 配色。
+
+## 5. 独立性与范围（TH-08 对齐）
+
+| 检查 | 结果 |
+| --- | --- |
+| 独立安装/卸载 | `PASS`（TH-01 步骤 1/5） |
+| 无 TypeScript `main` 入口 | `PASS`（Manifest 与安装后 Manifest 均为 `undefined`） |
+| 无 activationEvents | `PASS`（`test:theme-host` 断言 `isActive === false`） |
+| 无运行时依赖 | `PASS`（Manifest 无 dependencies；VSIX 只含 manifest/theme/README/LICENSE） |
+| 不依赖 DSH / dsh-theme / ca-mode / dsh-for-vscode / package-explorer / skill-python / extension-pack | `PASS`（validator THM-009 扫描 + 安装测试 Profile） |
+| 不新增 Theme Manager / 共享 Theme Runtime / 额外扩展 | `PASS`（只有 `extensions/theme-vscode`；evidence helper 只在测试 fixture 中） |
+| 不强制字体/字号、不用 CSS 改 Workbench | `PASS`（无 font 配置、无 CSS contribution） |
+| Markdown Preview 保持原生 | `PASS`（内置 Markdown 扩展渲染，见截图 03） |
+
+## 6. F-01 对齐（根级检查覆盖产品 Workspace）
+
+| 检查 | 位置 |
+| --- | --- |
+| Manifest 合法性、theme JSON 合法性、引用路径 | `scripts/theme-vscode/validate-theme.mjs` + `tests/theme-vscode/theme.test.mjs` |
+| 负例（能真实发现资源缺失/Manifest 引用错误） | 19 个 `node:test` 用例中的 17 个负例 |
+| 独立 VSIX 打包 + 包内资源 | `scripts/theme-vscode/package-theme.mjs`（真实 `vsce` + ZIP 中央目录/内容校验） |
+| VS Code 原生主题加载 | `scripts/theme-vscode/verify-vsix-install.mjs` + `tests/theme-vscode/host-test/*.cjs` |
+| pnpm Workspace / CI 兼容 | 根 `package.json` 新增 `check:theme`、`test:theme-package`、`test:theme-host`；`pnpm run check` 已包含 `check:theme`；`foundation-check.yml` 增加 theme packaging 与 Windows 安装验收步骤 |
+
+## 7. 未执行 / NOT_RUN
+
+- `NOT_RUN`：VS Code Marketplace 发布、签名、Draft→Ready、合并、Tag。按任务边界禁止。
+- `NOT_RUN`：DSH Theme、跨宿主同步、DSH Chat 字体/圆角映射。本轮范围外。
+- `PARTIAL`：`pnpm run check:governance` 退出码 1。59 pass / 1 fail / 3 skipped；
+  唯一失败是 `tests/governance/agent-entry.test.mjs` 里创建目录符号链接时报
+  `EPERM`（当前 Windows 账号无 symlink 权限）。已在 `main@93e7f67` 的独立
+  worktree 上重跑同一测试，得到同样的 EPERM，确认属于环境限制、与 Theme diff
+  无关；其余治理检查通过。未伪造 PASS。
+- `PENDING_VISUAL_CONFIRMATION`：Status Bar 截图、7 个 ADAPT preview/text token、
+  语义高亮的逐 token 视觉证据（需要语言服务）。

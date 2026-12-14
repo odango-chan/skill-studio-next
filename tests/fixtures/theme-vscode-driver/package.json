@@ -1,0 +1,15 @@
+{
+  "name": "skill-studio-next-theme-capture-driver",
+  "displayName": "SKILL Studio Next Theme Capture Driver",
+  "description": "Evidence-only helper that drives native VS Code UI states for theme screenshots. Not a product extension.",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

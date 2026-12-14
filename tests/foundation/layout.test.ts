@@ -20,7 +20,6 @@ describe("source ownership", () => {
     const products = [
       "extensions/package-explorer",
       "extensions/skill-python",
-      "extensions/theme-vscode",
       "extensions/dsh-for-vscode",
       "extensions/extension-pack",
       "dsh/plugins/ca-mode",
@@ -36,5 +35,24 @@ describe("source ownership", () => {
       expect(pkg.main, dir).toBeUndefined();
       expect(pkg.contributes, dir).toBeUndefined();
     }
+  });
+
+  it("keeps the A theme extension installable but declarative", () => {
+    const pkg = JSON.parse(readFileSync("extensions/theme-vscode/package.json", "utf8")) as {
+      name: string;
+      private: boolean;
+      main?: string;
+      contributes?: { themes?: Array<{ label: string; uiTheme: string; path: string }> };
+    };
+    expect(pkg.name).toBe("skill-studio-theme");
+    expect(pkg.private).toBe(true);
+    expect(pkg.main).toBeUndefined();
+    expect(pkg.contributes?.themes).toEqual([
+      {
+        label: "SKILL Studio Light",
+        uiTheme: "vs",
+        path: "./themes/skill-studio-light-color-theme.json",
+      },
+    ]);
   });
 });
