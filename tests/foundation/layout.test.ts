@@ -81,6 +81,30 @@ describe("source ownership", () => {
     expect(pkg.dsh?.client?.platform).toBe("web");
   });
 
+  it("keeps the A+C extension pack declarative and limited to those members", () => {
+    const pkg = JSON.parse(readFileSync("extensions/extension-pack/package.json", "utf8")) as {
+      name: string;
+      private: boolean;
+      main?: string;
+      contributes?: unknown;
+      activationEvents?: unknown;
+      extensionPack?: string[];
+    };
+    expect(pkg.name).toBe("skill-studio-pack");
+    expect(pkg.private).toBe(true);
+    expect(pkg.main).toBeUndefined();
+    expect(pkg.contributes).toBeUndefined();
+    expect(pkg.activationEvents).toBeUndefined();
+    expect(pkg.extensionPack).toEqual([
+      "odango-chan.skill-studio-theme",
+      "odango-chan.skill-studio-dsh",
+    ]);
+    // B plugins are managed by C in its controlled DSH profile, never by the pack.
+    expect(
+      pkg.extensionPack?.some((id) => id.includes("ca-mode") || id.includes("dsh-theme")),
+    ).toBe(false);
+  });
+
   it("keeps the A theme extension installable but declarative", () => {
     const pkg = JSON.parse(readFileSync("extensions/theme-vscode/package.json", "utf8")) as {
       name: string;

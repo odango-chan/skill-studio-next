@@ -342,6 +342,23 @@ export async function run(): Promise<void> {
     },
   );
 
+  await step("HOST.S5.01 activation alone does not start a managed DSH instance", async () => {
+    // The extension pack / C installation must never start DSH by itself; only an
+    // explicit Chat open or start command may do that.
+    const diagnostics = await hooks.diagnostics();
+    assert.equal(diagnostics.connected, false, "activation connected to a DSH instance");
+    const status = (await vscode.commands.executeCommand("skillStudio.dshStatus")) as {
+      running: boolean;
+      ownsHost: boolean;
+      instanceId: string | null;
+    };
+    assert.equal(status.running, false, "activation started a managed DSH host");
+    assert.equal(status.ownsHost, false);
+    assert.equal(status.instanceId, null);
+    assert.equal(hooks.manager.registry.list().length, 0, "activation wrote an instance record");
+    return "no instance before the Chat is opened";
+  });
+
   await step("HOST.02 open DSH Chat starts one real managed instance and the adapter", async () => {
     const result = (await vscode.commands.executeCommand("skillStudio.openDshChat")) as {
       baseUrl?: string;
@@ -579,6 +596,50 @@ export async function run(): Promise<void> {
         "PARTIAL  HOST.06 view not visible in headless run (GUI acceptance is authoritative)",
       );
       return "PARTIAL (headless view not visible)";
+    },
+  );
+
+  await step(
+    "HOST.S5.02 a VS Code theme/font change never restarts DSH or drops the Chat",
+    async () => {
+      assert.ok(firstInstanceId && firstPid);
+      const before = await hooks.diagnostics();
+      assert.equal(before.connected, true, "Chat is not connected before the theme change");
+      assert.equal(before.frameLoaded, true, "the DSH frame is not loaded before the theme change");
+      let themeToggled = false;
+      try {
+        await Promise.resolve(
+          vscode.commands.executeCommand("workbench.action.toggleLightDarkThemes"),
+        );
+        themeToggled = true;
+      } catch {
+        themeToggled = false;
+      }
+      const configuration = vscode.workspace.getConfiguration("editor");
+      const previousFontSize = configuration.get<number>("fontSize", 14);
+      await configuration.update(
+        "fontSize",
+        previousFontSize + 1,
+        vscode.ConfigurationTarget.Global,
+      );
+      await delay(2_000);
+      const after = await hooks.diagnostics();
+      assert.equal(
+        after.instance.instanceId,
+        firstInstanceId,
+        "a theme/font change recreated the instance",
+      );
+      assert.equal(after.instance.pid, firstPid, "a theme/font change restarted the DSH service");
+      assert.equal(after.upstream, before.upstream, "a theme/font change changed the DSH upstream");
+      assert.equal(after.connected, true, "the Chat disconnected on a theme/font change");
+      assert.equal(
+        hooks.manager.registry.list().length,
+        1,
+        "a theme/font change wrote an extra record",
+      );
+      assert.equal(isAlive(firstPid), true, "the DSH service died on a theme/font change");
+      await configuration.update("fontSize", previousFontSize, vscode.ConfigurationTarget.Global);
+      return `instance and session preserved (themeToggled=${themeToggled})`;
     },
   );
 
@@ -827,6 +888,17 @@ export async function run(): Promise<void> {
     assert.equal(status.running, false);
     assert.equal(hooks.manager.registry.list().length, 0, "the instance record survived the stop");
     return "idle";
+  });
+
+  // Editor-driven live theme/font synchronization needs a managed-mode channel in
+  // the B theme plugin; dsh-theme currently has none and C must not ship a
+  // companion. The brand theme itself is loaded (HOST.C4.01) and a VS Code theme or
+  // font change never restarts DSH or drops the Chat (HOST.S5.02).
+  results.push({
+    name: "HOST.S5.03 editor-driven live theme/font sync (B side)",
+    status: "BLOCKED",
+    detail:
+      "dsh-theme is a standalone bundle with no managed-mode config or client protocol; the editor->DSH theme/font relay has no B-side interface yet. Theme loading itself is verified via HOST.C4.01 and the no-restart requirement via HOST.S5.02.",
   });
 
   const redact = (value: string): string =>

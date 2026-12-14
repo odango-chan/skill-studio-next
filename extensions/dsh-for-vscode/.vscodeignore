@@ -1,0 +1,12 @@
+# Never ship build output, tests, sources, type-check configs or execution evidence.
+dist/test/**
+test/**
+evidence/**
+src/**
+scripts/**
+tsconfig.json
+*.tsbuildinfo
+# The extension entry point and shipped runtime resources are required.
+!dist/src/**
+!resources/**
+!resources/b-plugins/**

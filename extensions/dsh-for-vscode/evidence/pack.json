@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "slice": "FD-C-01 / S5",
+  "at": "2026-12-14T13:22:00.443Z",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "vscode": "1.150.0"
+  },
+  "steps": [
+    {
+      "name": "S5.01 the A theme, C extension and A+C pack each package",
+      "status": "PASS",
+      "ms": 2512,
+      "detail": {
+        "packMembers": [
+          "odango-chan.skill-studio-theme",
+          "odango-chan.skill-studio-dsh"
+        ]
+      }
+    },
+    {
+      "name": "S5.02 installing the pack and members yields exactly A+C (no B plugin)",
+      "status": "PASS",
+      "ms": 1966,
+      "detail": {
+        "installed": [
+          "C:skill-studio-dsh",
+          "Pack:skill-studio-pack",
+          "A:skill-studio-theme"
+        ]
+      }
+    },
+    {
+      "name": "S5.03 installing the pack does not start a managed DSH instance",
+      "status": "PASS",
+      "ms": 20903,
+      "detail": {
+        "before": 0,
+        "after": 0,
+        "instanceRecords": 0
+      }
+    },
+    {
+      "name": "S5.04 uninstalling the pack records the real VS Code uninstall boundary",
+      "status": "PASS",
+      "ms": 2606,
+      "detail": {
+        "removedByPackUninstall": [
+          "C:skill-studio-dsh",
+          "odango-chan.skill-studio-pack",
+          "A:skill-studio-theme"
+        ],
+        "note": "the CLI cascaded the pack uninstall to its members; A+C were reinstalled to verify their own boundary"
+      }
+    },
+    {
+      "name": "S5.05 uninstalling C removes the Chat integration without touching A",
+      "status": "PASS",
+      "ms": 477,
+      "detail": {
+        "installed": [
+          "A:skill-studio-theme"
+        ]
+      }
+    },
+    {
+      "name": "S5.06 theme is applied by dsh-theme inside the managed instance (C4 evidence)",
+      "status": "PASS",
+      "ms": 1,
+      "detail": "C4 evidence: dsh-theme LOADED in the controlled instance (brand tokens owned by B)"
+    },
+    {
+      "name": "S5.07 editor-driven live theme/font sync (VS Code -> DSH)",
+      "status": "BLOCKED",
+      "detail": "dsh-theme is a standalone bundle with no managed-mode config or client protocol, and C must not ship a companion plugin; the editor theme/font relay therefore has no B-side interface yet. The brand theme itself is loaded and verified via C4, and toggling VS Code themes does not restart DSH or drop the session (HOST.S5.02)."
+    },
+    {
+      "name": "S5.08 Marketplace gallery resolution of the A+C pack dependencies",
+      "status": "NOT_RUN",
+      "detail": "A theme and C extension are unpublished, so the pack's extensionPack entries cannot be resolved from a gallery in this environment; the three local VSIX files were installed explicitly instead. Any failure here is a distribution gap, not an install-boundary failure."
+    }
+  ],
+  "summary": {
+    "total": 8,
+    "passed": 6,
+    "failed": 0,
+    "blocked": 1,
+    "status": "PARTIAL"
+  }
+}

@@ -2,7 +2,7 @@
   "schema": 3,
   "slice": "FD-C-01 / C2 + C3 (C side)",
   "layer": "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
-  "at": "2026-12-14T13:06:34.228Z",
+  "at": "2026-12-14T13:24:16.029Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -10,13 +10,13 @@
     "extensionPath": "<extension>"
   },
   "summary": {
-    "total": 21,
-    "passed": 19,
+    "total": 24,
+    "passed": 21,
     "partial": 0,
-    "blocked": 2,
+    "blocked": 3,
     "failed": 0,
     "status": "PASS",
-    "ms": 40173
+    "ms": 39793
   },
   "steps": [
     {
@@ -25,9 +25,14 @@
       "detail": "vscode 1.150.0"
     },
     {
+      "name": "HOST.S5.01 activation alone does not start a managed DSH instance",
+      "status": "PASS",
+      "detail": "no instance before the Chat is opened"
+    },
+    {
       "name": "HOST.02 open DSH Chat starts one real managed instance and the adapter",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:55325"
+      "detail": "upstream 127.0.0.1:56847"
     },
     {
       "name": "HOST.03 the adapter serves the REAL DSH Web UI",
@@ -65,14 +70,19 @@
       "detail": "shell rendered + frame loaded"
     },
     {
+      "name": "HOST.S5.02 a VS Code theme/font change never restarts DSH or drops the Chat",
+      "status": "PASS",
+      "detail": "instance and session preserved (themeToggled=true)"
+    },
+    {
       "name": "HOST.07 extension-host reload re-adopts the same live instance",
       "status": "PASS",
-      "detail": "adopted 7f899a3174e52a2e62e9ead1"
+      "detail": "adopted 28001ada8500378d373f2098"
     },
     {
       "name": "HOST.08 reconnect re-adopts the same instance and the same DSH session",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:55325"
+      "detail": "upstream 127.0.0.1:56847"
     },
     {
       "name": "HOST.C3.01 workspace binding follows a single local root",
@@ -123,6 +133,11 @@
       "name": "HOST.10 stop removes the instance and the Chat reports an idle state",
       "status": "PASS",
       "detail": "idle"
+    },
+    {
+      "name": "HOST.S5.03 editor-driven live theme/font sync (B side)",
+      "status": "BLOCKED",
+      "detail": "dsh-theme is a standalone bundle with no managed-mode config or client protocol; the editor->DSH theme/font relay has no B-side interface yet. Theme loading itself is verified via HOST.C4.01 and the no-restart requirement via HOST.S5.02."
     }
   ]
 }
