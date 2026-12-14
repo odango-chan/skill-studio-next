@@ -52,6 +52,9 @@ describe("DshInstanceManager", () => {
   afterEach(async () => {
     for (const manager of managers.splice(0)) {
       try {
+        // Tests must not leave a record behind for the shutdown path: the detached
+        // reaper is Windows-only and this suite runs on every CI OS.
+        manager.record = null;
         await manager.dispose();
       } catch {
         // best effort cleanup
