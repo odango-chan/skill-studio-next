@@ -10,7 +10,9 @@
       "vitest.config.ts",
       "scripts/foundation/**",
       "tests/foundation/**",
-      "tests/fixtures/vscode-extension/**"
+      "tests/fixtures/vscode-extension/package.json",
+      "tests/fixtures/vscode-extension/tsconfig.json",
+      "tests/fixtures/vscode-extension/src/**"
     ]
   },
   "formatter": {
