@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "slice": "FD-C-01 / C1",
+  "at": "2026-12-14T10:46:22.107Z",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "vscode": "NOT_RUN (host test is a separate script)"
+  },
+  "steps": [
+    {
+      "name": "C1.01 resolve the installed DSH launcher",
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "label": "dsh-desktop-cli",
+        "command": "dsh.cmd"
+      }
+    },
+    {
+      "name": "C1.02 probe the installed DSH version and CLI compatibility",
+      "status": "PASS",
+      "ms": 532,
+      "detail": {
+        "dshVersion": "0.2.2-rc.5"
+      }
+    },
+    {
+      "name": "C1.03 start a user-owned external DSH (never managed)",
+      "status": "PASS",
+      "ms": 2626,
+      "detail": {
+        "port": 55841,
+        "pid": 13180
+      }
+    },
+    {
+      "name": "C1.04 start window A's isolated managed instance",
+      "status": "PASS",
+      "ms": 4707,
+      "detail": {
+        "instanceId": "672a793c1eb0ed8169fc3d4f",
+        "port": 55843,
+        "servicePid": 12052,
+        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-a\\dsh-instances\\672a793c1eb0ed8169fc3d4f\\home"
+      }
+    },
+    {
+      "name": "C1.05 start window B's isolated managed instance",
+      "status": "PASS",
+      "ms": 3658,
+      "detail": {
+        "instanceId": "0747ebaf2c76019cd671c0c8",
+        "port": 55846,
+        "servicePid": 12868,
+        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-b\\dsh-instances\\0747ebaf2c76019cd671c0c8\\home"
+      }
+    },
+    {
+      "name": "C1.06 the two windows are fully isolated",
+      "status": "PASS",
+      "ms": 716,
+      "detail": {
+        "isolated": true
+      }
+    },
+    {
+      "name": "C1.07 the user-owned external DSH is untouched by managed instances",
+      "status": "PASS",
+      "ms": 5,
+      "detail": {
+        "externalAuthority": "127.0.0.1:55841",
+        "managedRegistries": 2
+      }
+    },
+    {
+      "name": "C1.08 cross-process owner claim conflict blocks adoption (fail closed)",
+      "status": "PASS",
+      "ms": 2892,
+      "detail": {
+        "claimConflict": "blocked"
+      }
+    },
+    {
+      "name": "C1.09 extension-host reload adopts the live instance and the reaper spares it",
+      "status": "PASS",
+      "ms": 14190,
+      "detail": {
+        "adopted": "672a793c1eb0ed8169fc3d4f",
+        "reaperSpared": true
+      }
+    },
+    {
+      "name": "C1.10 an unknown/incomplete identity is never stopped",
+      "status": "PASS",
+      "ms": 673,
+      "detail": {
+        "action": "leave",
+        "reason": "record-identity-incomplete:processCreationTime"
+      }
+    },
+    {
+      "name": "C1.11 a recycled PID with a foreign listener is cleaned up without a kill",
+      "status": "PASS",
+      "ms": 2385,
+      "detail": {
+        "action": "cleanup",
+        "recycledPidOwnerAlive": true,
+        "externalAlive": true
+      }
+    },
+    {
+      "name": "C1.12 verified stop of window A removes instance, record and launch token",
+      "status": "PASS",
+      "ms": 1971,
+      "detail": {
+        "action": "kill",
+        "killed": true,
+        "cleaned": true
+      }
+    },
+    {
+      "name": "C1.13 window B is unaffected by window A's stop and stops independently",
+      "status": "PASS",
+      "ms": 6610,
+      "detail": {
+        "killed": true
+      }
+    },
+    {
+      "name": "C1.14 the external DSH is stopped only through its own handle",
+      "status": "PASS",
+      "ms": 4117,
+      "detail": {
+        "stopped": true
+      }
+    }
+  ],
+  "summary": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0,
+    "status": "PASS"
+  }
+}

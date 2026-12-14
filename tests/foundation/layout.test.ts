@@ -20,7 +20,6 @@ describe("source ownership", () => {
     const products = [
       "extensions/package-explorer",
       "extensions/skill-python",
-      "extensions/dsh-for-vscode",
       "extensions/extension-pack",
       "dsh/plugins/ca-mode",
     ];
@@ -34,6 +33,33 @@ describe("source ownership", () => {
       expect(pkg.main, dir).toBeUndefined();
       expect(pkg.contributes, dir).toBeUndefined();
     }
+  });
+
+  it("keeps the C VS Code integration a real extension without A/B contributions", () => {
+    const pkg = JSON.parse(readFileSync("extensions/dsh-for-vscode/package.json", "utf8")) as {
+      name: string;
+      private: boolean;
+      main?: string;
+      capabilities?: { untrustedWorkspaces?: { supported?: boolean } };
+      contributes?: {
+        commands?: Array<{ command: string }>;
+        configuration?: { properties?: Record<string, unknown> };
+        themes?: unknown;
+      };
+    };
+    expect(pkg.name).toBe("skill-studio-dsh");
+    expect(pkg.private).toBe(true);
+    expect(pkg.main).toBe("./dist/src/extension.js");
+    expect(pkg.capabilities?.untrustedWorkspaces?.supported).toBe(true);
+    const commands = (pkg.contributes?.commands ?? []).map((entry) => entry.command);
+    expect(commands).toContain("skillStudio.startDsh");
+    expect(commands).toContain("skillStudio.stopDsh");
+    expect(commands).toContain("skillStudio.dshDiagnostics");
+    // Configuration is C-owned; A themes and B plugin bundles stay in their own packages.
+    expect(Object.keys(pkg.contributes?.configuration?.properties ?? {})).toContain(
+      "skillStudio.dshChat.autoStartCommand",
+    );
+    expect(pkg.contributes?.themes).toBeUndefined();
   });
 
   it("keeps the B DSH theme plugin installable and self-contained", () => {

@@ -1,0 +1,127 @@
+/**
+ * Per-instance directory layout and the read-only configuration overlays that let
+ * a managed DSH answer with the user's own model and credentials.
+ *
+ * Rules enforced here:
+ *
+ *  - the user's credential document is **read, never copied and never edited**:
+ *    the managed DSH resolves it through the overlay, exactly as the user's own
+ *    DSH does;
+ *  - the user's model/provider configuration is referenced as a `--patch` overlay,
+ *    never rewritten into the managed profile;
+ *  - everything the extension writes lives under one instance directory in the
+ *    extension's global storage, so two VS Code windows can never collide.
+ */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export interface InstanceLayout {
+  /** Directory that owns everything this extension writes for one instance. */
+  directory: string;
+  /** Isolated `DSH_HOME` of the managed instance. */
+  home: string;
+}
+
+/** Directory layout of one managed instance. */
+export function instanceLayout(globalStoragePath: string, instanceId: string): InstanceLayout {
+  const directory = path.join(globalStoragePath, "dsh-instances", instanceId);
+  return { directory, home: path.join(directory, "home") };
+}
+
+/**
+ * The user's own `DSH_HOME` (never a managed instance home).
+ *
+ * `DSH_HOME` is honoured exactly like the DSH CLI does, falling back to `~/.dsh`.
+ * A managed child process receives its own `DSH_HOME`, so this value must be read
+ * from the Extension Host environment, not from a spawned child.
+ */
+export function resolveUserDshHome(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = os.homedir(),
+): string {
+  const configured = env.DSH_HOME;
+  return typeof configured === "string" && configured.trim() !== ""
+    ? configured
+    : path.join(home, ".dsh");
+}
+
+/**
+ * Path of the overlay that points the managed instance at the user's own
+ * credential document.
+ *
+ * The document is read, never copied and never edited by this extension. The
+ * managed DSH resolves `apiKeyEnv` references through it, exactly as the user's
+ * own DSH does, so a managed instance can answer without re-entering keys.
+ *
+ * Returns null when the user has no credential document (nothing to reference).
+ */
+export function writeCredentialsOverlay(options: {
+  instanceDirectory: string;
+  userDshHome?: string;
+  env?: NodeJS.ProcessEnv;
+  home?: string;
+}): string | null {
+  const userHome =
+    options.userDshHome ?? resolveUserDshHome(options.env ?? process.env, options.home);
+  const document = path.join(userHome, ".credentials.yaml");
+  if (!fs.existsSync(document)) return null;
+  fs.mkdirSync(options.instanceDirectory, { recursive: true });
+  const patchPath = path.join(options.instanceDirectory, "credentials.patch.yml");
+  const patch = [
+    "# Point this managed instance's credential store at the user's own document.",
+    "# The file is read only by DSH; the SKILL Studio extension never writes it.",
+    "- id: credentials",
+    "  name: '@deepseek-ai/dsh-credentials-local'",
+    "  config:",
+    `    path: ${JSON.stringify(document)}`,
+    "",
+  ].join("\n");
+  fs.writeFileSync(patchPath, patch, "utf8");
+  return patchPath;
+}
+
+/**
+ * Read-only model/provider configuration the user already uses.
+ *
+ * The DSH Desktop profile carries the user's provider/model selection. Passing that
+ * patch file as a `--patch` overlay gives the managed instance the same model
+ * without copying configuration into the user's profile. When the user configured
+ * `dsh web` instead, the web profile's patch is used.
+ *
+ * Returns null when no candidate references a model provider.
+ */
+export function findUserModelPatch(
+  options: { userDshHome?: string; env?: NodeJS.ProcessEnv; home?: string } = {},
+): string | null {
+  const userHome =
+    options.userDshHome ?? resolveUserDshHome(options.env ?? process.env, options.home);
+  const candidates = ["desktop", "web"].map((profile) =>
+    path.join(userHome, "profiles", profile, "cordis.patch.yml"),
+  );
+  for (const candidate of candidates) {
+    try {
+      const text = fs.readFileSync(candidate, "utf8");
+      if (/agent-default-model|llm-pi-ai|llm-deepseek/u.test(text)) return candidate;
+    } catch {
+      // try the next profile
+    }
+  }
+  return null;
+}
+
+/**
+ * Working directory a managed instance runs in (the VS Code workspace).
+ *
+ * The Agent's file tools then operate on the same files the editor shows. The
+ * caller passes only `file://` folders; anything else falls back to the user's home
+ * directory.
+ */
+export function workspaceWorkingDirectory(
+  workspaceFsPaths: readonly string[],
+  fallbackHome = os.homedir(),
+): string {
+  const first = workspaceFsPaths[0];
+  return first && first.trim() !== "" ? first : fallbackHome;
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "slice": "FD-C-01 / C1",
+  "layer": "real VS Code Desktop Extension Host + real DSH host",
+  "at": "2026-12-14T10:52:13.254Z",
+  "environment": {
+    "vscode": "1.150.0",
+    "platform": "win32-x64",
+    "node": "v24.22.3",
+    "extensionPath": "<extension>"
+  },
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "status": "PASS",
+    "ms": 21888
+  },
+  "steps": [
+    {
+      "name": "HOST.01 the extension activates and contributes its commands",
+      "status": "PASS",
+      "detail": {
+        "commands": 6,
+        "vscode": "1.150.0"
+      }
+    },
+    {
+      "name": "HOST.02 the start command launches a real managed instance",
+      "status": "PASS",
+      "detail": {
+        "authority": "127.0.0.1:51281",
+        "pid": 27560
+      }
+    },
+    {
+      "name": "HOST.03 diagnostics are complete and contain no credential material",
+      "status": "PASS",
+      "detail": {
+        "dshVersion": "0.2.2-rc.5",
+        "dshCompatibility": true
+      }
+    },
+    {
+      "name": "HOST.04 reload simulation refuses a duplicate while authentication is not wired",
+      "status": "PASS",
+      "detail": {
+        "adoption": "blocked",
+        "reason": "An existing DSH instance for this workspace could not be verified (launch-token-rejected); refusing to start a second instance. Use SKILL Studio: Stop DSH if it should be stopped."
+      }
+    },
+    {
+      "name": "HOST.05 the verified stop cleans up the instance left by the reload simulation",
+      "status": "PASS",
+      "detail": {
+        "action": "kill"
+      }
+    },
+    {
+      "name": "HOST.06 the stop and status commands report an empty managed state",
+      "status": "PASS",
+      "detail": {
+        "status": "idle"
+      }
+    },
+    {
+      "name": "HOST.07 a second start after a verified stop gets a fresh isolated identity",
+      "status": "PASS",
+      "detail": {
+        "instanceId": "160887876fac03fc80fb9534"
+      }
+    }
+  ]
+}

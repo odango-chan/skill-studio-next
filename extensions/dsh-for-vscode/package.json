@@ -1,6 +1,107 @@
 {
-  "name": "@skill-studio-next/dsh-for-vscode",
-  "version": "0.0.0",
+  "name": "skill-studio-dsh",
+  "displayName": "SKILL Studio for VS Code",
+  "description": "Runs one identity-verified DeepSeek Harness instance per VS Code window and hosts the real DSH Chat in the Secondary Side Bar.",
+  "publisher": "odango-chan",
+  "version": "0.1.0",
   "private": true,
-  "description": "Reserved C / DSH for VS Code workspace. Not an installable product yet."
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "skill-studio",
+    "deepseek",
+    "harness",
+    "dsh",
+    "chat"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./dist/src/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:skillStudio.startDsh",
+    "onCommand:skillStudio.stopDsh",
+    "onCommand:skillStudio.restartDsh",
+    "onCommand:skillStudio.restoreDsh",
+    "onCommand:skillStudio.dshDiagnostics",
+    "onCommand:skillStudio.openDshInBrowser"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "skillStudio.startDsh",
+        "title": "Start Local DSH",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.stopDsh",
+        "title": "Stop the DSH Instance Started by This Extension",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.restartDsh",
+        "title": "Restart the DSH Instance Started by This Extension",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.restoreDsh",
+        "title": "Restore or Reconnect This Window's DSH Instance",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.dshDiagnostics",
+        "title": "Show DSH Instance Diagnostics",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.openDshInBrowser",
+        "title": "Open the Managed DSH in a Browser",
+        "category": "SKILL Studio"
+      }
+    ],
+    "configuration": {
+      "title": "SKILL Studio",
+      "properties": {
+        "skillStudio.dshChat.autoStartCommand": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it (and it is never started in Restricted Mode). The extension starts one isolated DSH instance per VS Code window and never reuses a DSH you started yourself."
+        },
+        "skillStudio.dshChat.autoStartTimeoutMs": {
+          "type": "number",
+          "default": 45000,
+          "minimum": 5000,
+          "maximum": 180000,
+          "markdownDescription": "How long to wait for a managed DSH instance to print its launch URL."
+        },
+        "skillStudio.dshChat.stopOnExit": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Stop the DSH instance this window started when the window really closes. Closing the Chat never stops it; an extension-host reload re-adopts it instead. A DSH the user started is never stopped."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odango-chan/skill-studio-next.git",
+    "directory": "extensions/dsh-for-vscode"
+  }
 }
