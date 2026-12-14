@@ -14,6 +14,11 @@ DSH's native theme when disabled or uninstalled.
 ```bash
 pnpm run build:theme-plugin          # regenerate lib/index.js and lib/client.js
 pnpm run build:theme-plugin --check  # fail when committed artifacts are stale
+
+# Package-level entry (same script, run from this package's workspace directory).
+# This is the entry CI verifies with `pnpm run check:theme-plugin-package`.
+pnpm --filter @skill-studio-next/dsh-theme run build            # regenerate
+pnpm --filter @skill-studio-next/dsh-theme run build --check    # freshness check
 ```
 
 The build uses the repository's existing `typescript` devDependency; there is no

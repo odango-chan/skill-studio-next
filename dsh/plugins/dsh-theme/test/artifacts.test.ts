@@ -15,6 +15,7 @@ interface PackageManifest {
   private: boolean;
   type: string;
   exports: Record<string, string>;
+  scripts?: Record<string, string>;
   dsh: {
     bundle: { patch: string };
     client: { platform: string; immediately?: boolean };
@@ -33,6 +34,16 @@ describe("bundle manifest", () => {
     expect(manifest.dsh.bundle.patch).toBe("./cordis.patch.yml");
     expect(manifest.dsh.client.platform).toBe("web");
     expect(manifest.dsh.client.immediately).toBe(true);
+  });
+
+  it("resolves its package-level build script inside the repository", () => {
+    const command = manifest.scripts?.build ?? "";
+    const match = /^node\s+(\S+)$/u.exec(command);
+    expect(match).not.toBeNull();
+    const repoRoot = resolve(packageDir, "../../..");
+    const script = resolve(packageDir, match?.[1] ?? "");
+    expect(script).toBe(resolve(repoRoot, "scripts/theme-plugin/build-theme-plugin.mjs"));
+    expect(existsSync(script)).toBe(true);
   });
 
   it("points every exported runtime file at an existing artifact", () => {

@@ -13,7 +13,13 @@
  *  6. disabling the bundle restores the native theme;
  *  7. re-enabling it applies the brand again;
  *  8. uninstalling the package restores the native theme;
- *  9. the chat UI still renders (no workspace, VS Code or ca-mode required).
+ *  9. the chat UI still renders (no workspace, VS Code or ca-mode required);
+ * 10. the one-time preview notice and the first-run sign-in dialog are closed
+ *     through their real UI buttons, and the four screenshots are captured only
+ *     after an explicit, stable scheme with no dialog visible.
+ *
+ * What this does NOT prove: a real Agent conversation. TH-B-07 only asserts that
+ * the chat surface renders; no message is sent and no reply is received.
  *
  * Usage:
  *   pnpm run test:theme-plugin-host            # human-readable run
@@ -25,16 +31,21 @@
  *   DSH_NODE_EXECUTABLE the Electron executable that runs DSH (ASAR-aware)
  *   CHROME_PATH         optional Chrome/Edge executable override
  *
- * The run writes `dsh/plugins/dsh-theme/evidence/host-verification.json` and two
- * screenshots next to it. CI does not run this script: it needs an installed DSH
- * host, which the repository deliberately does not vendor as a dependency.
+ * The run writes `dsh/plugins/dsh-theme/evidence/host-verification.json` and four
+ * screenshots next to it. Every absolute local path (DSH install dir, checkout,
+ * account name, access token) is redacted before the JSON is written, and the
+ * script refuses to write a payload that still contains a local path. CI does
+ * not run this script: it needs an installed DSH host, which the repository
+ * deliberately does not vendor as a dependency.
  */
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRedactor, findLeaks } from "./evidence-redaction.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const pluginDir = resolve(repoRoot, "dsh/plugins/dsh-theme");
@@ -49,6 +60,11 @@ const dshInstallDir = process.env.DSH_INSTALL_DIR;
 const dshNode = process.env.DSH_NODE_EXECUTABLE;
 const dshBin = dshInstallDir === undefined ? undefined : join(dshInstallDir, "lib/bin.js");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Emit one progress line so a long real-host run is observable while it runs. */
+function progress(message) {
+  process.stderr.write(`[verify-host] ${message}\n`);
+}
 
 /** Read a JSON file, or throw a labelled error. */
 function readJson(file) {
@@ -121,19 +137,24 @@ function run(command, args, options = {}) {
 function killTree(child) {
   if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((done) => {
+    const fallback = setTimeout(done, 20000);
+    const finish = () => {
+      clearTimeout(fallback);
+      done();
+    };
     if (process.platform === "win32" && child.pid !== undefined) {
       const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
         stdio: "ignore",
         windowsHide: true,
       });
-      killer.on("close", () => done());
+      killer.on("close", finish);
       killer.on("error", () => {
         child.kill();
-        done();
+        finish();
       });
       return;
     }
-    child.on("close", () => done());
+    child.on("close", finish);
     child.kill();
   });
 }
@@ -246,10 +267,23 @@ class Browser {
     if (target === undefined) throw new Error("headless browser did not expose the DSH page");
     this.socket = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((done, fail) => {
-      this.socket.addEventListener("open", done, { once: true });
-      this.socket.addEventListener("error", () => fail(new Error("CDP socket error")), {
-        once: true,
-      });
+      const timer = setTimeout(() => fail(new Error("CDP socket did not open in 15s")), 15000);
+      this.socket.addEventListener(
+        "open",
+        () => {
+          clearTimeout(timer);
+          done();
+        },
+        { once: true },
+      );
+      this.socket.addEventListener(
+        "error",
+        () => {
+          clearTimeout(timer);
+          fail(new Error("CDP socket error"));
+        },
+        { once: true },
+      );
     });
     this.socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
@@ -271,7 +305,12 @@ class Browser {
   send(method, params = {}) {
     return new Promise((done, fail) => {
       const id = this.nextId++;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        fail(new Error(`${method}: no CDP response within 30s`));
+      }, 30000);
       this.pending.set(id, (message) => {
+        clearTimeout(timer);
         if (message.error !== undefined)
           fail(new Error(`${method}: ${JSON.stringify(message.error)}`));
         else done(message.result);
@@ -357,19 +396,220 @@ async function waitReady(browser) {
   throw new Error("DSH client did not finish booting");
 }
 
-/** Wait until a token reaches an expected value (scheme switch is async). */
-async function waitForToken(browser, token, expected, timeoutMs = 8000) {
-  const deadline = Date.now() + timeoutMs;
-  let last = null;
+/**
+ * Continue-button labels of the one-time DSH preview notice, for every locale
+ * shipped with DSH 0.2.2-rc.5. The modal is dismissed through this real button;
+ * nothing here reaches into private DSH state.
+ */
+const PREVIEW_NOTICE_LABELS = [
+  "Continue",
+  "继续",
+  "続ける",
+  "Continuar",
+  "Continuer",
+  "Weiter",
+  "Продолжить",
+  "계속",
+];
+
+/** Titles of the one-time DSH preview notice, used only to classify the probe. */
+const PREVIEW_NOTICE_TITLES = [
+  "Preview Notice",
+  "预览版说明",
+  "プレビューに関するお知らせ",
+  "Aviso previo",
+  "Avis d'aperçu",
+  "Vorschauhinweis",
+  "Уведомление о предварительном просмотре",
+  "Aviso de visualização",
+];
+
+/**
+ * Close-button labels of the first-run sign-in onboarding dialog that DSH shows
+ * in a fresh profile without an account or API key. It is closed through its
+ * real X button, never through the sign-in/API-key actions.
+ */
+const DIALOG_CLOSE_LABELS = [
+  "关闭",
+  "Close",
+  "閉じる",
+  "Cerrar",
+  "Fermer",
+  "Schließen",
+  "Закрыть",
+  "닫기",
+  "Fechar",
+];
+
+/**
+ * Probe the DOM for a visible first-run dialog.
+ *
+ * Returns `{ present, kind, clicked, ... }`:
+ *  - `kind: "preview"` for the one-time preview notice (Continue button);
+ *  - `kind: "dialog"` for the first-run sign-in onboarding (X close button);
+ *  - `present: false` when nothing blocks the page.
+ * Only a visible control is clicked, so a stale selector cannot dismiss other UI.
+ */
+const FIRST_RUN_UI_PROBE = `(() => {
+  const visible = (element) => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      style.visibility !== "hidden" &&
+      style.display !== "none" &&
+      Number(style.opacity) > 0
+    );
+  };
+  const continueLabels = ${JSON.stringify(PREVIEW_NOTICE_LABELS)};
+  const previewTitles = ${JSON.stringify(PREVIEW_NOTICE_TITLES)};
+  const closeLabels = ${JSON.stringify(DIALOG_CLOSE_LABELS)};
+  const dialogs = [
+    ...document.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog[open]'),
+  ].filter(visible);
+  const rootInert = document.getElementById("root")?.inert === true;
+  const alerts = [...document.querySelectorAll('[role="alert"]')]
+    .filter(visible)
+    .map((element) => element.textContent.trim());
+  const info = { dialogs: dialogs.length, rootInert, alerts };
+  if (dialogs.length === 0 && !rootInert) return { present: false, kind: "none", ...info };
+  const previewDialog = dialogs.find((dialog) => {
+    const text = dialog.innerText ?? "";
+    return previewTitles.some((title) => text.includes(title));
+  });
+  if (previewDialog !== undefined || rootInert) {
+    const scopes = previewDialog !== undefined ? [previewDialog] : dialogs.length > 0 ? dialogs : [document.body];
+    for (const scope of scopes) {
+      const buttons = [...scope.querySelectorAll("button")].filter(visible);
+      const button = buttons.find((candidate) => continueLabels.includes(candidate.textContent.trim()));
+      if (button === undefined) continue;
+      button.click();
+      return {
+        present: true,
+        kind: "preview",
+        clicked: true,
+        clickedLabel: button.textContent.trim(),
+        matchedTitle: previewDialog !== undefined,
+        ...info,
+      };
+    }
+    return { present: true, kind: "preview", clicked: false, ...info };
+  }
+  for (const scope of dialogs.length > 0 ? dialogs : [document.body]) {
+    const text = scope.innerText ?? "";
+    const buttons = [...scope.querySelectorAll("button")].filter(visible);
+    const closeButton = buttons.find((candidate) => {
+      const ariaLabel = (candidate.getAttribute("aria-label") ?? "").trim();
+      return closeLabels.includes(ariaLabel) || closeLabels.includes(candidate.textContent.trim());
+    });
+    if (closeButton === undefined) continue;
+    closeButton.click();
+    return {
+      present: true,
+      kind: "dialog",
+      clicked: true,
+      clickedLabel: closeButton.textContent.trim(),
+      clickedAriaLabel: (closeButton.getAttribute("aria-label") ?? "").trim(),
+      dialogText: text.slice(0, 200),
+      ...info,
+    };
+  }
+  const scope = dialogs[0] ?? document.body;
+  return {
+    present: true,
+    kind: "dialog",
+    clicked: false,
+    buttonLabels: [...scope.querySelectorAll("button")]
+      .filter(visible)
+      .map((candidate) => candidate.textContent.trim())
+      .slice(0, 10),
+    dialogText: (scope.innerText ?? "").slice(0, 200),
+    ...info,
+  };
+})()`;
+
+/**
+ * Close the first-run dialogs (preview notice, then the sign-in onboarding)
+ * through their real buttons.
+ *
+ * Every phase boots its own browser profile, so the dialogs can reappear in each
+ * phase; a modal also needs a moment to mount its controls. The loop therefore
+ * waits for a clickable control instead of failing on the first probe, and only
+ * returns after two consecutive clean probes.
+ */
+async function dismissFirstRunOverlays(browser, firstRunUi, waitMs = 20000) {
+  const deadline = Date.now() + waitMs;
+  let cleanProbes = 0;
   while (Date.now() < deadline) {
-    last = await browser.evaluate(SAMPLE_EXPRESSION);
-    const actual = String(last.tokens[token] ?? "").toLowerCase();
-    if (actual === expected.toLowerCase()) return last;
+    const probe = await browser.evaluate(FIRST_RUN_UI_PROBE);
+    if (probe.present === false) {
+      cleanProbes += 1;
+      if (cleanProbes >= 2) {
+        firstRunUi.fullyDismissed = true;
+        return;
+      }
+      await sleep(250);
+      continue;
+    }
+    cleanProbes = 0;
+    const record = probe.kind === "preview" ? firstRunUi.previewNotice : firstRunUi.signInDialog;
+    record.shown = true;
+    if (probe.clicked === true) {
+      record.dismissed = true;
+      record.method =
+        probe.kind === "preview"
+          ? `clicked the "${probe.clickedLabel}" button in the preview notice dialog`
+          : `clicked the "${probe.clickedAriaLabel || probe.clickedLabel}" close button in the sign-in dialog`;
+      if (probe.kind === "preview") record.matchedTitle = probe.matchedTitle === true;
+    }
     await sleep(250);
   }
-  throw new Error(
-    `token ${token} did not become ${expected}; last=${JSON.stringify(last?.tokens)}`,
-  );
+  throw new Error(`first-run dialogs did not close: ${JSON.stringify(firstRunUi)}`);
+}
+
+/** Fail when a first-run dialog is still blocking the page before a screenshot. */
+async function assertNoBlockingDialog(browser, firstRunUi) {
+  const probe = await browser.evaluate(FIRST_RUN_UI_PROBE);
+  if (probe.present === false) return;
+  await dismissFirstRunOverlays(browser, firstRunUi, 10000);
+  const after = await browser.evaluate(FIRST_RUN_UI_PROBE);
+  if (after.present !== false) {
+    throw new Error(`a first-run dialog still blocks the page: ${JSON.stringify(after)}`);
+  }
+}
+
+/**
+ * Apply one explicit color scheme and wait until the page is stable in it.
+ *
+ * `Emulation.setEmulatedMedia` flips `matchMedia` synchronously, but the theme
+ * service and the rendered surface update asynchronously. The helper therefore
+ * requires the emulated media flag, the expected brand token (when one exists)
+ * and two identical consecutive samples before a screenshot may be taken.
+ */
+async function selectScheme(browser, scheme, expectations = null, timeoutMs = 12000) {
+  const wantsDark = scheme === "dark";
+  await browser.setScheme(scheme);
+  const deadline = Date.now() + timeoutMs;
+  let previous = null;
+  while (Date.now() < deadline) {
+    const sample = await browser.evaluate(SAMPLE_EXPRESSION);
+    const schemeReady = sample.mediaDark === wantsDark;
+    const tokenReady =
+      expectations === null
+        ? true
+        : normalize(sample.tokens.brandPrimary) === normalize(expectations[scheme].brandPrimary);
+    const signature = JSON.stringify([
+      sample.mediaDark,
+      sample.scheme,
+      sample.tokens,
+      sample.bodyBackground,
+    ]);
+    if (schemeReady && tokenReady && signature === previous) return sample;
+    previous = schemeReady && tokenReady ? signature : null;
+    await sleep(250);
+  }
+  throw new Error(`the page did not stabilize in the ${scheme} scheme`);
 }
 
 /** Normalize a CSS value for comparison. */
@@ -397,17 +637,11 @@ function legacyBrandExpectations() {
   };
 }
 
-/** Collect one phase's Light and Dark samples. */
+/** Collect one phase's Light and Dark samples, waiting for each to stabilize. */
 async function sampleBothSchemes(browser, expectations) {
   const result = {};
   for (const scheme of ["light", "dark"]) {
-    await browser.setScheme(scheme);
-    // Emulation flips matchMedia synchronously; the theme service then emits.
-    await sleep(500);
-    if (expectations !== null) {
-      await waitForToken(browser, "brandPrimary", expectations[scheme].brandPrimary);
-    }
-    result[scheme] = await browser.evaluate(SAMPLE_EXPRESSION);
+    result[scheme] = await selectScheme(browser, scheme, expectations);
   }
   return result;
 }
@@ -443,6 +677,29 @@ function selectBundle(home, selected) {
   writeProfileManifest(home, manifest);
 }
 
+/**
+ * Capture one screenshot and record what was actually on screen.
+ *
+ * `sample` is the stabilized sample the screenshot follows, so the committed
+ * metadata proves that the file name (Light/Dark) matches the rendered scheme
+ * and the brand token of that phase.
+ */
+async function captureScreenshot(browser, screenshots, { file, phase, scheme, sample }) {
+  const target = resolve(screenshotsDir, file);
+  await browser.screenshot(target);
+  const bytes = readFileSync(target);
+  screenshots.push({
+    file: `screenshots/${file}`,
+    phase,
+    scheme,
+    mediaDark: sample.mediaDark,
+    bodyBackground: sample.bodyBackground,
+    brandPrimary: sample.tokens.brandPrimary,
+    bytes: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  });
+}
+
 async function main() {
   const startedAt = new Date().toISOString();
   if (dshInstallDir === undefined || dshNode === undefined || dshBin === undefined) {
@@ -473,7 +730,13 @@ async function main() {
   const checks = [];
   const samples = {};
   const commands = [];
-  const notes = [];
+  const screenshots = [];
+  const firstRunUi = {
+    previewNotice: { shown: false, dismissed: false, matchedTitle: null, method: null },
+    signInDialog: { shown: false, dismissed: false, method: null },
+    fullyDismissed: false,
+  };
+  const sessions = new Set();
 
   /** Record one acceptance check. */
   const check = (id, description, pass, expected, actual) => {
@@ -482,22 +745,51 @@ async function main() {
 
   /** Boot the isolated host and a browser against it. */
   const open = async () => {
+    progress("booting isolated DSH web host and headless Chrome");
     const host = new Host(home, { ...environment });
-    const url = await host.start();
-    const browser = new Browser(chrome, mkdtempSync(join(tempRoot, "browser-")));
-    await browser.start(url);
-    await waitReady(browser);
-    return { host, browser, url };
+    let browser = null;
+    try {
+      const url = await host.start();
+      browser = new Browser(chrome, mkdtempSync(join(tempRoot, "browser-")));
+      await browser.start(url);
+      await waitReady(browser);
+      progress("page ready; checking for the one-time preview notice");
+      // The first boot in a fresh profile shows the one-time preview notice and
+      // (without an account/API key) a sign-in onboarding dialog over the chat
+      // surface; close both through their real buttons before sampling or
+      // screenshots so the visual evidence is not blocked.
+      await dismissFirstRunOverlays(browser, firstRunUi);
+      progress(
+        firstRunUi.previewNotice.dismissed || firstRunUi.signInDialog.dismissed
+          ? `first-run UI closed (preview=${firstRunUi.previewNotice.dismissed}, sign-in=${firstRunUi.signInDialog.dismissed})`
+          : "no first-run dialog visible",
+      );
+      const session = { host, browser, url };
+      sessions.add(session);
+      return session;
+    } catch (error) {
+      // Never leak a host/browser pair: a failed open must not keep Node alive or
+      // leave a headless Chrome behind.
+      try {
+        if (browser !== null) await browser.close();
+      } finally {
+        await host.stop();
+      }
+      throw error;
+    }
   };
 
   /** Close a host/browser pair. */
-  const close = async ({ host, browser }) => {
+  const close = async (session) => {
+    const { host, browser } = session;
+    sessions.delete(session);
     await browser.close();
     await host.stop();
   };
 
   try {
     // 1. Install into a fresh, isolated profile.
+    progress(`installing ${packageName} into the isolated profile`);
     const install = await run(dshNode, [dshBin, "plugin", "--profile", "web", "add", pluginDir], {
       env: { ...environment, DSH_HOME: home },
       timeoutMs: 180000,
@@ -526,18 +818,30 @@ async function main() {
     );
 
     // 2. Enabled: the brand layer reaches the real page in Light and Dark.
+    progress("phase enabled: sampling Light/Dark and capturing screenshots");
     const enabled = await open();
     samples.enabled = await sampleBothSchemes(enabled.browser, expectations);
     // Redact the one-time access token: only the origin is evidence-relevant.
     samples.enabled.origin = new URL(enabled.url).origin;
     samples.enabled.bootEntriesIncludePlugin = samples.enabled.light.bootEntriesIncludePlugin;
-    await enabled.browser.setScheme("light");
-    await sleep(500);
-    await enabled.browser.screenshot(resolve(screenshotsDir, "01-enabled-light.png"));
-    await enabled.browser.setScheme("dark");
-    await sleep(500);
-    await enabled.browser.screenshot(resolve(screenshotsDir, "02-enabled-dark.png"));
+    const enabledLightShot = await selectScheme(enabled.browser, "light", expectations);
+    await assertNoBlockingDialog(enabled.browser, firstRunUi);
+    await captureScreenshot(enabled.browser, screenshots, {
+      file: "01-enabled-light.png",
+      phase: "enabled",
+      scheme: "light",
+      sample: enabledLightShot,
+    });
+    const enabledDarkShot = await selectScheme(enabled.browser, "dark", expectations);
+    await assertNoBlockingDialog(enabled.browser, firstRunUi);
+    await captureScreenshot(enabled.browser, screenshots, {
+      file: "02-enabled-dark.png",
+      phase: "enabled",
+      scheme: "dark",
+      sample: enabledDarkShot,
+    });
     await close(enabled);
+    progress("phase enabled: 01-enabled-light.png and 02-enabled-dark.png captured");
 
     const enabledLight = samples.enabled.light;
     const enabledDark = samples.enabled.dark;
@@ -576,11 +880,11 @@ async function main() {
     );
     check(
       "TH-B-07",
-      "The chat UI still renders with the theme applied",
+      "The chat UI still renders with the theme applied (composer, buttons and text only; no message round trip)",
       enabledLight.composerCount > 0 &&
         enabledLight.buttonCount > 10 &&
         enabledLight.textLength > 100,
-      "composer present, buttons present, non-empty chat surface",
+      "composer present, buttons present, non-empty chat surface; no Agent message round trip",
       JSON.stringify({
         composerCount: enabledLight.composerCount,
         buttonCount: enabledLight.buttonCount,
@@ -597,12 +901,23 @@ async function main() {
     );
 
     // 3. Disabled: removing the bundle restores the native theme.
+    progress("phase disabled: booting native profile and capturing native Light");
     selectBundle(home, false);
     const disabled = await open();
     samples.disabled = await sampleBothSchemes(disabled.browser, null);
     samples.disabled.bundleSelected = bundleSelected(readProfileManifest(home));
-    await disabled.browser.screenshot(resolve(screenshotsDir, "03-disabled-native-light.png"));
+    // sampleBothSchemes ends on Dark; select Light again and let it stabilize
+    // before capturing the native-Light comparison screenshot.
+    const disabledLightShot = await selectScheme(disabled.browser, "light", null);
+    await assertNoBlockingDialog(disabled.browser, firstRunUi);
+    await captureScreenshot(disabled.browser, screenshots, {
+      file: "03-disabled-native-light.png",
+      phase: "disabled",
+      scheme: "light",
+      sample: disabledLightShot,
+    });
     await close(disabled);
+    progress("phase disabled: 03-disabled-native-light.png captured (native Light)");
     const nativeLight = samples.disabled.light;
     const nativeDark = samples.disabled.dark;
     check(
@@ -639,12 +954,11 @@ async function main() {
     );
 
     // 4. Re-enabled: selecting the bundle applies the brand again.
+    progress("phase re-enabled: booting with the bundle selected again");
     selectBundle(home, true);
     const reenabled = await open();
-    await reenabled.browser.setScheme("light");
-    await sleep(500);
     samples.reenabled = {
-      light: await waitForToken(reenabled.browser, "brandPrimary", expectations.light.brandPrimary),
+      light: await selectScheme(reenabled.browser, "light", expectations),
     };
     await close(reenabled);
     check(
@@ -657,6 +971,7 @@ async function main() {
     );
 
     // 5. Uninstalled: removing the package restores the native theme.
+    progress("phase uninstalled: removing the package and capturing native Light");
     const uninstall = await run(
       dshNode,
       [dshBin, "plugin", "--profile", "web", "remove", packageName],
@@ -673,9 +988,14 @@ async function main() {
     if (bundleSelected(readProfileManifest(home))) selectBundle(home, false);
     const uninstalled = await open();
     samples.uninstalled = await sampleBothSchemes(uninstalled.browser, null);
-    await uninstalled.browser.screenshot(
-      resolve(screenshotsDir, "04-uninstalled-native-light.png"),
-    );
+    const uninstalledLightShot = await selectScheme(uninstalled.browser, "light", null);
+    await assertNoBlockingDialog(uninstalled.browser, firstRunUi);
+    await captureScreenshot(uninstalled.browser, screenshots, {
+      file: "04-uninstalled-native-light.png",
+      phase: "uninstalled",
+      scheme: "light",
+      sample: uninstalledLightShot,
+    });
     await close(uninstalled);
     check(
       "TH-B-12",
@@ -731,20 +1051,45 @@ async function main() {
         contractVersion: "2.0",
         verifiedDshVersion: "0.2.2-rc.5",
       },
+      previewNotice: firstRunUi.previewNotice,
+      signInDialog: firstRunUi.signInDialog,
+      firstRunDismissed: firstRunUi.fullyDismissed,
+      screenshots,
       commands,
       checks,
       samples,
-      notes,
+      notes: [
+        "Absolute local paths are replaced with <DSH_INSTALL_DIR> / <CHECKOUT> / <USER_HOME> before this file is written; the script refuses to write a payload that still contains a local path or access token.",
+        "The one-time preview notice and the first-run sign-in dialog were closed through their real UI buttons before sampling and before every screenshot; screenshots are only captured while no dialog is visible.",
+        "TH-B-07 only proves that the Chat UI renders; no message is sent and no Agent reply is received in this run.",
+      ],
     };
+    // Public repository: never write the local account, DSH installation or
+    // checkout paths. `findLeaks` is the fail-closed gate before the write.
+    const redactionContext = {
+      dshInstallDir,
+      repoRoot,
+      pluginDir,
+      dshHome: home,
+      userHome: process.env.USERPROFILE,
+      username: process.env.USERNAME ?? process.env.USER,
+    };
+    const redact = createRedactor(redactionContext);
+    const evidence = redact(result);
+    const serialized = `${JSON.stringify(evidence, null, 2)}\n`;
+    const leaks = findLeaks(serialized, redactionContext);
+    if (leaks.length > 0) {
+      throw new Error(
+        `refusing to write evidence with local paths/tokens: ${leaks
+          .map((leak) => leak.reason)
+          .join(", ")}`,
+      );
+    }
     mkdirSync(evidenceDir, { recursive: true });
-    writeFileSync(
-      resolve(evidenceDir, "host-verification.json"),
-      `${JSON.stringify(result, null, 2)}\n`,
-      "utf8",
-    );
+    writeFileSync(resolve(evidenceDir, "host-verification.json"), serialized, "utf8");
 
     if (jsonOutput) {
-      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      process.stdout.write(serialized);
     } else {
       process.stdout.write(
         `DSH ${dshVersion} real-host acceptance: ${result.result} (${passed}/${checks.length})\n`,
@@ -762,6 +1107,13 @@ async function main() {
     }
     if (result.result !== "PASS") process.exitCode = 1;
   } finally {
+    for (const session of [...sessions]) {
+      try {
+        await close(session);
+      } catch {
+        // best effort on the failure path
+      }
+    }
     if (!keepTemp) {
       try {
         rmSync(tempRoot, { recursive: true, force: true });

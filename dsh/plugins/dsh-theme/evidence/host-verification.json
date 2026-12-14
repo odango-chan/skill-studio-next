@@ -1,12 +1,12 @@
 {
   "schemaVersion": "1.0",
   "kind": "dsh-theme-real-host-acceptance",
-  "generatedAt": "2026-12-14T07:33:12.397Z",
-  "completedAt": "2026-12-14T07:34:04.492Z",
+  "generatedAt": "2026-12-14T08:32:29.989Z",
+  "completedAt": "2026-12-14T08:33:30.857Z",
   "result": "PASS",
   "environment": {
     "dshVersion": "0.2.2-rc.5",
-    "dshInstallDir": "C:\\Users\\z00587616\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh",
+    "dshInstallDir": "<DSH_INSTALL_DIR>",
     "node": "v24.18.0",
     "chrome": "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "platform": "win32 x64",
@@ -23,10 +23,64 @@
     "contractVersion": "2.0",
     "verifiedDshVersion": "0.2.2-rc.5"
   },
+  "previewNotice": {
+    "shown": true,
+    "dismissed": true,
+    "matchedTitle": true,
+    "method": "clicked the \"继续\" button in the preview notice dialog"
+  },
+  "signInDialog": {
+    "shown": true,
+    "dismissed": true,
+    "method": "clicked the \"关闭\" close button in the sign-in dialog"
+  },
+  "firstRunDismissed": true,
+  "screenshots": [
+    {
+      "file": "screenshots/01-enabled-light.png",
+      "phase": "enabled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#087E72",
+      "bytes": 39721,
+      "sha256": "261c2a53e00e3ae6f493dae132f8620c4010570ab2a4fb5cc1b09a5d617a9a84"
+    },
+    {
+      "file": "screenshots/02-enabled-dark.png",
+      "phase": "enabled",
+      "scheme": "dark",
+      "mediaDark": true,
+      "bodyBackground": "rgb(21, 21, 23)",
+      "brandPrimary": "#2FB39C",
+      "bytes": 39319,
+      "sha256": "23753e689d76627c24e2c366bb07f583d1eb804692940f6fc0e30375fecf7c2d"
+    },
+    {
+      "file": "screenshots/03-disabled-native-light.png",
+      "phase": "disabled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#0f1115",
+      "bytes": 39616,
+      "sha256": "97d2a23f09c6980cacc3102dd80f57505a8d0d494e31523c6490e9dd5d075e7f"
+    },
+    {
+      "file": "screenshots/04-uninstalled-native-light.png",
+      "phase": "uninstalled",
+      "scheme": "light",
+      "mediaDark": false,
+      "bodyBackground": "rgb(255, 255, 255)",
+      "brandPrimary": "#0f1115",
+      "bytes": 39576,
+      "sha256": "8c9f1da4310aa313517005db33fe4b781545d5c0744581831ecba7b6e276296c"
+    }
+  ],
   "commands": [
     {
       "phase": "install",
-      "command": "dsh plugin --profile web add C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\dsh\\plugins\\dsh-theme",
+      "command": "dsh plugin --profile web add <CHECKOUT>/dsh/plugins/dsh-theme",
       "exitCode": 0
     },
     {
@@ -41,7 +95,7 @@
       "description": "The bundle installs independently into a fresh DSH profile (no VS Code, no ca-mode)",
       "pass": true,
       "expected": "profile dependency @skill-studio-next/dsh-theme = link:<checkout>",
-      "actual": "@skill-studio-next/dsh-theme = link:C:/Users/z00587616/Documents/ConnectionAgent/skill-studio-next/dsh/plugins/dsh-theme"
+      "actual": "@skill-studio-next/dsh-theme = link:<CHECKOUT>/dsh/plugins/dsh-theme"
     },
     {
       "id": "TH-B-02",
@@ -80,10 +134,10 @@
     },
     {
       "id": "TH-B-07",
-      "description": "The chat UI still renders with the theme applied",
+      "description": "The chat UI still renders with the theme applied (composer, buttons and text only; no message round trip)",
       "pass": true,
-      "expected": "composer present, buttons present, non-empty chat surface",
-      "actual": "{\"composerCount\":1,\"buttonCount\":25,\"textLength\":371}"
+      "expected": "composer present, buttons present, non-empty chat surface; no Agent message round trip",
+      "actual": "{\"composerCount\":1,\"buttonCount\":24,\"textLength\":110}"
     },
     {
       "id": "TH-B-08",
@@ -155,8 +209,8 @@
         },
         "bodyBackground": "rgb(255, 255, 255)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": true
       },
       "dark": {
@@ -177,11 +231,11 @@
         },
         "bodyBackground": "rgb(21, 21, 23)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": true
       },
-      "origin": "http://127.0.0.1:62828",
+      "origin": "http://127.0.0.1:59444",
       "bootEntriesIncludePlugin": true
     },
     "disabled": {
@@ -203,8 +257,8 @@
         },
         "bodyBackground": "rgb(255, 255, 255)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": false
       },
       "dark": {
@@ -225,8 +279,8 @@
         },
         "bodyBackground": "rgb(21, 21, 23)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": false
       },
       "bundleSelected": false
@@ -250,8 +304,8 @@
         },
         "bodyBackground": "rgb(255, 255, 255)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": true
       }
     },
@@ -274,8 +328,8 @@
         },
         "bodyBackground": "rgb(255, 255, 255)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": false
       },
       "dark": {
@@ -296,11 +350,15 @@
         },
         "bodyBackground": "rgb(21, 21, 23)",
         "composerCount": 1,
-        "buttonCount": 25,
-        "textLength": 371,
+        "buttonCount": 24,
+        "textLength": 110,
         "bootEntriesIncludePlugin": false
       }
     }
   },
-  "notes": []
+  "notes": [
+    "Absolute local paths are replaced with <DSH_INSTALL_DIR> / <CHECKOUT> / <USER_HOME> before this file is written; the script refuses to write a payload that still contains a local path or access token.",
+    "The one-time preview notice and the first-run sign-in dialog were closed through their real UI buttons before sampling and before every screenshot; screenshots are only captured while no dialog is visible.",
+    "TH-B-07 only proves that the Chat UI renders; no message is sent and no Agent reply is received in this run."
+  ]
 }

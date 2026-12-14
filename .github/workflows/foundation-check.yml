@@ -50,6 +50,10 @@ jobs:
         run: pnpm run check
       - name: Theme plugin artifact freshness
         run: pnpm run check:theme-plugin
+      - name: Theme plugin package-level build entry
+        run: pnpm run check:theme-plugin-package
+      - name: Theme plugin evidence redaction
+        run: pnpm run check:theme-plugin-evidence
       - name: Theme extension VSIX packaging checks
         run: pnpm run test:theme-package
       - name: Real VS Code Extension Host smoke (Windows)

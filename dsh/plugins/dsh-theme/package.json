@@ -20,7 +20,7 @@
     "icon.svg"
   ],
   "scripts": {
-    "build": "node ../../scripts/theme-plugin/build-theme-plugin.mjs"
+    "build": "node ../../../scripts/theme-plugin/build-theme-plugin.mjs"
   },
   "dsh": {
     "bundle": {
