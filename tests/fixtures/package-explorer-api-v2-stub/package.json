@@ -1,0 +1,15 @@
+{
+  "name": "skill-package-explorer",
+  "displayName": "SKILL Package Explorer",
+  "description": "Test-only API v2 stub that replaces the real Package Explorer in the A2 API version mismatch scenario.",
+  "publisher": "odango-chan",
+  "version": "9.9.9",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": []
+}

@@ -72,6 +72,9 @@ jobs:
       - name: Real VS Code Package Explorer host acceptance (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:package-explorer-host
+      - name: Real VS Code A2 consumer acceptance (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm run test:package-explorer-a2
       - name: VS Code cache must not pollute checkout (Windows)
         if: runner.os == 'Windows'
         run: node -e "if (require('node:fs').existsSync('.vscode-test')) process.exit(1)"

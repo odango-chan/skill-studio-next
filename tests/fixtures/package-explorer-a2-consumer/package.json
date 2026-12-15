@@ -1,0 +1,30 @@
+{
+  "name": "skill-studio-next-a2-consumer",
+  "displayName": "SKILL Studio Next A2 Consumer",
+  "description": "Minimal A2 consumer of the SKILL Package Explorer read-only API v1. Acceptance scaffolding only: it contains no Skill business logic.",
+  "publisher": "odango-chan",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCommand:skillStudioNext.a2Probe",
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "odango-chan.skill-package-explorer"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "skillStudioNext.a2Probe",
+        "title": "A2 Consumer Probe",
+        "category": "SKILL Studio Next"
+      }
+    ]
+  }
+}

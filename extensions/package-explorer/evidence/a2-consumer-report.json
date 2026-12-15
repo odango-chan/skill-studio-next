@@ -1,0 +1,556 @@
+{
+  "generatedAt": "2026-12-15T02:49:41.524Z",
+  "vscodeVersion": "1.150.0",
+  "a1VsixSha256": "e7a99af4689b1211222a7ec0f262c42ffb51d9c8d5d1d8bcda5089486c4bf4d8",
+  "environment": {
+    "platform": "win32",
+    "nodeVersion": "v24.18.0",
+    "release": "10.0.26300"
+  },
+  "setup": {
+    "tempRootForm": "canonical-realpath",
+    "consumerBuild": {
+      "command": "pnpm exec tsc -p tests/fixtures/package-explorer-a2-consumer/tsconfig.json",
+      "exitCode": 0
+    },
+    "stubBuild": {
+      "command": "pnpm exec tsc -p tests/fixtures/package-explorer-api-v2-stub/tsconfig.json",
+      "exitCode": 0
+    },
+    "stubVsix": {
+      "fileName": "skill-package-explorer-9.9.9.vsix",
+      "bytes": 2643,
+      "sha256": "345e274f1dc5dc213a54b74af097cdb92fb694ff12c56da8ace574c1f419e60c"
+    },
+    "a1Vsix": {
+      "fileName": "skill-package-explorer-0.1.0.vsix",
+      "bytes": 38216,
+      "entries": 17,
+      "sha256": "e7a99af4689b1211222a7ec0f262c42ffb51d9c8d5d1d8bcda5089486c4bf4d8"
+    },
+    "blockers": {}
+  },
+  "scenarios": [
+    {
+      "name": "normal",
+      "result": "PASS",
+      "command": "node scripts/package-explorer/run-a2-consumer.mjs",
+      "hostTest": "tests/package-explorer/a2-host/index.cjs",
+      "hostRunExitCode": 0,
+      "assertions": [
+        {
+          "name": "consumer extension is deployed with the A1 dependency",
+          "pass": true
+        },
+        {
+          "name": "the fixture workspace is the only open folder",
+          "pass": true
+        },
+        {
+          "name": "consumer activation succeeds and observes A1 API v1",
+          "pass": true
+        },
+        {
+          "name": "A1 activate() returns the API v1 surface",
+          "pass": true
+        },
+        {
+          "name": "consumer takes the API from activate()'s return value and never uses instanceof",
+          "pass": true
+        },
+        {
+          "name": "skillStudioNext.a2Probe returns a plain JSON report",
+          "pass": true
+        },
+        {
+          "name": "A2_PROBE_OUT contains the same JSON as the command result",
+          "pass": true
+        },
+        {
+          "name": "listPackages returns one valid READY Package for the workspace",
+          "pass": true
+        },
+        {
+          "name": "listResources(packageUri) classifies every fixture resource",
+          "pass": true
+        },
+        {
+          "name": "getDependencies(explicit Project URI) returns the read-only projection",
+          "pass": true
+        },
+        {
+          "name": "onDidChange observed at least one change event around refresh()",
+          "pass": true
+        },
+        {
+          "name": "resolveResource(uri) resolves the real SkillEntry",
+          "pass": true
+        },
+        {
+          "name": "getDependencies(Uri outside every workspace) throws NOT_FOUND, branched by code only",
+          "pass": true
+        }
+      ],
+      "observed": {
+        "launch": {
+          "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
+          "extensionTestsPath": "tests/package-explorer/a2-host/index.cjs",
+          "workspace": "<fixture-workspace>",
+          "isolatedProfile": "<isolated-profile>",
+          "disableExtension": null
+        },
+        "install": {
+          "extension": "odango-chan.skill-package-explorer@0.1.0",
+          "stdoutTail": [
+            "Installing extensions...",
+            "Extension 'skill-package-explorer-0.1.0.vsix' was successfully installed."
+          ]
+        },
+        "installedExtensions": [
+          "odango-chan.skill-package-explorer@0.1.0"
+        ],
+        "workspaceChangedFiles": [],
+        "workspaceUnchanged": true,
+        "consumer": {
+          "id": "odango-chan.skill-studio-next-a2-consumer",
+          "version": "0.1.0",
+          "extensionDependencies": [
+            "odango-chan.skill-package-explorer"
+          ],
+          "activationEvents": [
+            "onCommand:skillStudioNext.a2Probe",
+            "onStartupFinished"
+          ]
+        },
+        "workspaceFolders": [
+          "fixture-workspace"
+        ],
+        "consumerExports": {
+          "commandId": "skillStudioNext.a2Probe",
+          "a1ExtensionId": "odango-chan.skill-package-explorer",
+          "a1ApiVersion": 1,
+          "apiCompatible": true
+        },
+        "a1": {
+          "id": "odango-chan.skill-package-explorer",
+          "version": "0.1.0",
+          "apiVersion": 1,
+          "isActive": true
+        },
+        "consumerCompiledEntry": {
+          "file": "dist/extension.js",
+          "awaitsActivateReturnValue": true,
+          "readsPreActivationExports": false,
+          "usesInstanceof": false
+        },
+        "probeReportSummary": {
+          "probe": "skillStudioNext.a2Probe",
+          "readOnly": true,
+          "apiVersion": 1,
+          "apiSource": "activate-return-value",
+          "uiSelectionDependent": false
+        },
+        "probeOutMatchesReturn": true,
+        "packages": {
+          "count": 1,
+          "names": [
+            "fixture-workspace"
+          ],
+          "statuses": [
+            "READY"
+          ],
+          "allStatusesValid": true,
+          "rootModes": [
+            "skills-root"
+          ],
+          "skillCounts": [
+            1
+          ],
+          "resourceCounts": [
+            4
+          ]
+        },
+        "resources": {
+          "total": 4,
+          "countsByKind": {
+            "SkillEntry": 1,
+            "Reference": 1,
+            "Script": 1,
+            "Schema": 1,
+            "Other": 0
+          },
+          "skillEntryCount": 1,
+          "relativePaths": [
+            "skills/demo-a/SKILL.md",
+            "skills/demo-a/references/notes.md",
+            "skills/demo-a/schemas/a.json",
+            "skills/demo-a/scripts/run.py"
+          ]
+        },
+        "dependencies": {
+          "explicitProjectUri": true,
+          "projectUriSource": "listPackages()[0].uri",
+          "projectUriMatchesPackage": true,
+          "status": "READY",
+          "count": 0,
+          "entries": [],
+          "perAlias": {},
+          "diagnostics": [],
+          "allStatusesValid": true
+        },
+        "dependenciesNote": "The minimal fixture declares no dependencies, so entries/perAlias are empty and the projection status is READY.",
+        "changeEvents": {
+          "subscribed": true,
+          "refreshAwaited": true,
+          "observed": 1,
+          "kinds": [
+            "package-changed"
+          ],
+          "allKindsValid": true
+        },
+        "resolvedResource": {
+          "kind": "SkillEntry",
+          "relativePath": "skills/demo-a/SKILL.md",
+          "matchesListedResource": true
+        },
+        "structuredErrorCode": "NOT_FOUND",
+        "outsideWorkspaceLookup": {
+          "method": "getDependencies",
+          "explicitUri": true,
+          "uriOutsideEveryWorkspaceFolder": true,
+          "threw": true,
+          "errorCode": "NOT_FOUND"
+        },
+        "structuredError": {
+          "check": "code-only",
+          "usedInstanceof": false,
+          "code": "NOT_FOUND",
+          "messagePresent": true,
+          "structured": true
+        },
+        "hostTest": {
+          "scenario": "normal",
+          "completed": true,
+          "wroteEvidence": true
+        },
+        "probeReportWritten": true,
+        "probeReport": {
+          "probe": "skillStudioNext.a2Probe",
+          "readOnly": true,
+          "consumerExtensionId": "odango-chan.skill-studio-next-a2-consumer",
+          "a1ExtensionId": "odango-chan.skill-package-explorer",
+          "apiVersion": 1,
+          "apiSource": "activate-return-value",
+          "uiSelectionDependent": false,
+          "packages": {
+            "count": 1,
+            "names": [
+              "fixture-workspace"
+            ],
+            "statuses": [
+              "READY"
+            ],
+            "allStatusesValid": true,
+            "rootModes": [
+              "skills-root"
+            ],
+            "skillCounts": [
+              1
+            ],
+            "resourceCounts": [
+              4
+            ]
+          },
+          "resources": {
+            "packageName": "fixture-workspace",
+            "total": 4,
+            "countsByKind": {
+              "SkillEntry": 1,
+              "Reference": 1,
+              "Script": 1,
+              "Schema": 1,
+              "Other": 0
+            },
+            "skillEntryCount": 1,
+            "allKindsValid": true,
+            "relativePaths": [
+              "skills/demo-a/SKILL.md",
+              "skills/demo-a/references/notes.md",
+              "skills/demo-a/schemas/a.json",
+              "skills/demo-a/scripts/run.py"
+            ]
+          },
+          "dependencies": {
+            "explicitProjectUri": true,
+            "projectUriSource": "listPackages()[0].uri",
+            "projectUriMatchesPackage": true,
+            "status": "READY",
+            "count": 0,
+            "entries": [],
+            "perAlias": {},
+            "diagnostics": [],
+            "allStatusesValid": true
+          },
+          "changeEvents": {
+            "subscribed": true,
+            "refreshAwaited": true,
+            "observed": 1,
+            "kinds": [
+              "package-changed"
+            ],
+            "allKindsValid": true
+          },
+          "resolvedResource": {
+            "kind": "SkillEntry",
+            "relativePath": "skills/demo-a/SKILL.md",
+            "matchesListedResource": true
+          },
+          "outsideWorkspaceLookup": {
+            "method": "getDependencies",
+            "explicitUri": true,
+            "uriOutsideEveryWorkspaceFolder": true,
+            "threw": true,
+            "errorCode": "NOT_FOUND"
+          },
+          "structuredError": {
+            "check": "code-only",
+            "usedInstanceof": false,
+            "code": "NOT_FOUND",
+            "messagePresent": true,
+            "structured": true
+          }
+        }
+      },
+      "error": null
+    },
+    {
+      "name": "no-a1",
+      "result": "PASS",
+      "command": "node scripts/package-explorer/run-a2-consumer.mjs",
+      "hostTest": "tests/package-explorer/a2-host/no-a1.cjs",
+      "hostRunExitCode": 0,
+      "assertions": [
+        {
+          "name": "consumer extension is deployed and discoverable",
+          "pass": true
+        },
+        {
+          "name": "A1 is not installed in the clean profile",
+          "pass": true
+        },
+        {
+          "name": "consumer activation is rejected because A1 is unavailable",
+          "pass": true
+        },
+        {
+          "name": "the A2 probe command cannot produce a report without A1",
+          "pass": true
+        },
+        {
+          "name": "no probe report is written without A1",
+          "pass": true
+        }
+      ],
+      "observed": {
+        "launch": {
+          "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
+          "extensionTestsPath": "tests/package-explorer/a2-host/no-a1.cjs",
+          "workspace": "<fixture-workspace>",
+          "isolatedProfile": "<isolated-profile>",
+          "disableExtension": null
+        },
+        "install": null,
+        "installedExtensions": [],
+        "workspaceChangedFiles": [],
+        "workspaceUnchanged": true,
+        "a1Descriptor": "not-visible-in-extension-host",
+        "a1InstallState": "not-installed",
+        "consumerIsActiveAfterAttempt": true,
+        "consumerActivation": {
+          "rejected": true,
+          "code": null,
+          "message": "Cannot activate the 'SKILL Studio Next A2 Consumer' extension because it depends on unknown extension 'odango-chan.skill-package-explorer'",
+          "blockedByHostDependencyCheck": true,
+          "consumerA1MissingBranch": false
+        },
+        "probe": {
+          "rejected": true,
+          "returned": false,
+          "code": null,
+          "message": "command 'skillStudioNext.a2Probe' not found"
+        },
+        "dependencyBlockedBeforeConsumerCode": true,
+        "consumerOwnA1MissingBranchRan": false,
+        "note": "VS Code rejected activation because the consumer's declared extensionDependencies could not be resolved; the consumer's own A1_MISSING branch never ran.",
+        "hostTest": {
+          "scenario": "no-a1",
+          "completed": true,
+          "wroteEvidence": true
+        },
+        "probeReportWritten": false
+      },
+      "error": null
+    },
+    {
+      "name": "a1-disabled",
+      "result": "PASS",
+      "command": "node scripts/package-explorer/run-a2-consumer.mjs",
+      "hostTest": "tests/package-explorer/a2-host/no-a1.cjs",
+      "hostRunExitCode": 0,
+      "assertions": [
+        {
+          "name": "consumer extension is deployed and discoverable",
+          "pass": true
+        },
+        {
+          "name": "A1 is installed but not usable while disabled",
+          "pass": true
+        },
+        {
+          "name": "consumer activation is rejected because A1 is unavailable",
+          "pass": true
+        },
+        {
+          "name": "the A2 probe command cannot produce a report without A1",
+          "pass": true
+        },
+        {
+          "name": "no probe report is written without A1",
+          "pass": true
+        }
+      ],
+      "observed": {
+        "launch": {
+          "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
+          "extensionTestsPath": "tests/package-explorer/a2-host/no-a1.cjs",
+          "workspace": "<fixture-workspace>",
+          "isolatedProfile": "<isolated-profile>",
+          "disableExtension": "odango-chan.skill-package-explorer"
+        },
+        "install": {
+          "extension": "odango-chan.skill-package-explorer@0.1.0",
+          "stdoutTail": [
+            "Installing extensions...",
+            "Extension 'skill-package-explorer-0.1.0.vsix' was successfully installed."
+          ]
+        },
+        "installedExtensions": [
+          "odango-chan.skill-package-explorer@0.1.0"
+        ],
+        "workspaceChangedFiles": [],
+        "workspaceUnchanged": true,
+        "a1Descriptor": "not-visible-in-extension-host",
+        "a1InstallState": "installed-but-disabled",
+        "consumerIsActiveAfterAttempt": true,
+        "consumerActivation": {
+          "rejected": true,
+          "code": null,
+          "message": "Cannot activate the 'SKILL Studio Next A2 Consumer' extension because it depends on unknown extension 'odango-chan.skill-package-explorer'",
+          "blockedByHostDependencyCheck": true,
+          "consumerA1MissingBranch": false
+        },
+        "probe": {
+          "rejected": true,
+          "returned": false,
+          "code": null,
+          "message": "command 'skillStudioNext.a2Probe' not found"
+        },
+        "dependencyBlockedBeforeConsumerCode": true,
+        "consumerOwnA1MissingBranchRan": false,
+        "note": "VS Code rejected activation because the consumer's declared extensionDependencies could not be resolved; the consumer's own A1_MISSING branch never ran.",
+        "hostTest": {
+          "scenario": "a1-disabled",
+          "completed": true,
+          "wroteEvidence": true
+        },
+        "probeReportWritten": false
+      },
+      "error": null
+    },
+    {
+      "name": "api-version-mismatch",
+      "result": "PASS",
+      "command": "node scripts/package-explorer/run-a2-consumer.mjs",
+      "hostTest": "tests/package-explorer/a2-host/api-version-mismatch.cjs",
+      "hostRunExitCode": 0,
+      "assertions": [
+        {
+          "name": "the installed A1 replacement is the API v2 test stub",
+          "pass": true
+        },
+        {
+          "name": "the A1 replacement really exports apiVersion 2",
+          "pass": true
+        },
+        {
+          "name": "consumer extension is deployed and discoverable",
+          "pass": true
+        },
+        {
+          "name": "consumer activates and records the API mismatch without calling the API",
+          "pass": true
+        },
+        {
+          "name": "the A2 probe rejects with A2_UNSUPPORTED_API_VERSION",
+          "pass": true
+        },
+        {
+          "name": "no probe report is written for API v2",
+          "pass": true
+        }
+      ],
+      "observed": {
+        "launch": {
+          "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
+          "extensionTestsPath": "tests/package-explorer/a2-host/api-version-mismatch.cjs",
+          "workspace": "<fixture-workspace>",
+          "isolatedProfile": "<isolated-profile>",
+          "disableExtension": null
+        },
+        "install": {
+          "extension": "odango-chan.skill-package-explorer@9.9.9",
+          "stdoutTail": [
+            "Installing extensions...",
+            "Extension 'skill-package-explorer-9.9.9.vsix' was successfully installed."
+          ]
+        },
+        "installedExtensions": [
+          "odango-chan.skill-package-explorer@9.9.9"
+        ],
+        "workspaceChangedFiles": [],
+        "workspaceUnchanged": true,
+        "a1Replacement": {
+          "id": "odango-chan.skill-package-explorer",
+          "version": "9.9.9",
+          "apiVersion": 2,
+          "declaresContributes": false,
+          "exposesApiMethods": false
+        },
+        "consumerExports": {
+          "commandId": "skillStudioNext.a2Probe",
+          "a1ApiVersion": 2,
+          "apiCompatible": false
+        },
+        "probe": {
+          "rejected": true,
+          "returned": false,
+          "code": "A2_UNSUPPORTED_API_VERSION",
+          "message": "Unsupported SKILL Package Explorer API version: expected 1, observed 2"
+        },
+        "hostTest": {
+          "scenario": "api-version-mismatch",
+          "completed": true,
+          "wroteEvidence": true
+        },
+        "probeReportWritten": false
+      },
+      "error": null
+    }
+  ],
+  "passed": 4,
+  "failed": 0,
+  "ok": true,
+  "exitCode": 0,
+  "command": "node scripts/package-explorer/run-a2-consumer.mjs",
+  "evidencePath": "extensions/package-explorer/evidence/a2-consumer-report.json"
+}
