@@ -29,9 +29,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { LogSink, Platform } from "./contracts.js";
-import { INSTANCE_ENV, OWNER_ENV, OWNER_VALUE } from "./contracts.js";
-import { killProcessTree } from "./probes.js";
+import type { LogSink, Platform, ProcessProbeAnswer } from "./contracts.js";
+import { INSTANCE_ENV, OWNER_ENV, OWNER_VALUE, PROBE_FAILED } from "./contracts.js";
+import { isProbeFailed, killProcessTree, probeWindowsProcess } from "./probes.js";
 
 /** The one line `dsh web` prints on a successful boot. */
 export const LAUNCH_LINE = /^\s*dsh web:\s*(https?:\/\/\S+)\s*$/u;
@@ -314,6 +314,10 @@ export interface DshHostProcessOptions {
   platform?: Platform;
   env?: NodeJS.ProcessEnv;
   now?: () => number;
+  /** Process probe used to capture and re-verify the spawned child's identity. */
+  probeProcess?: (pid: number, options?: { includeCommandLine?: boolean }) => Promise<ProcessProbeAnswer>;
+  /** Process-tree kill primitive (tests inject; default is the one taskkill site). */
+  killProcess?: (pid: number) => Promise<unknown>;
 }
 
 export interface LaunchedHost {
@@ -339,11 +343,27 @@ export class DshHostProcess {
   private readonly log: LogSink;
   private readonly platform: Platform;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly probeProcess: (
+    pid: number,
+    options?: { includeCommandLine?: boolean },
+  ) => Promise<ProcessProbeAnswer>;
+  private readonly killProcess: (pid: number) => Promise<unknown>;
   child: ChildProcess | null = null;
   launch: { url: string; port: number; token: string } | null = null;
   startedAt: string | null = null;
   dshHome: string | null = null;
   instanceId: string | null = null;
+  /**
+   * Identity of the exact wrapper process this instance spawned.
+   *
+   * A PID can be recycled while our `ChildProcess` handle has not delivered its
+   * `exit` event yet, so the PID alone is not an ownership proof for a stop. The
+   * creation time is captured once right after spawn and re-checked before any
+   * process-tree kill.
+   */
+  private childIdentity: { pid: number; creationTime: string } | null = null;
+  /** In-flight identity capture for the spawned child; `stop()` waits for it. */
+  private identityCapture: Promise<void> | null = null;
   private stdout = "";
   private stderr = "";
   private exited: { code: number | null; signal: string | null; at: string } | null = null;
@@ -354,6 +374,8 @@ export class DshHostProcess {
     this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
     const now = options.now ?? (() => Date.now());
+    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
+    this.killProcess = options.killProcess ?? killProcessTree;
     this.ownerMarker = `${OWNER_VALUE}:${process.pid}:${now().toString(36)}`;
   }
 
@@ -427,6 +449,8 @@ export class DshHostProcess {
     this.child = child;
     this.dshHome = childEnv.DSH_HOME ?? null;
     this.instanceId = childEnv[INSTANCE_ENV] ?? null;
+    this.childIdentity = null;
+    this.identityCapture = null;
 
     return await new Promise<LaunchedHost>((resolve, reject) => {
       let settled = false;
@@ -484,6 +508,23 @@ export class DshHostProcess {
           );
         }
       });
+      // Capture the wrapper's creation time while it is certainly the process we
+      // just spawned. Listeners are attached first so no exit event is missed, and
+      // `stop()` awaits this capture before deciding whether a kill is allowed
+      // (a recycled PID must never be killed).
+      if (this.platform === "win32" && typeof child.pid === "number" && child.pid > 0) {
+        const pid = child.pid;
+        this.identityCapture = (async () => {
+          try {
+            const facts = await this.probeProcess(pid);
+            if (facts !== null && !isProbeFailed(facts)) {
+              this.childIdentity = { pid, creationTime: facts.creationTime };
+            }
+          } catch {
+            this.childIdentity = null;
+          }
+        })();
+      }
     });
   }
 
@@ -498,8 +539,16 @@ export class DshHostProcess {
   async stop(options: { gracefulMs?: number } = {}): Promise<{ stopped: boolean; reason: string }> {
     const child = this.child;
     if (!child) return { stopped: false, reason: "never-started" };
+    if (this.identityCapture) {
+      try {
+        await this.identityCapture;
+      } catch {
+        // identity stays unknown and the kill is refused below
+      }
+    }
     if (this.exited !== null) {
       this.child = null;
+      this.childIdentity = null;
       return { stopped: false, reason: "already-exited" };
     }
     const gracefulMs = Number.isFinite(options.gracefulMs) ? (options.gracefulMs as number) : 4000;
@@ -507,10 +556,37 @@ export class DshHostProcess {
     this.log("dshHost.stop", { pid: pid ?? null });
 
     if (this.platform === "win32" && typeof pid === "number") {
-      // The live ChildProcess handle identifies the process exactly, so no PID
-      // reuse is possible here; the shared process-tree helper keeps the one kill
-      // primitive in `probes.ts`.
-      await killProcessTree(pid);
+      // Ownership re-check before the kill: the captured creation time proves the
+      // PID still belongs to the exact wrapper this instance spawned. A reused PID
+      // (or a failed probe) must never be killed through `taskkill /T`.
+      let facts: ProcessProbeAnswer;
+      try {
+        facts = await this.probeProcess(pid);
+      } catch {
+        facts = PROBE_FAILED;
+      }
+      if (facts === null) {
+        // The wrapper is already gone; treat the handle as exited.
+        this.log("dshHost.stop.already-gone", { pid });
+        this.child = null;
+        this.launch = null;
+        this.childIdentity = null;
+        return { stopped: false, reason: "already-exited" };
+      }
+      if (isProbeFailed(facts)) {
+        this.log("dshHost.stop.identity-unknown", { pid });
+        return { stopped: false, reason: "identity-unknown" };
+      }
+      if (this.childIdentity === null || facts.creationTime !== this.childIdentity.creationTime) {
+        this.log("dshHost.stop.identity-mismatch", { pid });
+        return { stopped: false, reason: "identity-mismatch" };
+      }
+      // The shared process-tree helper keeps the one kill primitive in `probes.ts`.
+      try {
+        await this.killProcess(pid);
+      } catch {
+        // Wait for the exit event below; the caller decides from the final state.
+      }
     } else {
       try {
         child.kill("SIGTERM");
@@ -532,9 +608,27 @@ export class DshHostProcess {
       } catch {
         // best effort
       }
+      await new Promise<void>((resolve) => {
+        if (this.exited !== null) {
+          resolve();
+          return;
+        }
+        const timer = setTimeout(resolve, 750);
+        child.once("exit", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+    if (this.exited === null) {
+      // The child did not confirm its exit: keep the handle so a retry can act on
+      // the same proven identity instead of reporting a stop that never happened.
+      this.log("dshHost.stop.still-running", { pid: pid ?? null });
+      return { stopped: false, reason: "still-running" };
     }
     this.child = null;
     this.launch = null;
+    this.childIdentity = null;
     return { stopped: true, reason: "stopped" };
   }
 
@@ -548,6 +642,7 @@ export class DshHostProcess {
       dshHome: this.dshHome,
       instanceId: this.instanceId,
       ownerMarker: this.ownerMarker,
+      childIdentity: this.childIdentity,
       exit: this.exited,
       lastStdout: redactLaunchToken(this.stdout.trim().slice(-800)),
       lastStderr: redactLaunchToken(this.stderr.trim().slice(-800)),

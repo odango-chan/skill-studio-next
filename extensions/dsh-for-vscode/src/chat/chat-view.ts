@@ -479,17 +479,37 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
   /** Stop the adapter and the managed host this extension started. */
   async stopManagedHost(): Promise<{ stopped: boolean; reason: string }> {
-    this.disposeAdapter();
-    this.hostInfo = null;
     const result = await this.manager.stop("stop-command");
-    this.log("dshChat.host.stop", { action: result.action, reason: result.reason });
-    this.postState({ status: "idle", label: "DSH stopped" });
-    return { stopped: result.killed || result.cleaned, reason: result.reason };
+    const stopped = result.killed || result.cleaned;
+    this.log("dshChat.host.stop", { action: result.action, reason: result.reason, stopped });
+    if (stopped) {
+      this.disposeAdapter();
+      this.hostInfo = null;
+      this.postState({ status: "idle", label: "DSH stopped" });
+    } else {
+      // A refused/unproven stop leaves the instance (and its Chat) running; report
+      // the refusal instead of pretending the Chat is idle.
+      this.postState({
+        status: "error",
+        label: "DSH stop refused",
+        detail: "This window's managed DSH instance could not be identity-verified for a stop.",
+        error: result.reason,
+        retryable: true,
+      });
+    }
+    return { stopped, reason: result.reason };
   }
 
   /** Restart the managed host and reconnect. */
   async restart(): Promise<ConnectResult> {
-    await this.stopManagedHost();
+    const stop = await this.stopManagedHost();
+    if (!stop.stopped && this.manager.record !== null) {
+      // Refusing the restart is the only safe answer: the old instance could not be
+      // proven stopped, so starting a second one would create a duplicate.
+      const message = `cannot restart: the managed DSH instance was not stopped (${stop.reason})`;
+      this.log("dshChat.restart.refused", { reason: stop.reason });
+      return { error: message };
+    }
     return this.connect({ reason: "restart", force: true });
   }
 

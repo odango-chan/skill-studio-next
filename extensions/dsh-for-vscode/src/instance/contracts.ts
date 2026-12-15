@@ -183,6 +183,10 @@ export interface InstanceRecord {
   windowProcessId: number;
   workspaceKey: string;
   workspaceFolders: string[];
+  /** Actual working directory of the managed DSH process. */
+  workspaceCwd?: string | null;
+  /** Whether that cwd follows the bound active root or the managed neutral dir. */
+  workspaceCwdSource?: "active-root" | "managed-neutral" | null;
   pid: number;
   processCreationTime: string | null;
   executablePath: string | null;

@@ -77,6 +77,20 @@ function workspaceRoots(): WorkspaceRoot[] {
 }
 
 /**
+ * fsPath of the bound active workspace root, or null when the binding has none.
+ *
+ * A multi-root window before an explicit selection answers null
+ * (`UNBOUND_MULTI_ROOT`): the DSH cwd must then be the managed neutral directory,
+ * never `workspaceFolders[0]` and never the user's home directory.
+ */
+function activeWorkspaceRoot(binding: WorkspaceBinding): string | null {
+  const snapshot = binding.snapshot();
+  return snapshot.activeRoot !== null && snapshot.activeRoot.scheme === "file"
+    ? snapshot.activeRoot.fsPath
+    : null;
+}
+
+/**
  * Absolute path of one B plugin bundle shipped with, or beside, this extension.
  *
  * A packaged extension ships the bundles under `resources/b-plugins/`; in the
@@ -116,6 +130,7 @@ function bPluginDefinitions(extensionPath: string): PluginDefinition[] {
 export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
+  getActiveWorkspaceRoot: () => string | null = () => null,
 ): DshInstanceManager {
   const folders = workspaceFolderFacts();
   return new DshInstanceManager({
@@ -124,7 +139,7 @@ export function createManager(
     windowId: String(vscode.env.sessionId),
     windowProcessId: process.pid,
     workspaceFolders: folders.folders,
-    workspaceFsPaths: folders.fsPaths,
+    getActiveWorkspaceRoot,
     extensionVersion: String(context.extension.packageJSON.version ?? "0.0.0"),
     secretStore: {
       get: async (key) => context.secrets.get(key),
@@ -156,11 +171,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     isTrusted: vscode.workspace.isTrusted,
   });
 
-  const manager = createManager(context, log);
   const binding = new WorkspaceBinding({
     folders: workspaceRoots(),
     log: (event, data) => log(event, data),
   });
+  // The manager follows the binding's active root as the real DSH cwd.
+  const manager = createManager(context, log, () => activeWorkspaceRoot(binding));
   let bindingEventCount = 0;
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders((event) => {
@@ -180,6 +196,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       const snapshot = binding.updateFolders([...next.values()]);
       bindingEventCount += 1;
       log("workspaceBinding.folders-changed", { ...snapshot, bindingEventCount });
+      void maybeRestartForWorkspaceRoot("folders-changed");
     }),
   );
   // Activation adoption: an extension-host reload must re-adopt the live instance
@@ -240,6 +257,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     } catch (error) {
       log("extension.open-chat.container-failed", { error: String(error) });
     }
+  };
+
+  /**
+   * Apply a changed active root to the managed DSH.
+   *
+   * DSH exposes no dynamic workspace-sync interface, so a changed active root only
+   * takes effect when the managed DSH is started in it. Restarting drops the
+   * current DSH session, so the user is asked first; otherwise the pending state
+   * stays visible as `manager.workspaceStatus().restartRequired`.
+   */
+  const maybeRestartForWorkspaceRoot = async (reason: string): Promise<void> => {
+    if (!manager.workspaceRestartRequired()) return;
+    log("extension.workspace.restart-required", { reason });
+    const choice = await vscode.window.showInformationMessage(
+      "SKILL Studio: the DSH active workspace root changed. Restart the managed DSH to run it in the new root?",
+      "Restart DSH",
+      "Later",
+    );
+    if (choice !== "Restart DSH") return;
+    await revealChat();
+    await view.restart();
   };
 
   context.subscriptions.push(
@@ -311,7 +349,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     }),
     vscode.commands.registerCommand("skillStudio.dshTestManager", () => manager),
     vscode.commands.registerCommand("skillStudio.dshTestView", () => view),
-    vscode.commands.registerCommand("skillStudio.workspaceBindingStatus", () => binding.snapshot()),
+    vscode.commands.registerCommand("skillStudio.workspaceBindingStatus", () => ({
+      ...binding.snapshot(),
+      dsh: manager.workspaceStatus(),
+    })),
     vscode.commands.registerCommand("skillStudio.selectDshActiveRoot", async () => {
       const roots = workspaceRoots();
       if (roots.length === 0) {
@@ -332,11 +373,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
         );
         return binding.snapshot();
       }
+      await maybeRestartForWorkspaceRoot("manual-selection");
       return result.snapshot;
     }),
-    vscode.commands.registerCommand("skillStudio.restoreDshFollowRoot", () =>
-      binding.restoreFollow(),
-    ),
+    vscode.commands.registerCommand("skillStudio.restoreDshFollowRoot", async () => {
+      const snapshot = binding.restoreFollow();
+      await maybeRestartForWorkspaceRoot("restore-follow");
+      return snapshot;
+    }),
     vscode.commands.registerCommand("skillStudio.pluginStatus", () => manager.pluginStatuses()),
     vscode.commands.registerCommand("skillStudio.installBPlugins", async () => {
       const result = await manager.installBPlugins();
@@ -369,6 +413,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       restart: () => view.restart(),
       handleBridgeMessage: (message: unknown) => view.handleMessage(message),
       bridgeContext: () => view.bridgeContext(),
+      workspaceStatus: () => manager.workspaceStatus(),
+      workspaceRestartRequired: () => manager.workspaceRestartRequired(),
+      activeWorkspaceRoot: () => activeWorkspaceRoot(binding),
       plugins: () => manager.pluginStatuses(),
       installBPlugins: () => manager.installBPlugins(),
       simulateShutdown: async () => {

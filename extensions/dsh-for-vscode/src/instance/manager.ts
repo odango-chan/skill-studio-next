@@ -26,12 +26,14 @@ import { PluginManager } from "../plugins/plugin-manager.js";
 import { request as dshRequest } from "../transport/dsh-auth.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
 import {
+  ensureManagedWorkspaceDirectory,
   findUserModelPatch,
   instanceLayout,
   resolveUserDshHome,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
 } from "./config-overlay.js";
+import type { WorkspaceCwdSource } from "./config-overlay.js";
 import type {
   DshCompatibility,
   InstanceRecord,
@@ -110,7 +112,12 @@ export interface InstanceManagerOptions {
   windowId: string;
   windowProcessId?: number;
   workspaceFolders: readonly string[];
-  workspaceFsPaths: readonly string[];
+  /**
+   * The bound active workspace root (`file:` fsPath) the DSH cwd must follow, or
+   * null when the binding is UNBOUND / UNBOUND_MULTI_ROOT. A null answer never
+   * falls back to `workspaceFolders[0]` or the user's home directory.
+   */
+  getActiveWorkspaceRoot?: () => string | null;
   extensionVersion: string;
   secretStore: SecretStore;
   log?: LogSink;
@@ -172,6 +179,20 @@ export interface ManagerStatus {
   dshVersion: string | null;
   running: boolean;
   lastError: string | null;
+  /** Actual cwd recorded for the managed DSH process, or null when idle. */
+  workspaceCwd: string | null;
+  workspaceCwdSource: WorkspaceCwdSource | null;
+}
+
+/** Workspace-binding facts for the managed instance's real working directory. */
+export interface ManagerWorkspaceStatus {
+  /** The binding's current active root, or null when unbound. */
+  activeRoot: string | null;
+  /** cwd the running (or last) instance was started in, or null when idle. */
+  cwd: string | null;
+  cwdSource: WorkspaceCwdSource | null;
+  /** True when the binding changed after start and DSH still runs in the old cwd. */
+  restartRequired: boolean;
 }
 
 export interface ManagerDiagnostics extends ManagerStatus {
@@ -179,6 +200,7 @@ export interface ManagerDiagnostics extends ManagerStatus {
   extensionVersion: string;
   workspaceKey: string;
   windowId: string;
+  workspace: ManagerWorkspaceStatus;
   dshCompatibility: DshCompatibility;
   host: Record<string, unknown>;
   instance: Record<string, unknown> | null;
@@ -244,6 +266,8 @@ export class DshInstanceManager {
       platform: this.platform,
       env: this.env,
       now: this.now,
+      probeProcess: this.probeProcess,
+      killProcess: options.killProcess,
     });
     this.compatibility = dshCompatibility(null, { source: "not-probed" });
     this.childExitedHandler = (code, signal) => {
@@ -459,6 +483,27 @@ export class DshInstanceManager {
       home: this.options.home ?? os.homedir(),
     });
     if (userModelPatch) patchPaths.push(userModelPatch);
+    // Unify WorkspaceBinding and the real DSH process cwd: follow the bound active
+    // root, otherwise use a managed neutral directory. The user's home directory and
+    // `workspaceFolders[0]` are never a default workspace.
+    const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
+    let cwdPlan = workspaceWorkingDirectory({ activeRoot, instanceDirectory: layout.directory });
+    if (cwdPlan.source === "active-root" && !fs.existsSync(cwdPlan.cwd)) {
+      this.log("instance.workspace-root.missing", { source: cwdPlan.source });
+      cwdPlan = workspaceWorkingDirectory({ activeRoot: null, instanceDirectory: layout.directory });
+    }
+    if (cwdPlan.source === "managed-neutral") {
+      try {
+        ensureManagedWorkspaceDirectory(layout.directory);
+      } catch (error) {
+        throw new Error(
+          `could not create the managed neutral DSH workspace directory: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+    this.log("instance.workspace.cwd", { source: cwdPlan.source });
     const args = buildDshWebArgs({
       profile: MANAGED_PROFILE,
       fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
@@ -474,12 +519,9 @@ export class DshInstanceManager {
       timeoutMs,
       dshHome: layout.home,
       instanceId,
-      // The managed instance works on the VS Code workspace, so the Agent's file
-      // tools operate on the same files the editor shows.
-      cwd: workspaceWorkingDirectory(
-        this.options.workspaceFsPaths,
-        this.options.home ?? os.homedir(),
-      ),
+      // The managed instance runs in the bound active root, or in the managed
+      // neutral directory when the workspace is unbound.
+      cwd: cwdPlan.cwd,
     });
 
     // The `ChildProcess` handle is the launcher wrapper (`cmd.exe` → `dsh.cmd`) on
@@ -554,6 +596,8 @@ export class DshInstanceManager {
       windowProcessId: this.options.windowProcessId ?? process.pid,
       workspaceKey: this.workspaceKeyValue,
       workspaceFolders: [...this.options.workspaceFolders],
+      workspaceCwd: cwdPlan.cwd,
+      workspaceCwdSource: cwdPlan.source,
       launcherPid: launched.pid,
       launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
       launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
@@ -818,12 +862,33 @@ export class DshInstanceManager {
   async stop(reason = "stop-command"): Promise<StopResult> {
     this.stopping = true;
     try {
-      const liveChildStop = await this.launchedHost.stop();
-      const wasLiveChild = liveChildStop.stopped === true;
+      const startedRecord = this.record;
+      // 1) The identity-verified record stop runs FIRST. The launcher's raw child
+      //    handle is not an ownership proof for the DSH service: stopping it first
+      //    (the previous order) killed the process tree before any identity check
+      //    had run, so a stop that stopped nothing verified still removed its target.
       let stop: StopResult | null = null;
-      if (this.record) {
-        stop = await this.stopRecord(this.record, reason);
+      if (startedRecord) {
+        stop = await this.stopRecord(startedRecord, reason);
       }
+      // 2) The launcher child handle may only be stopped when it is the sole
+      //    authority (no record persisted yet: startup-failure cleanup) or when the
+      //    record stop was identity-verified. A refused or unproven stop never falls
+      //    through to a raw `taskkill /T` of the child tree.
+      const childMayStop =
+        startedRecord === null || (stop !== null && (stop.cleaned || stop.killed));
+      let liveChildStop: { stopped: boolean; reason: string };
+      if (childMayStop) {
+        liveChildStop = await this.launchedHost.stop();
+      } else {
+        liveChildStop = { stopped: false, reason: "skipped-unverified" };
+        this.log("instance.stop.child-skipped", {
+          instanceId: startedRecord?.instanceId ?? null,
+          action: stop?.action ?? null,
+          reason: stop?.reason ?? null,
+        });
+      }
+      const wasLiveChild = liveChildStop.stopped === true;
       this.stopHeartbeat();
       this.log("instance.host.stop", {
         stopped: stop ? stop.killed || stop.cleaned : liveChildStop.stopped,
@@ -834,10 +899,15 @@ export class DshInstanceManager {
         // Drop the identity record + launch secret only once the process is proven
         // gone. A verified kill whose exit was not confirmed and an unknown/leave
         // decision keep the record: removing it would orphan a still-running process
-        // with no identity left to re-verify or stop.
+        // with no identity left to re-verify or stop. The in-memory record is kept
+        // too, so the public Stop entry can retry instead of answering `no-record`
+        // on the next attempt.
         if (recordSafeToForget({ liveChild: wasLiveChild && !stop, stop })) {
           this.registry.remove(currentRecord.instanceId);
           await this.forgetLaunchUrl(currentRecord.instanceId);
+          this.record = null;
+          this.hostInfo = null;
+          this.ownsHost = false;
         } else {
           this.log("instance.stop.unproven", {
             instanceId: currentRecord.instanceId,
@@ -847,10 +917,10 @@ export class DshInstanceManager {
             cleaned: stop ? stop.cleaned : null,
           });
         }
-        this.record = null;
+      } else {
+        this.hostInfo = null;
+        this.ownsHost = false;
       }
-      this.hostInfo = null;
-      this.ownsHost = false;
       return (
         stop ?? {
           instanceId: null,
@@ -870,7 +940,15 @@ export class DshInstanceManager {
 
   /** Restart the managed host: verified stop, then a fresh verified start. */
   async restart(): Promise<ManagerHostInfo> {
-    await this.stop("restart");
+    const hadRecord = this.record !== null;
+    const stop = await this.stop("restart");
+    if (hadRecord && !recordSafeToForget({ stop })) {
+      // The old instance was not proven stopped; starting another one would be the
+      // silent duplicate this design forbids. Keep the record and report the refusal.
+      throw new InstanceUnverifiedError(
+        `cannot restart: the managed DSH instance was not stopped (${stop.action}: ${stop.reason}); it is left running with its identity intact`,
+      );
+    }
     this.record = null;
     this.hostInfo = null;
     this.ownsHost = false;
@@ -1470,7 +1548,46 @@ export class DshInstanceManager {
       dshVersion: this.dshVersion,
       running: Boolean(this.hostInfo),
       lastError: this.lastError,
+      workspaceCwd: record?.workspaceCwd ?? null,
+      workspaceCwdSource: (record?.workspaceCwdSource as WorkspaceCwdSource | null) ?? null,
     };
+  }
+
+  /**
+   * Workspace-binding facts for the managed instance's real cwd.
+   *
+   * `restartRequired` is how the gap between the binding state machine and a
+   * running DSH process is surfaced honestly: DSH has no dynamic workspace-sync
+   * interface, so a changed active root only takes effect on the next start.
+   */
+  workspaceStatus(): ManagerWorkspaceStatus {
+    const record = this.record;
+    const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
+    if (!record) return { activeRoot, cwd: null, cwdSource: null, restartRequired: false };
+    const plan = workspaceWorkingDirectory({
+      activeRoot,
+      instanceDirectory: this.instanceDirectory(record.instanceId),
+    });
+    const current = record.workspaceCwd ?? null;
+    return {
+      activeRoot,
+      cwd: current ?? plan.cwd,
+      cwdSource: (record.workspaceCwdSource as WorkspaceCwdSource | null) ?? plan.source,
+      restartRequired: current !== null && !this.samePathText(current, plan.cwd),
+    };
+  }
+
+  /** True when the binding changed after the managed DSH was started. */
+  workspaceRestartRequired(): boolean {
+    return this.workspaceStatus().restartRequired;
+  }
+
+  private samePathText(left: string, right: string): boolean {
+    const first = path.resolve(left);
+    const second = path.resolve(right);
+    return this.platform === "win32"
+      ? first.toLowerCase() === second.toLowerCase()
+      : first === second;
   }
 
   /** Full diagnostics record (no credential material). */
@@ -1482,6 +1599,7 @@ export class DshInstanceManager {
       extensionVersion: this.options.extensionVersion,
       workspaceKey: this.workspaceKeyValue,
       windowId: this.options.windowId,
+      workspace: this.workspaceStatus(),
       dshCompatibility: this.compatibility,
       host: this.launchedHost.snapshot(),
       instance: record
@@ -1499,6 +1617,8 @@ export class DshInstanceManager {
             port: record.port,
             authority: record.authority,
             workspaceKey: record.workspaceKey,
+            workspaceCwd: record.workspaceCwd ?? null,
+            workspaceCwdSource: record.workspaceCwdSource ?? null,
             windowId: record.windowId,
             startedAt: record.startedAt,
             heartbeatAt: record.heartbeatAt,

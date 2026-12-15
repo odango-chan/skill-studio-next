@@ -111,17 +111,56 @@ export function findUserModelPatch(
   return null;
 }
 
+/** Where the managed instance's real working directory came from. */
+export type WorkspaceCwdSource = "active-root" | "managed-neutral";
+
+/** Resolved working directory for one managed instance (never a guess). */
+export interface WorkspaceCwdPlan {
+  cwd: string;
+  source: WorkspaceCwdSource;
+  /** The bound active root this cwd follows, or null for the neutral directory. */
+  activeRoot: string | null;
+}
+
+/** Name of the managed neutral working directory inside one instance directory. */
+export const MANAGED_NEUTRAL_WORKSPACE = "workspace";
+
 /**
- * Working directory a managed instance runs in (the VS Code workspace).
+ * Working directory a managed instance runs in.
  *
- * The Agent's file tools then operate on the same files the editor shows. The
- * caller passes only `file://` folders; anything else falls back to the user's home
- * directory.
+ * This is the single place where `WorkspaceBinding` and the real DSH process cwd
+ * are unified:
+ *
+ *  - a bound active root (`FOLLOW` single local root, or an explicit `MANUAL`
+ *    selection) becomes the DSH working directory — the Agent's file tools then
+ *    operate on the same files the editor shows;
+ *  - with no active root (`UNBOUND`, or `UNBOUND_MULTI_ROOT` before the user picks
+ *    one) the instance runs in a **managed neutral directory** under its own
+ *    instance directory. The user's home directory and `workspaceFolders[0]` are
+ *    never used as a default workspace.
+ *
+ * The returned neutral path is not created here; call
+ * {@link ensureManagedWorkspaceDirectory} before spawning in it.
  */
-export function workspaceWorkingDirectory(
-  workspaceFsPaths: readonly string[],
-  fallbackHome = os.homedir(),
-): string {
-  const first = workspaceFsPaths[0];
-  return first && first.trim() !== "" ? first : fallbackHome;
+export function workspaceWorkingDirectory(options: {
+  activeRoot?: string | null;
+  instanceDirectory: string;
+}): WorkspaceCwdPlan {
+  const root =
+    typeof options.activeRoot === "string" && options.activeRoot.trim() !== ""
+      ? options.activeRoot.trim()
+      : null;
+  if (root !== null) return { cwd: root, source: "active-root", activeRoot: root };
+  return {
+    cwd: path.join(options.instanceDirectory, MANAGED_NEUTRAL_WORKSPACE),
+    source: "managed-neutral",
+    activeRoot: null,
+  };
+}
+
+/** Create the managed neutral workspace directory for one instance. */
+export function ensureManagedWorkspaceDirectory(instanceDirectory: string): string {
+  const directory = path.join(instanceDirectory, MANAGED_NEUTRAL_WORKSPACE);
+  fs.mkdirSync(directory, { recursive: true });
+  return directory;
 }

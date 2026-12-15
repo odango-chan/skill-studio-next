@@ -31,7 +31,7 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     globalStoragePath: storage,
     windowId: "window-a",
     workspaceFolders: [],
-    workspaceFsPaths: [],
+    getActiveWorkspaceRoot: () => null,
     extensionVersion: "0.1.0",
     secretStore: new MemorySecrets(),
     log: silentLog,
@@ -284,6 +284,255 @@ describe("DshInstanceManager", () => {
     expect(result).toMatchObject({ action: "leave", killed: false, cleaned: false });
     expect(killProcess).not.toHaveBeenCalled();
     expect(manager.registry.get("unknown-id")?.state).toBe(INSTANCE_STATE.STALE);
+  });
+
+  it("public stop retries after a refused stop and keeps the record for the retry", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "retry-me",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    let phase: "mismatch" | "verified" | "gone" = "mismatch";
+    const killProcess = vi.fn(async () => {
+      phase = "gone";
+      return { ok: true, exitCode: 0 };
+    });
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        probeProcess: async (pid) => {
+          if (phase === "gone") return null;
+          if (phase === "verified") return matchingFacts(record);
+          return {
+            pid,
+            creationTime: "recycled",
+            executablePath: record.executablePath ?? "",
+            commandLine: record.serviceCommandLine ?? "",
+          };
+        },
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    // Model an instance this host already adopted/owns: the record is the identity.
+    manager.record = record;
+    manager.hostInfo = {
+      instanceId: record.instanceId,
+      authority: record.authority ?? "",
+      port: record.port,
+      started: true,
+    };
+    manager.ownsHost = true;
+
+    const first = await manager.stop("stop-command");
+    expect(first).toMatchObject({ action: "leave", killed: false, cleaned: false });
+    expect(killProcess).not.toHaveBeenCalled();
+    // The refused stop must keep the record, the token and the in-memory handle so
+    // the public Stop entry can retry (it used to answer `no-record` on retry).
+    expect(manager.record?.instanceId).toBe("retry-me");
+    expect(manager.registry.get("retry-me")).not.toBeNull();
+    expect(secrets.values.size).toBeGreaterThan(0);
+
+    phase = "verified";
+    const second = await manager.stop("stop-command");
+    expect(second).toMatchObject({ action: "kill", killed: true, cleaned: true });
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(killProcess).toHaveBeenCalledWith(record.pid);
+    expect(manager.record).toBeNull();
+    expect(manager.registry.get("retry-me")).toBeNull();
+    expect(secrets.values.size).toBe(0);
+  });
+
+  it("never stops the launcher child when the record identity cannot be verified", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const child = new FakeChildProcess(4242);
+    let phase: "start" | "mismatch" = "start";
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: new MemorySecrets(),
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: (() => {
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async (pid) => {
+          if (phase === "mismatch") {
+            return {
+              pid,
+              creationTime: "recycled",
+              executablePath: "C:\\fake\\dsh.exe",
+              commandLine: "dsh --profile skillstudio",
+            };
+          }
+          return {
+            pid,
+            creationTime: "CT-A",
+            executablePath: "C:\\fake\\dsh.exe",
+            commandLine: "dsh --profile skillstudio",
+          };
+        },
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+      }),
+    );
+    managers.push(manager);
+    const host = await manager.ensureInstance();
+    expect(host.started).toBe(true);
+    phase = "mismatch";
+
+    const stop = await manager.stop("stop-command");
+    expect(stop).toMatchObject({ action: "leave", killed: false, cleaned: false });
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(child.killed).toBe(false);
+    expect(manager.record?.instanceId).toBe(host.instanceId);
+    expect(manager.ownsHost).toBe(true);
+    expect(manager.registry.get(host.instanceId)).not.toBeNull();
+  });
+
+  it("restart refuses to start a second instance when the old one was not proven stopped", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const child = new FakeChildProcess(4242);
+    let spawns = 0;
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: new MemorySecrets(),
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: (() => {
+          spawns += 1;
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async (pid) => ({
+          pid,
+          creationTime: "recycled",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: "dsh --profile skillstudio",
+        }),
+        probeListener: async () => null,
+        killProcess: vi.fn() as never,
+      }),
+    );
+    managers.push(manager);
+    manager.record = makeRecord({
+      instanceId: "restart-me",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    manager.registry.save(manager.record);
+
+    await expect(manager.restart()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+    expect(spawns).toBe(0);
+    expect(manager.record?.instanceId).toBe("restart-me");
+  });
+
+  it("runs the managed DSH in the bound active root and records the real cwd", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const workRoot = tempDirectory();
+    const otherRoot = tempDirectory();
+    storages.push(workRoot, otherRoot);
+    const child = new FakeChildProcess(4242);
+    let activeRoot: string | null = workRoot;
+    const spawnCwds: Array<string | undefined> = [];
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: new MemorySecrets(),
+        platform: "linux",
+        workspaceFolders: [`file://${workRoot}`],
+        getActiveWorkspaceRoot: () => activeRoot,
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: ((_file: string, _args: string[], options: { cwd?: string }) => {
+          spawnCwds.push(options.cwd);
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async (pid) => ({
+          pid,
+          creationTime: "CT-A",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: "dsh --profile skillstudio",
+        }),
+      }),
+    );
+    managers.push(manager);
+    const host = await manager.ensureInstance();
+    expect(host.started).toBe(true);
+    expect(spawnCwds[0]).toBe(workRoot);
+    expect(manager.record?.workspaceCwd).toBe(workRoot);
+    expect(manager.record?.workspaceCwdSource).toBe("active-root");
+    expect(manager.workspaceStatus()).toEqual({
+      activeRoot: workRoot,
+      cwd: workRoot,
+      cwdSource: "active-root",
+      restartRequired: false,
+    });
+
+    // DSH has no dynamic workspace-sync interface: the change is reported as
+    // pending, the launched cwd does not silently change.
+    activeRoot = otherRoot;
+    expect(manager.workspaceRestartRequired()).toBe(true);
+    expect(manager.workspaceStatus()).toMatchObject({
+      activeRoot: otherRoot,
+      cwd: workRoot,
+      restartRequired: true,
+    });
+  });
+
+  it("uses a managed neutral DSH cwd for an unbound multi-root window (never root[0] or home)", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const child = new FakeChildProcess(4242);
+    const spawnCwds: Array<string | undefined> = [];
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: new MemorySecrets(),
+        platform: "linux",
+        workspaceFolders: ["file:///root-a", "file:///root-b"],
+        getActiveWorkspaceRoot: () => null,
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: ((_file: string, _args: string[], options: { cwd?: string }) => {
+          spawnCwds.push(options.cwd);
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async (pid) => ({
+          pid,
+          creationTime: "CT-A",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: "dsh --profile skillstudio",
+        }),
+      }),
+    );
+    managers.push(manager);
+    const host = await manager.ensureInstance();
+    expect(host.started).toBe(true);
+    const record = manager.record;
+    const neutral = path.join(storage, "dsh-instances", record?.instanceId ?? "", "workspace");
+    expect(spawnCwds[0]).toBe(neutral);
+    expect(record?.workspaceCwd).toBe(neutral);
+    expect(record?.workspaceCwdSource).toBe("managed-neutral");
+    expect(spawnCwds[0]).not.toBe("/root-a");
+    expect(spawnCwds[0]).not.toContain("root-b");
+    expect(fs.statSync(neutral).isDirectory()).toBe(true);
   });
 
   it("marks the record dormant and spawns the detached reaper on shutdown", async () => {

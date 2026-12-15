@@ -22,7 +22,7 @@
  * Evidence: extensions/dsh-for-vscode/evidence/instance-lifecycle.json
  */
 
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -171,14 +171,22 @@ class MemorySecrets {
   }
 }
 
-function managerFor({ storage, windowId, secrets, reaperGraceSeconds, claimWaitMs, log }) {
+function managerFor({
+  storage,
+  windowId,
+  secrets,
+  reaperGraceSeconds,
+  claimWaitMs,
+  log,
+  getActiveWorkspaceRoot,
+}) {
   return new DshInstanceManager({
     extensionPath,
     globalStoragePath: storage,
     windowId,
     windowProcessId: process.pid,
     workspaceFolders: [],
-    workspaceFsPaths: [],
+    getActiveWorkspaceRoot: getActiveWorkspaceRoot ?? (() => null),
     extensionVersion: "0.1.0",
     secretStore: secrets,
     log: log ?? (() => {}),
@@ -189,6 +197,38 @@ function managerFor({ storage, windowId, secrets, reaperGraceSeconds, claimWaitM
     redeemLaunchToken: async (launchUrl) => redeemLaunchToken(launchUrl),
     claimWaitMs: claimWaitMs ?? 15_000,
     reaperGraceSeconds,
+  });
+}
+
+/** Canonical absolute directory: resolves 8.3 short names and junctions. */
+function canonicalDir(value) {
+  try {
+    return fs.realpathSync.native(value).toLowerCase();
+  } catch {
+    return path.resolve(value).toLowerCase();
+  }
+}
+
+function sameDir(left, right) {
+  return Boolean(left) && Boolean(right) && canonicalDir(left) === canonicalDir(right);
+}
+
+/**
+ * Read the REAL working directory of a Windows process (PEB current directory).
+ * This is an OS-level fact, not the binding/record value under test.
+ */
+async function probeProcessCwd(pid) {
+  const script = path.join(root, "scripts", "dsh-for-vscode", "process-cwd.ps1");
+  return await new Promise((resolve) => {
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, String(pid)],
+      { windowsHide: true, timeout: 20_000 },
+      (_error, stdout) => {
+        const match = /^CWD=(.*)$/mu.exec(String(stdout ?? ""));
+        resolve(match ? match[1].trim() : "");
+      },
+    );
   });
 }
 
@@ -261,6 +301,7 @@ let externalHost = null;
 let managerA = null;
 let managerA2 = null;
 let managerB = null;
+let managerW = null;
 let sleeper = null;
 const evidence = {
   schema: 1,
@@ -336,11 +377,33 @@ try {
       live.creationTime === record.processCreationTime,
       "creation time changed between probe and record",
     );
+    // R2: an unbound window's real DSH cwd is the managed neutral directory (never
+    // the user's home), verified against the actual process working directory.
+    const expectedNeutral = path.join(
+      instanceLayout(storageA, record.instanceId).directory,
+      "workspace",
+    );
+    assert(
+      record.workspaceCwdSource === "managed-neutral",
+      `cwd source is ${record.workspaceCwdSource}`,
+    );
+    assert(
+      sameDir(record.workspaceCwd, expectedNeutral),
+      "the recorded cwd is not the managed neutral directory",
+    );
+    const actualCwd = await probeProcessCwd(record.pid);
+    assert(actualCwd !== "", "could not read the DSH process working directory");
+    assert(
+      sameDir(actualCwd, expectedNeutral),
+      `the real DSH cwd is not the managed neutral directory (${actualCwd})`,
+    );
     return {
       instanceId: record.instanceId,
       port: record.port,
       servicePid: record.pid,
       dshHome: record.dshHome,
+      workspaceCwdSource: record.workspaceCwdSource,
+      actualCwdMatchesNeutral: true,
     };
   });
 
@@ -566,6 +629,74 @@ try {
     },
   );
 
+  await step(
+    "C1.15 a bound single root is the real DSH cwd and a restart applies the new active root",
+    async () => {
+      const workspaceOne = path.join(base, "workspace-one");
+      const workspaceTwo = path.join(base, "workspace-two");
+      fs.mkdirSync(workspaceOne, { recursive: true });
+      fs.mkdirSync(workspaceTwo, { recursive: true });
+      let activeRoot = workspaceOne;
+      managerW = managerFor({
+        storage: path.join(base, "window-w"),
+        windowId: "window-w",
+        secrets: new MemorySecrets(),
+        getActiveWorkspaceRoot: () => activeRoot,
+      });
+      const first = await managerW.ensureInstance();
+      const firstRecord = managerW.record;
+      assert(first.started === true && firstRecord, "window W did not start");
+      assert(
+        firstRecord.workspaceCwdSource === "active-root",
+        `cwd source is ${firstRecord.workspaceCwdSource}`,
+      );
+      assert(
+        sameDir(firstRecord.workspaceCwd, workspaceOne),
+        "the recorded cwd is not the bound active root",
+      );
+      const firstCwd = await probeProcessCwd(firstRecord.pid);
+      assert(sameDir(firstCwd, workspaceOne), `the real DSH cwd is not the bound root (${firstCwd})`);
+
+      // The binding switched to another root while DSH was running. DSH has no
+      // dynamic workspace-sync interface: the change is reported pending until the
+      // instance is restarted in the new root.
+      activeRoot = workspaceTwo;
+      assert(
+        managerW.workspaceRestartRequired() === true,
+        "a changed active root was not reported as pending",
+      );
+      assert(
+        sameDir(managerW.record?.workspaceCwd, workspaceOne),
+        "the running cwd changed without a restart",
+      );
+
+      await managerW.restart();
+      const second = managerW.record;
+      assert(
+        second && second.instanceId !== firstRecord.instanceId,
+        "restart did not start a new instance",
+      );
+      assert(
+        second.workspaceCwdSource === "active-root",
+        "the restarted cwd did not follow the new root",
+      );
+      assert(sameDir(second.workspaceCwd, workspaceTwo), "the restarted cwd is not the new root");
+      const secondCwd = await probeProcessCwd(second.pid);
+      assert(
+        sameDir(secondCwd, workspaceTwo),
+        `the restarted DSH cwd is not the new root (${secondCwd})`,
+      );
+      assert(
+        managerW.workspaceRestartRequired() === false,
+        "restart did not clear the pending workspace change",
+      );
+
+      const stopped = await managerW.stop("stop-command");
+      assert(stopped.killed || stopped.cleaned, `window W stop failed (${stopped.reason})`);
+      return { followedRoot: true, restartAppliedNewRoot: true, realCwdVerified: true };
+    },
+  );
+
   await step("C1.14 the external DSH is stopped only through its own handle", async () => {
     assert(externalHost, "the external DSH was never started");
     const stopped = await externalHost.stop();
@@ -582,6 +713,9 @@ try {
     },
     async () => {
       if (managerB) await managerB.dispose().catch(() => {});
+    },
+    async () => {
+      if (managerW) await managerW.dispose().catch(() => {});
     },
     async () => {
       if (externalHost) await externalHost.stop().catch(() => {});

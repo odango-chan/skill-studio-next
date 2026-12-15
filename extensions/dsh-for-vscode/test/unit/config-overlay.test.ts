@@ -2,8 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  ensureManagedWorkspaceDirectory,
   findUserModelPatch,
   instanceLayout,
+  MANAGED_NEUTRAL_WORKSPACE,
   resolveUserDshHome,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
@@ -81,9 +83,30 @@ describe("config-overlay", () => {
     );
   });
 
-  it("runs the managed instance in the workspace folder, falling back to home", () => {
-    expect(workspaceWorkingDirectory(["C:\\work"], "C:\\Users\\u")).toBe("C:\\work");
-    expect(workspaceWorkingDirectory([], "C:\\Users\\u")).toBe("C:\\Users\\u");
-    expect(workspaceWorkingDirectory(["  "], "/home/u")).toBe("/home/u");
+  it("follows the bound active root as the DSH cwd", () => {
+    const plan = workspaceWorkingDirectory({
+      activeRoot: "C:\\work",
+      instanceDirectory: "C:\\storage\\dsh-instances\\one",
+    });
+    expect(plan).toEqual({ cwd: "C:\\work", source: "active-root", activeRoot: "C:\\work" });
+  });
+
+  it("uses a managed neutral directory (never home) when no root is bound", () => {
+    const instanceDirectory = path.join("C:\\storage", "dsh-instances", "one");
+    for (const activeRoot of [null, undefined, "", "  "]) {
+      const plan = workspaceWorkingDirectory({ activeRoot, instanceDirectory });
+      expect(plan).toEqual({
+        cwd: path.join(instanceDirectory, MANAGED_NEUTRAL_WORKSPACE),
+        source: "managed-neutral",
+        activeRoot: null,
+      });
+      expect(plan.cwd).not.toBe("C:\\Users\\u");
+      expect(plan.cwd).not.toContain(".dsh");
+    }
+    const directory = tempDirectory();
+    roots.push(directory);
+    const created = ensureManagedWorkspaceDirectory(directory);
+    expect(created).toBe(path.join(directory, MANAGED_NEUTRAL_WORKSPACE));
+    expect(fs.statSync(created).isDirectory()).toBe(true);
   });
 });
