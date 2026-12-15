@@ -74,7 +74,13 @@ exports.run = async function run() {
       "the third Skill to appear in the published snapshot",
     );
     const packagesAfterCreate = await api.listPackages();
-    assert.equal(packagesAfterCreate[0]?.skillCount, 3);
+    assert.equal(packagesAfterCreate[0]?.status, "READY");
+    assert.equal(packagesAfterCreate[0]?.displayName, folder.name);
+    const resourcesAfterCreate = await api.listResources(packagesAfterCreate[0].packageUri);
+    assert.ok(
+      resourcesAfterCreate.some((resource) => resource.relativePath === "skills/gamma/SKILL.md"),
+      "the created Skill must appear through the public listResources API",
+    );
     assert.deepEqual(
       integration.service.getSnapshot(folderKey)?.package.skills.map((skill) => skill.name),
       ["alpha", "beta", "gamma"],
@@ -166,7 +172,7 @@ exports.run = async function run() {
     facts.rebuildAttempts = rebuildAttempts;
 
     facts.totalChangeEvents = changes.length;
-    facts.changeKinds = [...new Set(changes.map((change) => change.kind))].sort();
+    facts.changeReasons = [...new Set(changes.map((change) => change.reason))].sort();
   } finally {
     subscription.dispose();
     // Always restore the workspace so the runner's diff check stays meaningful.

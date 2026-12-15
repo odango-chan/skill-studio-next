@@ -28,6 +28,7 @@ import {
   resolvePhysicalRoot,
   toRelativePosix,
   validateConfiguredRoot,
+  walkControlledPath,
 } from "./paths";
 import type {
   PackageRootMode,
@@ -55,11 +56,19 @@ export type FrontmatterResult =
   | { readonly ok: false; readonly message: string };
 
 /**
- * Parse the minimal YAML frontmatter required by the Skill contract.
+ * Parse the typed subset of YAML frontmatter required by the Skill contract.
  *
- * Only `name` and `description` are contract relevant. Indented continuation
- * lines and block scalars are folded into the previous key so a legitimate
- * multi-line description does not become a false `INCOMPLETE`.
+ * Supported subset (deliberately not a general YAML parser):
+ * - top-level `key: value` lines;
+ * - plain and single/double quoted string scalars;
+ * - `|` / `>` block scalars, with indented continuation lines;
+ * - indented continuation lines for plain scalars (folded with spaces).
+ *
+ * For `name` and `description`, values that YAML would type as boolean,
+ * number, null, sequence or mapping are rejected. They must be non-empty
+ * strings; quoting is the way to express values such as `"true"` or `"42"`.
+ * Unknown keys are tolerated and ignored structurally, so this stays a
+ * contract-focused reader rather than a claim of general YAML support.
  */
 export function parseSkillFrontmatter(text: string): FrontmatterResult {
   const source = text.startsWith("\uFEFF") ? text.slice(1) : text;
@@ -78,34 +87,89 @@ export function parseSkillFrontmatter(text: string): FrontmatterResult {
   if (end < 0) return { ok: false, message: "SKILL.md frontmatter is not terminated" };
 
   const values = new Map<string, string>();
-  let currentKey: string | null = null;
-  for (let index = 1; index < end; index += 1) {
+  let index = 1;
+  while (index < end) {
     const raw = lines[index] ?? "";
     const trimmed = raw.trim();
-    if (trimmed === "") continue;
-    const indented = raw.length > 0 && (raw.startsWith(" ") || raw.startsWith("\t"));
-    if (indented) {
-      if (currentKey === null) {
-        return { ok: false, message: `frontmatter line ${index + 1} is unexpectedly indented` };
-      }
-      const previous = values.get(currentKey) ?? "";
-      values.set(currentKey, previous === "" ? trimmed : `${previous} ${trimmed}`);
+    if (trimmed === "") {
+      index += 1;
       continue;
     }
-    if (trimmed.startsWith("#")) continue;
+    if (trimmed.startsWith("#")) {
+      index += 1;
+      continue;
+    }
+    if (raw.startsWith(" ") || raw.startsWith("\t")) {
+      return { ok: false, message: `frontmatter line ${index + 1} is unexpectedly indented` };
+    }
     const match = /^([A-Za-z0-9_.-]+)\s*:(.*)$/.exec(raw);
     if (!match || match[1] === undefined) {
       return { ok: false, message: `frontmatter line ${index + 1} is not "key: value"` };
     }
     const key = match[1];
-    const value = (match[2] ?? "").trim();
-    if (/^[|>][+-]?$/.test(value)) {
-      values.set(key, "");
-      currentKey = key;
-      continue;
+    const headerValue = (match[2] ?? "").trim();
+    index += 1;
+
+    const continuation: string[] = [];
+    while (index < end) {
+      const next = lines[index] ?? "";
+      if (next.trim() === "") {
+        continuation.push(next);
+        index += 1;
+        continue;
+      }
+      if (next.startsWith(" ") || next.startsWith("\t")) {
+        continuation.push(next);
+        index += 1;
+        continue;
+      }
+      break;
     }
-    values.set(key, stripYamlQuotes(value));
-    currentKey = key;
+
+    if (key !== "name" && key !== "description") continue;
+
+    const nonEmptyContinuation = continuation.filter((line) => line.trim() !== "");
+    let value: string;
+    if (/^[|>][+-]?$/.test(headerValue)) {
+      value = parseYamlBlockScalar(headerValue, continuation);
+    } else if (nonEmptyContinuation.length > 0) {
+      if (headerValue.startsWith('"') || headerValue.startsWith("'")) {
+        return {
+          ok: false,
+          message: `frontmatter ${key} uses a multi-line quoted scalar outside the supported YAML subset`,
+        };
+      }
+      for (const line of nonEmptyContinuation) {
+        const textLine = line.trim();
+        if (textLine === "-" || textLine.startsWith("- ")) {
+          return {
+            ok: false,
+            message: `frontmatter ${key} must be a string, not a sequence`,
+          };
+        }
+        if (/^[A-Za-z0-9_.-]+\s*:(\s|$)/.test(textLine)) {
+          return {
+            ok: false,
+            message: `frontmatter ${key} must be a string, not a mapping`,
+          };
+        }
+      }
+      const pieces = [
+        ...(headerValue === "" ? [] : [headerValue]),
+        ...nonEmptyContinuation.map((line) => line.trim()),
+      ];
+      value = pieces.join(" ");
+    } else {
+      value = headerValue;
+    }
+
+    const parsed = parseYamlStringScalar(value);
+    if (!parsed.ok) return { ok: false, message: `frontmatter ${key} ${parsed.message}` };
+    const normalized = parsed.value.trim();
+    if (normalized === "") {
+      return { ok: false, message: `frontmatter ${key} must be a non-empty string` };
+    }
+    values.set(key, normalized);
   }
 
   const name = (values.get("name") ?? "").trim();
@@ -117,15 +181,132 @@ export function parseSkillFrontmatter(text: string): FrontmatterResult {
   return { ok: true, name, description };
 }
 
-function stripYamlQuotes(value: string): string {
-  if (value.length >= 2) {
-    const first = value[0];
-    const last = value[value.length - 1];
-    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
-      return value.slice(1, -1);
-    }
+function parseYamlBlockScalar(indicator: string, lines: readonly string[]): string {
+  const nonEmpty = lines.filter((line) => line.trim() !== "");
+  if (nonEmpty.length === 0) return "";
+  let indent = Number.POSITIVE_INFINITY;
+  for (const line of nonEmpty) {
+    const leading = /^(\s*)/.exec(line)?.[1]?.length ?? 0;
+    if (leading < indent) indent = leading;
   }
-  return value;
+  const cleaned = lines.map((line) => (line.trim() === "" ? "" : line.slice(indent)));
+  if (indicator.startsWith("|")) {
+    return cleaned.join("\n").trim();
+  }
+  let value = "";
+  for (const line of cleaned) {
+    const textLine = line.trim();
+    if (textLine === "") {
+      if (value !== "" && !value.endsWith("\n")) value += "\n";
+      continue;
+    }
+    if (value === "" || value.endsWith("\n")) value += textLine;
+    else value += ` ${textLine}`;
+  }
+  return value.trim();
+}
+
+function isYamlNonStringScalar(value: string): boolean {
+  const lower = value.toLowerCase();
+  if (
+    lower === "true" ||
+    lower === "false" ||
+    lower === "null" ||
+    lower === "~" ||
+    lower === "yes" ||
+    lower === "no" ||
+    lower === "on" ||
+    lower === "off"
+  ) {
+    return true;
+  }
+  if (/^[+-]?(?:(?:\d[\d_]*(?:\.\d*)?)|(?:\.\d+))(?:[eE][+-]?\d+)?$/.test(value)) return true;
+  if (/^[+-]?0[xX][0-9a-fA-F_]+$/.test(value)) return true;
+  if (/^[+-]?0[oO][0-7_]+$/.test(value)) return true;
+  if (/^[+-]?\.(?:inf|nan)$/i.test(value)) return true;
+  return false;
+}
+
+function stripPlainYamlComment(value: string): string {
+  return value.replace(/\s+#.*$/, "").trim();
+}
+
+function parseQuotedYamlString(
+  raw: string,
+):
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly message: string } {
+  if (raw.startsWith('"')) {
+    let escaped = false;
+    for (let index = 1; index < raw.length; index += 1) {
+      const character = raw[index];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (character === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (character === '"') {
+        const trailing = raw.slice(index + 1).trim();
+        if (trailing !== "" && !trailing.startsWith("#")) {
+          return { ok: false, message: "has content after the closing quote" };
+        }
+        try {
+          const parsed: unknown = JSON.parse(raw.slice(0, index + 1));
+          if (typeof parsed !== "string") return { ok: false, message: "is not a string" };
+          return { ok: true, value: parsed };
+        } catch {
+          return { ok: false, message: "uses unsupported double-quoted escapes" };
+        }
+      }
+    }
+    return { ok: false, message: "has an unterminated double-quoted string" };
+  }
+
+  let value = "";
+  for (let index = 1; index < raw.length; index += 1) {
+    const character = raw[index] ?? "";
+    if (character === "'") {
+      if (raw[index + 1] === "'") {
+        value += "'";
+        index += 1;
+        continue;
+      }
+      const trailing = raw.slice(index + 1).trim();
+      if (trailing !== "" && !trailing.startsWith("#")) {
+        return { ok: false, message: "has content after the closing quote" };
+      }
+      return { ok: true, value };
+    }
+    value += character;
+  }
+  return { ok: false, message: "has an unterminated single-quoted string" };
+}
+
+function parseYamlStringScalar(
+  raw: string,
+):
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly message: string } {
+  const trimmed = raw.trim();
+  if (trimmed === "") return { ok: false, message: "must be a non-empty string" };
+  if (trimmed.startsWith('"') || trimmed.startsWith("'")) {
+    return parseQuotedYamlString(trimmed);
+  }
+  const plain = stripPlainYamlComment(trimmed);
+  if (plain === "") return { ok: false, message: "must be a non-empty string" };
+  if (/^[[{]/.test(plain)) {
+    return { ok: false, message: "must be a string, not an array or object" };
+  }
+  if (/^[&*!]/.test(plain)) {
+    return { ok: false, message: "uses an unsupported YAML indicator" };
+  }
+  if (isYamlNonStringScalar(plain)) {
+    return { ok: false, message: "must be a string, not a boolean, number, sequence or mapping" };
+  }
+  return { ok: true, value: plain };
 }
 
 /**
@@ -141,6 +322,8 @@ export function classifyResource(
   isSkillEntry: boolean,
 ): ResourceKind {
   if (isSkillEntry) return "SkillEntry";
+  // Project-level lib/output files never take Skill resource semantics.
+  if (scope !== "skill") return "Other";
   const segments = relativeToScope.split("/");
   const fileName = segments[segments.length - 1] ?? "";
   if (fileName.toLowerCase().endsWith(".proto")) return "Schema";
@@ -148,7 +331,6 @@ export function classifyResource(
   if (firstSegment === "schemas") return "Schema";
   if (firstSegment === "references") return "Reference";
   if (firstSegment === "scripts") return "Script";
-  if (scope === "skill" && relativeToScope === SKILL_ENTRY_FILE_NAME) return "SkillEntry";
   return "Other";
 }
 
@@ -168,6 +350,7 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
   let skillsRootPath: string;
   const explicit = input.skillsRoot;
 
+  let rootSegments: readonly string[];
   if (explicit !== undefined) {
     const validation = validateConfiguredRoot(explicit);
     if (!validation.ok) {
@@ -177,39 +360,47 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
         path: explicit,
       });
     }
-    const candidate = path.join(folderPhysical, ...validation.value.split("/"));
-    const kind = await readPathKind(candidate);
-    if (kind === "link") {
-      return emptyPackage(folderPath, folderName, {
-        code: "PROJECT_CONFIG_INVALID",
-        message: "connectionAgent.skillStudio.skillsRoot must not be a symbolic link or junction",
-        path: candidate,
-      });
-    }
-    if (kind === "directory") {
-      skillsRootPath = candidate;
-    } else {
-      const standaloneRoot = await detectStandaloneRoot(folderPhysical);
-      if (standaloneRoot !== undefined) {
-        rootMode = "standalone-root";
-        skillsRootPath = standaloneRoot;
-      } else {
-        skillsRootPath = candidate;
-      }
-    }
+    rootSegments = validation.value.split("/");
   } else {
-    const candidate = path.join(folderPhysical, DEFAULT_SKILLS_ROOT);
-    const kind = await readPathKind(candidate);
-    if (kind === "directory") {
-      skillsRootPath = candidate;
+    rootSegments = [DEFAULT_SKILLS_ROOT];
+  }
+
+  const candidate = path.join(folderPhysical, ...rootSegments);
+  const rootProbe = await walkControlledPath(folderPhysical, rootSegments, {
+    expect: "directory",
+    allowMissingFinal: true,
+  });
+  if (rootProbe.kind === "link") {
+    return emptyPackage(folderPath, folderName, {
+      code: "PROJECT_CONFIG_INVALID",
+      message:
+        explicit !== undefined
+          ? "connectionAgent.skillStudio.skillsRoot must not traverse a symbolic link or junction"
+          : "the skillsRoot discovery path must not traverse a symbolic link or junction",
+      path: rootProbe.path,
+    });
+  }
+  if (rootProbe.kind === "invalid" || (explicit !== undefined && rootProbe.kind === "unreadable")) {
+    return emptyPackage(folderPath, folderName, {
+      code: "PROJECT_CONFIG_INVALID",
+      message:
+        explicit !== undefined
+          ? `connectionAgent.skillStudio.skillsRoot is invalid: ${
+              rootProbe.message ?? "invalid path"
+            }`
+          : `the skillsRoot discovery path is invalid: ${rootProbe.message ?? "invalid path"}`,
+      path: rootProbe.path,
+    });
+  }
+  if (rootProbe.ok && rootProbe.kind === "directory") {
+    skillsRootPath = rootProbe.path;
+  } else {
+    const standaloneRoot = await detectStandaloneRoot(folderPhysical);
+    if (standaloneRoot !== undefined) {
+      rootMode = "standalone-root";
+      skillsRootPath = standaloneRoot;
     } else {
-      const standaloneRoot = await detectStandaloneRoot(folderPhysical);
-      if (standaloneRoot !== undefined) {
-        rootMode = "standalone-root";
-        skillsRootPath = standaloneRoot;
-      } else {
-        skillsRootPath = candidate;
-      }
+      skillsRootPath = candidate;
     }
   }
 

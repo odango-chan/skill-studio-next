@@ -40,6 +40,15 @@ export type ConfigRootValidation =
 /** How a link target relates to the workspace boundary. */
 export type LinkTargetClass = "internal" | "outside" | "unverifiable";
 
+/** Result of walking a workspace-controlled path one component at a time. */
+export interface ControlledPathResult {
+  /** True only when every visited component was a real, non-link entry. */
+  readonly ok: boolean;
+  readonly path: string;
+  readonly kind: PathKind | "invalid";
+  readonly message?: string;
+}
+
 const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/;
 const FORBIDDEN_SEGMENT_CHARACTERS = '<>:"|?*';
 
@@ -146,6 +155,121 @@ export async function readPathKind(targetPath: string): Promise<PathKind> {
     if (code === "ENOENT") return "missing";
     return "unreadable";
   }
+}
+
+/**
+ * Walk a path below `rootPhysicalPath` component by component.
+ *
+ * Every component is checked with `lstat` before it is traversed. A symbolic
+ * link or NTFS junction at any position — intermediate or final — fails the
+ * walk immediately. The final lstat alone is never trusted as a substitute for
+ * checking every component: an internal link that aliases a perfectly valid
+ * resource must still be refused.
+ *
+ * `rootPhysicalPath` is the canonical physical workspace root obtained by
+ * `resolvePhysicalRoot`; links above the workspace boundary are not re-walked.
+ */
+export async function walkControlledPath(
+  rootPhysicalPath: string,
+  relativeSegments: readonly string[],
+  options: {
+    readonly expect?: "file" | "directory" | "any";
+    readonly allowMissingFinal?: boolean;
+  } = {},
+): Promise<ControlledPathResult> {
+  const expect = options.expect ?? "any";
+  const allowMissingFinal = options.allowMissingFinal === true;
+  const rootKind = await readPathKind(rootPhysicalPath);
+  if (rootKind !== "directory") {
+    return {
+      ok: false,
+      path: rootPhysicalPath,
+      kind: rootKind === "missing" ? "missing" : rootKind === "link" ? "link" : "invalid",
+      message: "The workspace root is not a real, non-link directory",
+    };
+  }
+
+  let current = rootPhysicalPath;
+  if (relativeSegments.length === 0) {
+    const ok = expect === "directory" || expect === "any";
+    return {
+      ok,
+      path: current,
+      kind: "directory",
+      ...(ok ? {} : { message: "The path is a directory, not a file" }),
+    };
+  }
+
+  for (let index = 0; index < relativeSegments.length; index += 1) {
+    const segment = relativeSegments[index] ?? "";
+    const isFinal = index === relativeSegments.length - 1;
+    if (
+      segment === "" ||
+      segment === "." ||
+      segment === ".." ||
+      segment.includes("/") ||
+      segment.includes("\\") ||
+      segment.includes("\u0000") ||
+      segment.includes(":")
+    ) {
+      return {
+        ok: false,
+        path: current,
+        kind: "invalid",
+        message: `Invalid controlled path segment "${segment}"`,
+      };
+    }
+    current = path.join(current, segment);
+    const kind = await readPathKind(current);
+    if (kind === "link") {
+      return {
+        ok: false,
+        path: current,
+        kind: "link",
+        message: `Path component "${segment}" is a symbolic link or junction and was not traversed`,
+      };
+    }
+    if (!isFinal) {
+      if (kind === "missing") {
+        return {
+          ok: false,
+          path: current,
+          kind: "missing",
+          message: `Intermediate directory "${segment}" is missing`,
+        };
+      }
+      if (kind !== "directory") {
+        return {
+          ok: false,
+          path: current,
+          kind,
+          message: `Intermediate component "${segment}" is not a directory`,
+        };
+      }
+      continue;
+    }
+    if (kind === "missing") {
+      if (allowMissingFinal) return { ok: true, path: current, kind };
+      return {
+        ok: false,
+        path: current,
+        kind,
+        message: `Path component "${segment}" is missing`,
+      };
+    }
+    if (expect === "any") return { ok: true, path: current, kind };
+    if (kind !== expect) {
+      return {
+        ok: false,
+        path: current,
+        kind,
+        message: `Path component "${segment}" is a ${kind}, expected a ${expect}`,
+      };
+    }
+    return { ok: true, path: current, kind };
+  }
+
+  return { ok: false, path: current, kind: "invalid", message: "Controlled path was not resolved" };
 }
 
 /**

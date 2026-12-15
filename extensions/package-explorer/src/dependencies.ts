@@ -15,10 +15,11 @@
  */
 
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import path from "node:path";
 
-import { errorMessage, readPathKind } from "./paths";
+import { errorMessage, resolvePhysicalRoot, walkControlledPath } from "./paths";
 import type {
   DependencyKind,
   DependencyReadInput,
@@ -79,6 +80,97 @@ function uint64BigEndian(value: number): Buffer {
   const buffer = Buffer.alloc(8);
   buffer.writeBigUInt64BE(BigInt(value), 0);
   return buffer;
+}
+
+type BoundedReadFailure = {
+  readonly ok: false;
+  readonly reason: "missing" | "unreadable" | "too-large" | "mismatch" | "changed";
+  readonly message: string;
+};
+
+type BoundedReadResult = { readonly ok: true; readonly bytes: Buffer } | BoundedReadFailure;
+
+/**
+ * Read a file after checking its actual size.
+ *
+ * The size is obtained from the open file handle and validated against the
+ * per-file limit, the declared lock size (when supplied) and the remaining
+ * cumulative budget *before* any bytes are allocated or read. This is what
+ * prevents a lock that lies about `size` from making the explorer pull an
+ * arbitrarily large file into memory.
+ */
+async function readBoundedFile(
+  filePath: string,
+  options: {
+    readonly maxBytes: number;
+    readonly expectedSize?: number;
+    readonly remainingTotalBytes?: number;
+  },
+): Promise<BoundedReadResult> {
+  let handle: FileHandle;
+  try {
+    handle = await open(filePath, "r");
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOENT") {
+      return { ok: false, reason: "missing", message: "the file is missing" };
+    }
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: `the file could not be opened: ${errorMessage(error)}`,
+    };
+  }
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile()) {
+      return { ok: false, reason: "unreadable", message: "the path is not a regular file" };
+    }
+    if (stats.size > options.maxBytes) {
+      return {
+        ok: false,
+        reason: "too-large",
+        message: `actual size ${stats.size} bytes exceeds the ${options.maxBytes} byte limit`,
+      };
+    }
+    if (options.expectedSize !== undefined && stats.size !== options.expectedSize) {
+      return {
+        ok: false,
+        reason: "mismatch",
+        message: `actual size ${stats.size} bytes does not match the declared ${options.expectedSize} bytes`,
+      };
+    }
+    if (options.remainingTotalBytes !== undefined && stats.size > options.remainingTotalBytes) {
+      return {
+        ok: false,
+        reason: "too-large",
+        message: `actual cumulative size would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} byte limit`,
+      };
+    }
+    const bytes = Buffer.allocUnsafe(stats.size);
+    let offset = 0;
+    while (offset < stats.size) {
+      const { bytesRead } = await handle.read(bytes, offset, stats.size - offset, offset);
+      if (bytesRead === 0) break;
+      offset += bytesRead;
+    }
+    if (offset !== stats.size) {
+      return {
+        ok: false,
+        reason: "changed",
+        message: `the file changed while reading (${offset} of ${stats.size} bytes read)`,
+      };
+    }
+    return { ok: true, bytes };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: `the file could not be read: ${errorMessage(error)}`,
+    };
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
 }
 
 /**
@@ -448,7 +540,7 @@ function blocked(
 }
 
 async function loadSnapshot(
-  projectPath: string,
+  projectPhysicalPath: string,
   entry: LockEntryView,
 ): Promise<SnapshotLoadResult> {
   const files = entry.files;
@@ -459,44 +551,82 @@ async function loadSnapshot(
       "LOCKED_SNAPSHOT_CORRUPT",
     );
   }
-  const storeDirectory = path.join(
-    projectPath,
+
+  const storeSegments = [
     SNAPSHOT_DIRECTORY_NAME,
     SNAPSHOT_STORE_DIRECTORY,
     snapshotDigest.slice("sha256:".length),
-  );
-  const storeKind = await readPathKind(storeDirectory);
-  if (storeKind === "link") {
+  ];
+  const storeProbe = await walkControlledPath(projectPhysicalPath, storeSegments, {
+    expect: "directory",
+    allowMissingFinal: true,
+  });
+  if (storeProbe.kind === "link") {
     return blocked(
-      "Dependency snapshot store entry is a symbolic link and was not read",
+      "Dependency snapshot store path traverses a symbolic link or junction and was not read",
       "LOCKED_SNAPSHOT_CORRUPT",
     );
   }
-  if (storeKind === "missing") {
+  if (storeProbe.kind === "invalid") {
+    return blocked(
+      `Dependency snapshot store path is invalid: ${storeProbe.message ?? "invalid path"}`,
+      "LOCKED_SNAPSHOT_CORRUPT",
+    );
+  }
+  if (storeProbe.kind === "missing") {
     return blocked("Dependency snapshot store entry is missing", "LOCKED_SNAPSHOT_MISSING");
   }
-  if (storeKind !== "directory") {
+  if (!storeProbe.ok) {
+    return blocked(
+      "Dependency snapshot store entry is not a real directory",
+      "LOCKED_SNAPSHOT_MISSING",
+    );
+  }
+  if (storeProbe.kind !== "directory") {
     return blocked("Dependency snapshot store entry is not a directory", "LOCKED_SNAPSHOT_MISSING");
   }
+  const storeDirectory = storeProbe.path;
 
   const manifestPath = path.join(storeDirectory, manifestFileName(files));
-  const manifestKind = await readPathKind(manifestPath);
-  if (manifestKind === "link") {
+  const manifestProbe = await walkControlledPath(storeDirectory, [manifestFileName(files)], {
+    expect: "file",
+    allowMissingFinal: true,
+  });
+  if (manifestProbe.kind === "link") {
     return blocked(
-      "Dependency snapshot manifest is a symbolic link and was not read",
+      "Dependency snapshot manifest is a symbolic link or junction and was not read",
       "LOCKED_SNAPSHOT_CORRUPT",
     );
   }
-  if (manifestKind === "missing") {
+  if (manifestProbe.kind === "invalid") {
+    return blocked(
+      `Dependency snapshot manifest path is invalid: ${manifestProbe.message ?? "invalid path"}`,
+      "LOCKED_SNAPSHOT_CORRUPT",
+    );
+  }
+  if (manifestProbe.kind === "missing") {
     return blocked("Dependency snapshot manifest is missing", "LOCKED_SNAPSHOT_MISSING");
   }
-  if (manifestKind !== "file") {
+  if (!manifestProbe.ok) {
     return blocked("Dependency snapshot manifest is not a regular file", "LOCKED_SNAPSHOT_CORRUPT");
+  }
+  if (manifestProbe.kind !== "file") {
+    return blocked("Dependency snapshot manifest is not a regular file", "LOCKED_SNAPSHOT_CORRUPT");
+  }
+
+  const manifestRead = await readBoundedFile(manifestPath, {
+    maxBytes: MAX_SNAPSHOT_FILE_BYTES,
+  });
+  if (!manifestRead.ok) {
+    return blocked(
+      `Dependency snapshot manifest could not be read: ${manifestRead.message}`,
+      manifestRead.reason === "missing" ? "LOCKED_SNAPSHOT_MISSING" : "LOCKED_SNAPSHOT_CORRUPT",
+    );
   }
 
   let manifest: unknown;
   try {
-    manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    manifest = JSON.parse(manifestRead.bytes.toString("utf8"));
   } catch (error) {
     return blocked(
       `Dependency snapshot manifest is unreadable: ${errorMessage(error)}`,
@@ -523,42 +653,62 @@ async function loadSnapshot(
   }
 
   const digestFiles: SnapshotDigestFile[] = [];
+  let actualTotalBytes = 0;
   for (const file of files) {
-    const filePath = path.join(storeDirectory, ...file.path.split("/"));
-    const fileKind = await readPathKind(filePath);
-    if (fileKind === "link") {
+    const fileProbe = await walkControlledPath(storeDirectory, file.path.split("/"), {
+      expect: "file",
+      allowMissingFinal: true,
+    });
+    if (fileProbe.kind === "link") {
       return blocked(
-        `Dependency snapshot file "${file.path}" is a symbolic link and was not read`,
+        `Dependency snapshot file "${file.path}" traverses a symbolic link or junction and was not read`,
         "LOCKED_SNAPSHOT_CORRUPT",
       );
     }
-    if (fileKind === "missing") {
+    if (fileProbe.kind === "invalid") {
+      return blocked(
+        `Dependency snapshot file "${file.path}" has an invalid path`,
+        "LOCKED_SNAPSHOT_CORRUPT",
+      );
+    }
+    if (fileProbe.kind === "missing") {
       return blocked(
         `Dependency snapshot file "${file.path}" is missing`,
         "LOCKED_SNAPSHOT_MISSING",
       );
     }
-    if (fileKind !== "file") {
+    if (!fileProbe.ok) {
       return blocked(
         `Dependency snapshot path "${file.path}" is not a regular file`,
         "LOCKED_SNAPSHOT_CORRUPT",
       );
     }
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(filePath);
-    } catch (error) {
+    if (fileProbe.kind !== "file") {
       return blocked(
-        `Dependency snapshot file "${file.path}" could not be read: ${errorMessage(error)}`,
-        "LOCKED_SNAPSHOT_MISSING",
-      );
-    }
-    if (bytes.length !== file.size) {
-      return blocked(
-        `Dependency snapshot file "${file.path}" size does not match the lock`,
+        `Dependency snapshot path "${file.path}" is not a regular file`,
         "LOCKED_SNAPSHOT_CORRUPT",
       );
     }
+
+    const read = await readBoundedFile(fileProbe.path, {
+      maxBytes: MAX_SNAPSHOT_FILE_BYTES,
+      expectedSize: file.size,
+      remainingTotalBytes: MAX_SNAPSHOT_TOTAL_BYTES - actualTotalBytes,
+    });
+    if (!read.ok) {
+      if (read.reason === "missing" || read.reason === "unreadable") {
+        return blocked(
+          `Dependency snapshot file "${file.path}" is unreadable: ${read.message}`,
+          "LOCKED_SNAPSHOT_MISSING",
+        );
+      }
+      return blocked(
+        `Dependency snapshot file "${file.path}" exceeds the size contract: ${read.message}`,
+        "LOCKED_SNAPSHOT_CORRUPT",
+      );
+    }
+    actualTotalBytes += read.bytes.length;
+    const bytes = read.bytes;
     if (`sha256:${sha256Bytes(bytes)}` !== file.sha256) {
       return blocked(
         `Dependency snapshot file "${file.path}" SHA-256 does not match the lock`,
@@ -586,15 +736,23 @@ export async function readDependencies(
   input: DependencyReadInput,
 ): Promise<ScannedDependencyReport> {
   const projectPath = path.resolve(input.projectPath);
+  const projectPhysicalPath = (await resolvePhysicalRoot(projectPath)) ?? projectPath;
   const diagnostics: ScanDiagnostic[] = [];
   const declarationsResult = parseDeclarations(input.dependencies, diagnostics);
   if (!declarationsResult.ok) {
-    return { projectPath, status: "INVALID_PROJECT", dependencies: [], diagnostics };
+    return {
+      projectPath,
+      status: "INVALID_PROJECT",
+      configInvalid: true,
+      dependencies: [],
+      diagnostics,
+    };
   }
   const declarations = declarationsResult.declarations;
   const lock = parseLock(input.dependencyLock);
   diagnostics.push(...lock.projectInvalid);
   const lockUsable = lock.projectInvalid.length === 0;
+  const configInvalid = !lockUsable;
 
   const dependencies: ScannedDependency[] = [];
   const declaredAliases = new Set(declarations.map((declaration) => declaration.alias));
@@ -604,6 +762,7 @@ export async function readDependencies(
       dependencies.push({
         alias: declaration.alias,
         kind: declaration.kind,
+        source: declaration.source,
         status: "INVALID_PROJECT",
         snapshotDigest: null,
         resolvedRevision: null,
@@ -620,6 +779,7 @@ export async function readDependencies(
       dependencies.push({
         alias: declaration.alias,
         kind: declaration.kind,
+        source: declaration.source,
         status: "BLOCKED",
         snapshotDigest: null,
         resolvedRevision: null,
@@ -635,6 +795,7 @@ export async function readDependencies(
       dependencies.push({
         alias: declaration.alias,
         kind: declaration.kind,
+        source: declaration.source,
         status: "INVALID_PROJECT",
         snapshotDigest: entry.snapshotDigest,
         resolvedRevision: entry.resolvedRevision,
@@ -647,6 +808,7 @@ export async function readDependencies(
       dependencies.push({
         alias: declaration.alias,
         kind: declaration.kind,
+        source: declaration.source,
         status: "INVALID_PROJECT",
         snapshotDigest: entry.snapshotDigest,
         resolvedRevision: entry.resolvedRevision,
@@ -663,6 +825,7 @@ export async function readDependencies(
       dependencies.push({
         alias: declaration.alias,
         kind: declaration.kind,
+        source: declaration.source,
         status: "BLOCKED",
         snapshotDigest: entry.snapshotDigest,
         resolvedRevision: entry.resolvedRevision,
@@ -674,10 +837,11 @@ export async function readDependencies(
       });
       continue;
     }
-    const snapshot = await loadSnapshot(projectPath, entry);
+    const snapshot = await loadSnapshot(projectPhysicalPath, entry);
     dependencies.push({
       alias: declaration.alias,
       kind: declaration.kind,
+      source: declaration.source,
       status: snapshot.status,
       snapshotDigest: entry.snapshotDigest,
       resolvedRevision: entry.resolvedRevision,
@@ -696,6 +860,7 @@ export async function readDependencies(
     dependencies.push({
       alias: entry.alias,
       kind: entry.kind,
+      source: isRecord(entry.source) ? entry.source : null,
       status: "INVALID_PROJECT",
       snapshotDigest: entry.snapshotDigest,
       resolvedRevision: entry.resolvedRevision,
@@ -708,7 +873,7 @@ export async function readDependencies(
   }
 
   const status = lockUsable ? aggregateStatus(dependencies) : "INVALID_PROJECT";
-  return { projectPath, status, dependencies, diagnostics };
+  return { projectPath, status, configInvalid, dependencies, diagnostics };
 }
 
 function aggregateStatus(dependencies: readonly ScannedDependency[]): DependencyStatus {

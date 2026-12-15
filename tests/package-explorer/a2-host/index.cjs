@@ -25,12 +25,13 @@ const EXPECTED_RESOURCE_COUNTS = { SkillEntry: 1, Reference: 1, Script: 1, Schem
 const PACKAGE_STATUSES = ["READY", "EMPTY", "INCOMPLETE", "ERROR"];
 const RESOURCE_KINDS = ["SkillEntry", "Reference", "Script", "Schema", "Other"];
 const DEPENDENCY_STATUSES = ["READY", "BLOCKED", "CORRUPT", "INVALID_PROJECT"];
-const CHANGE_KINDS = [
-  "package-changed",
-  "package-removed",
-  "dependencies-changed",
-  "workspace-changed",
-];
+const CHANGE_REASONS = ["updated", "removed"];
+const EXPECTED_DEPENDENCY_STATUSES = {
+  "ready-demo": "READY",
+  "blocked-demo": "BLOCKED",
+  "corrupt-demo": "CORRUPT",
+  "invalid-demo": "INVALID_PROJECT",
+};
 
 function errorMessage(error) {
   if (typeof error === "object" && error !== null && typeof error.message === "string") {
@@ -221,7 +222,7 @@ exports.run = async function run() {
 
     await step("listPackages returns one valid READY Package for the workspace", () => {
       assert.equal(report.packages.count, 1, "the single-root fixture must produce one Package");
-      assert.deepEqual(report.packages.names, [EXPECTED_PACKAGE_NAME]);
+      assert.deepEqual(report.packages.displayNames, [EXPECTED_PACKAGE_NAME]);
       assert.deepEqual(report.packages.statuses, ["READY"]);
       assert.equal(report.packages.allStatusesValid, true);
       for (const status of report.packages.statuses) {
@@ -230,18 +231,18 @@ exports.run = async function run() {
           `PackageInfo.status ${status} must be READY|EMPTY|INCOMPLETE|ERROR`,
         );
       }
-      assert.deepEqual(report.packages.rootModes, ["skills-root"]);
-      assert.deepEqual(report.packages.skillCounts, [1]);
-      assert.deepEqual(report.packages.resourceCounts, [4]);
+      assert.deepEqual(report.packages.discoveries, ["skills-root"]);
       evidence.observed.packages = report.packages;
     });
 
     await step("listResources(packageUri) classifies every fixture resource", () => {
-      assert.equal(report.resources.packageName, EXPECTED_PACKAGE_NAME);
+      assert.equal(report.resources.packageDisplayName, EXPECTED_PACKAGE_NAME);
       assert.equal(report.resources.total, 4);
       assert.equal(report.resources.skillEntryCount, 1, "SkillEntry must appear exactly once");
       assert.ok(report.resources.skillEntryCount > 0, "SkillEntry must appear");
       assert.equal(report.resources.allKindsValid, true);
+      assert.equal(report.resources.allShapesValid, true);
+      assert.equal(report.resources.allResourcesAreFiles, true);
       assert.deepEqual(report.resources.countsByKind, EXPECTED_RESOURCE_COUNTS);
       assert.deepEqual(
         [...report.resources.relativePaths].sort(),
@@ -258,54 +259,78 @@ exports.run = async function run() {
       };
     });
 
-    await step("getDependencies(explicit Project URI) returns the read-only projection", () => {
-      const dependencies = report.dependencies;
-      assert.equal(dependencies.explicitProjectUri, true);
-      assert.equal(dependencies.projectUriSource, "listPackages()[0].uri");
-      assert.equal(
-        dependencies.projectUriMatchesPackage,
-        true,
-        "the report Project URI must equal the explicit Package URI",
-      );
-      assert.ok(
-        DEPENDENCY_STATUSES.includes(dependencies.status),
-        `dependency status ${dependencies.status} must be known`,
-      );
-      assert.equal(
-        dependencies.status,
-        "READY",
-        "a Project with no declared dependencies has a READY projection",
-      );
-      assert.equal(dependencies.count, 0);
-      assert.deepEqual(dependencies.entries, []);
-      assert.deepEqual(dependencies.perAlias, {});
-      assert.deepEqual(dependencies.diagnostics, []);
-      assert.equal(dependencies.allStatusesValid, true);
-      for (const entry of dependencies.entries) {
-        // Recording-shape guard for any future fixture with declared dependencies.
-        assert.equal(typeof entry.alias, "string");
-        assert.ok(DEPENDENCY_STATUSES.includes(entry.status));
-        assert.ok(entry.snapshotDigest === null || typeof entry.snapshotDigest === "string");
-        assert.equal(typeof entry.filesLength, "number");
-        assert.equal(dependencies.perAlias[entry.alias].status, entry.status);
-        assert.equal(dependencies.perAlias[entry.alias].snapshotDigest, entry.snapshotDigest);
-        assert.equal(dependencies.perAlias[entry.alias].filesLength, entry.filesLength);
-      }
-      evidence.observed.dependencies = dependencies;
-      evidence.observed.dependenciesNote =
-        "The minimal fixture declares no dependencies, so entries/perAlias are empty and the projection status is READY.";
-    });
+    await step(
+      "getDependencies(explicit Project URI) returns four non-empty DependencyInfo entries",
+      () => {
+        const dependencies = report.dependencies;
+        assert.equal(dependencies.explicitProjectUri, true);
+        assert.equal(dependencies.projectUriSource, "listPackages()[0].packageUri");
+        assert.equal(dependencies.count, 4);
+        assert.equal(dependencies.allStatusesValid, true);
+        assert.equal(dependencies.allProjectUrisMatch, true);
+        assert.equal(dependencies.expectedStatusesPresent, true);
+        assert.equal(dependencies.entries.length, 4);
+        for (const entry of dependencies.entries) {
+          assert.equal(typeof entry.alias, "string");
+          assert.ok(DEPENDENCY_STATUSES.includes(entry.status));
+          assert.equal(typeof entry.kind, "string");
+          assert.equal(typeof entry.source, "object");
+          assert.notEqual(entry.source, null);
+          assert.ok(entry.snapshotDigest === null || typeof entry.snapshotDigest === "string");
+          assert.equal(typeof entry.snapshotUriPresent, "boolean");
+          assert.ok(
+            entry.snapshotUriRelative === null || typeof entry.snapshotUriRelative === "string",
+          );
+          assert.ok(entry.diagnosticCode === null || typeof entry.diagnosticCode === "string");
+          assert.ok(
+            entry.diagnosticMessage === null || typeof entry.diagnosticMessage === "string",
+          );
+          assert.equal(dependencies.perAlias[entry.alias].status, entry.status);
+          assert.equal(dependencies.perAlias[entry.alias].snapshotDigest, entry.snapshotDigest);
+          assert.equal(
+            dependencies.perAlias[entry.alias].snapshotUriPresent,
+            entry.snapshotUriPresent,
+          );
+          assert.equal(dependencies.perAlias[entry.alias].diagnosticCode, entry.diagnosticCode);
+        }
+        const byAlias = new Map(dependencies.entries.map((entry) => [entry.alias, entry]));
+        for (const [alias, expectedStatus] of Object.entries(EXPECTED_DEPENDENCY_STATUSES)) {
+          const entry = byAlias.get(alias);
+          assert.ok(entry, `missing DependencyInfo entry for ${alias}`);
+          assert.equal(
+            entry.status,
+            expectedStatus,
+            `DependencyInfo ${alias} must have status ${expectedStatus}`,
+          );
+        }
+        assert.equal(byAlias.get("ready-demo").diagnosticCode, null);
+        assert.equal(byAlias.get("ready-demo").snapshotUriPresent, true);
+        assert.ok(
+          byAlias.get("ready-demo").snapshotUriRelative.startsWith(".skill-studio/dependencies/"),
+          "a READY dependency must report a workspace-relative snapshot path",
+        );
+        assert.equal(byAlias.get("blocked-demo").snapshotUriPresent, false);
+        assert.equal(byAlias.get("blocked-demo").snapshotUriRelative, null);
+        assert.equal(byAlias.get("blocked-demo").diagnosticCode, "LOCKED_SNAPSHOT_MISSING");
+        assert.equal(byAlias.get("corrupt-demo").snapshotUriPresent, false);
+        assert.equal(byAlias.get("corrupt-demo").diagnosticCode, "LOCKED_SNAPSHOT_CORRUPT");
+        assert.equal(byAlias.get("invalid-demo").snapshotUriPresent, false);
+        assert.equal(byAlias.get("invalid-demo").diagnosticCode, "LOCK_SOURCE_MISMATCH");
+        evidence.observed.dependencies = dependencies;
+      },
+    );
 
-    await step("onDidChange observed at least one change event around refresh()", () => {
+    await step("onDidChange observed Project-scoped updated events around refresh()", () => {
       const events = report.changeEvents;
       assert.equal(events.subscribed, true);
       assert.equal(events.refreshAwaited, true);
       assert.ok(events.observed >= 1, `expected at least one change event, saw ${events.observed}`);
-      assert.equal(events.kinds.length, events.observed);
-      assert.equal(events.allKindsValid, true);
-      for (const kind of events.kinds) {
-        assert.ok(CHANGE_KINDS.includes(kind), `unexpected ExplorerChange.kind ${kind}`);
+      assert.equal(events.reasons.length, events.observed);
+      assert.equal(events.allReasonsValid, true);
+      for (const reason of events.reasons) {
+        assert.ok(CHANGE_REASONS.includes(reason), `unexpected ExplorerChange.reason ${reason}`);
       }
+      assert.equal(events.updatedForPackage, true);
       evidence.observed.changeEvents = events;
     });
 
@@ -316,8 +341,34 @@ exports.run = async function run() {
       evidence.observed.resolvedResource = report.resolvedResource;
     });
 
+    await step("resolveResource resolves a READY snapshot file as Other", () => {
+      const ready = report.readySnapshotResource;
+      assert.equal(ready.alias, "ready-demo");
+      assert.equal(ready.snapshotUriPresent, true);
+      assert.equal(typeof ready.snapshotUriRelative, "string");
+      assert.ok(ready.snapshotUriRelative.startsWith(".skill-studio/dependencies/"));
+      assert.equal(ready.file, "schemas/a.json");
+      assert.equal(ready.resolved, true);
+      assert.equal(ready.kind, "Other");
+      assert.equal(ready.isDirectory, false);
+      assert.equal(typeof ready.relativePath, "string");
+      assert.ok(ready.relativePath.includes(".skill-studio/dependencies/"));
+      assert.ok(ready.relativePath.endsWith("schemas/a.json"));
+      evidence.observed.readySnapshotResource = ready;
+    });
+
+    await step("invalid snapshot path is never returned as a valid resource", () => {
+      const invalid = report.invalidSnapshotResource;
+      assert.equal(invalid.alias, "corrupt-demo");
+      assert.equal(invalid.status, "CORRUPT");
+      assert.equal(invalid.snapshotUriPresent, false);
+      assert.equal(invalid.attempted, true);
+      assert.equal(invalid.resolved, false);
+      evidence.observed.invalidSnapshotResource = invalid;
+    });
+
     await step(
-      "getDependencies(Uri outside every workspace) throws NOT_FOUND, branched by code only",
+      "getDependencies(Uri outside every workspace) throws OUTSIDE_WORKSPACE, branched by code only",
       () => {
         const lookup = report.outsideWorkspaceLookup;
         assert.equal(lookup.method, "getDependencies");
@@ -332,7 +383,8 @@ exports.run = async function run() {
           true,
           "getDependencies must reject for a URI outside every workspace folder",
         );
-        assert.equal(lookup.errorCode, "NOT_FOUND");
+        assert.equal(lookup.errorCode, "OUTSIDE_WORKSPACE");
+        assert.equal(lookup.expectedCode, "OUTSIDE_WORKSPACE");
         const structured = report.structuredError;
         assert.equal(structured.check, "code-only");
         assert.equal(structured.usedInstanceof, false);
@@ -341,7 +393,7 @@ exports.run = async function run() {
           true,
           "the thrown value must expose string code and message properties",
         );
-        assert.equal(structured.code, "NOT_FOUND");
+        assert.equal(structured.code, "OUTSIDE_WORKSPACE");
         assert.equal(structured.messagePresent, true);
         evidence.observed.structuredErrorCode = structured.code;
         evidence.observed.outsideWorkspaceLookup = lookup;

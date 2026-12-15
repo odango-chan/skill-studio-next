@@ -51,6 +51,7 @@ const MULTI_ROOT_FOLDERS = [
   "root-h-dependencies",
   "root-i-invalid-project",
   "root-j-bad-lock",
+  "root-l-dependencies-b",
 ];
 
 /** SHA-256 of every file below `root`, keyed by relative POSIX path. */

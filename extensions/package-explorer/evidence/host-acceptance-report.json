@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T02:52:51.841Z",
+  "generatedAt": "2026-12-15T05:24:21.463Z",
   "environment": {
     "platform": "win32",
     "release": "10.0.26300",
@@ -8,9 +8,9 @@
   },
   "vsix": {
     "path": "<repository>/artifacts/package-explorer/skill-package-explorer-0.1.0.vsix",
-    "bytes": 38216,
-    "sha256": "ebb653e76223889fc3ca1401d0d4294946a63049f42b0ca6d92a363882d05505",
-    "entries": 17
+    "bytes": 46364,
+    "sha256": "74ab0b87bfac3a8369384aa0803e180accd36284b21f807ea7f7281333c6f36f",
+    "entries": 18
   },
   "scenarios": [
     {
@@ -30,26 +30,30 @@
         "focusCommands": 3,
         "package": {
           "status": "READY",
-          "rootMode": "skills-root",
-          "skillCount": 2,
-          "resourceCount": 16
+          "discovery": "skills-root",
+          "displayName": "project",
+          "diagnosticCode": null,
+          "diagnosticMessage": null
         },
         "resourceKinds": {
           "SkillEntry": 2,
-          "Schema": 5,
-          "Other": 5,
+          "Schema": 4,
+          "Other": 6,
           "Reference": 2,
           "Script": 2
         },
-        "emptyDependencyStatus": "READY",
+        "emptyDependencyCount": 0,
         "structuredErrorCodes": [
-          "NOT_FOUND",
+          "OUTSIDE_WORKSPACE",
           "UNSUPPORTED_SCHEME"
         ],
-        "linkCodes": [
-          "NOT_READABLE",
-          "OUTSIDE_WORKSPACE"
-        ],
+        "linkResolution": {
+          "internalLink": "undefined",
+          "externalLink": "undefined",
+          "internalAlias": "undefined",
+          "externalAlias": "undefined",
+          "missingResource": "undefined"
+        },
         "treeShape": {
           "projectChildren": 5,
           "skillChildren": 6
@@ -82,7 +86,7 @@
       "result": "PASS",
       "facts": {
         "createdSkillDetected": true,
-        "createAttempts": 1,
+        "createAttempts": 2,
         "editDetected": true,
         "editAttempts": 1,
         "burstWrites": 8,
@@ -93,9 +97,8 @@
         "watcherRebuilt": true,
         "rebuildAttempts": 1,
         "totalChangeEvents": 7,
-        "changeKinds": [
-          "dependencies-changed",
-          "package-changed"
+        "changeReasons": [
+          "updated"
         ]
       }
     },
@@ -117,7 +120,8 @@
           "root-g-multi-root-b",
           "root-h-dependencies",
           "root-i-invalid-project",
-          "root-j-bad-lock"
+          "root-j-bad-lock",
+          "root-l-dependencies-b"
         ],
         "statuses": {
           "root-a-skills-root": "READY",
@@ -130,10 +134,11 @@
           "root-g-multi-root-b": "READY",
           "root-h-dependencies": "READY",
           "root-i-invalid-project": "READY",
-          "root-j-bad-lock": "READY"
+          "root-j-bad-lock": "READY",
+          "root-l-dependencies-b": "READY"
         },
         "projectIsolation": true,
-        "standaloneRootMode": "standalone-root",
+        "standaloneDiscovery": "standalone-root",
         "agentsSkillsRoot": true,
         "incompleteSkillCount": 6,
         "dependencyStates": {
@@ -146,10 +151,28 @@
           "duplicate-ids",
           "unsupported-lock-version"
         ],
-        "multiRootRootNodes": 11,
+        "projectDependencyIsolation": {
+          "rootHGenerationUnchanged": true,
+          "rootLErrorCode": "PROJECT_CONFIG_INVALID",
+          "rootHAliases": [
+            "ready-demo",
+            "blocked-demo",
+            "corrupt-demo",
+            "orphan-demo"
+          ],
+          "rootLAliases": [
+            "second-demo"
+          ]
+        },
+        "multiRootRootNodes": 12,
         "dependencyTreeNodes": {
           "aliases": 5,
           "snapshotFiles": 2
+        },
+        "removedChangeEvent": {
+          "reason": "removed",
+          "projectUriMatchesRootL": true,
+          "workspaceFileRestored": true
         }
       }
     },

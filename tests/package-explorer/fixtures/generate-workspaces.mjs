@@ -333,6 +333,96 @@ export const FIXTURE_FILES = new Map([
     "root-j-bad-lock/skills/lock-demo/SKILL.md",
     skillDocument("lock-demo", "A Skill in a project whose lock version is not supported."),
   ],
+
+  // ---- root-k: typed frontmatter, real files for the supported YAML subset.
+  [
+    "root-k-frontmatter-types/.vscode/settings.json",
+    `${JSON.stringify({ "connectionAgent.skillStudio.skillsRoot": "skills" }, null, 2)}\n`,
+  ],
+  [
+    "root-k-frontmatter-types/skills/good/SKILL.md",
+    "---\nname: good\ndescription: \"true\"\n---\n\n# good\n\nQuoted boolean-looking text is still a string.\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/folded/SKILL.md",
+    "---\nname: folded\ndescription: >\n  folded\n  value\n---\n\n# folded\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/block-literal/SKILL.md",
+    "---\nname: block-literal\ndescription: |\n  line one\n  line two\n---\n\n# block-literal\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/bad-boolean/SKILL.md",
+    "---\nname: bad-boolean\ndescription: true\n---\n\n# bad-boolean\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/bad-number/SKILL.md",
+    "---\nname: 42\ndescription: ok\n---\n\n# bad-number\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/bad-array/SKILL.md",
+    "---\nname: bad-array\ndescription: [a, b]\n---\n\n# bad-array\n",
+  ],
+  [
+    "root-k-frontmatter-types/skills/bad-object/SKILL.md",
+    "---\nname: bad-object\ndescription: {kind: x}\n---\n\n# bad-object\n",
+  ],
+
+  // ---- root-l: a second independent Dependency configuration (multi-root isolation).
+  [
+    "root-l-dependencies-b/.vscode/settings.json",
+    `${JSON.stringify(
+      {
+        "connectionAgent.skillStudio.skillsRoot": "skills",
+        "connectionAgent.skillStudio.dependencies": [
+          {
+            id: "second-demo",
+            kind: "schema-bundle",
+            source: { type: "upload", upload: "second-demo" },
+          },
+        ],
+        "connectionAgent.skillStudio.dependencyLock": {
+          version: "skillc.lock/v0.1",
+          entries: [
+            {
+              id: "second-demo",
+              kind: "schema-bundle",
+              source: { type: "upload", upload: "second-demo" },
+              snapshotDigest: GOLDEN_SNAPSHOT_DIGEST,
+              files: [
+                { path: "schemas/a.json", size: 17, sha256: SHA_A },
+                { path: "schemas/z.json", size: 17, sha256: SHA_Z },
+              ],
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  ],
+  [
+    "root-l-dependencies-b/skills/second-demo/SKILL.md",
+    skillDocument(
+      "second-demo",
+      "A Skill in the second independently configured dependency Project.",
+    ),
+  ],
+  [
+    `root-l-dependencies-b/.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice(7)}/manifest.json`,
+    snapshotManifest(GOLDEN_SNAPSHOT_DIGEST, [
+      { path: "schemas/a.json", size: 17, sha256: SHA_A },
+      { path: "schemas/z.json", size: 17, sha256: SHA_Z },
+    ]),
+  ],
+  [
+    `root-l-dependencies-b/.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice(7)}/schemas/a.json`,
+    BYTES_A,
+  ],
+  [
+    `root-l-dependencies-b/.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice(7)}/schemas/z.json`,
+    BYTES_Z,
+  ],
 ]);
 
 function writeFixture(relativePath, content, checkMode) {

@@ -140,83 +140,49 @@ export function isExplorerErrorValue(value: unknown): value is ExplorerErrorShap
   );
 }
 
-/** One Package, i.e. one open workspace folder projected by the explorer. */
+/**
+ * FD-A-01 §3.6 public Package projection. The field set is intentionally
+ * limited to the fields defined by that section; do not add convenience
+ * counters or nested error objects here.
+ */
 export interface PackageInfo {
-  readonly uri: Uri;
-  readonly workspaceFolderUri: Uri;
-  readonly name: string;
-  readonly status: PackageStatus;
-  readonly rootMode: PackageRootMode;
+  readonly packageUri: Uri;
+  readonly workspaceUri: Uri;
   readonly skillsRootUri: Uri | null;
-  readonly skillCount: number;
-  readonly resourceCount: number;
-  readonly error: ExplorerErrorShape | null;
+  readonly displayName: string;
+  readonly discovery: PackageRootMode;
+  readonly status: PackageStatus;
+  readonly diagnosticCode: ExplorerErrorCode | null;
+  readonly diagnosticMessage: string | null;
 }
 
-/** One Skill inside a Package. */
-export interface SkillInfo {
-  readonly name: string;
-  readonly uri: Uri;
-  readonly packageUri: Uri;
-  readonly status: SkillStatus;
-  readonly error: ExplorerErrorShape | null;
-}
-
-/** One real, readable file that belongs to a Package. */
+/** FD-A-01 §3.6 public Resource projection. */
 export interface ResourceInfo {
-  readonly kind: ResourceKind;
   readonly uri: Uri;
-  readonly name: string;
-  readonly relativePath: string;
   readonly packageUri: Uri;
-  readonly workspaceFolderUri: Uri;
-  /** Owning Skill name, or `null` for Project level `lib` / `output` resources. */
-  readonly skillName: string | null;
+  readonly workspaceUri: Uri;
+  readonly relativePath: string;
+  readonly kind: ResourceKind;
+  readonly isDirectory: boolean;
 }
 
-/** One snapshot file listed by a READY dependency lock entry. */
-export interface DependencyFileInfo {
-  readonly path: string;
-  readonly size: number;
-  readonly sha256: string;
-}
-
-/** Structured dependency diagnostic. */
-export interface DependencyDiagnostic {
-  readonly code: DependencyDiagnosticCode;
-  readonly message: string;
-  readonly alias: string | null;
-}
-
-/** One read-only dependency projection. */
+/** FD-A-01 §3.6 public Dependency projection. */
 export interface DependencyInfo {
   readonly projectUri: Uri;
   readonly alias: string;
   readonly kind: DependencyKind | null;
-  readonly status: DependencyStatus;
+  readonly source: Readonly<Record<string, unknown>> | null;
   readonly snapshotDigest: string | null;
-  readonly resolvedRevision: string | null;
-  readonly files: readonly DependencyFileInfo[];
-  readonly diagnostic: DependencyDiagnostic | null;
-}
-
-/** Project level dependency projection. */
-export interface DependencyReport {
-  readonly projectUri: Uri;
+  readonly snapshotUri: Uri | null;
   readonly status: DependencyStatus;
-  readonly dependencies: readonly DependencyInfo[];
-  readonly diagnostics: readonly DependencyDiagnostic[];
+  readonly diagnosticCode: DependencyDiagnosticCode | null;
+  readonly diagnosticMessage: string | null;
 }
 
-/** Change notification published by the explorer. */
+/** FD-A-01 §3.6 change notification, one per Project update or removal. */
 export interface ExplorerChange {
-  readonly kind:
-    | "package-changed"
-    | "package-removed"
-    | "dependencies-changed"
-    | "workspace-changed";
-  readonly packageUri: Uri | null;
-  readonly timestamp: number;
+  readonly projectUri: Uri;
+  readonly reason: "updated" | "removed";
 }
 
 /** Versioned read-only API exported by this extension. */
@@ -224,8 +190,8 @@ export interface ExplorerApiV1 {
   readonly apiVersion: typeof API_VERSION;
   listPackages(workspaceUri?: Uri): Promise<PackageInfo[]>;
   listResources(packageUri: Uri): Promise<ResourceInfo[]>;
-  getDependencies(projectUri: Uri): Promise<DependencyReport>;
-  resolveResource(uri: Uri): Promise<ResourceInfo>;
+  getDependencies(projectUri: Uri): Promise<DependencyInfo[]>;
+  resolveResource(uri: Uri): Promise<ResourceInfo | undefined>;
   onDidChange: Event<ExplorerChange>;
   refresh(): Promise<void>;
 }
@@ -316,6 +282,7 @@ export interface ScannedDependencyFile {
 export interface ScannedDependency {
   readonly alias: string;
   readonly kind: DependencyKind | null;
+  readonly source: Readonly<Record<string, unknown>> | null;
   readonly status: DependencyStatus;
   readonly snapshotDigest: string | null;
   readonly resolvedRevision: string | null;
@@ -327,6 +294,12 @@ export interface ScannedDependency {
 export interface ScannedDependencyReport {
   readonly projectPath: string;
   readonly status: DependencyStatus;
+  /**
+   * True when the declaration/lock structure as a whole is invalid and the
+   * public API must fail closed with PROJECT_CONFIG_INVALID instead of
+   * returning per-dependency entries.
+   */
+  readonly configInvalid: boolean;
   readonly dependencies: readonly ScannedDependency[];
   readonly diagnostics: readonly ScanDiagnostic[];
 }

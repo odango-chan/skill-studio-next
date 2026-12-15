@@ -70,8 +70,93 @@ description: Minimal A2 consumer acceptance Skill scanned by the real Package Ex
 Read-only A2 consumer fixture. Do not edit during a run.
 `;
 
+const GOLDEN_SNAPSHOT_DIGEST =
+  "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f";
+const CORRUPT_SNAPSHOT_DIGEST =
+  "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e";
+const BLOCKED_SNAPSHOT_DIGEST =
+  "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da";
+const INVALID_SNAPSHOT_DIGEST = `sha256:${"c".repeat(64)}`;
+const SHA_A = "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0";
+const SHA_C = "sha256:7cb541e84f226754a46c21c79f131fa2898354e1242456e6fd1c162bce319553";
+const SHA_Z = "sha256:00404e686415370f1711c4d7acfa2905444d3cf23cef2e10c47d445ebe690f96";
+const SHA_EMPTY_OBJECT = "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+
+const READY_DECLARATION = {
+  id: "ready-demo",
+  kind: "schema-bundle",
+  source: { type: "upload", upload: "ready-demo" },
+};
+const BLOCKED_DECLARATION = {
+  id: "blocked-demo",
+  kind: "schema-bundle",
+  source: { type: "upload", upload: "blocked-demo" },
+};
+const CORRUPT_DECLARATION = {
+  id: "corrupt-demo",
+  kind: "schema-bundle",
+  source: { type: "upload", upload: "corrupt-demo" },
+};
+const INVALID_DECLARATION = {
+  id: "invalid-demo",
+  kind: "schema-bundle",
+  source: { type: "upload", upload: "invalid-declared" },
+};
+
+const READY_FILES = [
+  { path: "schemas/a.json", size: 17, sha256: SHA_A },
+  { path: "schemas/z.json", size: 17, sha256: SHA_Z },
+];
+const CORRUPT_FILES = [
+  { path: "schemas/a.json", size: 17, sha256: SHA_A },
+  { path: "schemas/c.json", size: 18, sha256: SHA_C },
+];
+const BLOCKED_FILES = [{ path: "blocked.json", size: 2, sha256: SHA_EMPTY_OBJECT }];
+const INVALID_FILES = [{ path: "invalid.json", size: 2, sha256: SHA_EMPTY_OBJECT }];
+
+const A2_DEPENDENCY_SETTINGS = `${JSON.stringify(
+  {
+    "connectionAgent.skillStudio.skillsRoot": "skills",
+    "connectionAgent.skillStudio.dependencies": [
+      READY_DECLARATION,
+      BLOCKED_DECLARATION,
+      CORRUPT_DECLARATION,
+      INVALID_DECLARATION,
+    ],
+    "connectionAgent.skillStudio.dependencyLock": {
+      version: "skillc.lock/v0.1",
+      entries: [
+        {
+          ...READY_DECLARATION,
+          snapshotDigest: GOLDEN_SNAPSHOT_DIGEST,
+          files: READY_FILES,
+        },
+        {
+          ...BLOCKED_DECLARATION,
+          snapshotDigest: BLOCKED_SNAPSHOT_DIGEST,
+          files: BLOCKED_FILES,
+        },
+        {
+          ...CORRUPT_DECLARATION,
+          snapshotDigest: CORRUPT_SNAPSHOT_DIGEST,
+          files: CORRUPT_FILES,
+        },
+        {
+          ...INVALID_DECLARATION,
+          source: { type: "upload", upload: "invalid-locked" },
+          snapshotDigest: INVALID_SNAPSHOT_DIGEST,
+          files: INVALID_FILES,
+        },
+      ],
+    },
+  },
+  null,
+  2,
+)}\n`;
+
 /** Deterministic minimal Package scanned by A1 (root -> skills/demo-a). */
 const FIXTURE_FILES = new Map([
+  [".vscode/settings.json", A2_DEPENDENCY_SETTINGS],
   ["skills/demo-a/SKILL.md", SKILL_DOCUMENT],
   [
     "skills/demo-a/references/notes.md",
@@ -79,6 +164,46 @@ const FIXTURE_FILES = new Map([
   ],
   ["skills/demo-a/scripts/run.py", 'print("demo-a")\n'],
   ["skills/demo-a/schemas/a.json", '{\n  "type": "object"\n}\n'],
+  [
+    `.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice("sha256:".length)}/manifest.json`,
+    `${JSON.stringify(
+      {
+        version: "skillc.snapshot-store/v0.1",
+        snapshotDigest: GOLDEN_SNAPSHOT_DIGEST,
+        files: READY_FILES,
+      },
+      null,
+      2,
+    )}\n`,
+  ],
+  [
+    `.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice("sha256:".length)}/schemas/a.json`,
+    '{"type":"object"}',
+  ],
+  [
+    `.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice("sha256:".length)}/schemas/z.json`,
+    '{"type":"string"}',
+  ],
+  [
+    `.skill-studio/dependencies/${CORRUPT_SNAPSHOT_DIGEST.slice("sha256:".length)}/manifest.json`,
+    `${JSON.stringify(
+      {
+        version: "skillc.snapshot-store/v0.1",
+        snapshotDigest: CORRUPT_SNAPSHOT_DIGEST,
+        files: CORRUPT_FILES,
+      },
+      null,
+      2,
+    )}\n`,
+  ],
+  [
+    `.skill-studio/dependencies/${CORRUPT_SNAPSHOT_DIGEST.slice("sha256:".length)}/schemas/a.json`,
+    '{"type":"pickle"}',
+  ],
+  [
+    `.skill-studio/dependencies/${CORRUPT_SNAPSHOT_DIGEST.slice("sha256:".length)}/schemas/c.json`,
+    '{"type":"boolean"}',
+  ],
 ]);
 
 /**

@@ -3,27 +3,28 @@
  * API. There is exactly one data path: `discovery.ts` and `dependencies.ts` are
  * only called from here, so the Tree and the API can never diverge.
  *
- * Concurrency contract (I-06):
- * - one in-flight scan per Project (single flight), further requests coalesce;
- * - each scan takes a `generation`; a result whose generation is no longer the
- *   newest is discarded instead of being published;
- * - the published snapshot is replaced atomically as one immutable object;
- * - only the affected Project is rescanned; every publish emits
- *   `ExplorerChange`, and a removed Project clears its snapshot immediately.
- *
- * No file content is cached between scans, and there is no database or index.
+ * Concurrency ownership lives in `scan-coordinator.ts`. This module is the
+ * vscode-facing adapter that reads Project configuration, creates bounded
+ * watchers and turns the coordinator's generations into `ExplorerChange`
+ * notifications (`updated` / `removed` per Project URI).
  */
 
 import * as vscode from "vscode";
 
 import { readDependencies } from "./dependencies";
 import { scanPackage } from "./discovery";
-import { validateConfiguredRoot } from "./paths";
+import { errorMessage, validateConfiguredRoot } from "./paths";
+import type {
+  FolderConfigurationValues,
+  FolderSnapshotRecord,
+  ScannedFolderData,
+} from "./scan-coordinator";
+import { FolderScanCoordinator } from "./scan-coordinator";
 import type {
   DependencyReadInput,
   ExplorerChange,
+  ScanInput,
   ScannedDependencyReport,
-  ScannedPackage,
 } from "./types";
 import { CONFIG_NAMESPACE, DEFAULT_SKILLS_ROOT, LOCK_VERSION } from "./types";
 
@@ -31,37 +32,13 @@ import { CONFIG_NAMESPACE, DEFAULT_SKILLS_ROOT, LOCK_VERSION } from "./types";
 export const SCAN_DEBOUNCE_MS = 250;
 
 /** One published, immutable projection of one workspace folder. */
-export interface FolderSnapshot {
-  readonly folder: vscode.WorkspaceFolder;
-  readonly key: string;
-  readonly generation: number;
-  readonly scannedAt: number;
-  readonly package: ScannedPackage;
-  readonly dependencies: ScannedDependencyReport;
-  /**
-   * Fingerprint of the Studio configuration this snapshot was built from.
-   * A very early activation can observe the registered defaults before VS Code
-   * has resolved folder-scoped settings, so a snapshot whose fingerprint no
-   * longer matches the live configuration must be rebuilt instead of served.
-   */
-  readonly configFingerprint: string;
-}
+export type FolderSnapshot = FolderSnapshotRecord<vscode.WorkspaceFolder>;
 
 /** Folder scoped configuration used by one scan. */
-export interface FolderConfiguration {
-  readonly skillsRoot: string | undefined;
-  readonly dependencies: unknown;
-  readonly dependencyLock: unknown;
-}
+export type FolderConfiguration = FolderConfigurationValues;
 
-interface FolderRuntimeState {
-  generation: number;
-  scanning: boolean;
-  pending: boolean;
-  inFlight: Promise<void> | null;
-  timer: ReturnType<typeof setTimeout> | null;
+interface WatcherState {
   watchers: vscode.Disposable[];
-  /** Discovery root the current watchers were built for. */
   watcherRoot: string | null;
 }
 
@@ -76,18 +53,53 @@ function watcherRootFor(configuration: FolderConfiguration): string {
   return validated.ok ? validated.value : DEFAULT_SKILLS_ROOT;
 }
 
-/** Read the folder scoped Studio configuration. */
+/**
+ * Read a Project-owned setting from the workspace-folder scope only.
+ *
+ * `.vscode/settings.json` in a single-folder workspace is exposed by VS Code as
+ * the workspace value, so a one-folder window may use it. In a multi-root
+ * workspace a workspace value is shared by every Project and must never become
+ * a Dependency declaration of another Project; only the folder-scoped value is
+ * accepted. User-global values are never inherited.
+ */
+function readProjectSetting<T>(
+  configuration: vscode.WorkspaceConfiguration,
+  key: string,
+  workspaceFolderCount: number,
+): T | undefined {
+  const inspected = configuration.inspect<T>(key);
+  if (inspected === undefined) return undefined;
+  if (inspected.workspaceFolderValue !== undefined) return inspected.workspaceFolderValue;
+  if (workspaceFolderCount <= 1) return inspected.workspaceValue;
+  return undefined;
+}
+
+/** Read this Project's Studio configuration. */
 export function readFolderConfiguration(folder: vscode.WorkspaceFolder): FolderConfiguration {
   const configuration = vscode.workspace.getConfiguration(CONFIG_NAMESPACE, folder.uri);
   const inspected = configuration.inspect<string>("skillsRoot");
   const explicit =
     inspected?.workspaceFolderValue ?? inspected?.workspaceValue ?? inspected?.globalValue;
   const skillsRoot = typeof explicit === "string" ? explicit : undefined;
-  const dependencies = configuration.get<unknown>("dependencies", []);
-  const dependencyLock = configuration.get<unknown>("dependencyLock", {
-    version: LOCK_VERSION,
-    entries: [],
-  });
+  const workspaceFolderCount = vscode.workspace.workspaceFolders?.length ?? 0;
+  const dependenciesValue = readProjectSetting<unknown>(
+    configuration,
+    "dependencies",
+    workspaceFolderCount,
+  );
+  const dependencies = dependenciesValue === undefined ? [] : dependenciesValue;
+  const lockValue = readProjectSetting<unknown>(
+    configuration,
+    "dependencyLock",
+    workspaceFolderCount,
+  );
+  const dependencyLock =
+    lockValue === undefined
+      ? {
+          version: LOCK_VERSION,
+          entries: [],
+        }
+      : lockValue;
   return { skillsRoot, dependencies, dependencyLock };
 }
 
@@ -102,8 +114,8 @@ export function configurationFingerprint(configuration: FolderConfiguration): st
 
 /** Workspace folder registry plus scan orchestration. */
 export class PackageExplorerService implements vscode.Disposable {
-  private readonly snapshots = new Map<string, FolderSnapshot>();
-  private readonly states = new Map<string, FolderRuntimeState>();
+  private readonly coordinator: FolderScanCoordinator<vscode.WorkspaceFolder>;
+  private readonly watcherStates = new Map<string, WatcherState>();
   private readonly changeEmitter = new vscode.EventEmitter<ExplorerChange>();
   private readonly disposables: vscode.Disposable[] = [];
   private disposed = false;
@@ -111,31 +123,46 @@ export class PackageExplorerService implements vscode.Disposable {
   readonly onDidChange = this.changeEmitter.event;
 
   constructor() {
+    this.coordinator = new FolderScanCoordinator<vscode.WorkspaceFolder>({
+      keyOf: (folder) => folder.uri.toString(),
+      currentFolder: (key) => this.findFolderByKey(key),
+      readConfiguration: readFolderConfiguration,
+      configurationFingerprint,
+      scanFolder: (folder, configuration) => this.scanFolder(folder, configuration),
+      publish: (snapshot) => {
+        this.changeEmitter.fire({ projectUri: snapshot.folder.uri, reason: "updated" });
+      },
+      removed: (folder) => {
+        this.changeEmitter.fire({ projectUri: folder.uri, reason: "removed" });
+      },
+      now: () => Date.now(),
+      debounceMs: SCAN_DEBOUNCE_MS,
+    });
+
     const watchedKeys = ["skillsRoot", "dependencies", "dependencyLock"];
     this.disposables.push(
       vscode.workspace.onDidChangeConfiguration((event) => {
         const fullKeys = watchedKeys.map((key) => `${CONFIG_NAMESPACE}.${key}`);
         if (!fullKeys.some((key) => event.affectsConfiguration(key))) return;
-        // Only the Projects whose resolved configuration actually changed are
-        // rescanned, and only their watchers are rebuilt.
         for (const folder of this.listFolders()) {
           const affected = fullKeys.some((key) => event.affectsConfiguration(key, folder.uri));
           if (!affected) continue;
+          // Rebuild watchers first so configuration changes release old roots
+          // immediately; the coordinator then bumps the generation and starts
+          // the immediate rescan for this Project only.
           this.createWatchers(folder);
-          void this.refreshFolder(folder);
+          this.coordinator.notifyConfigurationChanged(folder);
         }
       }),
       vscode.workspace.onDidChangeWorkspaceFolders((event) => {
         for (const removed of event.removed) this.forgetFolder(removed);
         for (const added of event.added) {
-          this.createWatchers(added);
-          void this.refreshFolder(added);
+          const key = added.uri.toString();
+          const current = this.findFolderByKey(key);
+          if (current === undefined) continue;
+          this.createWatchers(current);
+          void this.refreshFolder(current);
         }
-        this.changeEmitter.fire({
-          kind: "workspace-changed",
-          packageUri: null,
-          timestamp: Date.now(),
-        });
       }),
     );
     for (const folder of vscode.workspace.workspaceFolders ?? []) this.createWatchers(folder);
@@ -153,145 +180,96 @@ export class PackageExplorerService implements vscode.Disposable {
 
   /** Published snapshot of one folder, if any. */
   getSnapshot(folderKey: string): FolderSnapshot | undefined {
-    return this.snapshots.get(folderKey);
+    return this.coordinator.getSnapshot(folderKey);
   }
 
-  /** Snapshot of one folder, scanning on demand. */
+  /** Snapshot of one folder, scanning on demand when it is not current. */
   async ensureSnapshot(folder: vscode.WorkspaceFolder): Promise<FolderSnapshot | undefined> {
+    if (this.disposed) return undefined;
     const key = folder.uri.toString();
-    const existing = this.snapshots.get(key);
-    if (existing !== undefined) {
-      if (
-        existing.configFingerprint === configurationFingerprint(readFolderConfiguration(folder))
-      ) {
-        return existing;
-      }
-      // The live configuration moved on (including a late folder-settings
-      // resolution): rebuild before answering instead of serving stale state.
-      await this.refreshFolder(folder);
-      return this.snapshots.get(key);
-    }
-    await this.refreshFolder(folder);
-    return this.snapshots.get(key);
+    if (this.findFolderByKey(key) !== folder) return undefined;
+    if (!this.coordinator.hasFolder(key)) this.coordinator.registerFolder(folder);
+    return await this.coordinator.ensureSnapshot(folder);
   }
 
-  /** Rescan every open folder. */
+  /** Rescan every open folder and wait for every final valid snapshot. */
   async refreshAll(): Promise<void> {
     await Promise.all(this.listFolders().map((folder) => this.refreshFolder(folder)));
   }
 
   /**
-   * Rescan one folder.
-   *
-   * A second request while a scan is running is coalesced into one follow-up
-   * scan, so `lib`/`api` callers never stack unbounded scans.
+   * Rescan one folder and wait for the final valid snapshot.
+   * Concurrent calls and in-flight scans are coalesced by the coordinator.
    */
   async refreshFolder(folder: vscode.WorkspaceFolder): Promise<void> {
     if (this.disposed) return;
     const key = folder.uri.toString();
-    const state = this.stateFor(key);
-    if (state.scanning) {
-      state.pending = true;
-      await state.inFlight;
-      return;
-    }
-    state.scanning = true;
-    const run = this.runScan(folder, state);
-    state.inFlight = run;
-    try {
-      await run;
-    } finally {
-      state.scanning = false;
-      state.inFlight = null;
-      if (state.pending && !this.disposed) {
-        state.pending = false;
-        void this.refreshFolder(folder);
-      }
-    }
+    if (this.findFolderByKey(key) !== folder) return;
+    if (!this.coordinator.hasFolder(key)) this.coordinator.registerFolder(folder);
+    await this.coordinator.refreshFolder(folder);
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const state of this.states.values()) {
-      if (state.timer !== null) clearTimeout(state.timer);
+    for (const state of this.watcherStates.values()) {
       for (const watcher of state.watchers) watcher.dispose();
     }
-    this.states.clear();
-    this.snapshots.clear();
+    this.watcherStates.clear();
+    this.coordinator.dispose();
     for (const disposable of this.disposables) disposable.dispose();
     this.disposables.length = 0;
     this.changeEmitter.dispose();
   }
 
-  private async runScan(folder: vscode.WorkspaceFolder, state: FolderRuntimeState): Promise<void> {
+  private async scanFolder(
+    folder: vscode.WorkspaceFolder,
+    configuration: FolderConfiguration,
+  ): Promise<ScannedFolderData> {
     const key = folder.uri.toString();
-    state.generation += 1;
-    const generation = state.generation;
-    const configuration = readFolderConfiguration(folder);
-    const configFingerprint = configurationFingerprint(configuration);
     const watcherRoot = watcherRootFor(configuration);
-    if (state.watcherRoot !== watcherRoot) {
-      // The watcher scope must converge to the root the scan actually used,
-      // which also covers a configuration value that became visible late.
+    const watcherState = this.watcherStates.get(key);
+    if (watcherState === undefined || watcherState.watcherRoot !== watcherRoot) {
+      // Configuration may have become visible after activation without a
+      // configuration-change event; converge the watcher scope to the root the
+      // scan is actually using.
       this.createWatchers(folder);
     }
-    let scannedPackage: ScannedPackage;
-    let dependencies: ScannedDependencyReport;
+
     try {
-      [scannedPackage, dependencies] = await Promise.all([
+      const [scannedPackage, dependencies] = await Promise.all([
         scanPackage({
           workspaceFolderPath: folder.uri.fsPath,
           workspaceFolderName: folder.name,
           skillsRoot: configuration.skillsRoot,
-        }),
+        } satisfies ScanInput),
         this.readDependenciesSafe(folder, configuration),
       ]);
+      return { package: scannedPackage, dependencies };
     } catch (error) {
-      if (this.disposed) return;
-      scannedPackage = {
-        workspaceFolderPath: folder.uri.fsPath,
-        physicalRoot: folder.uri.fsPath,
-        workspaceFolderName: folder.name,
-        packagePath: folder.uri.fsPath,
-        name: folder.name,
-        status: "ERROR",
-        rootMode: "skills-root",
-        skillsRootPath: null,
-        skills: [],
-        resources: [],
-        links: [],
-        projectLibPath: null,
-        projectOutputPath: null,
-        error: {
-          code: "INVALID_PACKAGE",
-          message: `Package scan failed: ${error instanceof Error ? error.message : String(error)}`,
+      return {
+        package: {
+          workspaceFolderPath: folder.uri.fsPath,
+          physicalRoot: folder.uri.fsPath,
+          workspaceFolderName: folder.name,
+          packagePath: folder.uri.fsPath,
+          name: folder.name,
+          status: "ERROR",
+          rootMode: "skills-root",
+          skillsRootPath: null,
+          skills: [],
+          resources: [],
+          links: [],
+          projectLibPath: null,
+          projectOutputPath: null,
+          error: {
+            code: "INVALID_PACKAGE",
+            message: `Package scan failed: ${errorMessage(error)}`,
+          },
         },
+        dependencies: this.emptyDependencyReport(folder),
       };
-      dependencies = this.emptyDependencyReport(folder);
     }
-    if (this.disposed) return;
-    // Discard a superseded result instead of publishing it.
-    if (generation !== state.generation) return;
-    const previous = this.snapshots.get(key);
-    const snapshot: FolderSnapshot = {
-      folder,
-      key,
-      generation,
-      scannedAt: Date.now(),
-      package: scannedPackage,
-      dependencies,
-      configFingerprint,
-    };
-    this.snapshots.set(key, snapshot);
-    const dependenciesChanged =
-      previous === undefined ||
-      JSON.stringify(previous.dependencies) !== JSON.stringify(dependencies);
-    this.changeEmitter.fire({
-      kind: dependenciesChanged ? "dependencies-changed" : "package-changed",
-      packageUri: folder.uri,
-      timestamp: snapshot.scannedAt,
-    });
   }
 
   private async readDependenciesSafe(
@@ -309,13 +287,12 @@ export class PackageExplorerService implements vscode.Disposable {
       return {
         projectPath: folder.uri.fsPath,
         status: "INVALID_PROJECT",
+        configInvalid: true,
         dependencies: [],
         diagnostics: [
           {
             code: "PROJECT_CONFIG_INVALID",
-            message: `Dependency projection failed: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
+            message: `Dependency projection failed: ${errorMessage(error)}`,
           },
         ],
       };
@@ -326,6 +303,7 @@ export class PackageExplorerService implements vscode.Disposable {
     return {
       projectPath: folder.uri.fsPath,
       status: "INVALID_PROJECT",
+      configInvalid: true,
       dependencies: [],
       diagnostics: [
         { code: "PROJECT_CONFIG_INVALID", message: "Dependency projection was not available" },
@@ -333,37 +311,18 @@ export class PackageExplorerService implements vscode.Disposable {
     };
   }
 
-  private stateFor(key: string): FolderRuntimeState {
-    const existing = this.states.get(key);
-    if (existing !== undefined) return existing;
-    const created: FolderRuntimeState = {
-      generation: 0,
-      scanning: false,
-      pending: false,
-      inFlight: null,
-      timer: null,
-      watchers: [],
-      watcherRoot: null,
-    };
-    this.states.set(key, created);
-    return created;
+  private findFolderByKey(folderKey: string): vscode.WorkspaceFolder | undefined {
+    return this.listFolders().find((folder) => folder.uri.toString() === folderKey);
   }
 
   private forgetFolder(folder: vscode.WorkspaceFolder): void {
     const key = folder.uri.toString();
-    const state = this.states.get(key);
-    if (state !== undefined) {
-      if (state.timer !== null) clearTimeout(state.timer);
-      for (const watcher of state.watchers) watcher.dispose();
-      this.states.delete(key);
+    const watcherState = this.watcherStates.get(key);
+    if (watcherState !== undefined) {
+      for (const watcher of watcherState.watchers) watcher.dispose();
+      this.watcherStates.delete(key);
     }
-    if (this.snapshots.delete(key)) {
-      this.changeEmitter.fire({
-        kind: "package-removed",
-        packageUri: folder.uri,
-        timestamp: Date.now(),
-      });
-    }
+    this.coordinator.removeFolder(folder);
   }
 
   /**
@@ -372,13 +331,17 @@ export class PackageExplorerService implements vscode.Disposable {
    * store. The rest of the workspace is never watched.
    */
   private createWatchers(folder: vscode.WorkspaceFolder): void {
+    if (this.disposed) return;
+    this.coordinator.registerFolder(folder);
     const key = folder.uri.toString();
-    const state = this.stateFor(key);
-    for (const watcher of state.watchers) watcher.dispose();
-    state.watchers = [];
+    const existing = this.watcherStates.get(key);
+    if (existing !== undefined) {
+      for (const watcher of existing.watchers) watcher.dispose();
+    }
     const configuration = readFolderConfiguration(folder);
     const rootRelative = watcherRootFor(configuration);
-    state.watcherRoot = rootRelative;
+    const state: WatcherState = { watchers: [], watcherRoot: rootRelative };
+    this.watcherStates.set(key, state);
     const patterns = [
       `${rootRelative}/**`,
       "SKILL.md",
@@ -390,7 +353,7 @@ export class PackageExplorerService implements vscode.Disposable {
       "output/**",
       ".skill-studio/dependencies/**",
     ];
-    const onEvent = (): void => this.scheduleRescan(key);
+    const onEvent = (): void => this.coordinator.notifyFileSystemEvent(key);
     for (const pattern of patterns) {
       const watcher = vscode.workspace.createFileSystemWatcher(
         new vscode.RelativePattern(folder, pattern),
@@ -400,20 +363,5 @@ export class PackageExplorerService implements vscode.Disposable {
       watcher.onDidDelete(onEvent);
       state.watchers.push(watcher);
     }
-  }
-
-  private scheduleRescan(folderKey: string): void {
-    if (this.disposed) return;
-    const state = this.stateFor(folderKey);
-    if (state.timer !== null) clearTimeout(state.timer);
-    state.timer = setTimeout(() => {
-      state.timer = null;
-      const folder = this.findFolderByKey(folderKey);
-      if (folder !== undefined) void this.refreshFolder(folder);
-    }, SCAN_DEBOUNCE_MS);
-  }
-
-  private findFolderByKey(folderKey: string): vscode.WorkspaceFolder | undefined {
-    return this.listFolders().find((folder) => folder.uri.toString() === folderKey);
   }
 }

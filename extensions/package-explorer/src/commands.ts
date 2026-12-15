@@ -7,9 +7,10 @@
  * opened, revealed or copied; they support `Inspect` only.
  */
 
+import path from "node:path";
 import * as vscode from "vscode";
 
-import { readPathKind, toRelativePosix } from "./paths";
+import { toRelativePosix, walkControlledPath } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
 import type { ExplorerNodePayload } from "./tree";
 import { ExplorerItem } from "./tree";
@@ -79,18 +80,51 @@ function findResource(snapshot: FolderSnapshot, relativePath: string): ScannedRe
   return snapshot.package.resources.find((resource) => resource.relativePath === relativePath);
 }
 
-async function assertRegularFile(absolutePath: string): Promise<boolean> {
-  const kind = await readPathKind(absolutePath);
-  if (kind === "file") return true;
-  if (kind === "missing") {
+async function assertControlledResourceFile(
+  snapshot: FolderSnapshot,
+  relativePath: string,
+): Promise<boolean> {
+  const probe = await walkControlledPath(snapshot.package.physicalRoot, relativePath.split("/"), {
+    expect: "file",
+    allowMissingFinal: true,
+  });
+  if (probe.ok && probe.kind === "file") return true;
+  if (probe.kind === "missing") {
     warn("the file no longer exists. Refresh the view and try again.");
     return false;
   }
-  if (kind === "link") {
+  if (probe.kind === "link") {
     warn("links and junctions are never opened, revealed or copied.");
     return false;
   }
-  warn("the target is not a regular file.");
+  warn("the target is not a regular, non-link file.");
+  return false;
+}
+
+async function assertControlledDirectory(
+  snapshot: FolderSnapshot,
+  absolutePath: string,
+): Promise<boolean> {
+  const relative = path.relative(snapshot.package.physicalRoot, absolutePath);
+  if (relative === "") return true;
+  if (path.isAbsolute(relative) || relative.startsWith(`..${path.sep}`) || relative === "..") {
+    warn("the directory is outside the Project boundary.");
+    return false;
+  }
+  const probe = await walkControlledPath(snapshot.package.physicalRoot, relative.split(path.sep), {
+    expect: "directory",
+    allowMissingFinal: true,
+  });
+  if (probe.ok && probe.kind === "directory") return true;
+  if (probe.kind === "missing") {
+    warn("the directory no longer exists. Refresh the view and try again.");
+    return false;
+  }
+  if (probe.kind === "link") {
+    warn("links and junctions are never opened, revealed or copied.");
+    return false;
+  }
+  warn("the target is not a regular, non-link directory.");
   return false;
 }
 
@@ -111,7 +145,11 @@ export function registerExplorerCommands(
     if (parsed.type === "uri") {
       try {
         const resource = await api.resolveResource(parsed.uri);
-        const snapshot = await findSnapshotForWorkspace(service, resource.workspaceFolderUri);
+        if (resource === undefined) {
+          warn("the URI is not a resource of a discovered Package.");
+          return undefined;
+        }
+        const snapshot = await findSnapshotForWorkspace(service, resource.workspaceUri);
         const scanned =
           snapshot === undefined ? undefined : findResource(snapshot, resource.relativePath);
         if (snapshot === undefined || scanned === undefined) {
@@ -142,7 +180,8 @@ export function registerExplorerCommands(
     vscode.commands.registerCommand(COMMAND_IDS.open, async (argument?: unknown) => {
       const target = await resolveResourcePayload(argument);
       if (target === undefined) return;
-      if (!(await assertRegularFile(target.resource.path))) return;
+      if (!(await assertControlledResourceFile(target.snapshot, target.resource.relativePath)))
+        return;
       try {
         const document = await vscode.workspace.openTextDocument(target.resource.path);
         await vscode.window.showTextDocument(document, { preview: false });
@@ -326,6 +365,10 @@ async function resolveRevealUri(
   if (parsed.type === "uri") {
     try {
       const resource = await api.resolveResource(parsed.uri);
+      if (resource === undefined) {
+        warn("the URI is not a displayable resource of a discovered Package.");
+        return undefined;
+      }
       return resource.uri;
     } catch (error) {
       warn(error instanceof Error ? error.message : String(error));
@@ -342,7 +385,7 @@ async function resolveRevealUri(
         warn("this resource is no longer part of the Package. Refresh the view and try again.");
         return undefined;
       }
-      if (!(await assertRegularFile(resource.path))) return undefined;
+      if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) return undefined;
       return vscode.Uri.file(resource.path);
     }
     case "skill": {
@@ -350,6 +393,7 @@ async function resolveRevealUri(
         (candidate) => candidate.name === parsed.skillName,
       );
       if (skill === undefined) return undefined;
+      if (!(await assertControlledDirectory(snapshot, skill.path))) return undefined;
       return vscode.Uri.file(skill.path);
     }
     case "group": {
@@ -357,7 +401,9 @@ async function resolveRevealUri(
         parsed.scope === "lib"
           ? snapshot.package.projectLibPath
           : snapshot.package.projectOutputPath;
-      return directory === null ? undefined : vscode.Uri.file(directory);
+      if (directory === null) return undefined;
+      if (!(await assertControlledDirectory(snapshot, directory))) return undefined;
+      return vscode.Uri.file(directory);
     }
     case "link":
       warn("links and junctions are never opened, revealed or copied.");
@@ -390,6 +436,7 @@ async function resolveRelativePath(
         warn("this resource is no longer part of the Package. Refresh the view and try again.");
         return undefined;
       }
+      if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) return undefined;
       // Always relative to the owning workspace folder (canonical root).
       return resource.relativePath;
     }
@@ -398,6 +445,7 @@ async function resolveRelativePath(
         (candidate) => candidate.name === parsed.skillName,
       );
       if (skill === undefined) return undefined;
+      if (!(await assertControlledDirectory(snapshot, skill.path))) return undefined;
       return toRelativePosix(snapshot.package.physicalRoot, skill.path);
     }
     case "group": {
@@ -406,6 +454,7 @@ async function resolveRelativePath(
           ? snapshot.package.projectLibPath
           : snapshot.package.projectOutputPath;
       if (directory === null) return undefined;
+      if (!(await assertControlledDirectory(snapshot, directory))) return undefined;
       return toRelativePosix(snapshot.package.physicalRoot, directory);
     }
     case "link":

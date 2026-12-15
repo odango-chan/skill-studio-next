@@ -11,6 +11,7 @@ import {
   readPathKind,
   resolvePhysicalRoot,
   validateConfiguredRoot,
+  walkControlledPath,
 } from "../../../extensions/package-explorer/src/paths";
 
 const temporaryDirectories: string[] = [];
@@ -141,5 +142,63 @@ describe("classifyLinkTarget", () => {
     expect(await classifyLinkTarget(physicalRoot as string, internal)).toBe("internal");
     expect(await classifyLinkTarget(physicalRoot as string, external)).toBe("outside");
     expect(await classifyLinkTarget(physicalRoot as string, broken)).toBe("unverifiable");
+  });
+});
+
+describe("walkControlledPath", () => {
+  it("walks a real nested file and distinguishes allowed missing finals", async () => {
+    const root = await temporaryDirectory("pkgx-walk-root-");
+    await mkdir(path.join(root, "skills", "alpha"), { recursive: true });
+    await writeFile(path.join(root, "skills", "alpha", "SKILL.md"), "---\nname: alpha\n---\n");
+
+    expect(
+      await walkControlledPath(root, ["skills", "alpha", "SKILL.md"], { expect: "file" }),
+    ).toMatchObject({ ok: true, kind: "file" });
+    expect(
+      await walkControlledPath(root, ["skills", "alpha", "missing.md"], {
+        expect: "file",
+        allowMissingFinal: true,
+      }),
+    ).toMatchObject({ ok: true, kind: "missing" });
+    expect(
+      await walkControlledPath(root, ["skills", "alpha", "missing.md"], { expect: "file" }),
+    ).toMatchObject({ ok: false, kind: "missing" });
+  });
+
+  it("rejects a final directory junction and an intermediate junction", async () => {
+    const root = await temporaryDirectory("pkgx-walk-links-");
+    await mkdir(path.join(root, "real", "alpha"), { recursive: true });
+    await writeFile(path.join(root, "real", "alpha", "SKILL.md"), "---\nname: alpha\n---\n");
+    await symlink(path.join(root, "real"), path.join(root, "alias"), "junction");
+
+    expect(await walkControlledPath(root, ["alias"], { expect: "directory" })).toMatchObject({
+      ok: false,
+      kind: "link",
+    });
+    expect(
+      await walkControlledPath(root, ["alias", "alpha", "SKILL.md"], { expect: "file" }),
+    ).toMatchObject({ ok: false, kind: "link" });
+  });
+
+  it("rejects missing and non-directory intermediate components", async () => {
+    const root = await temporaryDirectory("pkgx-walk-intermediate-");
+    await writeFile(path.join(root, "file.txt"), "content\n", "utf8");
+
+    expect(
+      await walkControlledPath(root, ["missing", "child.txt"], { expect: "file" }),
+    ).toMatchObject({ ok: false, kind: "missing" });
+    expect(
+      await walkControlledPath(root, ["file.txt", "child.txt"], { expect: "file" }),
+    ).toMatchObject({ ok: false, kind: "file" });
+  });
+
+  it("rejects traversal, empty, separator and drive-like segments", async () => {
+    const root = await temporaryDirectory("pkgx-walk-invalid-");
+    for (const segments of [[".."], [""], ["a/b"], ["a\\b"], ["C:"], ["a\u0000b"]]) {
+      expect(await walkControlledPath(root, segments, { expect: "any" })).toMatchObject({
+        ok: false,
+        kind: "invalid",
+      });
+    }
   });
 });

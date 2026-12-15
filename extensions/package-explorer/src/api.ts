@@ -2,7 +2,9 @@
  * Public, versioned, read-only extension API (A1 / I-05).
  *
  * The API is a thin projection over the single `PackageExplorerService`, so the
- * Tree views and any consumer always observe the same scan results.
+ * Tree views and any consumer always observe the same scan results. Public
+ * object shapes are the FD-A-01 §3.6 field sets only; internal scan models are
+ * converted here and are not leaked across the extension boundary.
  *
  * Errors are thrown as `ExplorerError` instances that carry a stable `code`.
  * Consumers must branch on `code` and must not use `instanceof`, because the
@@ -12,29 +14,17 @@
 import path from "node:path";
 import * as vscode from "vscode";
 
-import {
-  canonicalPath,
-  classifyLinkTarget,
-  errorMessage,
-  isPathInside,
-  readPathKind,
-  resolvePhysicalRoot,
-  toRelativePosix,
-} from "./paths";
+import { isPathInside, resolvePhysicalRoot, toRelativePosix, walkControlledPath } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
 import type {
-  DependencyDiagnostic,
   DependencyDiagnosticCode,
-  DependencyFileInfo,
   DependencyInfo,
-  DependencyReport,
   ExplorerApiV1,
   ExplorerChange,
   ExplorerErrorCode,
   ExplorerErrorShape,
   PackageInfo,
   ResourceInfo,
-  ScanDiagnostic,
   ScannedDependency,
   ScannedResource,
 } from "./types";
@@ -64,10 +54,77 @@ const DEPENDENCY_DIAGNOSTIC_CODES: ReadonlySet<string> = new Set<DependencyDiagn
   "PROJECT_CONFIG_INVALID",
 ]);
 
-function toErrorShape(diagnostic: ScanDiagnostic): ExplorerErrorShape {
-  const code = EXPLORER_ERROR_CODES.has(diagnostic.code)
-    ? (diagnostic.code as ExplorerErrorCode)
-    : "INVALID_PACKAGE";
+const SNAPSHOT_DIRECTORY_NAME = ".skill-studio";
+const SNAPSHOT_STORE_DIRECTORY = "dependencies";
+
+interface FolderMatch {
+  readonly folder: vscode.WorkspaceFolder;
+  readonly isRoot: boolean;
+  readonly physicalRoot: string;
+  readonly relativeSegments: readonly string[];
+}
+
+function samePath(left: string, right: string): boolean {
+  return toRelativePosix(path.resolve(left), path.resolve(right)) === "";
+}
+
+function relativeSegmentsFrom(root: string, target: string): string[] | undefined {
+  const resolvedRoot = path.resolve(root);
+  const resolvedTarget = path.resolve(target);
+  if (samePath(resolvedRoot, resolvedTarget)) return [];
+  if (!isPathInside(resolvedRoot, resolvedTarget)) return undefined;
+  const relative = path.relative(resolvedRoot, resolvedTarget);
+  if (relative === "" || path.isAbsolute(relative)) return undefined;
+  const segments = relative.split(path.sep);
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) {
+    return undefined;
+  }
+  return segments;
+}
+
+/**
+ * Find the workspace folder that owns a raw file URI.
+ *
+ * Ownership uses the raw URI path against both the raw folder root and the
+ * canonical physical root (for Windows short paths), but the target path is
+ * never canonicalized here. That keeps a symlink alias from being mistaken for
+ * a legitimate root or resource; component walking happens before any match.
+ */
+async function findOwningFolder(
+  folders: readonly vscode.WorkspaceFolder[],
+  uri: vscode.Uri,
+): Promise<FolderMatch | undefined> {
+  const target = path.resolve(uri.fsPath);
+  let bestInside: FolderMatch | undefined;
+  for (const folder of folders) {
+    const rawRoot = path.resolve(folder.uri.fsPath);
+    const physicalRoot = (await resolvePhysicalRoot(rawRoot)) ?? rawRoot;
+    if (samePath(rawRoot, target) || samePath(physicalRoot, target)) {
+      return { folder, isRoot: true, physicalRoot, relativeSegments: [] };
+    }
+    let segments = relativeSegmentsFrom(rawRoot, target);
+    if (segments === undefined) segments = relativeSegmentsFrom(physicalRoot, target);
+    if (segments === undefined) continue;
+    if (bestInside === undefined || physicalRoot.length > bestInside.physicalRoot.length) {
+      bestInside = { folder, isRoot: false, physicalRoot, relativeSegments: segments };
+    }
+  }
+  return bestInside;
+}
+
+function toExplorerErrorCode(code: string): ExplorerErrorCode {
+  return EXPLORER_ERROR_CODES.has(code) ? (code as ExplorerErrorCode) : "INVALID_PACKAGE";
+}
+
+function toDependencyDiagnosticCode(code: string): DependencyDiagnosticCode {
+  return DEPENDENCY_DIAGNOSTIC_CODES.has(code)
+    ? (code as DependencyDiagnosticCode)
+    : "DEPENDENCY_LOCK_INVALID";
+}
+
+function toErrorShape(diagnostic: FolderSnapshot["package"]["error"]): ExplorerErrorShape | null {
+  if (diagnostic === null) return null;
+  const code = toExplorerErrorCode(diagnostic.code);
   return {
     code,
     message: diagnostic.message,
@@ -85,119 +142,162 @@ function toExplorerError(error: ExplorerErrorShape): ExplorerError {
 /** Convert a published folder snapshot into the public `PackageInfo` shape. */
 export function toPackageInfo(snapshot: FolderSnapshot): PackageInfo {
   const { package: scanned, folder } = snapshot;
+  const error = toErrorShape(scanned.error);
   return {
-    uri: folder.uri,
-    workspaceFolderUri: folder.uri,
-    name: scanned.name,
-    status: scanned.status,
-    rootMode: scanned.rootMode,
+    packageUri: folder.uri,
+    workspaceUri: folder.uri,
     skillsRootUri: scanned.skillsRootPath === null ? null : vscode.Uri.file(scanned.skillsRootPath),
-    skillCount: scanned.skills.length,
-    resourceCount: scanned.resources.length,
-    error: scanned.error === null ? null : toErrorShape(scanned.error),
+    displayName: scanned.name,
+    discovery: scanned.rootMode,
+    status: scanned.status,
+    diagnosticCode: error === null ? null : error.code,
+    diagnosticMessage: error === null ? null : error.message,
   };
 }
 
-/** Convert one scanned resource into the public `ResourceInfo` shape. */
+/** Convert one scanned package file into the public `ResourceInfo` shape. */
 export function toResourceInfo(snapshot: FolderSnapshot, resource: ScannedResource): ResourceInfo {
   return {
-    kind: resource.kind,
     uri: vscode.Uri.file(resource.path),
-    name: resource.name,
-    relativePath: resource.relativePath,
     packageUri: snapshot.folder.uri,
-    workspaceFolderUri: snapshot.folder.uri,
-    skillName: resource.skillName,
+    workspaceUri: snapshot.folder.uri,
+    relativePath: resource.relativePath,
+    kind: resource.kind,
+    isDirectory: false,
   };
 }
 
-function toDependencyDiagnostic(
-  diagnostic: ScanDiagnostic | null,
-  alias: string,
-): DependencyDiagnostic | null {
-  if (diagnostic === null) return null;
-  const code = DEPENDENCY_DIAGNOSTIC_CODES.has(diagnostic.code)
-    ? (diagnostic.code as DependencyDiagnosticCode)
-    : "DEPENDENCY_LOCK_INVALID";
-  return { code, message: diagnostic.message, alias };
+function snapshotDirectoryUri(snapshot: FolderSnapshot, digest: string): vscode.Uri {
+  return vscode.Uri.file(
+    path.join(
+      snapshot.package.physicalRoot,
+      SNAPSHOT_DIRECTORY_NAME,
+      SNAPSHOT_STORE_DIRECTORY,
+      digest.slice("sha256:".length),
+    ),
+  );
 }
 
 function toDependencyInfo(snapshot: FolderSnapshot, dependency: ScannedDependency): DependencyInfo {
-  const files: DependencyFileInfo[] = dependency.files.map((file) => ({
-    path: file.path,
-    size: file.size,
-    sha256: file.sha256,
-  }));
+  const diagnostic = dependency.diagnostic;
   return {
     projectUri: snapshot.folder.uri,
     alias: dependency.alias,
     kind: dependency.kind,
-    status: dependency.status,
+    source: dependency.source,
     snapshotDigest: dependency.snapshotDigest,
-    resolvedRevision: dependency.resolvedRevision,
-    files,
-    diagnostic: toDependencyDiagnostic(dependency.diagnostic, dependency.alias),
+    snapshotUri:
+      dependency.status === "READY" && dependency.snapshotDigest !== null
+        ? snapshotDirectoryUri(snapshot, dependency.snapshotDigest)
+        : null,
+    status: dependency.status,
+    diagnosticCode: diagnostic === null ? null : toDependencyDiagnosticCode(diagnostic.code),
+    diagnosticMessage: diagnostic === null ? null : diagnostic.message,
   };
 }
 
-function samePath(left: string, right: string): boolean {
-  return toRelativePosix(left, right) === "";
+function findReadySnapshotResource(
+  snapshot: FolderSnapshot,
+  relativePath: string,
+): ResourceInfo | undefined {
+  for (const dependency of snapshot.dependencies.dependencies) {
+    if (dependency.status !== "READY" || dependency.snapshotDigest === null) continue;
+    const digest = dependency.snapshotDigest.slice("sha256:".length);
+    const base = `${SNAPSHOT_DIRECTORY_NAME}/${SNAPSHOT_STORE_DIRECTORY}/${digest}`;
+    for (const file of dependency.files) {
+      if (`${base}/${file.path}` !== relativePath) continue;
+      return {
+        uri: vscode.Uri.file(
+          path.join(
+            snapshot.package.physicalRoot,
+            SNAPSHOT_DIRECTORY_NAME,
+            SNAPSHOT_STORE_DIRECTORY,
+            digest,
+            ...file.path.split("/"),
+          ),
+        ),
+        packageUri: snapshot.folder.uri,
+        workspaceUri: snapshot.folder.uri,
+        relativePath,
+        kind: "Other",
+        isDirectory: false,
+      };
+    }
+  }
+  return undefined;
+}
+
+function unsupportedScheme(uri: vscode.Uri): ExplorerError {
+  return new ExplorerError("UNSUPPORTED_SCHEME", `Unsupported URI scheme: ${uri.scheme}`, {
+    uri: uri.toString(),
+  });
 }
 
 /** Implementation of `ExplorerApiV1`. */
 export function createExplorerApi(service: PackageExplorerService): ExplorerApiV1 {
-  const requireWorkspaceFolders = (): readonly vscode.WorkspaceFolder[] => {
-    const folders = service.listFolders();
-    if (folders.length === 0) {
-      throw new ExplorerError("NO_WORKSPACE", "No workspace folder is open");
-    }
-    return folders;
-  };
-
-  const requireSnapshot = async (folder: vscode.WorkspaceFolder): Promise<FolderSnapshot> => {
-    const snapshot = await service.ensureSnapshot(folder);
-    if (snapshot === undefined) {
-      throw new ExplorerError("NOT_FOUND", "The Package projection is not available", {
-        uri: folder.uri.toString(),
-      });
-    }
-    return snapshot;
-  };
-
   return {
     apiVersion: API_VERSION,
     onDidChange: service.onDidChange,
 
     async listPackages(workspaceUri?: vscode.Uri): Promise<PackageInfo[]> {
-      const folders = requireWorkspaceFolders();
+      const folders = service.listFolders();
       let targets: readonly vscode.WorkspaceFolder[] = folders;
       if (workspaceUri !== undefined) {
-        targets = folders.filter((folder) => samePath(folder.uri.fsPath, workspaceUri.fsPath));
-        if (targets.length === 0) {
-          throw new ExplorerError("NO_WORKSPACE", "The given URI is not an open workspace folder", {
+        if (workspaceUri.scheme !== "file") throw unsupportedScheme(workspaceUri);
+        if (folders.length === 0) {
+          throw new ExplorerError(
+            "OUTSIDE_WORKSPACE",
+            "The given URI is not an open workspace folder",
+            { uri: workspaceUri.toString() },
+          );
+        }
+        const owner = await findOwningFolder(folders, workspaceUri);
+        if (owner === undefined) {
+          throw new ExplorerError(
+            "OUTSIDE_WORKSPACE",
+            "The given URI is outside every open workspace folder",
+            { uri: workspaceUri.toString() },
+          );
+        }
+        if (!owner.isRoot) {
+          throw new ExplorerError("INVALID_PACKAGE", "The given URI is not a Project root", {
             uri: workspaceUri.toString(),
           });
         }
+        targets = [owner.folder];
       }
+
       const packages: PackageInfo[] = [];
       for (const folder of targets) {
         // A failure of one Project must never hide the others.
         try {
-          packages.push(toPackageInfo(await requireSnapshot(folder)));
+          const snapshot = await service.ensureSnapshot(folder);
+          if (snapshot === undefined) {
+            packages.push({
+              packageUri: folder.uri,
+              workspaceUri: folder.uri,
+              skillsRootUri: null,
+              displayName: folder.name,
+              discovery: "skills-root",
+              status: "ERROR",
+              diagnosticCode: "OUTSIDE_WORKSPACE",
+              diagnosticMessage: "The Package projection is not available",
+            });
+          } else {
+            packages.push(toPackageInfo(snapshot));
+          }
         } catch (error) {
           packages.push({
-            uri: folder.uri,
-            workspaceFolderUri: folder.uri,
-            name: folder.name,
-            status: "ERROR",
-            rootMode: "skills-root",
+            packageUri: folder.uri,
+            workspaceUri: folder.uri,
             skillsRootUri: null,
-            skillCount: 0,
-            resourceCount: 0,
-            error: {
-              code: isExplorerErrorValue(error) ? error.code : "INVALID_PACKAGE",
-              message: errorMessage(error),
-            },
+            displayName: folder.name,
+            discovery: "skills-root",
+            status: "ERROR",
+            diagnosticCode: isExplorerErrorValue(error)
+              ? toExplorerErrorCode(error.code)
+              : "INVALID_PACKAGE",
+            diagnosticMessage: error instanceof Error ? error.message : String(error),
           });
         }
       }
@@ -205,76 +305,84 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
     },
 
     async listResources(packageUri: vscode.Uri): Promise<ResourceInfo[]> {
-      const folders = requireWorkspaceFolders();
-      const folder = folders.find((entry) => samePath(entry.uri.fsPath, packageUri.fsPath));
-      if (folder === undefined) {
-        throw new ExplorerError("NOT_FOUND", "The given URI is not an open workspace folder", {
+      if (!packageUri) {
+        throw new ExplorerError("OUTSIDE_WORKSPACE", "listResources requires a Project URI");
+      }
+      if (packageUri.scheme !== "file") throw unsupportedScheme(packageUri);
+      const folders = service.listFolders();
+      const owner = await findOwningFolder(folders, packageUri);
+      if (owner === undefined) {
+        throw new ExplorerError(
+          "OUTSIDE_WORKSPACE",
+          owner === undefined && folders.length === 0
+            ? "No workspace folder is open"
+            : "The given URI is outside every open workspace folder",
+          { uri: packageUri.toString() },
+        );
+      }
+      if (!owner.isRoot) {
+        throw new ExplorerError("INVALID_PACKAGE", "The given URI is not a Project root", {
           uri: packageUri.toString(),
         });
       }
-      const snapshot = await requireSnapshot(folder);
-      if (snapshot.package.error !== null) {
-        throw toExplorerError(toErrorShape(snapshot.package.error));
+      const snapshot = await service.ensureSnapshot(owner.folder);
+      if (snapshot === undefined) {
+        throw new ExplorerError(
+          "OUTSIDE_WORKSPACE",
+          "The Project is no longer open in the workspace",
+          { uri: packageUri.toString() },
+        );
       }
+      const error = toErrorShape(snapshot.package.error);
+      if (error !== null) throw toExplorerError(error);
       return snapshot.package.resources.map((resource) => toResourceInfo(snapshot, resource));
     },
 
-    async getDependencies(projectUri: vscode.Uri): Promise<DependencyReport> {
-      if (projectUri === undefined || projectUri === null) {
+    async getDependencies(projectUri: vscode.Uri): Promise<DependencyInfo[]> {
+      if (!projectUri) {
         throw new ExplorerError("NO_WORKSPACE", "getDependencies requires an explicit Project URI");
       }
-      const folders = requireWorkspaceFolders();
-      const folder = folders.find((entry) => samePath(entry.uri.fsPath, projectUri.fsPath));
-      if (folder === undefined) {
-        throw new ExplorerError("NOT_FOUND", "The given URI is not an open workspace folder", {
+      if (projectUri.scheme !== "file") throw unsupportedScheme(projectUri);
+      const folders = service.listFolders();
+      const owner = await findOwningFolder(folders, projectUri);
+      if (owner === undefined) {
+        throw new ExplorerError(
+          "OUTSIDE_WORKSPACE",
+          folders.length === 0
+            ? "No workspace folder is open"
+            : "The given URI is outside every open workspace folder",
+          { uri: projectUri.toString() },
+        );
+      }
+      if (!owner.isRoot) {
+        throw new ExplorerError("INVALID_PACKAGE", "The given URI is not a Project root", {
           uri: projectUri.toString(),
         });
       }
-      const snapshot = await requireSnapshot(folder);
-      return {
-        projectUri: folder.uri,
-        status: snapshot.dependencies.status,
-        dependencies: snapshot.dependencies.dependencies.map((dependency) =>
-          toDependencyInfo(snapshot, dependency),
-        ),
-        diagnostics: snapshot.dependencies.diagnostics.map((diagnostic) => ({
-          code: DEPENDENCY_DIAGNOSTIC_CODES.has(diagnostic.code)
-            ? (diagnostic.code as DependencyDiagnosticCode)
-            : "DEPENDENCY_LOCK_INVALID",
-          message: diagnostic.message,
-          alias: diagnostic.path ?? null,
-        })),
-      };
+      const snapshot = await service.ensureSnapshot(owner.folder);
+      if (snapshot === undefined) {
+        throw new ExplorerError(
+          "OUTSIDE_WORKSPACE",
+          "The Project is no longer open in the workspace",
+          { uri: projectUri.toString() },
+        );
+      }
+      const report = snapshot.dependencies;
+      if (report.configInvalid) {
+        throw new ExplorerError(
+          "PROJECT_CONFIG_INVALID",
+          report.diagnostics[0]?.message ?? "The Project dependency configuration is invalid",
+          { uri: projectUri.toString() },
+        );
+      }
+      return report.dependencies.map((dependency) => toDependencyInfo(snapshot, dependency));
     },
 
-    async resolveResource(uri: vscode.Uri): Promise<ResourceInfo> {
-      if (uri.scheme !== "file") {
-        throw new ExplorerError("UNSUPPORTED_SCHEME", `Unsupported URI scheme: ${uri.scheme}`, {
-          uri: uri.toString(),
-        });
-      }
-      const folders = requireWorkspaceFolders();
-      const targetPath = path.resolve(uri.fsPath);
-      // Ownership is decided twice on purpose: once on the raw VS Code paths and
-      // once on canonical `realpath` forms. A Windows workspace can be opened
-      // through an 8.3 short name or a junction, so neither comparison alone is
-      // sufficient and a string prefix test is never used.
-      let owner: { folder: vscode.WorkspaceFolder; physicalRoot: string } | undefined;
-      for (const folder of folders) {
-        const rawRoot = path.resolve(folder.uri.fsPath);
-        if (isPathInside(rawRoot, targetPath)) {
-          const physicalRoot = (await resolvePhysicalRoot(rawRoot)) ?? rawRoot;
-          owner = { folder, physicalRoot };
-          break;
-        }
-        const physicalRoot = await resolvePhysicalRoot(rawRoot);
-        if (physicalRoot === undefined) continue;
-        const targetPhysical = canonicalPath(targetPath);
-        if (targetPhysical !== undefined && isPathInside(physicalRoot, targetPhysical)) {
-          owner = { folder, physicalRoot };
-          break;
-        }
-      }
+    async resolveResource(uri: vscode.Uri): Promise<ResourceInfo | undefined> {
+      if (!uri) return undefined;
+      if (uri.scheme !== "file") throw unsupportedScheme(uri);
+      const folders = service.listFolders();
+      const owner = await findOwningFolder(folders, uri);
       if (owner === undefined) {
         throw new ExplorerError(
           "OUTSIDE_WORKSPACE",
@@ -282,38 +390,25 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
           { uri: uri.toString() },
         );
       }
-      const snapshot = await requireSnapshot(owner.folder);
-      const targetPhysical = canonicalPath(targetPath) ?? targetPath;
-      const wanted = toRelativePosix(owner.physicalRoot, targetPhysical);
+      if (owner.relativeSegments.length === 0) return undefined;
+
+      // Reject raw link components before looking at any resource or snapshot.
+      // The path is never canonicalized first, and an internal symlink alias is
+      // not allowed to masquerade as a legitimate resource.
+      const probe = await walkControlledPath(owner.physicalRoot, owner.relativeSegments, {
+        expect: "file",
+        allowMissingFinal: true,
+      });
+      if (!probe.ok || probe.kind !== "file") return undefined;
+
+      const snapshot = await service.ensureSnapshot(owner.folder);
+      if (snapshot === undefined) return undefined;
+      const relativePath = toRelativePosix(owner.physicalRoot, probe.path);
       const resource = snapshot.package.resources.find(
-        (candidate) => toRelativePosix(owner.physicalRoot, candidate.path) === wanted,
+        (candidate) => candidate.relativePath === relativePath,
       );
       if (resource !== undefined) return toResourceInfo(snapshot, resource);
-
-      const kind = await readPathKind(targetPath);
-      if (kind === "missing") {
-        throw new ExplorerError("NOT_FOUND", "The URI does not exist", { uri: uri.toString() });
-      }
-      if (kind === "link") {
-        const targetClass = await classifyLinkTarget(owner.physicalRoot, targetPath);
-        throw new ExplorerError(
-          targetClass === "outside" ? "OUTSIDE_WORKSPACE" : "NOT_READABLE",
-          targetClass === "outside"
-            ? "The link resolves outside the workspace folder and is never followed"
-            : "Links are never followed and cannot be resolved as a resource",
-          { uri: uri.toString() },
-        );
-      }
-      if (kind === "unreadable") {
-        throw new ExplorerError("NOT_READABLE", "The URI cannot be read", {
-          uri: uri.toString(),
-        });
-      }
-      throw new ExplorerError(
-        "INVALID_PACKAGE",
-        "The URI is not a resource of any discovered Package",
-        { uri: uri.toString() },
-      );
+      return findReadySnapshotResource(snapshot, relativePath);
     },
 
     async refresh(): Promise<void> {

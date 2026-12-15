@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-15T02:53:39.793Z",
+  "generatedAt": "2026-12-15T05:15:51.541Z",
   "vscodeVersion": "1.150.0",
-  "a1VsixSha256": "0f05664a7dae41b823e43aacf117827ad4ff09c08c224c79dd2f840413887df0",
+  "a1VsixSha256": "15c4be876e72b688f1fb0815b77442f56c6956b1e98e5dcaa039f93bf7c03bfc",
   "environment": {
     "platform": "win32",
     "nodeVersion": "v24.18.0",
@@ -20,13 +20,13 @@
     "stubVsix": {
       "fileName": "skill-package-explorer-9.9.9.vsix",
       "bytes": 2643,
-      "sha256": "9366070598ae18aa171a6ef542f23735c225a57cf70688bc71e21c94d75fe367"
+      "sha256": "d9390d9a76893737cab722b4162fba14ff4563ccc12b7b4d5baa7338b46be401"
     },
     "a1Vsix": {
       "fileName": "skill-package-explorer-0.1.0.vsix",
-      "bytes": 38216,
-      "entries": 17,
-      "sha256": "0f05664a7dae41b823e43aacf117827ad4ff09c08c224c79dd2f840413887df0"
+      "bytes": 46364,
+      "entries": 18,
+      "sha256": "15c4be876e72b688f1fb0815b77442f56c6956b1e98e5dcaa039f93bf7c03bfc"
     },
     "blockers": {}
   },
@@ -75,11 +75,11 @@
           "pass": true
         },
         {
-          "name": "getDependencies(explicit Project URI) returns the read-only projection",
+          "name": "getDependencies(explicit Project URI) returns four non-empty DependencyInfo entries",
           "pass": true
         },
         {
-          "name": "onDidChange observed at least one change event around refresh()",
+          "name": "onDidChange observed Project-scoped updated events around refresh()",
           "pass": true
         },
         {
@@ -87,7 +87,15 @@
           "pass": true
         },
         {
-          "name": "getDependencies(Uri outside every workspace) throws NOT_FOUND, branched by code only",
+          "name": "resolveResource resolves a READY snapshot file as Other",
+          "pass": true
+        },
+        {
+          "name": "invalid snapshot path is never returned as a valid resource",
+          "pass": true
+        },
+        {
+          "name": "getDependencies(Uri outside every workspace) throws OUTSIDE_WORKSPACE, branched by code only",
           "pass": true
         }
       ],
@@ -153,21 +161,15 @@
         "probeOutMatchesReturn": true,
         "packages": {
           "count": 1,
-          "names": [
+          "displayNames": [
             "fixture-workspace"
           ],
           "statuses": [
             "READY"
           ],
           "allStatusesValid": true,
-          "rootModes": [
+          "discoveries": [
             "skills-root"
-          ],
-          "skillCounts": [
-            1
-          ],
-          "resourceCounts": [
-            4
           ]
         },
         "resources": {
@@ -189,42 +191,142 @@
         },
         "dependencies": {
           "explicitProjectUri": true,
-          "projectUriSource": "listPackages()[0].uri",
-          "projectUriMatchesPackage": true,
-          "status": "READY",
-          "count": 0,
-          "entries": [],
-          "perAlias": {},
-          "diagnostics": [],
-          "allStatusesValid": true
+          "projectUriSource": "listPackages()[0].packageUri",
+          "count": 4,
+          "entries": [
+            {
+              "alias": "ready-demo",
+              "kind": "schema-bundle",
+              "source": {
+                "type": "upload",
+                "upload": "ready-demo"
+              },
+              "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+              "snapshotUriPresent": true,
+              "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+              "status": "READY",
+              "diagnosticCode": null,
+              "diagnosticMessage": null
+            },
+            {
+              "alias": "blocked-demo",
+              "kind": "schema-bundle",
+              "source": {
+                "type": "upload",
+                "upload": "blocked-demo"
+              },
+              "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+              "snapshotUriPresent": false,
+              "snapshotUriRelative": null,
+              "status": "BLOCKED",
+              "diagnosticCode": "LOCKED_SNAPSHOT_MISSING",
+              "diagnosticMessage": "Dependency snapshot store entry is missing"
+            },
+            {
+              "alias": "corrupt-demo",
+              "kind": "schema-bundle",
+              "source": {
+                "type": "upload",
+                "upload": "corrupt-demo"
+              },
+              "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+              "snapshotUriPresent": false,
+              "snapshotUriRelative": null,
+              "status": "CORRUPT",
+              "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT",
+              "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock"
+            },
+            {
+              "alias": "invalid-demo",
+              "kind": "schema-bundle",
+              "source": {
+                "type": "upload",
+                "upload": "invalid-declared"
+              },
+              "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "snapshotUriPresent": false,
+              "snapshotUriRelative": null,
+              "status": "INVALID_PROJECT",
+              "diagnosticCode": "LOCK_SOURCE_MISMATCH",
+              "diagnosticMessage": "Dependency lock source or kind differs from the declaration"
+            }
+          ],
+          "perAlias": {
+            "ready-demo": {
+              "status": "READY",
+              "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+              "snapshotUriPresent": true,
+              "diagnosticCode": null
+            },
+            "blocked-demo": {
+              "status": "BLOCKED",
+              "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+              "snapshotUriPresent": false,
+              "diagnosticCode": "LOCKED_SNAPSHOT_MISSING"
+            },
+            "corrupt-demo": {
+              "status": "CORRUPT",
+              "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+              "snapshotUriPresent": false,
+              "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT"
+            },
+            "invalid-demo": {
+              "status": "INVALID_PROJECT",
+              "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "snapshotUriPresent": false,
+              "diagnosticCode": "LOCK_SOURCE_MISMATCH"
+            }
+          },
+          "allStatusesValid": true,
+          "allProjectUrisMatch": true,
+          "expectedStatusesPresent": true
         },
-        "dependenciesNote": "The minimal fixture declares no dependencies, so entries/perAlias are empty and the projection status is READY.",
         "changeEvents": {
           "subscribed": true,
           "refreshAwaited": true,
           "observed": 1,
-          "kinds": [
-            "package-changed"
+          "reasons": [
+            "updated"
           ],
-          "allKindsValid": true
+          "allReasonsValid": true,
+          "updatedForPackage": true
         },
         "resolvedResource": {
           "kind": "SkillEntry",
           "relativePath": "skills/demo-a/SKILL.md",
+          "isDirectory": false,
           "matchesListedResource": true
         },
-        "structuredErrorCode": "NOT_FOUND",
+        "readySnapshotResource": {
+          "alias": "ready-demo",
+          "snapshotUriPresent": true,
+          "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+          "file": "schemas/a.json",
+          "resolved": true,
+          "kind": "Other",
+          "isDirectory": false,
+          "relativePath": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f/schemas/a.json"
+        },
+        "invalidSnapshotResource": {
+          "alias": "corrupt-demo",
+          "status": "CORRUPT",
+          "snapshotUriPresent": false,
+          "attempted": true,
+          "resolved": false
+        },
+        "structuredErrorCode": "OUTSIDE_WORKSPACE",
         "outsideWorkspaceLookup": {
           "method": "getDependencies",
           "explicitUri": true,
           "uriOutsideEveryWorkspaceFolder": true,
           "threw": true,
-          "errorCode": "NOT_FOUND"
+          "errorCode": "OUTSIDE_WORKSPACE",
+          "expectedCode": "OUTSIDE_WORKSPACE"
         },
         "structuredError": {
           "check": "code-only",
           "usedInstanceof": false,
-          "code": "NOT_FOUND",
+          "code": "OUTSIDE_WORKSPACE",
           "messagePresent": true,
           "structured": true
         },
@@ -244,25 +346,19 @@
           "uiSelectionDependent": false,
           "packages": {
             "count": 1,
-            "names": [
+            "displayNames": [
               "fixture-workspace"
             ],
             "statuses": [
               "READY"
             ],
             "allStatusesValid": true,
-            "rootModes": [
+            "discoveries": [
               "skills-root"
-            ],
-            "skillCounts": [
-              1
-            ],
-            "resourceCounts": [
-              4
             ]
           },
           "resources": {
-            "packageName": "fixture-workspace",
+            "packageDisplayName": "fixture-workspace",
             "total": 4,
             "countsByKind": {
               "SkillEntry": 1,
@@ -273,6 +369,8 @@
             },
             "skillEntryCount": 1,
             "allKindsValid": true,
+            "allShapesValid": true,
+            "allResourcesAreFiles": true,
             "relativePaths": [
               "skills/demo-a/SKILL.md",
               "skills/demo-a/references/notes.md",
@@ -282,27 +380,127 @@
           },
           "dependencies": {
             "explicitProjectUri": true,
-            "projectUriSource": "listPackages()[0].uri",
-            "projectUriMatchesPackage": true,
-            "status": "READY",
-            "count": 0,
-            "entries": [],
-            "perAlias": {},
-            "diagnostics": [],
-            "allStatusesValid": true
+            "projectUriSource": "listPackages()[0].packageUri",
+            "count": 4,
+            "entries": [
+              {
+                "alias": "ready-demo",
+                "kind": "schema-bundle",
+                "source": {
+                  "type": "upload",
+                  "upload": "ready-demo"
+                },
+                "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+                "snapshotUriPresent": true,
+                "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+                "status": "READY",
+                "diagnosticCode": null,
+                "diagnosticMessage": null
+              },
+              {
+                "alias": "blocked-demo",
+                "kind": "schema-bundle",
+                "source": {
+                  "type": "upload",
+                  "upload": "blocked-demo"
+                },
+                "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+                "snapshotUriPresent": false,
+                "snapshotUriRelative": null,
+                "status": "BLOCKED",
+                "diagnosticCode": "LOCKED_SNAPSHOT_MISSING",
+                "diagnosticMessage": "Dependency snapshot store entry is missing"
+              },
+              {
+                "alias": "corrupt-demo",
+                "kind": "schema-bundle",
+                "source": {
+                  "type": "upload",
+                  "upload": "corrupt-demo"
+                },
+                "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+                "snapshotUriPresent": false,
+                "snapshotUriRelative": null,
+                "status": "CORRUPT",
+                "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT",
+                "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock"
+              },
+              {
+                "alias": "invalid-demo",
+                "kind": "schema-bundle",
+                "source": {
+                  "type": "upload",
+                  "upload": "invalid-declared"
+                },
+                "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "snapshotUriPresent": false,
+                "snapshotUriRelative": null,
+                "status": "INVALID_PROJECT",
+                "diagnosticCode": "LOCK_SOURCE_MISMATCH",
+                "diagnosticMessage": "Dependency lock source or kind differs from the declaration"
+              }
+            ],
+            "perAlias": {
+              "ready-demo": {
+                "status": "READY",
+                "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+                "snapshotUriPresent": true,
+                "diagnosticCode": null
+              },
+              "blocked-demo": {
+                "status": "BLOCKED",
+                "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+                "snapshotUriPresent": false,
+                "diagnosticCode": "LOCKED_SNAPSHOT_MISSING"
+              },
+              "corrupt-demo": {
+                "status": "CORRUPT",
+                "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+                "snapshotUriPresent": false,
+                "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT"
+              },
+              "invalid-demo": {
+                "status": "INVALID_PROJECT",
+                "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "snapshotUriPresent": false,
+                "diagnosticCode": "LOCK_SOURCE_MISMATCH"
+              }
+            },
+            "allStatusesValid": true,
+            "allProjectUrisMatch": true,
+            "expectedStatusesPresent": true
+          },
+          "readySnapshotResource": {
+            "alias": "ready-demo",
+            "snapshotUriPresent": true,
+            "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+            "file": "schemas/a.json",
+            "resolved": true,
+            "kind": "Other",
+            "isDirectory": false,
+            "relativePath": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f/schemas/a.json"
+          },
+          "invalidSnapshotResource": {
+            "alias": "corrupt-demo",
+            "status": "CORRUPT",
+            "snapshotUriPresent": false,
+            "attempted": true,
+            "resolved": false
           },
           "changeEvents": {
             "subscribed": true,
             "refreshAwaited": true,
             "observed": 1,
-            "kinds": [
-              "package-changed"
+            "reasons": [
+              "updated"
             ],
-            "allKindsValid": true
+            "allReasonsValid": true,
+            "updatedForPackage": true
           },
           "resolvedResource": {
             "kind": "SkillEntry",
             "relativePath": "skills/demo-a/SKILL.md",
+            "isDirectory": false,
             "matchesListedResource": true
           },
           "outsideWorkspaceLookup": {
@@ -310,12 +508,13 @@
             "explicitUri": true,
             "uriOutsideEveryWorkspaceFolder": true,
             "threw": true,
-            "errorCode": "NOT_FOUND"
+            "errorCode": "OUTSIDE_WORKSPACE",
+            "expectedCode": "OUTSIDE_WORKSPACE"
           },
           "structuredError": {
             "check": "code-only",
             "usedInstanceof": false,
-            "code": "NOT_FOUND",
+            "code": "OUTSIDE_WORKSPACE",
             "messagePresent": true,
             "structured": true
           }

@@ -66,6 +66,33 @@ describe("parseSkillFrontmatter", () => {
     expect(parseSkillFrontmatter("---\nname: alpha\n---\n").ok).toBe(false);
     expect(parseSkillFrontmatter("---\nnot a key value line\n---\n").ok).toBe(false);
   });
+
+  it("rejects boolean, number, array and object values for name and description", () => {
+    for (const text of [
+      "---\nname: true\ndescription: ok\n---\n",
+      "---\nname: 42\ndescription: ok\n---\n",
+      "---\nname: alpha\ndescription: false\n---\n",
+      "---\nname: alpha\ndescription: 3.14\n---\n",
+      "---\nname: alpha\ndescription: null\n---\n",
+      "---\nname: alpha\ndescription: [a, b]\n---\n",
+      "---\nname: alpha\ndescription: {kind: x}\n---\n",
+      "---\nname: alpha\ndescription:\n  - one\n---\n",
+      "---\nname: alpha\ndescription:\n  nested: value\n---\n",
+    ]) {
+      expect(parseSkillFrontmatter(text).ok).toBe(false);
+    }
+  });
+
+  it("accepts quoted or block scalar strings that look like other YAML types", () => {
+    expect(parseSkillFrontmatter('---\nname: "42"\ndescription: "true"\n---\n')).toEqual({
+      ok: true,
+      name: "42",
+      description: "true",
+    });
+    expect(
+      parseSkillFrontmatter("---\nname: literal\ndescription: |\n  line one\n  line two\n---\n"),
+    ).toEqual({ ok: true, name: "literal", description: "line one\nline two" });
+  });
 });
 
 describe("classifyResource", () => {
@@ -78,6 +105,14 @@ describe("classifyResource", () => {
     expect(classifyResource("scripts/nested/tool.py", "skill", false)).toBe("Script");
     expect(classifyResource("tests/test_alpha.py", "skill", false)).toBe("Other");
     expect(classifyResource("notes.txt", "skill", false)).toBe("Other");
+  });
+
+  it("keeps Project-level lib and output files as Other", () => {
+    expect(classifyResource("generated/thing.proto", "lib", false)).toBe("Other");
+    expect(classifyResource("schemas/a.json", "lib", false)).toBe("Other");
+    expect(classifyResource("references/a.md", "output", false)).toBe("Other");
+    expect(classifyResource("scripts/a.py", "output", false)).toBe("Other");
+    expect(classifyResource("references/a.md", "package-root", false)).toBe("Other");
   });
 });
 
@@ -110,7 +145,7 @@ describe("scanPackage · root-a standard skills root", () => {
     expect(byPath.get("skills/beta/scripts/nested/tool.py")?.kind).toBe("Script");
     expect(byPath.get("lib/project_util.py")?.kind).toBe("Other");
     expect(byPath.get("lib/project_util.py")?.skillName).toBeNull();
-    expect(byPath.get("lib/generated/thing.proto")?.kind).toBe("Schema");
+    expect(byPath.get("lib/generated/thing.proto")?.kind).toBe("Other");
     expect(byPath.get("output/report.json")?.kind).toBe("Other");
     expect(byPath.get("output/report.json")?.skillName).toBeNull();
   });
@@ -244,6 +279,68 @@ describe("scanPackage · multi-root members", () => {
     expect(second.skills.map((skill) => skill.name)).toEqual(["two"]);
     expect(first.name).toBe("root-g-multi-root-a");
     expect(second.name).toBe("root-g-multi-root-b");
+  });
+});
+
+describe("scanPackage · typed frontmatter fixture", () => {
+  it("accepts real string samples and marks typed non-strings INCOMPLETE", async () => {
+    const scanned = await scanFixture("root-k-frontmatter-types", "skills");
+    expect(scanned.status).toBe("INCOMPLETE");
+    const statuses = new Map(scanned.skills.map((skill) => [skill.name, skill.status]));
+    expect(statuses.get("good")).toBe("READY");
+    expect(statuses.get("folded")).toBe("READY");
+    expect(statuses.get("block-literal")).toBe("READY");
+    for (const name of ["bad-boolean", "bad-number", "bad-array", "bad-object"]) {
+      expect(statuses.get(name)).toBe("INCOMPLETE");
+    }
+  });
+});
+
+describe("scanPackage · controlled skillsRoot path safety", () => {
+  it("fails closed when an intermediate skillsRoot directory is an external symlink", async () => {
+    const workspace = await temporaryDirectory("pkgx-root-link-outside-");
+    const projectPath = path.join(workspace, "project");
+    const outside = path.join(workspace, "outside");
+    await mkdir(path.join(projectPath), { recursive: true });
+    await mkdir(path.join(outside, "skills", "outside-skill"), { recursive: true });
+    await writeFile(
+      path.join(outside, "skills", "outside-skill", "SKILL.md"),
+      "---\nname: outside-skill\ndescription: Must never be discovered through a link.\n---\n",
+      "utf8",
+    );
+    await symlink(outside, path.join(projectPath, "linked"), "junction");
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "linked/skills",
+    });
+    expect(scanned.status).toBe("ERROR");
+    expect(scanned.error?.code).toBe("PROJECT_CONFIG_INVALID");
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.resources).toEqual([]);
+  });
+
+  it("fails closed when an intermediate skillsRoot directory is an internal junction", async () => {
+    const workspace = await temporaryDirectory("pkgx-root-junction-internal-");
+    const projectPath = path.join(workspace, "project");
+    await mkdir(path.join(projectPath, "real", "skills", "inner-skill"), { recursive: true });
+    await writeFile(
+      path.join(projectPath, "real", "skills", "inner-skill", "SKILL.md"),
+      "---\nname: inner-skill\ndescription: Must never be discovered through a junction.\n---\n",
+      "utf8",
+    );
+    await symlink(path.join(projectPath, "real"), path.join(projectPath, "alias"), "junction");
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "alias/skills",
+    });
+    expect(scanned.status).toBe("ERROR");
+    expect(scanned.error?.code).toBe("PROJECT_CONFIG_INVALID");
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.resources).toEqual([]);
   });
 });
 

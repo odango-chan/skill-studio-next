@@ -76,21 +76,23 @@ exports.run = async function run() {
   const packages = await api.listPackages();
   assert.equal(packages.length, 1, "one workspace folder must produce exactly one PackageInfo");
   const packageInfo = packages[0];
-  assert.equal(packageInfo.uri.toString(), folder.uri.toString());
+  assert.equal(packageInfo.packageUri.toString(), folder.uri.toString());
+  assert.equal(packageInfo.workspaceUri.toString(), folder.uri.toString());
+  assert.equal(packageInfo.displayName, folder.name);
   assert.equal(packageInfo.status, "READY");
-  assert.equal(packageInfo.rootMode, "skills-root");
-  assert.equal(packageInfo.skillCount, 2);
-  assert.equal(packageInfo.resourceCount, EXPECTED_RESOURCE_COUNT);
-  assert.equal(packageInfo.error, null);
+  assert.equal(packageInfo.discovery, "skills-root");
+  assert.equal(packageInfo.diagnosticCode, null);
+  assert.equal(packageInfo.diagnosticMessage, null);
   assert.ok(packageInfo.skillsRootUri, "a skills-root Package must expose its root URI");
   facts.package = {
     status: packageInfo.status,
-    rootMode: packageInfo.rootMode,
-    skillCount: packageInfo.skillCount,
-    resourceCount: packageInfo.resourceCount,
+    discovery: packageInfo.discovery,
+    displayName: packageInfo.displayName,
+    diagnosticCode: packageInfo.diagnosticCode,
+    diagnosticMessage: packageInfo.diagnosticMessage,
   };
 
-  const resources = await api.listResources(folder.uri);
+  const resources = await api.listResources(packageInfo.packageUri);
   assert.equal(resources.length, EXPECTED_RESOURCE_COUNT);
   const byPath = new Map(resources.map((resource) => [resource.relativePath, resource]));
   assert.equal(byPath.get("skills/alpha/SKILL.md")?.kind, "SkillEntry");
@@ -100,19 +102,42 @@ exports.run = async function run() {
   assert.equal(byPath.get("skills/alpha/other/deep.proto")?.kind, "Schema");
   assert.equal(byPath.get("skills/alpha/tests/test_alpha.py")?.kind, "Other");
   assert.equal(byPath.get("skills/beta/references/notes.proto")?.kind, "Schema");
-  assert.equal(byPath.get("lib/project_util.py")?.skillName, null);
-  assert.equal(byPath.get("output/report.json")?.skillName, null);
+  assert.equal(byPath.get("lib/project_util.py")?.kind, "Other");
+  assert.equal(
+    byPath.get("lib/generated/thing.proto")?.kind,
+    "Other",
+    "a Project-level lib .proto file must stay Other",
+  );
+  assert.equal(byPath.get("output/report.json")?.kind, "Other");
+  for (const resource of resources) {
+    assert.equal(resource.isDirectory, false, "file resources must not be directories");
+    assert.equal(
+      resource.packageUri.toString(),
+      packageInfo.packageUri.toString(),
+      "ResourceInfo.packageUri must identify the owning Package",
+    );
+    assert.equal(
+      resource.workspaceUri.toString(),
+      folder.uri.toString(),
+      "ResourceInfo.workspaceUri must identify the owning workspace folder",
+    );
+  }
   const kindCounts = {};
   for (const resource of resources)
     kindCounts[resource.kind] = (kindCounts[resource.kind] ?? 0) + 1;
-  assert.equal(kindCounts.SkillEntry, 2);
+  assert.deepEqual(kindCounts, {
+    SkillEntry: 2,
+    Reference: 2,
+    Script: 2,
+    Schema: 4,
+    Other: 6,
+  });
   facts.resourceKinds = kindCounts;
 
-  // --- A1-AT-08: dependency projection is read-only and never throws on READY.
-  const report = await api.getDependencies(folder.uri);
-  assert.equal(report.status, "READY");
-  assert.deepEqual(report.dependencies, []);
-  facts.emptyDependencyStatus = report.status;
+  // --- A1-AT-08: no declarations is an empty DependencyInfo list.
+  const dependencies = await api.getDependencies(packageInfo.packageUri);
+  assert.deepEqual(dependencies, []);
+  facts.emptyDependencyCount = dependencies.length;
 
   // --- A1-AT-08: structured errors use `code` only.
   let outsideError;
@@ -123,7 +148,7 @@ exports.run = async function run() {
   } catch (error) {
     outsideError = error;
   }
-  expectErrorCode(outsideError, "NOT_FOUND", "getDependencies with a non-folder URI");
+  expectErrorCode(outsideError, "OUTSIDE_WORKSPACE", "getDependencies with a non-folder URI");
   assert.equal(outsideError instanceof Error, true);
 
   let schemeError;
@@ -135,28 +160,54 @@ exports.run = async function run() {
   expectErrorCode(schemeError, "UNSUPPORTED_SCHEME", "resolveResource with a non-file scheme");
   facts.structuredErrorCodes = [outsideError.code, schemeError.code];
 
-  // --- links and junctions: diagnostic only.
+  // --- links and junctions: fail closed, never resolved as a ResourceInfo.
   const internalLinkUri = vscode.Uri.file(
     path.join(folder.uri.fsPath, "skills", "alpha", "references", "linked-internal"),
   );
   const externalLinkUri = vscode.Uri.file(
     path.join(folder.uri.fsPath, "skills", "beta", "scripts", "linked-external"),
   );
-  let internalError;
-  try {
-    await api.resolveResource(internalLinkUri);
-  } catch (error) {
-    internalError = error;
-  }
-  expectErrorCode(internalError, "NOT_READABLE", "internal junction");
-  let externalError;
-  try {
-    await api.resolveResource(externalLinkUri);
-  } catch (error) {
-    externalError = error;
-  }
-  expectErrorCode(externalError, "OUTSIDE_WORKSPACE", "external junction");
-  facts.linkCodes = [internalError.code, externalError.code];
+  const internalAliasUri = vscode.Uri.file(
+    path.join(folder.uri.fsPath, "skills", "alpha", "references", "linked-internal", "guide.md"),
+  );
+  const externalAliasUri = vscode.Uri.file(
+    path.join(folder.uri.fsPath, "skills", "beta", "scripts", "linked-external", "secret.txt"),
+  );
+  assert.equal(
+    await api.resolveResource(internalLinkUri),
+    undefined,
+    "an internal junction alias must not resolve as a resource",
+  );
+  assert.equal(
+    await api.resolveResource(externalLinkUri),
+    undefined,
+    "an external junction alias must not resolve as a resource",
+  );
+  assert.equal(
+    await api.resolveResource(internalAliasUri),
+    undefined,
+    "an internal symlink alias must not access a legitimate resource",
+  );
+  assert.equal(
+    await api.resolveResource(externalAliasUri),
+    undefined,
+    "an external symlink must not resolve a file outside the workspace",
+  );
+  const missingUri = vscode.Uri.file(
+    path.join(folder.uri.fsPath, "skills", "alpha", "references", "missing.md"),
+  );
+  assert.equal(
+    await api.resolveResource(missingUri),
+    undefined,
+    "a missing resource inside the workspace must resolve as undefined",
+  );
+  facts.linkResolution = {
+    internalLink: "undefined",
+    externalLink: "undefined",
+    internalAlias: "undefined",
+    externalAlias: "undefined",
+    missingResource: "undefined",
+  };
 
   // --- tree shape from the same service the views use.
   // The live view repaints on every published generation, so the test always
@@ -243,9 +294,11 @@ exports.run = async function run() {
   facts.openedResource = editorTarget.relativePath;
 
   // resolveResource() must map a listed resource URI back to its identity.
-  // The listed URI is a canonical long path while the workspace folder can be an
-  // 8.3 short path, which is why ownership is decided on canonical paths.
+  // The raw path is checked component by component below the physical Workspace
+  // root; ownership tolerates the 8.3 short path of the opened folder without
+  // canonicalizing the target itself.
   const resolvedTarget = await api.resolveResource(editorTarget.uri);
+  assert.ok(resolvedTarget, "resolveResource must resolve a listed resource");
   assert.equal(resolvedTarget.kind, "Reference");
   assert.equal(resolvedTarget.relativePath, "skills/alpha/references/guide.md");
   assert.equal(resolvedTarget.packageUri.toString(), folder.uri.toString());

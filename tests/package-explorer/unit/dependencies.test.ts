@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,10 @@ const SECOND_VECTOR_CONTENT = Buffer.from(
 );
 
 const temporaryDirectories: string[] = [];
+
+function sha256Of(bytes: Uint8Array): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
 
 async function temporaryDirectory(prefix: string): Promise<string> {
   const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
@@ -133,6 +138,8 @@ describe("readDependencies · fixture project root-h", () => {
 
     expect(report.diagnostics.some((entry) => entry.code === "ORPHAN_LOCK")).toBe(true);
     expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.configInvalid).toBe(false);
+    expect(ready?.source).toEqual({ type: "upload", upload: "ready-demo" });
   });
 });
 
@@ -157,6 +164,7 @@ describe("readDependencies · structural conflicts", () => {
       settings["connectionAgent.skillStudio.dependencyLock"],
     );
     expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.configInvalid).toBe(true);
     expect(report.dependencies).toEqual([]);
     expect(report.diagnostics.some((entry) => entry.code === "DUPLICATE_DEPENDENCY_ID")).toBe(true);
   });
@@ -165,11 +173,13 @@ describe("readDependencies · structural conflicts", () => {
     const report = await read("root-j-bad-lock", [], { version: "skillc.lock/v9.9", entries: [] });
     expect(report.status).toBe("INVALID_PROJECT");
     expect(report.diagnostics.some((entry) => entry.code === "DEPENDENCY_LOCK_INVALID")).toBe(true);
+    expect(report.configInvalid).toBe(true);
   });
 
   it("reports READY when nothing is declared", async () => {
     const report = await read("root-j-bad-lock", [], { version: "skillc.lock/v0.1", entries: [] });
     expect(report.status).toBe("READY");
+    expect(report.configInvalid).toBe(false);
     expect(report.dependencies).toEqual([]);
   });
 
@@ -367,5 +377,132 @@ describe("readDependencies · manifest and byte verification", () => {
     });
     expect(report.dependencies[0]?.status).toBe("BLOCKED");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
+  });
+});
+
+describe("readDependencies · controlled snapshot path and actual size safety", () => {
+  const DIGEST = `sha256:${"b".repeat(64)}`;
+
+  interface DeclaredFile {
+    readonly path: string;
+    readonly size: number;
+    readonly sha256: string;
+  }
+
+  async function makeStoreProject(files: readonly DeclaredFile[]): Promise<{
+    projectPath: string;
+    storeDir: string;
+    dependencies: unknown;
+    dependencyLock: unknown;
+  }> {
+    const projectPath = await temporaryDirectory("pkgx-store-");
+    const storeDir = path.join(projectPath, ".skill-studio", "dependencies", DIGEST.slice(7));
+    await mkdir(storeDir, { recursive: true });
+    const declaration = {
+      id: "dep",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "dep" },
+    };
+    await writeFile(
+      path.join(storeDir, "manifest.json"),
+      JSON.stringify({
+        version: "skillc.snapshot-store/v0.1",
+        snapshotDigest: DIGEST,
+        files,
+      }),
+      "utf8",
+    );
+    return {
+      projectPath,
+      storeDir,
+      dependencies: [declaration],
+      dependencyLock: {
+        version: "skillc.lock/v0.1",
+        entries: [{ ...declaration, snapshotDigest: DIGEST, files }],
+      },
+    };
+  }
+
+  it("fails closed when .skill-studio is a symlink", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "a.json", size: content.length, sha256: sha256Of(content) }];
+    const source = await makeStoreProject(declared);
+    await writeFile(path.join(source.storeDir, "a.json"), content);
+    const linkedProject = await temporaryDirectory("pkgx-store-skill-studio-link-");
+    await symlink(
+      path.join(source.projectPath, ".skill-studio"),
+      path.join(linkedProject, ".skill-studio"),
+      "junction",
+    );
+    const report = await readDependencies({
+      projectPath: linkedProject,
+      dependencies: source.dependencies,
+      dependencyLock: source.dependencyLock,
+    });
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("fails closed when a snapshot directory component is a symlink", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "schemas/a.json", size: content.length, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    const external = await temporaryDirectory("pkgx-store-schemas-external-");
+    await writeFile(path.join(external, "a.json"), content);
+    await symlink(external, path.join(project.storeDir, "schemas"), "junction");
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+    });
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("fails closed when a nested snapshot file parent is a symlink", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [
+      { path: "schemas/nested/a.json", size: content.length, sha256: sha256Of(content) },
+    ];
+    const project = await makeStoreProject(declared);
+    await mkdir(path.join(project.storeDir, "schemas"), { recursive: true });
+    const external = await temporaryDirectory("pkgx-store-nested-external-");
+    await writeFile(path.join(external, "a.json"), content);
+    await symlink(external, path.join(project.storeDir, "schemas", "nested"), "junction");
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+    });
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("rejects an actual file larger than the declared size before reading its content", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "a.json", size: 1, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    await writeFile(path.join(project.storeDir, "a.json"), Buffer.alloc(2 * 1024 * 1024 + 1, 0x61));
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+    });
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("rejects an actual size that differs from the lock declaration", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "a.json", size: 1, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    await writeFile(path.join(project.storeDir, "a.json"), content);
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+    });
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
 });
