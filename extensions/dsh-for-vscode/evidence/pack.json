@@ -1,17 +1,45 @@
 {
   "schema": 1,
   "slice": "FD-C-01 / S5",
-  "at": "2026-12-14T13:22:00.443Z",
+  "at": "2026-12-15T04:13:27.343Z",
+  "packScope": "A (odango-chan.skill-studio-theme) + C (odango-chan.skill-studio-dsh); the independent B plugins are installed and managed by C inside its controlled DSH profile, not by this pack.",
   "environment": {
     "platform": "win32-x64",
     "node": "v24.18.0",
     "vscode": "1.150.0"
   },
+  "externalDependencies": [
+    {
+      "name": "Package Explorer",
+      "status": "NOT_IMPLEMENTED",
+      "detail": "extensions/package-explorer is a reserved placeholder; it is not part of the A+C Pack and was not implemented in this PR."
+    },
+    {
+      "name": "Skill Python",
+      "status": "NOT_IMPLEMENTED",
+      "detail": "extensions/skill-python is a reserved placeholder; the Python authoring runtime is out of scope for FD-C-01."
+    },
+    {
+      "name": "ca-mode complete business",
+      "status": "PENDING_POC",
+      "detail": "ca-mode is a reserved placeholder package and is never installed; the C-side editor bridge and shell forwarding are implemented and tested, but the real DSH client hook does not exist yet."
+    },
+    {
+      "name": "dsh-theme live theme/font sync interface",
+      "status": "BLOCKED",
+      "detail": "dsh-theme is a standalone bundle with no managed-mode config or client protocol; C must not ship a companion, so editor->DSH theme/font sync has no interface yet."
+    },
+    {
+      "name": "Marketplace publish and Gallery install verification",
+      "status": "NOT_RUN",
+      "detail": "A and C are unpublished; the three local VSIX files were installed explicitly. Gallery resolution is not verified."
+    }
+  ],
   "steps": [
     {
       "name": "S5.01 the A theme, C extension and A+C pack each package",
       "status": "PASS",
-      "ms": 2512,
+      "ms": 4585,
       "detail": {
         "packMembers": [
           "odango-chan.skill-studio-theme",
@@ -22,7 +50,7 @@
     {
       "name": "S5.02 installing the pack and members yields exactly A+C (no B plugin)",
       "status": "PASS",
-      "ms": 1966,
+      "ms": 3396,
       "detail": {
         "installed": [
           "C:skill-studio-dsh",
@@ -34,7 +62,7 @@
     {
       "name": "S5.03 installing the pack does not start a managed DSH instance",
       "status": "PASS",
-      "ms": 20903,
+      "ms": 21611,
       "detail": {
         "before": 0,
         "after": 0,
@@ -44,7 +72,7 @@
     {
       "name": "S5.04 uninstalling the pack records the real VS Code uninstall boundary",
       "status": "PASS",
-      "ms": 2606,
+      "ms": 3421,
       "detail": {
         "removedByPackUninstall": [
           "C:skill-studio-dsh",
@@ -57,7 +85,7 @@
     {
       "name": "S5.05 uninstalling C removes the Chat integration without touching A",
       "status": "PASS",
-      "ms": 477,
+      "ms": 735,
       "detail": {
         "installed": [
           "A:skill-studio-theme"
@@ -67,7 +95,7 @@
     {
       "name": "S5.06 theme is applied by dsh-theme inside the managed instance (C4 evidence)",
       "status": "PASS",
-      "ms": 1,
+      "ms": 3,
       "detail": "C4 evidence: dsh-theme LOADED in the controlled instance (brand tokens owned by B)"
     },
     {
@@ -79,6 +107,190 @@
       "name": "S5.08 Marketplace gallery resolution of the A+C pack dependencies",
       "status": "NOT_RUN",
       "detail": "A theme and C extension are unpublished, so the pack's extensionPack entries cannot be resolved from a gallery in this environment; the three local VSIX files were installed explicitly instead. Any failure here is a distribution gap, not an install-boundary failure."
+    }
+  ],
+  "command": "pnpm run test:extension-pack",
+  "recordedAt": "2026-12-15T04:14:01.653Z",
+  "source": {
+    "commit": "2734a988603da21f456b8eeea9ac900a4b706f83",
+    "branch": "feat/fd-c-01-dsh-vscode"
+  },
+  "worktree": {
+    "dirty": false,
+    "dirtyFileCount": 0,
+    "dirtyFiles": [],
+    "evidenceOutputsExcluded": true
+  },
+  "artifacts": [
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/editor-bridge.js",
+      "sha256": "1f49c3afaee3043cfb03cdd78566fba0d7dc6d418ce3255bfb3111f3321e36f7",
+      "bytes": 9073
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/protocol.js",
+      "sha256": "d52465bd61777e2cdbc626c12403f570d16a3542dd22c28774a1a4004260044e",
+      "bytes": 12599
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/chat-view.js",
+      "sha256": "d21dbf5e7b2400f0aee0ff8a413352b8b7acf41c3a7589822307b54e9333222f",
+      "bytes": 26437
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/shell.js",
+      "sha256": "a479069cfcb07f2ac92a48651268cfd1bae9a305869b7613f088d1baf72db56d",
+      "bytes": 19281
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/extension.js",
+      "sha256": "637533d62b5afd0c5432f8fa4c89e70f586e9fec1f02b3d0ae9e97ee13d7bb9f",
+      "bytes": 23220
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/claim.js",
+      "sha256": "b04c615274e5b013983ada892881cfb453e62a5fdcf08a0a7cb088e5da4b9d7e",
+      "bytes": 15626
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/config-overlay.js",
+      "sha256": "201f97ebe284dc20520aef6da47b1b0bb15d99bbfd859ed0333d9bbf46acd65b",
+      "bytes": 7538
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/contracts.js",
+      "sha256": "cc438e3a2a7bc974a6efa38c74ac873744fed4665b7c5ed6fac8df69159d7017",
+      "bytes": 4076
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
+      "sha256": "c26aa8f7e8af1a39d5ef372d57b0e361b6326d8945f0fa1ce14e91d56874cfc1",
+      "bytes": 42511
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
+      "sha256": "40d288312996dcc99fa60c43d11bc9f27ecdc07f2b2b094c6c68e75cd76974e5",
+      "bytes": 27499
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
+      "sha256": "40634f309741144df14feb3a10489a614529b633d11b2a4e5f6e72954b9545a7",
+      "bytes": 70707
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
+      "sha256": "9988a59b1367832a3173a57403bd01a70bc47f7014c0785a1423630d4d428349",
+      "bytes": 9874
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/reaper.js",
+      "sha256": "fe1d353d484f24492dc0d1d13070658e6a5ade7106d9f134adb0f22b600802b9",
+      "bytes": 3723
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/registry.js",
+      "sha256": "93b76eca1421bd4ffa3b3ae05c7da669e31e90de01271c34b37767de060e3e11",
+      "bytes": 4379
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js",
+      "sha256": "b71fdc8054a1e6db5ec8c7b5fc3b10e759027ebb00cf895b8e13e3ee43ec4e46",
+      "bytes": 40772
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js",
+      "sha256": "e3b333670f2de32adfd811fa01487be3384e18ed74385678d99af58d668eed9c",
+      "bytes": 7831
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js",
+      "sha256": "b19b23244f8dbda67eac741aabd24a6acf882cf0873b1e45ed124cc509acafd4",
+      "bytes": 25806
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
+      "sha256": "747cb005d14b168fd4cace3e39a183282da2a0eb5354c266aabba4bd4c42357b",
+      "bytes": 12249
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/host/index.js",
+      "sha256": "9a54d6a438bbd6c2318ae1517d64b6405a59924d4e4b6a0ffe5b2e2a6e3f3b6a",
+      "bytes": 46710
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bridge-protocol.test.js",
+      "sha256": "c22d624cc58a77f2f4ade39cc097c72206d143ca159631aca38b1bab116f52ba",
+      "bytes": 18194
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/claim.test.js",
+      "sha256": "d8e8c37333de8f7189e7a43201bc815fe79eddff6eb37ce31234ee12841a3fc2",
+      "bytes": 7139
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/config-overlay.test.js",
+      "sha256": "1f7e9dc5478a3ebf46a1701a6c57355dce6681a2249e5bcf7825a3c412843aae",
+      "bytes": 7886
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/dsh-auth.test.js",
+      "sha256": "02d63e8ccc58e7a39c0917fd84d92f4e4834ac85a0a4148607baf196a6bda0f0",
+      "bytes": 7070
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/editor-bridge.test.js",
+      "sha256": "6ff365de42c68e5acb0cc84de4b16538d2968690ae05001224f03b59e2981303",
+      "bytes": 24924
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/helpers.js",
+      "sha256": "e9a0a22f70464520e468e4f1fc202668091c5372e0e3f18b069ade2416655e3c",
+      "bytes": 4660
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
+      "sha256": "309181cd016bc535e9c78037b3ab68908cb6bef1dff778548ae94184402031d0",
+      "bytes": 27655
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher-stop.test.js",
+      "sha256": "48c0986a42eb4eadd71166a4bb1af06b1b7a7fe2b30ae5cce00dda18c332291f",
+      "bytes": 4336
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher.test.js",
+      "sha256": "a778a13d877c4a0153e71c55964d2d6627b929ef44f1f6604737bf9d4c12df19",
+      "bytes": 9019
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter.test.js",
+      "sha256": "891e4e1e17cbcd068c9863f4000a37ec3f8e77027c8b6bbbc7faa58b5adb5783",
+      "bytes": 23059
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
+      "sha256": "a5019fa1c8ccd412f5cdd0291ed70f18c3f236544793a1790262602fcf180164",
+      "bytes": 27377
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
+      "sha256": "e9e436f470a09f07313384654c4763010cb56fa9784e96c1056aa8396f8a9a1a",
+      "bytes": 37175
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/registry.test.js",
+      "sha256": "55de81fc2a17e7d0cecc2410e463c28935502b84fcc422a7f7745976f9d4c464",
+      "bytes": 3569
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/shell.test.js",
+      "sha256": "5c672f6f5125c1a963cfc43a9e1b22e8ffecba1aa16973cb7cb2e0c3f2dd4f6b",
+      "bytes": 14044
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-binding.test.js",
+      "sha256": "73f3f6c52451e4ca730ce5bc3e1904ae9b4789f4d9e86c2c055322afa025a2de",
+      "bytes": 19966
     }
   ],
   "summary": {
