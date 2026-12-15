@@ -158,7 +158,11 @@ async function managedDshProcesses(userData, extensionsDir) {
         commandLine.includes("--profile") && commandLine.includes("skillstudio");
       const instanceHome =
         marks.some((mark) => commandLine.includes(mark)) && commandLine.includes("dsh-instances");
-      return managedProfile || instanceHome;
+      // Only a managed DSH started by THIS isolated test profile counts: its command
+      // line carries one of this run's isolated directories. Matching the profile
+      // name alone would also count an unrelated managed instance from another
+      // window/run on the same machine.
+      return managedProfile && instanceHome;
     })
     .map((entry) => ({ pid: entry.ProcessId, commandLine: "<redacted>" }));
 }

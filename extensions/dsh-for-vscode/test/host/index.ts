@@ -1000,6 +1000,16 @@ export async function run(): Promise<void> {
       "ca-mode is a reserved placeholder package; the shell origin-checked forwarding and the editor bridge are unit-tested and exercised with the shell-equivalent message, but no real DSH client hook exists to send ca/editor.open yet.",
   });
 
+  // DSH exposes no live workspace-sync interface: the managed cwd is applied at
+  // start, and a binding change is reported as restart-required until the instance
+  // restarts (verified in lifecycle C1.15). Never simulated as live.
+  results.push({
+    name: "HOST.C3.09 live DSH workspace sync without a restart (active root change)",
+    status: "BLOCKED",
+    detail:
+      "DSH has no dynamic workspace-sync interface. The real DSH cwd follows the active root at start (HOST.C3.01b) and a changed active root is reported as workspaceRestartRequired until the instance restarts (lifecycle C1.15 verifies the restarted cwd); a live cwd change is not implemented and not simulated.",
+  });
+
   await step(
     "HOST.09 a crashed DSH is detected and reconnect starts a NEW verified instance",
     async () => {
