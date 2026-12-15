@@ -38,6 +38,7 @@ import type {
   ScannedResource,
 } from "./types";
 import { API_VERSION, ExplorerError, isExplorerErrorValue } from "./types";
+import { localFileWorkspaceFolders } from "./workspace-scope";
 
 const EXPLORER_ERROR_CODES: ReadonlySet<string> = new Set<ExplorerErrorCode>([
   "NO_WORKSPACE",
@@ -98,6 +99,10 @@ function relativeSegmentsFrom(root: string, target: string): string[] | undefine
  * canonical physical root (for Windows short paths), but the target path is
  * never canonicalized here. That keeps a symlink alias from being mistaken for
  * a legitimate root or resource; component walking happens before any match.
+ *
+ * This physical-path ownership is the rule for Resource URIs
+ * (`resolveResource`). Project-level APIs use `resolveProjectFolder`, which
+ * requires the exact URI identity of a current `workspaceFolders` entry.
  */
 async function findOwningFolder(
   folders: readonly vscode.WorkspaceFolder[],
@@ -119,6 +124,32 @@ async function findOwningFolder(
     }
   }
   return bestInside;
+}
+
+/**
+ * Resolve the Project-level target URI (listPackages/listResources/
+ * getDependencies).
+ *
+ * A Project URI must be exactly the URI of a current local `file:` workspace
+ * folder. A different URI that happens to share the physical directory (a
+ * junction alias, a short-name/long-name relationship or casing change) is
+ * NOT a Project identity and is reported as OUTSIDE_WORKSPACE. A real
+ * descendant URI inside a current folder keeps its INVALID_PACKAGE result.
+ */
+async function resolveProjectFolder(
+  folders: readonly vscode.WorkspaceFolder[],
+  uri: vscode.Uri,
+): Promise<vscode.WorkspaceFolder> {
+  const exact = folders.find((folder) => folder.uri.toString() === uri.toString());
+  if (exact !== undefined) return exact;
+  const owner = await findOwningFolder(folders, uri);
+  if (owner !== undefined && !owner.isRoot) {
+    throw invalidPackage(uri, "The given URI is not a Project root");
+  }
+  throw outsideWorkspace(
+    uri,
+    "The given URI is not the exact URI of a current local file workspace folder",
+  );
 }
 
 function toExplorerErrorCode(code: string): ExplorerErrorCode {
@@ -307,24 +338,14 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
     onDidChange: service.onDidChange,
 
     async listPackages(workspaceUri?: vscode.Uri): Promise<readonly PackageInfo[]> {
-      const folders = service.listFolders();
+      const folders = localFileWorkspaceFolders(service.listFolders());
       let targets: readonly vscode.WorkspaceFolder[] = folders;
       if (workspaceUri !== undefined) {
         if (workspaceUri.scheme !== "file") throw unsupportedScheme(workspaceUri);
         if (folders.length === 0) {
-          throw noWorkspace("No workspace folder is open", workspaceUri);
+          throw noWorkspace("No local file workspace folder is open", workspaceUri);
         }
-        const owner = await findOwningFolder(folders, workspaceUri);
-        if (owner === undefined) {
-          throw outsideWorkspace(
-            workspaceUri,
-            "The given URI is outside every open workspace folder",
-          );
-        }
-        if (!owner.isRoot) {
-          throw invalidPackage(workspaceUri, "The given URI is not a Project root");
-        }
-        targets = [owner.folder];
+        targets = [await resolveProjectFolder(folders, workspaceUri)];
       }
 
       const packages: PackageInfo[] = [];
@@ -361,18 +382,12 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
         throw noWorkspace("listResources requires a Project URI");
       }
       if (packageUri.scheme !== "file") throw unsupportedScheme(packageUri);
-      const folders = service.listFolders();
+      const folders = localFileWorkspaceFolders(service.listFolders());
       if (folders.length === 0) {
-        throw noWorkspace("No workspace folder is open", packageUri);
+        throw noWorkspace("No local file workspace folder is open", packageUri);
       }
-      const owner = await findOwningFolder(folders, packageUri);
-      if (owner === undefined) {
-        throw outsideWorkspace(packageUri, "The given URI is outside every open workspace folder");
-      }
-      if (!owner.isRoot) {
-        throw invalidPackage(packageUri, "The given URI is not a Project root");
-      }
-      const snapshot = await service.ensureSnapshot(owner.folder);
+      const folder = await resolveProjectFolder(folders, packageUri);
+      const snapshot = await service.ensureSnapshot(folder);
       if (snapshot === undefined) {
         throw outsideWorkspace(packageUri, "The Project is no longer open in the workspace");
       }
@@ -390,18 +405,12 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
         throw noWorkspace("getDependencies requires an explicit Project URI");
       }
       if (projectUri.scheme !== "file") throw unsupportedScheme(projectUri);
-      const folders = service.listFolders();
+      const folders = localFileWorkspaceFolders(service.listFolders());
       if (folders.length === 0) {
-        throw noWorkspace("No workspace folder is open", projectUri);
+        throw noWorkspace("No local file workspace folder is open", projectUri);
       }
-      const owner = await findOwningFolder(folders, projectUri);
-      if (owner === undefined) {
-        throw outsideWorkspace(projectUri, "The given URI is outside every open workspace folder");
-      }
-      if (!owner.isRoot) {
-        throw invalidPackage(projectUri, "The given URI is not a Project root");
-      }
-      const snapshot = await service.ensureSnapshot(owner.folder);
+      const folder = await resolveProjectFolder(folders, projectUri);
+      const snapshot = await service.ensureSnapshot(folder);
       if (snapshot === undefined) {
         throw outsideWorkspace(projectUri, "The Project is no longer open in the workspace");
       }
@@ -426,9 +435,9 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
     async resolveResource(uri: vscode.Uri): Promise<ResourceInfo | undefined> {
       if (!uri) return undefined;
       if (uri.scheme !== "file") throw unsupportedScheme(uri);
-      const folders = service.listFolders();
+      const folders = localFileWorkspaceFolders(service.listFolders());
       if (folders.length === 0) {
-        throw noWorkspace("No workspace folder is open", uri);
+        throw noWorkspace("No local file workspace folder is open", uri);
       }
       const owner = await findOwningFolder(folders, uri);
       if (owner === undefined) {

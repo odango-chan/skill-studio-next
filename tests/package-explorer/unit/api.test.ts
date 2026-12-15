@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
@@ -18,6 +19,13 @@ import type {
   ScannedDependencyReport,
 } from "../../../extensions/package-explorer/src/types";
 import { ExplorerError } from "../../../extensions/package-explorer/src/types";
+
+const FIXTURES = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "fixtures",
+  "workspaces",
+);
 
 // The public API imports `vscode` for Uri construction only. A minimal stub
 // keeps these tests deterministic on Windows and Linux without an Extension
@@ -69,6 +77,7 @@ afterEach(async () => {
 interface FakeFolderSpec {
   readonly path: string;
   readonly name?: string;
+  readonly scheme?: string;
 }
 
 interface FakeServiceOptions {
@@ -76,16 +85,28 @@ interface FakeServiceOptions {
   readonly dependencies?: ScannedDependencyReport;
 }
 
-function createFakeService(options: FakeServiceOptions): PackageExplorerService {
-  const folders = options.folders.map((entry, index) => ({
-    uri: vscode.Uri.file(entry.path),
-    name: entry.name ?? path.basename(entry.path),
-    index,
-  })) as unknown as vscode.WorkspaceFolder[];
+type FakeService = PackageExplorerService & {
+  setFolders(next: readonly FakeFolderSpec[]): void;
+  getEnsureSnapshotCalls(): readonly string[];
+};
+
+function createFakeService(options: FakeServiceOptions): FakeService {
+  let specifications = [...options.folders];
+  const ensureSnapshotCalls: string[] = [];
+  const buildFolders = (): vscode.WorkspaceFolder[] =>
+    specifications.map((entry, index) => ({
+      uri:
+        entry.scheme === undefined || entry.scheme === "file"
+          ? vscode.Uri.file(entry.path)
+          : vscode.Uri.parse(`${entry.scheme}:${entry.path}`),
+      name: entry.name ?? path.basename(entry.path),
+      index,
+    })) as unknown as vscode.WorkspaceFolder[];
 
   const fake = {
-    listFolders: () => folders,
+    listFolders: () => buildFolders(),
     async ensureSnapshot(folder: vscode.WorkspaceFolder): Promise<FolderSnapshot> {
+      ensureSnapshotCalls.push(folder.uri.toString());
       const folderPath = folder.uri.fsPath;
       const scanned = await scanPackage({
         workspaceFolderPath: folderPath,
@@ -110,8 +131,14 @@ function createFakeService(options: FakeServiceOptions): PackageExplorerService 
     },
     onDidChange: (() => ({ dispose: () => undefined })) as unknown as vscode.Event<ExplorerChange>,
     refreshAll: async () => undefined,
+    setFolders(next: readonly FakeFolderSpec[]): void {
+      specifications = [...next];
+    },
+    getEnsureSnapshotCalls(): readonly string[] {
+      return [...ensureSnapshotCalls];
+    },
   };
-  return fake as unknown as PackageExplorerService;
+  return fake as unknown as FakeService;
 }
 
 function projectService(projectPath: string): PackageExplorerService {
@@ -241,6 +268,130 @@ describe("Explorer API v1 · workspace and Project errors", () => {
     expect(packages[0]?.diagnosticCode).toBe("NOT_FOUND");
     expect(packages[0]?.diagnosticMessage).toBeTruthy();
     expect(packages[0] !== undefined && "skillsRootUri" in packages[0]).toBe(false);
+  });
+});
+
+describe("Explorer API v1 · strict Project URI identity", () => {
+  it("accepts the exact current Folder URI and rejects a physical alias as OUTSIDE_WORKSPACE", async () => {
+    const project = await createProject();
+    const aliasPath = path.join(project.workspace, "project-alias");
+    await symlink(project.projectPath, aliasPath, "junction");
+    const service = createFakeService({ folders: [{ path: project.projectPath }] });
+    const api = createExplorerApi(service);
+    const projectUri = vscode.Uri.file(project.projectPath);
+    const aliasUri = vscode.Uri.file(aliasPath);
+
+    const packages = await api.listPackages(projectUri);
+    expect(packages).toHaveLength(1);
+    expect(packages[0]?.packageUri.fsPath).toBe(project.projectPath);
+    expect(await api.listResources(projectUri)).toHaveLength(10);
+    expect(await api.getDependencies(projectUri)).toEqual([]);
+
+    await expectErrorCode(() => api.listPackages(aliasUri), "OUTSIDE_WORKSPACE");
+    await expectErrorCode(() => api.listResources(aliasUri), "OUTSIDE_WORKSPACE");
+    await expectErrorCode(() => api.getDependencies(aliasUri), "OUTSIDE_WORKSPACE");
+  });
+
+  it("rejects a removed Folder URI as OUTSIDE_WORKSPACE while other Folders remain", async () => {
+    const project = await createProject();
+    const service = createFakeService({
+      folders: [{ path: project.projectPath }, { path: project.outsidePath }],
+    });
+    const api = createExplorerApi(service);
+    const projectUri = vscode.Uri.file(project.projectPath);
+
+    expect(await api.listPackages(projectUri)).toHaveLength(1);
+    service.setFolders([{ path: project.outsidePath }]);
+
+    await expectErrorCode(() => api.listPackages(projectUri), "OUTSIDE_WORKSPACE");
+    await expectErrorCode(() => api.listResources(projectUri), "OUTSIDE_WORKSPACE");
+    await expectErrorCode(() => api.getDependencies(projectUri), "OUTSIDE_WORKSPACE");
+
+    const remaining = await api.listPackages();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]?.packageUri.fsPath).toBe(project.outsidePath);
+  });
+});
+
+describe("Explorer API v1 · local file Workspace boundary", () => {
+  it("listPackages() enumerates only local file Folders and never scans non-file Folders", async () => {
+    const project = await createProject();
+    const service = createFakeService({
+      folders: [
+        { path: project.projectPath },
+        { path: "/remote/project", scheme: "vscode-remote", name: "remote" },
+      ],
+    });
+    const api = createExplorerApi(service);
+
+    const packages = await api.listPackages();
+    expect(packages).toHaveLength(1);
+    expect(packages[0]?.packageUri.fsPath).toBe(project.projectPath);
+    expect(service.getEnsureSnapshotCalls()).toEqual([
+      vscode.Uri.file(project.projectPath).toString(),
+    ]);
+    await expectErrorCode(
+      () => api.listPackages(vscode.Uri.parse("vscode-remote:/remote/project")),
+      "UNSUPPORTED_SCHEME",
+    );
+
+    const remoteOnly = createFakeService({
+      folders: [{ path: "/remote/project", scheme: "vscode-remote", name: "remote" }],
+    });
+    expect(await createExplorerApi(remoteOnly).listPackages()).toEqual([]);
+    expect(remoteOnly.getEnsureSnapshotCalls()).toEqual([]);
+  });
+});
+
+describe("Explorer API v1 · missing skillsRoot keeps lib/output", () => {
+  it("returns an EMPTY Package whose lib/output directories and files stay resolvable", async () => {
+    const fixturePath = realpathSync.native(path.join(FIXTURES, "root-n-missing-root-lib-output"));
+    const service = createFakeService({ folders: [{ path: fixturePath }] });
+    const api = createExplorerApi(service);
+
+    const packages = await api.listPackages();
+    expect(packages).toHaveLength(1);
+    expect(packages[0]?.status).toBe("EMPTY");
+    expect(packages[0]?.discovery).toBe("configured-root");
+    const packageUri = packages[0]?.packageUri;
+    expect(packageUri?.fsPath).toBe(fixturePath);
+    expect(packageUri).toBeDefined();
+    if (packageUri === undefined) return;
+
+    const resources = await api.listResources(packageUri);
+    const byPath = new Map(resources.map((resource) => [resource.relativePath, resource]));
+    expect([...byPath.keys()].sort()).toEqual([
+      "lib",
+      "lib/generated",
+      "lib/generated/thing.proto",
+      "lib/project_util.py",
+      "output",
+      "output/nested",
+      "output/nested/trace.json",
+      "output/report.json",
+    ]);
+    for (const directory of ["lib", "lib/generated", "output", "output/nested"]) {
+      const resource = byPath.get(directory);
+      expect(resource?.kind).toBe("Other");
+      expect(resource?.isDirectory).toBe(true);
+      const resolved = await api.resolveResource(resource?.uri ?? vscode.Uri.file(fixturePath));
+      expect(resolved?.relativePath).toBe(directory);
+      expect(resolved?.isDirectory).toBe(true);
+    }
+    for (const file of [
+      "lib/generated/thing.proto",
+      "lib/project_util.py",
+      "output/nested/trace.json",
+      "output/report.json",
+    ]) {
+      const resource = byPath.get(file);
+      expect(resource?.kind).toBe("Other");
+      expect(resource?.isDirectory).toBe(false);
+      const resolved = await api.resolveResource(resource?.uri ?? vscode.Uri.file(fixturePath));
+      expect(resolved?.relativePath).toBe(file);
+      expect(resolved?.isDirectory).toBe(false);
+    }
+    expect(await api.getDependencies(packageUri)).toEqual([]);
   });
 });
 

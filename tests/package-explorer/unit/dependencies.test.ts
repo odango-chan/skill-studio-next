@@ -11,6 +11,7 @@ import {
   readDependencies,
   validateSnapshotPath,
 } from "../../../extensions/package-explorer/src/dependencies";
+import type { ReadSnapshotFileFn } from "../../../extensions/package-explorer/src/types";
 
 const FIXTURES = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -713,6 +714,109 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
     });
     expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("maps an unreadable snapshot manifest deterministically to CORRUPT", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "a.json", size: content.length, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    await writeFile(path.join(project.storeDir, "a.json"), content);
+    const readSnapshotFile: ReadSnapshotFileFn = async (filePath) => {
+      if (path.basename(filePath) === "manifest.json") {
+        throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      }
+      return await readFile(filePath);
+    };
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+      readSnapshotFile,
+    });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.message).toContain("manifest could not be read");
+  });
+
+  it("maps an unreadable snapshot file deterministically to CORRUPT", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "schemas/a.json", size: content.length, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    await mkdir(path.join(project.storeDir, "schemas"), { recursive: true });
+    await writeFile(path.join(project.storeDir, "schemas", "a.json"), content);
+    const readSnapshotFile: ReadSnapshotFileFn = async (filePath) => {
+      if (filePath.endsWith(path.join("schemas", "a.json"))) {
+        throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      }
+      return await readFile(filePath);
+    };
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+      readSnapshotFile,
+    });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.message).toContain("is unreadable");
+  });
+
+  it("maps a missing snapshot file deterministically to BLOCKED / LOCKED_SNAPSHOT_MISSING", async () => {
+    const content = Buffer.from("{}", "utf8");
+    const declared = [{ path: "a.json", size: content.length, sha256: sha256Of(content) }];
+    const project = await makeStoreProject(declared);
+    await writeFile(path.join(project.storeDir, "a.json"), content);
+    const readSnapshotFile: ReadSnapshotFileFn = async (filePath) => {
+      if (path.basename(filePath) === "a.json") {
+        throw Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" });
+      }
+      return await readFile(filePath);
+    };
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+      readSnapshotFile,
+    });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
+  });
+
+  it("reports CORRUPT when the snapshot store path exists but is not a readable directory", async () => {
+    const projectPath = await temporaryDirectory("pkgx-store-not-directory-");
+    const digestDirectory = path.join(
+      projectPath,
+      ".skill-studio",
+      "dependencies",
+      GOLDEN_DIGEST.slice(7),
+    );
+    await mkdir(path.dirname(digestDirectory), { recursive: true });
+    await writeFile(digestDirectory, "not a directory\n", "utf8");
+    const declaration = { id: "not-dir-demo", kind: "schema-bundle", source: { type: "upload" } };
+    const report = await readDependencies({
+      projectPath,
+      dependencies: [declaration],
+      dependencyLock: {
+        version: "skillc.lock/v0.1",
+        entries: [
+          {
+            ...declaration,
+            snapshotDigest: GOLDEN_DIGEST,
+            files: [{ path: "a.json", size: 2, sha256: sha256Of(Buffer.from("{}")) }],
+          },
+        ],
+      },
+    });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
 });

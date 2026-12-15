@@ -1,4 +1,4 @@
-// Real Extension Host acceptance: 13-folder multi-root ordering, per-folder
+// Real Extension Host acceptance: 14-folder multi-root ordering, per-folder
 // discovery states (READY / EMPTY / PARTIAL / ERROR), Project isolation, the
 // READY / BLOCKED / CORRUPT dependency states, Project-level INVALID_PROJECT
 // (duplicate ids, bad lock version, orphan Lock), the real Dependencies tree,
@@ -15,7 +15,7 @@ const {
   waitFor,
 } = require("./helpers.cjs");
 
-const EXPECTED_FOLDER_COUNT = 13;
+const EXPECTED_FOLDER_COUNT = 14;
 const EXPECTED_STATUS = {
   "root-a-skills-root": "READY",
   "root-b-missing-root": "EMPTY",
@@ -30,6 +30,7 @@ const EXPECTED_STATUS = {
   "root-j-bad-lock": "PARTIAL",
   "root-l-dependencies-b": "READY",
   "root-m-orphan-lock": "PARTIAL",
+  "root-n-missing-root-lib-output": "EMPTY",
 };
 const PACKAGE_STATUSES = ["READY", "EMPTY", "PARTIAL", "ERROR"];
 const PACKAGE_DISCOVERIES = ["configured-root", "standalone-root"];
@@ -291,6 +292,96 @@ exports.run = async function run() {
   // --- EMPTY and PARTIAL shapes.
   const empty = byName.get("root-b-missing-root");
   assert.deepEqual(await api.listResources(empty.packageUri), []);
+
+  // --- missing skillsRoot must keep Project-level lib/output resources and
+  // still display EMPTY in the Skills view.
+  const missingRootLibOutput = byName.get("root-n-missing-root-lib-output");
+  assert.equal(missingRootLibOutput.status, "EMPTY");
+  assert.equal(missingRootLibOutput.discovery, "configured-root");
+  assert.ok(
+    missingRootLibOutput.skillsRootUri?.fsPath.endsWith(
+      path.join("root-n-missing-root-lib-output", "skills"),
+    ),
+    "EMPTY root-n must keep its expected legal skillsRoot URI",
+  );
+  const missingRootResources = await api.listResources(missingRootLibOutput.packageUri);
+  assert.deepEqual(
+    missingRootResources.map((entry) => entry.relativePath).sort(),
+    [
+      "lib",
+      "lib/generated",
+      "lib/generated/thing.proto",
+      "lib/project_util.py",
+      "output",
+      "output/nested",
+      "output/nested/trace.json",
+      "output/report.json",
+    ],
+    "missing skillsRoot must not drop Project-level lib/output resources",
+  );
+  const missingRootDirectories = new Set(["lib", "lib/generated", "output", "output/nested"]);
+  for (const entry of missingRootResources) {
+    assert.equal(entry.kind, "Other", `root-n ${entry.relativePath} must be Other`);
+    assert.equal(
+      entry.isDirectory,
+      missingRootDirectories.has(entry.relativePath),
+      `root-n ${entry.relativePath} directory flag must match the real entry`,
+    );
+  }
+  const rootNTree = skillsRoots.find(
+    (item) => String(item.label) === "root-n-missing-root-lib-output",
+  );
+  assert.ok(rootNTree, "the Skills view must contain the root-n Project");
+  assert.equal(
+    String(rootNTree.description),
+    "EMPTY",
+    "the Skills view must display EMPTY for the missing-root Package",
+  );
+  const rootNChildren = skillsProvider.getChildren(rootNTree);
+  const rootNLib = requireChild(rootNChildren, "lib", "root-n Project");
+  const rootNOutput = requireChild(rootNChildren, "output", "root-n Project");
+  for (const item of [rootNLib, rootNOutput]) {
+    assert.equal(item.payload.type, "resource", "root-n lib/output must be resource nodes");
+    assert.equal(item.payload.isDirectory, true, "root-n lib/output must be directories");
+    assert.equal(item.contextValue, "skillPackageExplorer.directory");
+    assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
+  }
+  assert.deepEqual(labelsOf(skillsProvider.getChildren(rootNLib)), [
+    "generated",
+    "project_util.py",
+  ]);
+  assert.deepEqual(labelsOf(skillsProvider.getChildren(rootNOutput)), ["nested", "report.json"]);
+  const rootNLibFile = requireChild(
+    skillsProvider.getChildren(rootNLib),
+    "project_util.py",
+    "root-n lib",
+  );
+  const copiedLib = await vscode.commands.executeCommand(
+    "skillPackageExplorer.copyRelativePath",
+    rootNLib,
+  );
+  assert.equal(copiedLib, "lib", "Copy Relative Path must work for root-n lib");
+  const copiedLibFile = await vscode.commands.executeCommand(
+    "skillPackageExplorer.copyRelativePath",
+    rootNLibFile,
+  );
+  assert.equal(copiedLibFile, "lib/project_util.py", "Copy must work for root-n lib file");
+  await vscode.commands.executeCommand("skillPackageExplorer.reveal", rootNLib);
+  await vscode.commands.executeCommand("skillPackageExplorer.reveal", rootNLibFile);
+  for (const relativePath of ["lib", "output"]) {
+    const resolved = await api.resolveResource(
+      vscode.Uri.file(path.join(missingRootLibOutput.packageUri.fsPath, relativePath)),
+    );
+    assert.equal(resolved?.relativePath, relativePath);
+    assert.equal(resolved?.isDirectory, true);
+  }
+  facts.missingRootLibOutput = {
+    status: missingRootLibOutput.status,
+    resourceCount: missingRootResources.length,
+    viewDescription: String(rootNTree.description),
+    copies: [copiedLib, copiedLibFile],
+  };
+
   const incompleteFolder = folders.find((folder) => folder.name === "root-e-incomplete");
   assert.ok(incompleteFolder);
   const incompleteSnapshot = integration.service.getSnapshot(incompleteFolder.uri.toString());

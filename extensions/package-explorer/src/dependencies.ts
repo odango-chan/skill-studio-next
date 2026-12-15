@@ -22,6 +22,7 @@ import type {
   DependencyKind,
   DependencyReadInput,
   DependencyStatus,
+  ReadSnapshotFileFn,
   ScanDiagnostic,
   ScannedDependency,
   ScannedDependencyFile,
@@ -104,7 +105,56 @@ async function readBoundedFile(
     readonly expectedSize?: number;
     readonly remainingTotalBytes?: number;
   },
+  readSnapshotFile?: ReadSnapshotFileFn,
 ): Promise<BoundedReadResult> {
+  if (readSnapshotFile !== undefined) {
+    // Test seam: same bounds and failure vocabulary as the production path,
+    // but the read failure is injected deterministically.
+    let bytes: Uint8Array;
+    try {
+      bytes = await readSnapshotFile(filePath);
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === "ENOENT") {
+        return { ok: false, reason: "missing", message: "the file is missing" };
+      }
+      if (code === "ELOOP") {
+        return {
+          ok: false,
+          reason: "link",
+          message: "the final path component is a symbolic link and was not opened",
+        };
+      }
+      return {
+        ok: false,
+        reason: "unreadable",
+        message: `the file could not be read: ${errorMessage(error)}`,
+      };
+    }
+    const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+    if (buffer.length > options.maxBytes) {
+      return {
+        ok: false,
+        reason: "too-large",
+        message: `actual size ${buffer.length} bytes exceeds the ${options.maxBytes} byte limit`,
+      };
+    }
+    if (options.expectedSize !== undefined && buffer.length !== options.expectedSize) {
+      return {
+        ok: false,
+        reason: "mismatch",
+        message: `actual size ${buffer.length} bytes does not match the declared ${options.expectedSize} bytes`,
+      };
+    }
+    if (options.remainingTotalBytes !== undefined && buffer.length > options.remainingTotalBytes) {
+      return {
+        ok: false,
+        reason: "too-large",
+        message: `actual cumulative size would exceed the ${MAX_SNAPSHOT_TOTAL_BYTES} byte limit`,
+      };
+    }
+    return { ok: true, bytes: buffer };
+  }
   const opened = await openControlledRead(filePath);
   if (!opened.ok) {
     if (opened.reason === "missing") {
@@ -538,6 +588,7 @@ function blocked(
 async function loadSnapshot(
   projectPhysicalPath: string,
   entry: LockEntryView,
+  readSnapshotFile?: ReadSnapshotFileFn,
 ): Promise<SnapshotLoadResult> {
   const files = entry.files;
   const snapshotDigest = entry.snapshotDigest;
@@ -572,14 +623,13 @@ async function loadSnapshot(
   if (storeProbe.kind === "missing") {
     return blocked("Dependency snapshot store entry is missing", "LOCKED_SNAPSHOT_MISSING");
   }
-  if (!storeProbe.ok) {
+  if (!storeProbe.ok || storeProbe.kind !== "directory") {
     return blocked(
-      "Dependency snapshot store entry is not a real directory",
-      "LOCKED_SNAPSHOT_MISSING",
+      `Dependency snapshot store entry is not a readable real directory: ${
+        storeProbe.message ?? storeProbe.kind
+      }`,
+      "LOCKED_SNAPSHOT_CORRUPT",
     );
-  }
-  if (storeProbe.kind !== "directory") {
-    return blocked("Dependency snapshot store entry is not a directory", "LOCKED_SNAPSHOT_MISSING");
   }
   const storeDirectory = storeProbe.path;
 
@@ -610,9 +660,13 @@ async function loadSnapshot(
     return blocked("Dependency snapshot manifest is not a regular file", "LOCKED_SNAPSHOT_CORRUPT");
   }
 
-  const manifestRead = await readBoundedFile(manifestPath, {
-    maxBytes: MAX_SNAPSHOT_FILE_BYTES,
-  });
+  const manifestRead = await readBoundedFile(
+    manifestPath,
+    {
+      maxBytes: MAX_SNAPSHOT_FILE_BYTES,
+    },
+    readSnapshotFile,
+  );
   if (!manifestRead.ok) {
     return blocked(
       `Dependency snapshot manifest could not be read: ${manifestRead.message}`,
@@ -686,16 +740,26 @@ async function loadSnapshot(
       );
     }
 
-    const read = await readBoundedFile(fileProbe.path, {
-      maxBytes: MAX_SNAPSHOT_FILE_BYTES,
-      expectedSize: file.size,
-      remainingTotalBytes: MAX_SNAPSHOT_TOTAL_BYTES - actualTotalBytes,
-    });
+    const read = await readBoundedFile(
+      fileProbe.path,
+      {
+        maxBytes: MAX_SNAPSHOT_FILE_BYTES,
+        expectedSize: file.size,
+        remainingTotalBytes: MAX_SNAPSHOT_TOTAL_BYTES - actualTotalBytes,
+      },
+      readSnapshotFile,
+    );
     if (!read.ok) {
-      if (read.reason === "missing" || read.reason === "unreadable") {
+      if (read.reason === "missing") {
+        return blocked(
+          `Dependency snapshot file "${file.path}" is missing: ${read.message}`,
+          "LOCKED_SNAPSHOT_MISSING",
+        );
+      }
+      if (read.reason === "unreadable") {
         return blocked(
           `Dependency snapshot file "${file.path}" is unreadable: ${read.message}`,
-          "LOCKED_SNAPSHOT_MISSING",
+          "LOCKED_SNAPSHOT_CORRUPT",
         );
       }
       return blocked(
@@ -733,6 +797,7 @@ export async function readDependencies(
 ): Promise<ScannedDependencyReport> {
   const projectPath = path.resolve(input.projectPath);
   const projectPhysicalPath = (await resolvePhysicalRoot(projectPath)) ?? projectPath;
+  const readSnapshotFile = input.readSnapshotFile;
   const diagnostics: ScanDiagnostic[] = [];
   const declarationsResult = parseDeclarations(input.dependencies, diagnostics);
   if (!declarationsResult.ok) {
@@ -853,7 +918,7 @@ export async function readDependencies(
       });
       continue;
     }
-    const snapshot = await loadSnapshot(projectPhysicalPath, entry);
+    const snapshot = await loadSnapshot(projectPhysicalPath, entry, readSnapshotFile);
     dependencies.push({
       alias: declaration.alias,
       kind: declaration.kind,

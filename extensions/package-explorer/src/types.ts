@@ -347,4 +347,14 @@ export interface DependencyReadInput {
   readonly projectPath: string;
   readonly dependencies: unknown;
   readonly dependencyLock: unknown;
+  /**
+   * Optional file-read seam for deterministic tests. Production always uses
+   * the controlled open/read path in `dependencies.ts`; tests may inject an
+   * EACCES failure here to cover an unreadable snapshot manifest or file on
+   * Windows and POSIX without ACL/chmod side effects.
+   */
+  readonly readSnapshotFile?: ReadSnapshotFileFn;
 }
+
+/** Snapshot file reader used by `DependencyReadInput.readSnapshotFile`. */
+export type ReadSnapshotFileFn = (filePath: string) => Promise<Uint8Array>;

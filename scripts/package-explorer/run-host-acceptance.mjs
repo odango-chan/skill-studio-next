@@ -54,6 +54,7 @@ const MULTI_ROOT_FOLDERS = [
   "root-j-bad-lock",
   "root-l-dependencies-b",
   "root-m-orphan-lock",
+  "root-n-missing-root-lib-output",
 ];
 
 const SHARED_SKILLS_ROOT = "shared-skills-sentinel";
@@ -217,7 +218,7 @@ async function prepareWorkspaces(root, scratch) {
   const uninstall = path.join(scratch, "uninstall", "project");
   await cp(path.join(fixtures, "root-a-skills-root"), uninstall, { recursive: true });
 
-  // --- multi-root: 13 fixture folders, shared .code-workspace skillsRoot decoy.
+  // --- multi-root: 14 fixture folders, shared .code-workspace skillsRoot decoy.
   const multiRoot = path.join(scratch, "multi-root");
   await mkdir(multiRoot, { recursive: true });
   for (const folder of MULTI_ROOT_FOLDERS) {
@@ -497,6 +498,7 @@ export async function runHostAcceptance(options = {}) {
           ],
           extensionTestsEnv: {
             PACKAGE_EXPLORER_FACTS_OUT: factsPath,
+            SKILL_PACKAGE_EXPLORER_TEST_SEAM: "1",
             ...(spec.env ?? {}),
           },
         });

@@ -30,6 +30,7 @@ import type {
   ScannedPackage,
 } from "./types";
 import { CONFIG_NAMESPACE, DEFAULT_SKILLS_ROOT, LOCK_VERSION } from "./types";
+import { isLocalFileWorkspaceFolder, localFileWorkspaceFolders } from "./workspace-scope";
 
 /** Debounce applied to filesystem driven rescans. */
 export const SCAN_DEBOUNCE_MS = 250;
@@ -177,8 +178,12 @@ export class PackageExplorerService implements vscode.Disposable {
         }
       }),
       vscode.workspace.onDidChangeWorkspaceFolders((event) => {
-        for (const removed of event.removed) this.forgetFolder(removed);
+        for (const removed of event.removed) {
+          if (!isLocalFileWorkspaceFolder(removed)) continue;
+          this.forgetFolder(removed);
+        }
         for (const added of event.added) {
+          if (!isLocalFileWorkspaceFolder(added)) continue;
           const key = added.uri.toString();
           const current = this.findFolderByKey(key);
           if (current === undefined) continue;
@@ -187,12 +192,18 @@ export class PackageExplorerService implements vscode.Disposable {
         }
       }),
     );
-    for (const folder of vscode.workspace.workspaceFolders ?? []) this.createWatchers(folder);
+    for (const folder of this.listFolders()) this.createWatchers(folder);
   }
 
-  /** Open workspace folders, in `workspaceFolders` order. */
+  /**
+   * Open local `file:` workspace folders, in `workspaceFolders` order.
+   *
+   * Non-file (remote/virtual/untitled) folders are deliberately outside the
+   * Package Explorer scope: they are never registered, watched, scanned or
+   * enumerated, and no Node filesystem API is called for them.
+   */
   listFolders(): readonly vscode.WorkspaceFolder[] {
-    return vscode.workspace.workspaceFolders ?? [];
+    return localFileWorkspaceFolders(vscode.workspace.workspaceFolders ?? []);
   }
 
   /** Find a folder by its `Uri`. */
@@ -207,7 +218,7 @@ export class PackageExplorerService implements vscode.Disposable {
 
   /** Snapshot of one folder, scanning on demand when it is not current. */
   async ensureSnapshot(folder: vscode.WorkspaceFolder): Promise<FolderSnapshot | undefined> {
-    if (this.disposed) return undefined;
+    if (this.disposed || !isLocalFileWorkspaceFolder(folder)) return undefined;
     const key = folder.uri.toString();
     if (this.findFolderByKey(key) !== folder) return undefined;
     if (!this.coordinator.hasFolder(key)) this.coordinator.registerFolder(folder);
@@ -224,7 +235,7 @@ export class PackageExplorerService implements vscode.Disposable {
    * Concurrent calls and in-flight scans are coalesced by the coordinator.
    */
   async refreshFolder(folder: vscode.WorkspaceFolder): Promise<void> {
-    if (this.disposed) return;
+    if (this.disposed || !isLocalFileWorkspaceFolder(folder)) return;
     const key = folder.uri.toString();
     if (this.findFolderByKey(key) !== folder) return;
     if (!this.coordinator.hasFolder(key)) this.coordinator.registerFolder(folder);
@@ -248,6 +259,33 @@ export class PackageExplorerService implements vscode.Disposable {
     folder: vscode.WorkspaceFolder,
     configuration: FolderConfiguration,
   ): Promise<ScannedFolderData> {
+    if (!isLocalFileWorkspaceFolder(folder)) {
+      const diagnostic: ScanDiagnostic = {
+        code: "UNSUPPORTED_SCHEME",
+        message: `Package Explorer only scans local file: workspace folders (${folder.uri.scheme})`,
+      };
+      return {
+        package: {
+          workspaceFolderPath: folder.uri.fsPath,
+          physicalRoot: folder.uri.fsPath,
+          workspaceFolderName: folder.name,
+          packagePath: folder.uri.fsPath,
+          name: folder.name,
+          status: "ERROR",
+          rootMode: "configured-root",
+          skillsRootPath: null,
+          skills: [],
+          resources: [],
+          links: [],
+          issues: [],
+          diagnostics: [diagnostic],
+          projectLibPath: null,
+          projectOutputPath: null,
+          error: diagnostic,
+        },
+        dependencies: this.emptyDependencyReport(folder),
+      };
+    }
     const key = folder.uri.toString();
     const watcherRoot = watcherRootFor(configuration);
     const watcherState = this.watcherStates.get(key);
@@ -301,6 +339,7 @@ export class PackageExplorerService implements vscode.Disposable {
     folder: vscode.WorkspaceFolder,
     configuration: FolderConfiguration,
   ): Promise<ScannedDependencyReport> {
+    if (!isLocalFileWorkspaceFolder(folder)) return this.emptyDependencyReport(folder);
     const input: DependencyReadInput = {
       projectPath: folder.uri.fsPath,
       dependencies: configuration.dependencies,
@@ -356,7 +395,7 @@ export class PackageExplorerService implements vscode.Disposable {
    * store. The rest of the workspace is never watched.
    */
   private createWatchers(folder: vscode.WorkspaceFolder): void {
-    if (this.disposed) return;
+    if (this.disposed || !isLocalFileWorkspaceFolder(folder)) return;
     this.coordinator.registerFolder(folder);
     const key = folder.uri.toString();
     const existing = this.watcherStates.get(key);

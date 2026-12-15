@@ -5,7 +5,7 @@
  * native views render from the local scan service alone.
  */
 
-import type { Disposable, Event } from "vscode";
+import type { Disposable } from "vscode";
 import * as vscode from "vscode";
 import { createExplorerApi } from "./api";
 import { COMMAND_IDS, registerExplorerCommands } from "./commands";
@@ -20,24 +20,25 @@ export const SKILLS_VIEW_ID = "skillPackageExplorer.skills";
 export const DEPENDENCIES_VIEW_ID = "skillPackageExplorer.dependencies";
 
 /**
- * Activation surface.
+ * Environment gate for the test-only Extension Host seam.
  *
- * `apiVersion`, the read-only methods and `onDidChange` are the versioned public
- * API (v1). `__integration` is explicitly *not* part of API v1: it exists only
- * so the real Extension Host acceptance suite can drive the same service
- * instance that the views use.
+ * Production activation returns only the versioned API v1 object; the
+ * integration object (service, providers, channel, command ids) is attached
+ * only when the real Extension Host acceptance runner explicitly opts in.
  */
-export interface PackageExplorerExports extends ExplorerApiV1 {
-  readonly apiVersion: 1;
-  readonly onDidChange: Event<ExplorerChange>;
-  readonly __integration: {
-    readonly service: PackageExplorerService;
-    readonly skillsProvider: SkillsTreeProvider;
-    readonly dependenciesProvider: DependenciesTreeProvider;
-    readonly channel: vscode.OutputChannel;
-    readonly commandIds: typeof COMMAND_IDS;
-  };
+export const TEST_SEAM_ENV = "SKILL_PACKAGE_EXPLORER_TEST_SEAM";
+
+/** Test-only seam consumed by the real Extension Host acceptance suite. */
+interface PackageExplorerIntegrationSeam {
+  readonly service: PackageExplorerService;
+  readonly skillsProvider: SkillsTreeProvider;
+  readonly dependenciesProvider: DependenciesTreeProvider;
+  readonly channel: vscode.OutputChannel;
+  readonly commandIds: typeof COMMAND_IDS;
 }
+
+/** Activation surface: the versioned public API v1 only. */
+export type PackageExplorerExports = ExplorerApiV1;
 
 export function activate(context: vscode.ExtensionContext): PackageExplorerExports {
   const channel = vscode.window.createOutputChannel("SKILL Package Explorer");
@@ -76,17 +77,19 @@ export function activate(context: vscode.ExtensionContext): PackageExplorerExpor
   // Populate both views from the current workspace without blocking activation.
   void service.refreshAll();
 
-  return {
-    ...api,
-    apiVersion: 1 as const,
-    __integration: {
+  if (process.env[TEST_SEAM_ENV] === "1") {
+    const integration: PackageExplorerIntegrationSeam = {
       service,
       skillsProvider,
       dependenciesProvider,
       channel,
       commandIds: COMMAND_IDS,
-    },
-  };
+    };
+    return { ...api, __integration: integration } as PackageExplorerExports & {
+      readonly __integration: PackageExplorerIntegrationSeam;
+    };
+  }
+  return api;
 }
 
 export function deactivate(): void {

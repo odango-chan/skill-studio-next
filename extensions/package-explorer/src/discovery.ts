@@ -450,13 +450,7 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
     if (standaloneRoot !== undefined) {
       rootMode = "standalone-root";
       skillsRootPath = standaloneRoot;
-    } else if (rootProbe.kind === "missing") {
-      return emptyPackage(folderPath, folderName, {
-        physicalRoot: folderPhysical,
-        rootMode,
-        skillsRootPath: candidate,
-      });
-    } else {
+    } else if (rootProbe.kind !== "missing") {
       return errorPackage(
         folderPath,
         folderName,
@@ -495,28 +489,31 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
     });
     if (skill !== undefined) skills.push(skill);
   } else {
-    const rootScan = await scanSkillsRoot({
-      skillsRootPath,
-      folderPhysical,
-      skills,
-      resources,
-      links,
-      issues,
-      readDirectory,
-    });
-    if (!rootScan.ok) {
-      return errorPackage(folderPath, folderName, rootScan.error, {
-        physicalRoot: folderPhysical,
-        rootMode,
+    // A legal configured/default skillsRoot may be missing. In that case the
+    // Project is still EMPTY, but the Project-level lib/output trees are still
+    // real workspace resources and remain part of the projection. A missing
+    // standalone-root is never scanned a second time because that branch is
+    // outside this configured-root path.
+    if (rootProbe.ok && rootProbe.kind === "directory") {
+      const rootScan = await scanSkillsRoot({
         skillsRootPath,
+        folderPhysical,
+        skills,
+        resources,
+        links,
+        issues,
+        readDirectory,
       });
-    }
-    if (rootScan.missing) {
-      return emptyPackage(folderPath, folderName, {
-        physicalRoot: folderPhysical,
-        rootMode,
-        skillsRootPath,
-      });
+      if (!rootScan.ok) {
+        return errorPackage(folderPath, folderName, rootScan.error, {
+          physicalRoot: folderPhysical,
+          rootMode,
+          skillsRootPath,
+        });
+      }
+      // `rootScan.missing` means the directory disappeared between the probe
+      // and the listing. Keep the configured-root EMPTY projection and still
+      // scan the Project-level lib/output directories below.
     }
     projectLibPath = await describeProjectDirectory({
       folderPhysical,
@@ -614,35 +611,6 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
 
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function emptyPackage(
-  folderPath: string,
-  folderName: string,
-  options: {
-    readonly physicalRoot: string;
-    readonly rootMode: PackageDiscovery;
-    readonly skillsRootPath: string | null;
-  },
-): ScannedPackage {
-  return {
-    workspaceFolderPath: folderPath,
-    physicalRoot: options.physicalRoot,
-    workspaceFolderName: folderName,
-    packagePath: folderPath,
-    name: folderName,
-    status: "EMPTY",
-    rootMode: options.rootMode,
-    skillsRootPath: options.skillsRootPath,
-    skills: [],
-    resources: [],
-    links: [],
-    issues: [],
-    diagnostics: [],
-    projectLibPath: null,
-    projectOutputPath: null,
-    error: null,
-  };
 }
 
 function errorPackage(

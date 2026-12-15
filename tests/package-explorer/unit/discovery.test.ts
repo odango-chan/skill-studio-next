@@ -328,6 +328,58 @@ describe("scanPackage · discovery root rules", () => {
     expect(scanned.error).toBeNull();
   });
 
+  it("keeps the Package EMPTY but still projects Project-level lib/output when skillsRoot is missing", async () => {
+    const scanned = await scanFixture("root-n-missing-root-lib-output", "skills");
+
+    expect(scanned.status).toBe("EMPTY");
+    expect(scanned.rootMode).toBe("configured-root");
+    expect(scanned.error).toBeNull();
+    expect(scanned.skills).toEqual([]);
+    expect(
+      scanned.skillsRootPath?.endsWith(path.join("root-n-missing-root-lib-output", "skills")),
+    ).toBe(true);
+    expect(
+      scanned.projectLibPath?.endsWith(path.join("root-n-missing-root-lib-output", "lib")),
+    ).toBe(true);
+    expect(
+      scanned.projectOutputPath?.endsWith(path.join("root-n-missing-root-lib-output", "output")),
+    ).toBe(true);
+    expect(scanned.issues).toEqual([]);
+    expect(scanned.links).toEqual([]);
+
+    expect(relativePaths(scanned)).toEqual([
+      "lib",
+      "lib/generated",
+      "lib/generated/thing.proto",
+      "lib/project_util.py",
+      "output",
+      "output/nested",
+      "output/nested/trace.json",
+      "output/report.json",
+    ]);
+    const byPath = new Map(scanned.resources.map((resource) => [resource.relativePath, resource]));
+    for (const directory of ["lib", "lib/generated", "output", "output/nested"]) {
+      const resource = byPath.get(directory);
+      expect(resource?.kind, `${directory} must stay Other`).toBe("Other");
+      expect(resource?.isDirectory, `${directory} must be a directory`).toBe(true);
+      expect(resource?.skillName).toBeNull();
+    }
+    for (const file of [
+      "lib/generated/thing.proto",
+      "lib/project_util.py",
+      "output/nested/trace.json",
+      "output/report.json",
+    ]) {
+      const resource = byPath.get(file);
+      expect(resource?.kind, `${file} must stay Other`).toBe("Other");
+      expect(resource?.isDirectory, `${file} must be a file`).toBe(false);
+      expect(resource?.skillName).toBeNull();
+    }
+    // Every relative path appears exactly once (no duplicated standalone or
+    // configured-root scan).
+    expect(new Set(relativePaths(scanned)).size).toBe(scanned.resources.length);
+  });
+
   it("uses standalone-root when the folder itself holds SKILL.md", async () => {
     const scanned = await scanFixture("root-c-standalone", "skills");
     expect(scanned.rootMode).toBe("standalone-root");
@@ -558,6 +610,47 @@ describe("scanPackage · links and junctions are never followed", () => {
 });
 
 describe("scanPackage · unreadable directory diagnostics", () => {
+  it("keeps lib/output readable and reports PARTIAL when lib is unreadable while skillsRoot is missing", async () => {
+    const workspace = await temporaryDirectory("pkgx-missing-root-unreadable-lib-");
+    const projectPath = path.join(workspace, "project");
+    await mkdir(path.join(projectPath, "lib"), { recursive: true });
+    await mkdir(path.join(projectPath, "output"), { recursive: true });
+    await writeFile(path.join(projectPath, "lib", "hidden.py"), 'print("hidden")\n', "utf8");
+    await writeFile(path.join(projectPath, "output", "report.json"), "{}\n", "utf8");
+    const physicalProject = canonicalPath(projectPath);
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "skills",
+      readDirectory: failingReadDirectory([path.join(physicalProject, "lib")]),
+    });
+
+    expect(scanned.status).toBe("PARTIAL");
+    expect(scanned.error).toBeNull();
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.rootMode).toBe("configured-root");
+    expect(scanned.skillsRootPath?.endsWith(path.join("project", "skills"))).toBe(true);
+
+    const resourcePaths = relativePaths(scanned);
+    expect(resourcePaths).toContain("lib");
+    expect(resourcePaths).not.toContain("lib/hidden.py");
+    expect(resourcePaths).toContain("output");
+    expect(resourcePaths).toContain("output/report.json");
+    expect(scanned.resources.find((resource) => resource.relativePath === "lib")?.isDirectory).toBe(
+      true,
+    );
+
+    expect(scanned.issues).toHaveLength(1);
+    expect(scanned.issues[0]?.relativePath).toBe("lib");
+    expect(scanned.issues[0]?.name).toBe("lib");
+    expect(scanned.issues[0]?.skillName).toBeNull();
+    expect(scanned.issues[0]?.scope).toBe("lib");
+    expect(scanned.issues[0]?.error.code).toBe("NOT_READABLE");
+    expect(scanned.issues[0]?.error.message).toContain("directory could not be read");
+    expect(scanned.diagnostics.map((diagnostic) => diagnostic.code)).toEqual(["NOT_READABLE"]);
+  });
+
   it("returns EMPTY for a truly empty configured root", async () => {
     const workspace = await temporaryDirectory("pkgx-empty-root-");
     const projectPath = path.join(workspace, "project");

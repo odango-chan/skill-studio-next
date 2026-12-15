@@ -467,6 +467,16 @@ export const FIXTURE_FILES = new Map([
     `root-m-orphan-lock/.skill-studio/dependencies/${ORPHAN_SNAPSHOT_DIGEST.slice(7)}/orphan.json`,
     "{}",
   ],
+
+  // ---- root-n: legal skillsRoot is missing, but Project-level lib/output exist.
+  [
+    "root-n-missing-root-lib-output/.vscode/settings.json",
+    `${JSON.stringify({ "connectionAgent.skillStudio.skillsRoot": "skills" }, null, 2)}\n`,
+  ],
+  ["root-n-missing-root-lib-output/lib/project_util.py", 'print("project")\n'],
+  ["root-n-missing-root-lib-output/lib/generated/thing.proto", 'syntax = "proto3";\n'],
+  ["root-n-missing-root-lib-output/output/report.json", '{\n  "ok": true\n}\n'],
+  ["root-n-missing-root-lib-output/output/nested/trace.json", '{}\n'],
 ]);
 
 function writeFixture(relativePath, content, checkMode) {

@@ -136,7 +136,7 @@ function dependencyStatusIcon(status: DependencyStatus): vscode.ThemeIcon {
 function packageStatusDescription(snapshot: FolderSnapshot): string {
   const { package: scanned } = snapshot;
   if (scanned.status === "ERROR") return "ERROR";
-  if (scanned.status === "EMPTY") return "no Skills";
+  if (scanned.status === "EMPTY") return "EMPTY";
   const incomplete = scanned.skills.filter((skill) => skill.status === "INCOMPLETE").length;
   const suffix = incomplete > 0 ? `, ${incomplete} incomplete` : "";
   const base = `${scanned.skills.length} Skill${scanned.skills.length === 1 ? "" : "s"}${suffix}`;

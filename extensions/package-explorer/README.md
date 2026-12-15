@@ -156,6 +156,10 @@ optional and omitted when unavailable; `snapshotUri` is present only for
 > The implementation keeps the existing resolver type
 > (`DependencyDiagnosticCode`) instead of inventing a third type; the FDs were
 > not modified. The conflict is reported for Owner decision.
+> The factual R3 inventory (including the `GIT_COMMIT_NOT_PINNED` /
+> `GIT_REVISION_NOT_PINNED` drift and the `LOCK_SOURCE_MISMATCH` reachability
+> difference) is in
+> [`evidence/r3-dependency-diagnostics-inventory.md`](./evidence/r3-dependency-diagnostics-inventory.md).
 
 Snapshot files are checked against their actual on-disk size, the per-file limit
 and the running actual cumulative budget before their bytes are read, and only a
@@ -193,17 +197,23 @@ when unavailable, never emitted as `null`:
 
 Error semantics:
 
-| Code                     | When                                                                        |
-| ------------------------ | --------------------------------------------------------------------------- |
-| `NO_WORKSPACE`           | an explicit-URI call needs a Project but no Workspace Folder is open        |
-| `UNSUPPORTED_SCHEME`     | an explicit URI is not `file:`                                              |
-| `OUTSIDE_WORKSPACE`      | URI outside every current Folder, a removed Folder, or a link escaping it   |
-| `INVALID_PACKAGE`        | the URI belongs to a Folder but is not that Project root                    |
-| `NOT_FOUND`              | a Project that is still open but physically deleted, or a stale file target |
-| `NOT_READABLE`           | an internal/unverifiable link, unreadable path, or unreadable root          |
-| `PROJECT_CONFIG_INVALID` | illegal `skillsRoot`, invalid dependency configuration, or orphan Lock      |
+| Code                     | When                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `NO_WORKSPACE`           | an explicit-URI call needs a Project but no Workspace Folder is open                                        |
+| `UNSUPPORTED_SCHEME`     | an explicit URI is not `file:`                                                                              |
+| `OUTSIDE_WORKSPACE`      | URI outside every current Folder, a removed Folder, a physical alias of a Folder URI, or a link escaping it |
+| `INVALID_PACKAGE`        | the URI belongs to a Folder but is not that Project root                                                    |
+| `NOT_FOUND`              | a Project that is still open but physically deleted, or a stale file target                                 |
+| `NOT_READABLE`           | an internal/unverifiable link, unreadable path, or unreadable root                                          |
+| `PROJECT_CONFIG_INVALID` | illegal `skillsRoot`, invalid dependency configuration, or orphan Lock                                      |
 
-`listPackages()` without arguments returns `[]` with no Workspace;
+`listPackages()` without arguments enumerates only current local `file:`
+Workspace Folders (in Folder order) and returns `[]` when there is no local
+Folder; remote/virtual Folders are never watched, scanned or enumerated. Project
+level APIs require the exact URI of a current `workspaceFolders` entry; a
+different URI that resolves to the same physical directory is
+`OUTSIDE_WORKSPACE`. Resource URIs retain physical-path ownership validation.
+`listPackages()` returns `[]` with no Workspace;
 `listResources()` returns `[]` for a legal Project with no resources;
 `resolveResource()` returns `undefined` for a valid but nonexistent or
 non-displayable resource, and returns a `ResourceInfo` for a listed directory.
