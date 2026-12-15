@@ -96,10 +96,28 @@ import {
   probeWindowsProcess,
 } from "./probes.js";
 import { spawnReaper } from "./reaper.js";
+import { mergeInstanceRecords } from "./record-merge.js";
 import { InstanceRegistry } from "./registry.js";
 
 function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
+}
+
+/** Apply the unconfirmed-cleanup lifecycle fields to one record. */
+function withCleanupPending(record: InstanceRecord, reason: string, at: string): InstanceRecord {
+  return {
+    ...record,
+    state: INSTANCE_STATE.CLEANUP_PENDING,
+    cleanupReason: reason,
+    cleanupAt: at,
+    heartbeatAt: at,
+    lastStopAttempt: {
+      at,
+      action: "cleanup",
+      status: "unknown",
+      reason,
+    },
+  } as InstanceRecord;
 }
 
 /** Error code for "an instance exists but could not be verified" (never a duplicate start). */
@@ -401,6 +419,18 @@ export class DshInstanceManager {
       this.ownsHost = false;
     }
     let restored: { host: ManagerHostInfo } | null = null;
+    if (this.record) {
+      // A previous failed start may still hold the newest identity only in memory
+      // (the last Registry write failed). Reconcile it now that writes may work
+      // again, without regressing a newer coordinator's lifecycle state.
+      const reconciled = this.persistReconciledRecord(
+        this.record,
+        "instance.ensure.identity-save-failed",
+      );
+      // On a failed write keep the full in-memory record (including its current
+      // lifecycle state) rather than replacing it with the older persisted state.
+      if (reconciled.saved) this.record = reconciled.record;
+    }
     try {
       restored = await this.restoreOwnedHost();
     } catch (error) {
@@ -424,7 +454,7 @@ export class DshInstanceManager {
       } catch (error) {
         this.log("instance.ensure.context-stop-failed", { error: String(error) });
       }
-      if (cleanup?.stopped !== true) {
+      if (cleanup?.stopped !== true && cleanup?.neverStarted !== true) {
         this.log("instance.ensure.context-retained", {
           reason: cleanup?.reason ?? "stop-failed",
           wrapperExited: cleanup?.wrapperExited ?? null,
@@ -844,19 +874,24 @@ export class DshInstanceManager {
     launchError: Error,
   ): Promise<never> {
     const persisted = this.registry.get(instanceId);
-    const attemptRecord = persisted ?? record;
+    // Union the latest persisted identity with the newer in-memory facts of this
+    // attempt. Picking one whole record (the old `persisted ?? record`) dropped the
+    // launch authority/service identity whenever the last Registry save failed.
+    let attemptRecord = mergeInstanceRecords(persisted, record);
+    attemptRecord = this.persistReconciledRecord(
+      attemptRecord,
+      "instance.start-failure.identity-save-failed",
+    ).record;
     let recordStop: StopResult | null = null;
-    if (attemptRecord) {
-      try {
-        recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
-          intent: "cleanup",
-        });
-      } catch (error) {
-        this.log("instance.start-failure.record-stop-failed", {
-          instanceId,
-          error: String(error),
-        });
-      }
+    try {
+      recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
+        intent: "cleanup",
+      });
+    } catch (error) {
+      this.log("instance.start-failure.record-stop-failed", {
+        instanceId,
+        error: String(error),
+      });
     }
     let hostStop: HostStopResult | null = null;
     if (recordStop?.exitConfirmed !== true && this.launchedHost.retainsContext) {
@@ -869,7 +904,10 @@ export class DshInstanceManager {
         });
       }
     }
-    let exitConfirmed = recordStop?.exitConfirmed === true || hostStop?.stopped === true;
+    let exitConfirmed =
+      recordStop?.exitConfirmed === true ||
+      hostStop?.stopped === true ||
+      hostStop?.neverStarted === true;
     if (!exitConfirmed && !this.launchedHost.retainsContext) {
       // The launcher never held a child/launch context (spawn failed before it
       // existed) or its own stop already confirmed the service gone. There is no
@@ -892,9 +930,12 @@ export class DshInstanceManager {
       if (this.launchedHost.retainsContext) this.launchedHost.releaseStoppedContext();
     }
     if (!exitConfirmed) {
-      const latest = this.registry.get(instanceId) ?? attemptRecord;
-      await this.markCleanupPendingBestEffort(instanceId, "startup-failure");
-      if (latest) this.record = this.registry.get(instanceId) ?? latest;
+      const pending = await this.markCleanupPendingBestEffort(
+        instanceId,
+        "startup-failure",
+        attemptRecord,
+      );
+      this.record = pending ?? attemptRecord;
       this.hostInfo = null;
       this.ownsHost = false;
       const reason = recordStop?.reason ?? hostStop?.reason ?? "unknown";
@@ -910,9 +951,12 @@ export class DshInstanceManager {
     }
     const metadata = await this.completeMetadataCleanup(instanceId);
     if (!metadata.cleaned) {
-      const latest = this.registry.get(instanceId) ?? attemptRecord;
-      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed");
-      this.record = this.registry.get(instanceId) ?? latest ?? null;
+      const pending = await this.markCleanupPendingBestEffort(
+        instanceId,
+        "metadata-cleanup-failed",
+        attemptRecord,
+      );
+      this.record = pending ?? attemptRecord;
       this.hostInfo = null;
       this.ownsHost = false;
       this.log("instance.start-failure.metadata-pending", {
@@ -971,28 +1015,93 @@ export class DshInstanceManager {
     }
   }
 
-  /** Persist the unconfirmed cleanup state, best-effort (the disk may be failing). */
-  private async markCleanupPendingBestEffort(instanceId: string, reason: string): Promise<void> {
+  /**
+   * Merge the newest in-memory identity into the persisted record without
+   * regressing a newer coordinator's lifecycle state, then save it best-effort.
+   *
+   * Returns the record the Manager should keep in memory: the saved merged record
+   * when the write succeeded, otherwise the merged in-memory record. A record that
+   * is absent from disk is never recreated from memory.
+   */
+  private persistReconciledRecord(
+    record: InstanceRecord,
+    event: string,
+  ): { record: InstanceRecord; saved: boolean } {
+    const latest = this.registry.get(record.instanceId);
+    const merged = mergeInstanceRecords(latest, record);
+    if (!latest) {
+      this.log(event, { instanceId: record.instanceId, error: "record-missing" });
+      return { record: merged, saved: false };
+    }
     try {
-      const updated = this.registry.touch(instanceId, {
-        state: INSTANCE_STATE.CLEANUP_PENDING,
-        cleanupReason: reason,
-        cleanupAt: new Date(this.now()).toISOString(),
-        lastStopAttempt: {
-          at: new Date(this.now()).toISOString(),
-          action: "cleanup",
-          status: "unknown",
-          reason,
-        },
-      });
-      if (updated) this.record = updated;
-      this.log("instance.cleanup-pending", { instanceId, reason });
+      this.registry.save(merged);
+      return { record: this.registry.get(record.instanceId) ?? merged, saved: true };
     } catch (error) {
+      this.log(event, {
+        instanceId: record.instanceId,
+        error: String(error),
+      });
+      return { record: merged, saved: false };
+    }
+  }
+
+  /**
+   * Persist the unconfirmed cleanup state, best-effort (the disk may be failing).
+   *
+   * `fallback` supplies the newest in-memory identity for the same instance. The
+   * persisted lifecycle fields still win through {@link mergeInstanceRecords}, so a
+   * newer coordinator state is not rolled back. When the write fails the complete
+   * merged identity is still kept in memory; a reload can only recover what was
+   * actually persisted.
+   */
+  private async markCleanupPendingBestEffort(
+    instanceId: string,
+    reason: string,
+    fallback: InstanceRecord | null = null,
+  ): Promise<InstanceRecord | null> {
+    const at = new Date(this.now()).toISOString();
+    const latest = this.registry.get(instanceId);
+    const merged = latest
+      ? mergeInstanceRecords(latest, fallback ?? latest)
+      : fallback
+        ? mergeInstanceRecords(null, fallback)
+        : null;
+    if (!merged) {
+      this.log("instance.cleanup-pending.failed", {
+        instanceId,
+        reason,
+        error: "record-missing",
+      });
+      return null;
+    }
+    const next = withCleanupPending(merged, reason, at);
+    if (!latest) {
+      // The record is gone from disk: do not recreate it from memory just because
+      // another coordinator may have intentionally removed it. Keep the identity
+      // available for a retry that sees a persisted record again.
+      if (fallback) this.record = next;
+      this.log("instance.cleanup-pending.failed", {
+        instanceId,
+        reason,
+        error: "record-missing",
+      });
+      return fallback ? next : null;
+    }
+    try {
+      this.registry.save(next);
+      this.record = next;
+      this.log("instance.cleanup-pending", { instanceId, reason });
+      return next;
+    } catch (error) {
+      // The disk may still be failing. Keep the complete in-memory identity so no
+      // second instance can start; never claim a reload can recover this value.
+      this.record = next;
       this.log("instance.cleanup-pending.failed", {
         instanceId,
         reason,
         error: String(error),
       });
+      return next;
     }
   }
 
@@ -1049,7 +1158,7 @@ export class DshInstanceManager {
     const stop = await this.stopRecord(target, "unfinished-startup", { intent: "cleanup" });
     if (stop.exitConfirmed === true && stop.cleaned === true) return;
     if (stop.exitConfirmed === true) {
-      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed");
+      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed", target);
       throw new InstanceUnverifiedError(
         `The unfinished DSH instance's process exited, but its metadata could not be cleaned (${stop.reason}); retaining the record for retry.`,
       );
@@ -1286,7 +1395,12 @@ export class DshInstanceManager {
       //    had run, so a stop that stopped nothing verified still removed its target.
       let stop: StopResult | null = null;
       if (startedRecord) {
-        stop = await this.stopRecord(startedRecord, reason);
+        const reconciled = this.persistReconciledRecord(
+          startedRecord,
+          "instance.stop.identity-save-failed",
+        );
+        if (reconciled.saved) this.record = reconciled.record;
+        stop = await this.stopRecord(reconciled.record, reason);
       }
       // 2) The launcher child handle may only be stopped when it is the sole
       //    authority (no record persisted yet: startup-failure cleanup) or when the
@@ -1379,6 +1493,7 @@ export class DshInstanceManager {
           await this.markCleanupPendingBestEffort(
             currentRecord.instanceId,
             "metadata-cleanup-failed",
+            currentRecord,
           );
           this.log("instance.stop.metadata-pending", {
             instanceId: currentRecord.instanceId,
@@ -1570,6 +1685,7 @@ export class DshInstanceManager {
           await this.markCleanupPendingBestEffort(
             target.record.instanceId,
             "metadata-cleanup-failed",
+            target.record,
           );
         }
         this.log("instance.stop.cleanup-only", {

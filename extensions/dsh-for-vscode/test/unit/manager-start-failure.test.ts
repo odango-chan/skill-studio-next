@@ -41,6 +41,8 @@ interface HarnessInit {
   platform?: "linux" | "win32";
   exitOnKill?: boolean;
   storeFails?: boolean;
+  /** Simulate a ChildProcess that emits `error` + `close` without ever spawning. */
+  spawnFailure?: (spawnNumber: number) => (Error & { code?: string }) | null;
   probeProcess?: (
     pid: number,
     state: HarnessState,
@@ -108,6 +110,13 @@ function createHarness(init: HarnessInit = {}) {
     options: { cwd?: string; env?: NodeJS.ProcessEnv },
   ) => {
     spawnCount += 1;
+    const failure = init.spawnFailure?.(spawnCount);
+    if (failure) {
+      const child = new FakeChildProcess(0);
+      children.push(child);
+      setImmediate(() => child.emitSpawnFailure(failure));
+      return child;
+    }
     const dshHome = options.env?.DSH_HOME ?? "";
     state.serviceDir = dshHome !== "" ? path.dirname(dshHome) : "";
     const child = new FakeChildProcess(4242 + spawnCount);
@@ -182,6 +191,43 @@ function createHarness(init: HarnessInit = {}) {
     spawnCount: () => spawnCount,
     options,
   };
+}
+
+/** Fail the launch-authority save once (the IR-07 scenario). */
+function failAuthoritySaveOnce(manager: DshInstanceManager): { calls: () => number } {
+  const original = manager.registry.save.bind(manager.registry);
+  let failures = 0;
+  vi.spyOn(manager.registry, "save").mockImplementation((record: InstanceRecord) => {
+    if (
+      failures === 0 &&
+      record.state === INSTANCE_STATE.STARTING &&
+      Number(record.port) > 0 &&
+      typeof record.launcherPid === "number" &&
+      record.launcherPid > 0
+    ) {
+      failures += 1;
+      throw new Error("registry authority save failed");
+    }
+    return original(record);
+  });
+  return { calls: () => failures };
+}
+
+/** Make the launcher's own stop report an unconfirmed service exit. */
+function forceUnconfirmedLauncherStop(manager: DshInstanceManager): void {
+  const internals = manager as unknown as {
+    launchedHost: { stop: () => Promise<unknown> };
+  };
+  internals.launchedHost.stop = async () => ({
+    stopped: false,
+    reason: "service-unconfirmed",
+    pid: null,
+    killRequested: false,
+    killOk: null,
+    killExitCode: null,
+    wrapperExited: true,
+    serviceGone: null,
+  });
 }
 
 describe("IR-01 startup failure cleanup", () => {
@@ -451,5 +497,229 @@ describe("IR-01 startup failure cleanup", () => {
     expect(killProcess).not.toHaveBeenCalled();
     await expect(harness.manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
     expect(harness.spawnCount()).toBe(1);
+  });
+
+  it("cleans a never-started spawn and allows a later ensureInstance to start", async () => {
+    const harness = track(
+      createHarness({
+        spawnFailure: (spawnNumber) => {
+          if (spawnNumber !== 1) return null;
+          const error = new Error("spawn ENOENT") as Error & { code?: string };
+          error.code = "ENOENT";
+          return error;
+        },
+      }),
+    );
+
+    await expect(harness.manager.ensureInstance()).rejects.toThrow(/spawn ENOENT/);
+    expect(harness.spawnCount()).toBe(1);
+    expect(harness.manager.record).toBeNull();
+    expect(harness.manager.registry.list()).toHaveLength(0);
+
+    const host = await harness.manager.ensureInstance();
+    expect(host.started).toBe(true);
+    expect(harness.spawnCount()).toBe(2);
+    expect(harness.manager.registry.list()).toHaveLength(1);
+  });
+
+  it("persists the latest launch authority with CLEANUP_PENDING when the authority save fails (IR-07 test A)", async () => {
+    const harness = track(createHarness());
+    const manager = harness.manager;
+    const failed = failAuthoritySaveOnce(manager);
+    forceUnconfirmedLauncherStop(manager);
+
+    await expect(manager.ensureInstance()).rejects.toThrow(/registry authority save failed/);
+    expect(failed.calls()).toBe(1);
+    expect(harness.spawnCount()).toBe(1);
+
+    const records = manager.registry.list();
+    expect(records).toHaveLength(1);
+    const persisted = records[0];
+    expect(persisted?.state).toBe(INSTANCE_STATE.CLEANUP_PENDING);
+    expect(persisted?.port).toBe(54322);
+    expect(persisted?.authority).toBe("127.0.0.1:54322");
+    expect(persisted?.launcherPid).toBe(4243);
+    expect(persisted?.instanceDirectory).toBe(
+      path.join(harness.storage, "dsh-instances", persisted?.instanceId ?? ""),
+    );
+    // The service identity was not captured yet; the launcher identity is the
+    // latest fact and must not be replaced by the older initial STARTING record.
+    expect(persisted?.pid).toBe(0);
+    expect(manager.record?.instanceId).toBe(persisted?.instanceId);
+    expect(manager.record?.port).toBe(54322);
+    expect(manager.record?.authority).toBe("127.0.0.1:54322");
+
+    await expect(manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+    expect(harness.spawnCount()).toBe(1);
+  });
+
+  it("keeps the newest identity in memory when every Registry write fails (IR-07 test C)", async () => {
+    const harness = track(createHarness());
+    const manager = harness.manager;
+    const originalSave = manager.registry.save.bind(manager.registry);
+    let saves = 0;
+    vi.spyOn(manager.registry, "save").mockImplementation((record: InstanceRecord) => {
+      saves += 1;
+      if (saves >= 2) throw new Error("registry unavailable");
+      return originalSave(record);
+    });
+    forceUnconfirmedLauncherStop(manager);
+
+    await expect(manager.ensureInstance()).rejects.toThrow(/registry unavailable/);
+    expect(harness.spawnCount()).toBe(1);
+
+    const persisted = manager.registry.list()[0];
+    expect(persisted).toBeDefined();
+    // The disk still holds only the old STARTING launch intent.
+    expect(persisted?.state).toBe(INSTANCE_STATE.STARTING);
+    expect(persisted?.port).toBe(0);
+    expect(persisted?.authority).toBeNull();
+    expect(persisted?.launcherPid).toBeNull();
+
+    // Memory keeps the complete newest identity and refuses a duplicate start.
+    const memory = manager.record;
+    expect(memory).toMatchObject({
+      state: INSTANCE_STATE.CLEANUP_PENDING,
+      port: 54322,
+      authority: "127.0.0.1:54322",
+      launcherPid: 4243,
+      instanceDirectory: path.join(harness.storage, "dsh-instances", persisted?.instanceId ?? ""),
+    });
+    expect(persisted?.pid).toBe(0);
+    await expect(manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+    expect(harness.spawnCount()).toBe(1);
+    expect(manager.record?.state).toBe(INSTANCE_STATE.CLEANUP_PENDING);
+    // Nothing claims the unsaved identity can be recovered after a real reload.
+    expect(manager.registry.get(persisted?.instanceId ?? "")?.port).toBe(0);
+  });
+
+  it("recovers the persisted launch authority through the listener and service identity after a reload (IR-07 test B)", async () => {
+    const harness = track(createHarness({ platform: "win32" }));
+    const manager1 = harness.manager;
+    failAuthoritySaveOnce(manager1);
+    forceUnconfirmedLauncherStop(manager1);
+    await expect(manager1.ensureInstance()).rejects.toThrow(/registry authority save failed/);
+    const original = manager1.registry.list()[0];
+    expect(original?.state).toBe(INSTANCE_STATE.CLEANUP_PENDING);
+    expect(original?.port).toBe(54322);
+    expect(original?.authority).toBe("127.0.0.1:54322");
+    const oldInstanceId = original?.instanceId ?? "";
+    const oldPort = original?.port ?? 0;
+    const oldInstanceDirectory = String(original?.instanceDirectory ?? "");
+
+    const oldServicePid = 7777;
+    let oldServiceAlive = true;
+    const oldServiceCommand = `dsh --profile skillstudio --patch ${oldInstanceDirectory}\\credentials.patch.yml`;
+    const newPort = 54399;
+    const newServicePid = 7778;
+    const newWrapperPid = 5000;
+    let spawnedDirectory = "";
+    let newSpawns = 0;
+    const newChild = new FakeChildProcess(newWrapperPid);
+    const probeListener = vi.fn(async (port: number) => {
+      if (port === oldPort) {
+        if (!oldServiceAlive) return null;
+        return {
+          pid: oldServicePid,
+          creationTime: "CT-OLD-SERVICE",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: oldServiceCommand,
+        };
+      }
+      if (port === newPort && spawnedDirectory !== "") {
+        return {
+          pid: newServicePid,
+          creationTime: "CT-NEW-SERVICE",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: `dsh --profile skillstudio --patch ${spawnedDirectory}\\credentials.patch.yml`,
+        };
+      }
+      return null;
+    });
+    const probeProcess = vi.fn(async (pid: number) => {
+      if (pid === oldServicePid) {
+        if (!oldServiceAlive) return null;
+        return {
+          pid,
+          creationTime: "CT-OLD-SERVICE",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: oldServiceCommand,
+        };
+      }
+      if (pid === newServicePid) {
+        return {
+          pid,
+          creationTime: "CT-NEW-SERVICE",
+          executablePath: "C:\\fake\\dsh.exe",
+          commandLine: `dsh --profile skillstudio --patch ${spawnedDirectory}\\credentials.patch.yml`,
+        };
+      }
+      if (pid === newWrapperPid) {
+        return {
+          pid,
+          creationTime: "CT-NEW-WRAPPER",
+          executablePath: "C:\\Windows\\cmd.exe",
+          commandLine: "cmd.exe /c dsh",
+        };
+      }
+      return null;
+    });
+    const killProcess = vi.fn(async (pid: number) => {
+      if (pid === oldServicePid) oldServiceAlive = false;
+      return { ok: true, exitCode: 0 };
+    });
+    const spawnProcess = ((
+      _file: string,
+      _args: string[],
+      options: { env?: NodeJS.ProcessEnv },
+    ) => {
+      newSpawns += 1;
+      const dshHome = options.env?.DSH_HOME ?? "";
+      spawnedDirectory = dshHome !== "" ? path.dirname(dshHome) : "";
+      setImmediate(() => newChild.emitLaunch(newPort));
+      return newChild;
+    }) as never;
+    const manager2 = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: harness.storage,
+        secretStore: harness.secrets,
+        platform: "win32",
+        workspaceFolders: [],
+        env: {},
+        home: harness.home,
+        findLauncher: () => ({ command: "C:\\fake\\dsh.cmd", args: [], label: "fake" }),
+        spawnProcess,
+        probeProcess,
+        probeListener,
+        killProcess: killProcess as never,
+        redeemLaunchToken: async (_url, authority) => ({
+          authority,
+          port: Number(authority.split(":")[1]),
+          cookie: "dsh-auth=1",
+        }),
+        pluginDefinitions: [],
+        stopGoneTimeoutMs: 20,
+        stopGonePollMs: 5,
+      }),
+    );
+    managers.push(manager2);
+
+    const adopted = await manager2.adopt();
+    expect(adopted.status).toBe("none");
+    expect(probeListener).toHaveBeenCalledWith(oldPort, expect.anything());
+    expect(probeProcess).toHaveBeenCalledWith(oldServicePid, expect.anything());
+    expect(killProcess).toHaveBeenCalledWith(oldServicePid);
+    expect(manager2.registry.get(oldInstanceId)).toBeNull();
+    expect(manager2.record).toBeNull();
+    expect(harness.secrets.values.has(`skillStudio.dshInstance.${oldInstanceId}.launchToken`)).toBe(
+      false,
+    );
+
+    const host = await manager2.ensureInstance();
+    expect(host.started).toBe(true);
+    expect(host.instanceId).not.toBe(oldInstanceId);
+    expect(newSpawns).toBe(1);
+    expect(manager2.registry.get(oldInstanceId)).toBeNull();
+    expect(manager2.registry.get(host.instanceId)?.state).toBe(INSTANCE_STATE.RUNNING);
   });
 });

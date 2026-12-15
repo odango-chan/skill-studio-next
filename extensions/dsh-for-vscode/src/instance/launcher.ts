@@ -315,25 +315,40 @@ function redactLaunchToken(text: string): string {
   return text.replace(/([?&](?:token|__adapter)=)[^&\s"']+/giu, "$1<redacted>");
 }
 
-/** Wait for one child `exit` event (or a timeout) without leaking the listener. */
-function waitForChildExit(
+/**
+ * Wait for a child to reach a settled state (or a timeout) without leaking
+ * listeners.
+ *
+ * Node does not emit `exit` for every failed spawn: a spawn error may be followed
+ * by `close` only. Waiting on `exit` alone can therefore block forever on a
+ * process that never existed. The caller supplies the settled predicate so an
+ * error after a successful spawn is never mistaken for "never started".
+ */
+function waitForChildSettled(
   child: ChildProcess,
   timeoutMs: number,
-  hasExited: () => boolean,
+  isSettled: () => boolean,
 ): Promise<void> {
-  if (hasExited()) return Promise.resolve();
+  if (isSettled()) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let settled = false;
     let timer: NodeJS.Timeout | null = null;
+    const onEvent = (): void => {
+      if (isSettled()) finish();
+    };
     const finish = (): void => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
-      child.removeListener("exit", finish);
+      child.removeListener("exit", onEvent);
+      child.removeListener("close", onEvent);
+      child.removeListener("error", onEvent);
       resolve();
     };
     timer = setTimeout(finish, timeoutMs);
-    child.once("exit", finish);
+    child.on("exit", onEvent);
+    child.on("close", onEvent);
+    child.on("error", onEvent);
   });
 }
 
@@ -399,6 +414,12 @@ export interface HostStopResult {
   wrapperExited: boolean;
   /** true = launch authority proven gone; false = a verified listener still serves; null = unknown. */
   serviceGone: boolean | null;
+  /**
+   * The OS never created the target process (spawn error + close with no `spawn`
+   * event). This is independent proof that no service can exist; it is not a
+   * successful stop of a started service and never authorises a kill.
+   */
+  neverStarted?: boolean;
 }
 
 export class DshHostProcess {
@@ -435,6 +456,14 @@ export class DshHostProcess {
   private stdout = "";
   private stderr = "";
   private exited: { code: number | null; signal: string | null; at: string } | null = null;
+  /**
+   * ChildProcess spawn lifecycle. `not-spawned` is only set when a launch error
+   * and `close` arrived without a `spawn` event, which proves the OS never created
+   * the target. Any other unresolved state stays fail-closed.
+   */
+  private spawnResult: "pending" | "spawned" | "not-spawned" | "unknown" = "pending";
+  private spawnError: Error | null = null;
+  private childClosed = false;
 
   constructor(options: DshHostProcessOptions = {}) {
     this.spawnProcess = options.spawnProcess ?? spawn;
@@ -450,7 +479,12 @@ export class DshHostProcess {
 
   /** True when this instance owns a live child. */
   get running(): boolean {
-    return Boolean(this.child) && this.exited === null;
+    return Boolean(this.child) && this.spawnResult === "spawned" && this.exited === null;
+  }
+
+  /** Spawn error + close without a spawn event: the OS created no process. */
+  private isNeverStarted(): boolean {
+    return this.spawnResult === "not-spawned";
   }
 
   /**
@@ -508,6 +542,9 @@ export class DshHostProcess {
     this.stdout = "";
     this.stderr = "";
     this.exited = null;
+    this.spawnResult = "pending";
+    this.spawnError = null;
+    this.childClosed = false;
     this.startedAt = new Date().toISOString();
     this.log("dshHost.spawn", { launcher: launcher.label, command: launcher.command, args });
 
@@ -570,7 +607,7 @@ export class DshHostProcess {
           // and no second instance can be started.
           void this.stop().then(
             (stopResult) => {
-              if (!stopResult.stopped) {
+              if (!stopResult.stopped && stopResult.neverStarted !== true) {
                 this.log("dshHost.start.cleanup-unconfirmed", {
                   reason: stopResult.reason,
                   wrapperExited: stopResult.wrapperExited,
@@ -619,14 +656,65 @@ export class DshHostProcess {
         this.stderr += chunk.toString();
         this.log("dshHost.stderr", { text: chunk.toString().trim().slice(0, 400) });
       });
-      child.on("error", (error: Error) => finish(error));
+      child.on("spawn", () => {
+        this.spawnResult = "spawned";
+        this.log("dshHost.spawned", { pid: child.pid ?? null });
+      });
+      child.on("error", (error: Error) => {
+        if (this.spawnError === null) this.spawnError = error;
+        this.log("dshHost.error", {
+          pid: child.pid ?? null,
+          spawnResult: this.spawnResult,
+          message: error.message,
+          code: (error as { code?: unknown } | null)?.code ?? null,
+        });
+        // A start failure is completed by stop(); stop waits for the close/exit
+        // evidence before deciding whether the process could ever have existed.
+        finish(error);
+      });
       child.on("exit", (code: number | null, signal: NodeJS.Signals | null) => {
         this.exited = { code, signal, at: new Date().toISOString() };
+        // An exit without the explicit spawn event still proves a process existed;
+        // it can never be classified as "never started".
+        if (this.spawnResult === "pending") this.spawnResult = "unknown";
         this.log("dshHost.exit", { code, signal });
         if (!this.launch) {
           finish(
             new Error(
               `The DSH launcher exited with ${signal ? `signal ${signal}` : `code ${code}`} before printing a launch URL. ` +
+                `Its output was: ${(this.stdout + this.stderr).trim().slice(-600) || "(empty)"}`,
+            ),
+          );
+        }
+      });
+      child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
+        this.childClosed = true;
+        if (this.spawnResult === "pending") {
+          // Node can emit error + close without exit for a failed spawn. Without
+          // the spawn event this is the one combination that proves no process
+          // was created; a close without an error remains unknown (fail-closed).
+          this.spawnResult = this.spawnError !== null ? "not-spawned" : "unknown";
+        }
+        if (this.spawnResult === "spawned" && this.exited === null) {
+          // After a successful spawn, close also means the process ended even if
+          // the exit event is delayed or absent.
+          this.exited = {
+            code: code ?? null,
+            signal: signal ?? null,
+            at: new Date().toISOString(),
+          };
+          this.log("dshHost.exit", { code, signal, source: "close" });
+        }
+        this.log("dshHost.close", {
+          code,
+          signal,
+          spawnResult: this.spawnResult,
+          pid: child.pid ?? null,
+        });
+        if (!this.launch) {
+          finish(
+            new Error(
+              `The DSH launcher closed with ${signal ? `signal ${signal}` : `code ${code}`} before printing a launch URL. ` +
                 `Its output was: ${(this.stdout + this.stderr).trim().slice(-600) || "(empty)"}`,
             ),
           );
@@ -679,8 +767,8 @@ export class DshHostProcess {
   }): Promise<HostStopResult> {
     const child = this.child;
     const pid = child?.pid ?? null;
-    const wrapperAlreadyExited = this.exited !== null || child === null;
-    const neverStarted: HostStopResult = {
+    const wrapperAlreadyExited = this.exited !== null || this.childClosed || child === null;
+    const unstarted: HostStopResult = {
       stopped: false,
       reason: "never-started",
       pid,
@@ -689,8 +777,9 @@ export class DshHostProcess {
       killExitCode: null,
       wrapperExited: wrapperAlreadyExited,
       serviceGone: null,
+      neverStarted: true,
     };
-    if (!child && !this.launch && !this.childIdentity) return neverStarted;
+    if (!child && !this.launch && !this.childIdentity) return unstarted;
     if (this.identityCapture) {
       try {
         await this.identityCapture;
@@ -698,6 +787,14 @@ export class DshHostProcess {
         // identity stays unknown and the kill is refused below
       }
     }
+    const releaseUnstarted = (): HostStopResult => {
+      this.log("dshHost.stop.never-started", { pid });
+      // No process was created: there is no wrapper or service identity left to
+      // prove. Releasing the context is safe and allows the next start.
+      this.releaseStoppedContext();
+      return { ...unstarted, wrapperExited: true };
+    };
+    if (this.spawnResult === "not-spawned") return releaseUnstarted();
     const gracefulMs = Number.isFinite(options.gracefulMs) ? (options.gracefulMs as number) : 4000;
     const serviceConfirmMs = Number.isFinite(options.serviceConfirmMs)
       ? (options.serviceConfirmMs as number)
@@ -707,7 +804,13 @@ export class DshHostProcess {
     let killExitCode: number | null = null;
     let wrapperGoneByProbe = false;
 
-    if (this.platform === "win32" && typeof pid === "number" && pid > 0 && this.exited === null) {
+    if (
+      this.spawnResult === "spawned" &&
+      this.platform === "win32" &&
+      typeof pid === "number" &&
+      pid > 0 &&
+      this.exited === null
+    ) {
       // Ownership re-check before the kill: the captured creation time proves the
       // PID still belongs to the exact wrapper this instance spawned. A reused PID
       // (or a failed probe) must never be killed through `taskkill /T`.
@@ -724,13 +827,31 @@ export class DshHostProcess {
         this.log("dshHost.stop.already-gone", { pid });
       } else if (isProbeFailed(facts)) {
         this.log("dshHost.stop.identity-unknown", { pid });
-        return { ...neverStarted, reason: "identity-unknown", wrapperExited: false };
+        return {
+          stopped: false,
+          reason: "identity-unknown",
+          pid,
+          killRequested: false,
+          killOk: null,
+          killExitCode: null,
+          wrapperExited: false,
+          serviceGone: null,
+        };
       } else if (
         this.childIdentity === null ||
         facts.creationTime !== this.childIdentity.creationTime
       ) {
         this.log("dshHost.stop.identity-mismatch", { pid });
-        return { ...neverStarted, reason: "identity-mismatch", wrapperExited: false };
+        return {
+          stopped: false,
+          reason: "identity-mismatch",
+          pid,
+          killRequested: false,
+          killOk: null,
+          killExitCode: null,
+          wrapperExited: false,
+          serviceGone: null,
+        };
       } else {
         // The shared process-tree helper keeps the one kill primitive in `probes.ts`.
         killRequested = true;
@@ -751,7 +872,11 @@ export class DshHostProcess {
           this.log("dshHost.stop.kill-error", { pid, error: String(error) });
         }
       }
-    } else if (this.platform !== "win32" && this.exited === null) {
+    } else if (
+      this.spawnResult === "spawned" &&
+      this.platform !== "win32" &&
+      this.exited === null
+    ) {
       killRequested = true;
       try {
         child?.kill("SIGTERM");
@@ -760,10 +885,33 @@ export class DshHostProcess {
       }
     }
 
-    // Wait for the wrapper exit whether or not the kill request was accepted: a
-    // failed taskkill is not proof, but the wrapper may still exit on its own.
-    if (this.exited === null && !wrapperGoneByProbe && child) {
-      await waitForChildExit(child, gracefulMs, () => this.exited !== null);
+    // Wait for the wrapper exit (or for a failed spawn to prove it never started)
+    // whether or not the kill request was accepted: a failed taskkill is not proof,
+    // but the wrapper may still exit on its own. `close` is also watched because a
+    // failed spawn does not emit `exit`.
+    if (this.exited === null && !wrapperGoneByProbe && child && !this.isNeverStarted()) {
+      await waitForChildSettled(
+        child,
+        gracefulMs,
+        () => this.exited !== null || this.spawnResult === "not-spawned",
+      );
+    }
+    if (this.isNeverStarted()) return releaseUnstarted();
+    if (this.spawnResult !== "spawned") {
+      // A spawn whose result cannot be established is never "gone": no PID is
+      // killed and the context stays retained so a duplicate cannot start.
+      const reason = this.spawnResult === "pending" ? "spawn-unconfirmed" : "spawn-outcome-unknown";
+      this.log("dshHost.stop.spawn-unconfirmed", { pid, spawnResult: this.spawnResult });
+      return {
+        stopped: false,
+        reason,
+        pid,
+        killRequested,
+        killOk,
+        killExitCode,
+        wrapperExited: false,
+        serviceGone: null,
+      };
     }
     if (this.exited === null && !wrapperGoneByProbe) {
       try {
@@ -771,7 +919,7 @@ export class DshHostProcess {
       } catch {
         // best effort
       }
-      if (child) await waitForChildExit(child, 750, () => this.exited !== null);
+      if (child) await waitForChildSettled(child, 750, () => this.exited !== null);
     }
     const wrapperExited = this.exited !== null || child === null || wrapperGoneByProbe;
     if (!wrapperExited) {
@@ -921,6 +1069,8 @@ export class DshHostProcess {
       instanceId: this.instanceId,
       ownerMarker: this.ownerMarker,
       childIdentity: this.childIdentity,
+      spawnResult: this.spawnResult,
+      childClosed: this.childClosed,
       exit: this.exited,
       lastStdout: redactLaunchToken(this.stdout.trim().slice(-800)),
       lastStderr: redactLaunchToken(this.stderr.trim().slice(-800)),

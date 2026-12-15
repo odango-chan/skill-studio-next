@@ -403,3 +403,155 @@ describe("DshHostProcess start failure context (IR-01)", () => {
     ).rejects.toThrow(/unconfirmed stop context/);
   });
 });
+
+describe("DshHostProcess spawn lifecycle (IR-06)", () => {
+  function spawnError(code: string, message: string): Error & { code?: string } {
+    const error = new Error(message) as Error & { code?: string };
+    error.code = code;
+    return error;
+  }
+
+  it.each([
+    ["ENOENT", "spawn ENOENT"],
+    ["EACCES", "spawn EACCES"],
+    ["EUNKNOWN", "spawn failed"],
+  ])(
+    "proves a never-started spawn (%s): releases context without waiting for exit or killing",
+    async (code, message) => {
+      const child = new FakeChildProcess(4242);
+      const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+      const probeListener = vi.fn(async () => null);
+      const host = new DshHostProcess({
+        platform: "win32",
+        env: {},
+        probeProcess: async (pid) => ({
+          pid,
+          creationTime: "CT-A",
+          executablePath: "C:\\Windows\\cmd.exe",
+        }),
+        probeListener,
+        killProcess,
+        spawnProcess: (() => {
+          setImmediate(() => child.emitSpawnFailure(spawnError(code, message)));
+          return child;
+        }) as never,
+      });
+
+      const startedAt = Date.now();
+      await expect(
+        host.start({ launcher, timeoutMs: 5000, instanceDirectory: INSTANCE_DIR }),
+      ).rejects.toThrow(message);
+      expect(Date.now() - startedAt).toBeLessThan(1500);
+      expect(host.retainsContext).toBe(false);
+      expect(host.snapshot().spawnResult).toBe("not-spawned");
+      expect(killProcess).not.toHaveBeenCalled();
+      expect(child.killed).toBe(false);
+      expect(probeListener).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns never-started for a synchronous failed spawn and allows the next start", async () => {
+    let attempts = 0;
+    const failed = new FakeChildProcess(4242);
+    const launched = new FakeChildProcess(5555);
+    const host = new DshHostProcess({
+      platform: "win32",
+      env: {},
+      probeProcess: async (pid) => ({
+        pid,
+        creationTime: "CT-A",
+        executablePath: "C:\\Windows\\cmd.exe",
+      }),
+      probeListener: async () => null,
+      killProcess: vi.fn(async () => ({ ok: true, exitCode: 0 })),
+      spawnProcess: (() => {
+        attempts += 1;
+        const child = attempts === 1 ? failed : launched;
+        setImmediate(() => {
+          if (attempts === 1) child.emitSpawnFailure(spawnError("ENOENT", "spawn ENOENT"));
+          else child.emitLaunch(54322);
+        });
+        return child;
+      }) as never,
+    });
+
+    await expect(
+      host.start({ launcher, timeoutMs: 5000, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow("spawn ENOENT");
+    expect(host.retainsContext).toBe(false);
+
+    const started = await host.start({
+      launcher,
+      timeoutMs: 5000,
+      instanceDirectory: INSTANCE_DIR,
+    });
+    expect(started.port).toBe(54322);
+  });
+
+  it("never treats a post-spawn error as never-started and still verifies the service", async () => {
+    const child = new FakeChildProcess(4242);
+    const probeListener = vi.fn(async () => PROBE_FAILED);
+    const host = new DshHostProcess({
+      platform: "win32",
+      env: {},
+      probeProcess: async (pid) => ({
+        pid,
+        creationTime: "CT-A",
+        executablePath: "C:\\Windows\\cmd.exe",
+      }),
+      probeListener,
+      killProcess: vi.fn(async () => ({ ok: true, exitCode: 0 })),
+      spawnProcess: (() => {
+        setImmediate(() => {
+          child.emitLaunch(54321);
+          child.emitError(spawnError("EIO", "post-spawn EIO"));
+          child.emitExit(1);
+        });
+        return child;
+      }) as never,
+    });
+
+    const started = await host.start({
+      launcher,
+      timeoutMs: 5000,
+      instanceDirectory: INSTANCE_DIR,
+    });
+    expect(started.port).toBe(54321);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(host.snapshot().spawnResult).toBe("spawned");
+
+    const stopped = await host.stop({ gracefulMs: 10, serviceConfirmMs: 0 });
+    expect(stopped.reason).toBe("service-unconfirmed");
+    expect(stopped.neverStarted).toBeUndefined();
+    expect(probeListener).toHaveBeenCalledWith(54321);
+    expect(host.retainsContext).toBe(true);
+  });
+
+  it("keeps the context and never kills when the spawn outcome cannot be determined", async () => {
+    const child = new FakeChildProcess(0);
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const host = new DshHostProcess({
+      platform: "linux",
+      env: {},
+      probeProcess: async () => null,
+      probeListener: async () => null,
+      killProcess,
+      spawnProcess: (() => {
+        // An error without close/spawn cannot prove whether a process was created.
+        setImmediate(() => child.emitError(spawnError("EIO", "spawn EIO")));
+        return child;
+      }) as never,
+    });
+
+    await expect(
+      host.start({ launcher, timeoutMs: 5000, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow("spawn EIO");
+    expect(host.snapshot().spawnResult).toBe("pending");
+    expect(host.retainsContext).toBe(true);
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(child.killed).toBe(false);
+    await expect(
+      host.start({ launcher, timeoutMs: 100, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow(/already running or has an unconfirmed stop context/);
+  });
+});

@@ -103,6 +103,7 @@ export class FakeChildProcess extends EventEmitter {
   exitCode: number | null = null;
   signalCode: string | null = null;
   killed = false;
+  spawned = false;
   readonly stdout = new EventEmitter() as EventEmitter & {
     setEncoding: (encoding: string) => void;
   };
@@ -120,13 +121,37 @@ export class FakeChildProcess extends EventEmitter {
     return true;
   }
 
+  emitSpawn(): void {
+    if (this.spawned) return;
+    this.spawned = true;
+    this.emit("spawn");
+  }
+
   emitLaunch(port: number): void {
+    // A real ChildProcess emits `spawn` before any stdout data; model that so the
+    // launcher's explicit spawn-success tracking is exercised by every start.
+    this.emitSpawn();
     this.launchedLine = `dsh web: http://127.0.0.1:${port}/?token=test-token-${port}\n`;
     this.stdout.emit("data", this.launchedLine);
   }
 
   emitExit(code = 0): void {
+    this.emitSpawn();
     this.exitCode = code;
     this.emit("exit", code, null);
+  }
+
+  emitError(error: Error & { code?: string }): void {
+    this.emit("error", error);
+  }
+
+  emitClose(code: number | null = null, signal: NodeJS.Signals | null = null): void {
+    this.emit("close", code, signal);
+  }
+
+  /** Node's failed-spawn sequence: `error` then `close`, with no `spawn`/`exit`. */
+  emitSpawnFailure(error: Error & { code?: string }): void {
+    this.emitError(error);
+    this.emitClose(-2, null);
   }
 }
