@@ -39,6 +39,10 @@ node tests/package-explorer/fixtures/generate-workspaces.mjs --check
 | 4 | Fixture reproducibility | `node tests/package-explorer/fixtures/generate-workspaces.mjs --check` | PASS (63 files identical) |
 | 5 | VSIX packaging and content validation | `pnpm run test:package-explorer-package` | PASS (17 entries, no `src/`, no `test/`, no `evidence/`, no `node_modules`) |
 | 6 | Real Extension Host acceptance | `pnpm run test:package-explorer-host` | PASS (4/4 scenarios) |
+| 7 | Agent entry governance check | `node scripts/governance/check-agent-entry.mjs` | PASS (0 violations) |
+| 8 | Skill structure governance check | `node scripts/governance/check-skill-structure.mjs` | PASS (0 violations) |
+| 9 | Bilingual structure governance check | `node scripts/governance/check-bilingual.mjs` | PASS (0 violations; structure only) |
+| 10 | Governance test suite | `node --test tests/governance/*.test.mjs` | BLOCKED — `P3-11` needs a real Windows symlink (EPERM); see below |
 
 ### Real Extension Host acceptance detail
 
@@ -108,3 +112,26 @@ the same function is used by the production projection and by the tests.
    `REV-FD-A-01-DESIGN-02` / REV-013.
 6. **Design document status.** FD-A-01 is still a Draft. Nothing in this branch
    modifies its status or claims Owner approval.
+
+## Environment limitation recorded as NOT_RUN
+
+`pnpm run check:governance` fails on this machine, and the failure is **not**
+caused by this branch (`git diff origin/main -- scripts/governance tests/governance`
+is empty):
+
+```
+✖ P3-11: a symlinked checkout path still runs the check instead of silently exiting 0
+  Error: EPERM: operation not permitted, symlink '<repo>' -> '%TEMP%\gov-symlink-*\repo-link'
+      code: 'EPERM', syscall: 'symlink'
+```
+
+That governance test creates a real **symbolic link**, which on Windows requires
+`SeCreateSymbolicLinkPrivilege` (Developer Mode or elevation). This workstation
+does not grant it. NTFS **junctions** are unaffected and are what the A1 suites
+use. On the workflow runners this privilege is available, so the check is
+expected to pass in CI; locally it is recorded as `BLOCKED` by the environment
+rather than reported as a pass.
+
+The three governance structure checks (`check-agent-entry.mjs`,
+`check-skill-structure.mjs`, `check-bilingual.mjs`) are not affected: this branch
+adds no `docs/**` or `.agents/skills/**` file.
