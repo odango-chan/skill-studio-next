@@ -722,4 +722,46 @@ describe("IR-01 startup failure cleanup", () => {
     expect(manager2.registry.get(oldInstanceId)).toBeNull();
     expect(manager2.registry.get(host.instanceId)?.state).toBe(INSTANCE_STATE.RUNNING);
   });
+
+  it("refuses to commit RUNNING over a competing CLEANUP_PENDING transition (IR-07 start)", async () => {
+    const harness = track(createHarness());
+    const manager = harness.manager;
+    const originalSave = manager.registry.save.bind(manager.registry);
+    const savedStates: string[] = [];
+    let competitorWrote = false;
+    vi.spyOn(manager.registry, "save").mockImplementation((record: InstanceRecord) => {
+      const saved = originalSave(record);
+      savedStates.push(record.state);
+      if (!competitorWrote && record.state === INSTANCE_STATE.STARTING && record.service) {
+        competitorWrote = true;
+        // Simulate another coordinator committing a lifecycle transition between
+        // this manager's identity save and its STARTING -> RUNNING commit.
+        originalSave({
+          ...record,
+          state: INSTANCE_STATE.CLEANUP_PENDING,
+          cleanupReason: "competing-coordinator",
+          cleanupAt: "2026-12-15T12:00:00.000Z",
+          lastStopAttempt: {
+            at: "2026-12-15T12:00:00.000Z",
+            action: "leave",
+            status: "unknown",
+            reason: "competing-coordinator",
+          },
+        });
+        savedStates.push(INSTANCE_STATE.CLEANUP_PENDING);
+      }
+      return saved;
+    });
+
+    await expect(manager.ensureInstance()).rejects.toThrow(/RUNNING state could not be committed/);
+    expect(competitorWrote).toBe(true);
+    expect(harness.spawnCount()).toBe(1);
+    const competingIndex = savedStates.indexOf(INSTANCE_STATE.CLEANUP_PENDING);
+    expect(competingIndex).toBeGreaterThan(-1);
+    // The stale start never wrote RUNNING over the competing transition.
+    expect(savedStates.slice(competingIndex + 1)).not.toContain(INSTANCE_STATE.RUNNING);
+    expect(manager.registry.list().some((entry) => entry.state === INSTANCE_STATE.RUNNING)).toBe(
+      false,
+    );
+  });
 });

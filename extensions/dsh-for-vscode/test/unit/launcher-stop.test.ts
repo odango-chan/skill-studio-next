@@ -554,4 +554,51 @@ describe("DshHostProcess spawn lifecycle (IR-06)", () => {
       host.start({ launcher, timeoutMs: 100, instanceDirectory: INSTANCE_DIR }),
     ).rejects.toThrow(/already running or has an unconfirmed stop context/);
   });
+
+  it("settles promptly on a close-only child and keeps the outcome unknown (IR06-F01)", async () => {
+    const child = new FakeChildProcess(4242);
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const probeListener = vi.fn(async () => null);
+    const host = new DshHostProcess({
+      platform: "win32",
+      env: {},
+      probeProcess: async (pid) => ({
+        pid,
+        creationTime: "CT-A",
+        executablePath: "C:\\Windows\\cmd.exe",
+      }),
+      probeListener,
+      killProcess,
+      spawnProcess: (() => {
+        // Neither spawn, error nor exit: only close is emitted.
+        setImmediate(() => child.emitClose(0, null));
+        return child;
+      }) as never,
+    });
+
+    const startedAt = Date.now();
+    await expect(
+      host.start({ launcher, timeoutMs: 5000, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow(/closed with code 0/);
+    // Without close in the settled predicate this would wait gracefulMs (4 s).
+    expect(Date.now() - startedAt).toBeLessThan(1500);
+    expect(host.snapshot().spawnResult).toBe("unknown");
+    expect(host.retainsContext).toBe(true);
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(child.killed).toBe(false);
+    expect(probeListener).not.toHaveBeenCalled();
+
+    const stopped = await host.stop({ gracefulMs: 50 });
+    expect(stopped).toMatchObject({
+      stopped: false,
+      reason: "spawn-outcome-unknown",
+      killRequested: false,
+      wrapperExited: false,
+    });
+    expect(stopped.neverStarted).toBeUndefined();
+    expect(host.retainsContext).toBe(true);
+    await expect(
+      host.start({ launcher, timeoutMs: 100, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow(/already running or has an unconfirmed stop context/);
+  });
 });

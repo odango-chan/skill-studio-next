@@ -11,6 +11,9 @@
  *
  * Rules:
  *
+ *  - both records must describe the same `instanceId`; a merge across two
+ *    instances is refused instead of mixing one instance's identity fields with
+ *    another instance's lifecycle fields;
  *  - lifecycle fields come from the persisted record when present, so a newer
  *    coordinator update is never regressed by an older in-memory snapshot;
  *  - identity fields are unioned: a valid value fills a missing/null persisted
@@ -102,18 +105,25 @@ function mergeService(
  * `persisted` may be null when the record is absent; the in-memory record is then
  * returned as-is. The merge never changes `instanceId` or another record's lifecycle
  * state: it only fills identity facts and keeps the persisted lifecycle fields.
+ * Records with different `instanceId` values are rejected.
  */
 export function mergeInstanceRecords(
   persisted: InstanceRecord | null | undefined,
   current: InstanceRecord,
 ): InstanceRecord {
   if (!persisted) return { ...current };
+  if (persisted.instanceId !== current.instanceId) {
+    throw new Error(
+      `refusing to merge instance records with different instanceId (${String(persisted.instanceId)} vs ${String(current.instanceId)})`,
+    );
+  }
   const currentIsNewer = recordTimestamp(current) >= recordTimestamp(persisted);
   const merged: InstanceRecord = { ...persisted };
   const target = merged as Record<string, unknown>;
   const source = current as Record<string, unknown>;
   for (const [field, value] of Object.entries(source)) {
-    if (field === "service" || LIFECYCLE_FIELD_SET.has(field)) continue;
+    // `instanceId` is the join key, never a mergeable field.
+    if (field === "service" || field === "instanceId" || LIFECYCLE_FIELD_SET.has(field)) continue;
     const previous = target[field];
     if (!isUsable(field, value)) continue;
     // A missing/null persisted value is always filled. Two valid conflicting

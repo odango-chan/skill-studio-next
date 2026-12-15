@@ -103,6 +103,22 @@ function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
+/** Outcome of a claim-protected registry read-merge-save. */
+interface ClaimedRecordSave {
+  record: InstanceRecord;
+  saved: boolean;
+  reason?: "claim-blocked" | "claim-lost" | "record-missing" | "state-changed" | "save-failed";
+  error?: string;
+}
+
+/** Outcome of a claim-protected in-place record update. */
+interface ClaimedRecordUpdate {
+  record: InstanceRecord | null;
+  saved: boolean;
+  reason?: "claim-blocked" | "claim-lost" | "record-missing" | "save-failed";
+  error?: string;
+}
+
 /** Apply the unconfirmed-cleanup lifecycle fields to one record. */
 function withCleanupPending(record: InstanceRecord, reason: string, at: string): InstanceRecord {
   return {
@@ -281,6 +297,7 @@ export class DshInstanceManager {
   private pluginManager: PluginManager | null = null;
   private launcherForPlugins: LauncherCandidate | null = null;
   private heartbeatTimer: NodeJS.Timeout | null = null;
+  private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
   private readonly childExitedHandler: (code: number | null, signal: string | null) => void;
@@ -423,7 +440,7 @@ export class DshInstanceManager {
       // A previous failed start may still hold the newest identity only in memory
       // (the last Registry write failed). Reconcile it now that writes may work
       // again, without regressing a newer coordinator's lifecycle state.
-      const reconciled = this.persistReconciledRecord(
+      const reconciled = await this.persistReconciledRecord(
         this.record,
         "instance.ensure.identity-save-failed",
       );
@@ -676,7 +693,12 @@ export class DshInstanceManager {
     // Persist the launch INTENT before the DSH process exists. A Registry failure
     // here aborts without spawning anything; an Extension Host reload can then see
     // the unfinished start instead of silently creating a second instance.
-    this.registry.save(record);
+    const intent = await this.saveStartIntent(record, "instance.start.intent-save-failed");
+    if (!intent.saved) {
+      throw new Error(
+        `could not persist the DSH start intent under the per-instance coordination claim (${intent.error ?? intent.reason ?? "unknown"}); refusing to start`,
+      );
+    }
     this.log("instance.starting", { instanceId, cwd, cwdSource });
     let launched: Awaited<ReturnType<DshHostProcess["start"]>>;
     try {
@@ -712,10 +734,20 @@ export class DshInstanceManager {
       port: launched.port,
       authority,
     };
-    try {
-      this.registry.save(record);
-    } catch (error) {
-      return await this.cleanupFailedStart(instanceId, record, asError(error));
+    const wrapperSave = await this.persistReconciledRecord(
+      record,
+      "instance.start.wrapper-save-failed",
+      { allowedStates: [INSTANCE_STATE.STARTING] },
+    );
+    record = wrapperSave.record;
+    if (!wrapperSave.saved) {
+      return await this.cleanupFailedStart(
+        instanceId,
+        record,
+        new Error(
+          `the DSH launcher identity could not be persisted under the per-instance coordination claim (${wrapperSave.error ?? wrapperSave.reason ?? "unknown"})`,
+        ),
+      );
     }
 
     // The `ChildProcess` handle is the launcher wrapper (`cmd.exe` → `dsh.cmd`) on
@@ -807,12 +839,28 @@ export class DshInstanceManager {
         extensionVersion: this.options.extensionVersion,
         dshVersion: this.dshVersion,
       } as InstanceRecord;
-      // Persist the full service identity while the start is still incomplete: a
-      // reload can then prove the service gone (or kill only this verified
-      // identity) instead of leaking an unreachable process.
-      this.registry.save(record);
     } catch (error) {
       return await this.cleanupFailedStart(instanceId, record, asError(error));
+    }
+    // Persist the full service identity while the start is still incomplete: a
+    // reload can then prove the service gone (or kill only this verified
+    // identity) instead of leaking an unreachable process. This read-merge-save
+    // runs under the per-instance claim and refuses to overwrite a lifecycle
+    // state another coordinator already changed.
+    const serviceSave = await this.persistReconciledRecord(
+      record,
+      "instance.start.service-save-failed",
+      { allowedStates: [INSTANCE_STATE.STARTING] },
+    );
+    record = serviceSave.record;
+    if (!serviceSave.saved) {
+      return await this.cleanupFailedStart(
+        instanceId,
+        record,
+        new Error(
+          `the DSH service identity could not be persisted under the per-instance coordination claim (${serviceSave.error ?? serviceSave.reason ?? "unknown"})`,
+        ),
+      );
     }
     try {
       // The launch URL is the credential: keep it in SecretStorage only. It is
@@ -836,7 +884,22 @@ export class DshInstanceManager {
         state: INSTANCE_STATE.RUNNING,
         heartbeatAt: new Date(this.now()).toISOString(),
       } as InstanceRecord;
-      this.registry.save(record);
+      const runningSave = await this.persistReconciledRecord(
+        record,
+        "instance.start.running-save-failed",
+        {
+          transition: {
+            from: [INSTANCE_STATE.STARTING],
+            to: INSTANCE_STATE.RUNNING,
+          },
+        },
+      );
+      record = runningSave.record;
+      if (!runningSave.saved) {
+        throw new Error(
+          `the RUNNING state could not be committed under the per-instance coordination claim (${runningSave.error ?? runningSave.reason ?? "unknown"})`,
+        );
+      }
       this.record = record;
       this.hostInfo = host;
       this.ownsHost = true;
@@ -873,15 +936,17 @@ export class DshInstanceManager {
     record: InstanceRecord,
     launchError: Error,
   ): Promise<never> {
-    const persisted = this.registry.get(instanceId);
     // Union the latest persisted identity with the newer in-memory facts of this
-    // attempt. Picking one whole record (the old `persisted ?? record`) dropped the
-    // launch authority/service identity whenever the last Registry save failed.
-    let attemptRecord = mergeInstanceRecords(persisted, record);
-    attemptRecord = this.persistReconciledRecord(
-      attemptRecord,
+    // attempt under the per-instance claim. Reading before the claim and merging
+    // the old snapshot would overwrite a coordinator that updated the record in
+    // between. Picking one whole record (the old `persisted ?? record`) likewise
+    // dropped the launch authority/service identity whenever the last Registry
+    // save failed.
+    const reconciled = await this.persistReconciledRecord(
+      record,
       "instance.start-failure.identity-save-failed",
-    ).record;
+    );
+    const attemptRecord = reconciled.record;
     let recordStop: StopResult | null = null;
     try {
       recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
@@ -986,25 +1051,44 @@ export class DshInstanceManager {
   private async completeMetadataCleanup(
     instanceId: string,
   ): Promise<{ cleaned: boolean; reason?: string }> {
-    try {
-      await this.forgetLaunchUrl(instanceId);
-    } catch (error) {
-      this.log("instance.metadata.secret-cleanup-failed", {
-        instanceId,
-        error: String(error),
-      });
-      return { cleaned: false, reason: "secret-cleanup-failed" };
+    const acquired = await this.acquireClaim(instanceId);
+    if (!acquired.ok) {
+      this.log("instance.metadata.claim-blocked", { instanceId, reason: acquired.reason });
+      return { cleaned: false, reason: `claim-${acquired.reason}` };
     }
     try {
-      this.removeRecordChecked(instanceId);
-    } catch (error) {
-      this.log("instance.metadata.record-cleanup-failed", {
-        instanceId,
-        error: String(error),
+      if (!claimHeld(acquired.claim)) {
+        this.log("instance.metadata.claim-lost", { instanceId });
+        return { cleaned: false, reason: "claim-lost" };
+      }
+      try {
+        await this.forgetLaunchUrl(instanceId);
+      } catch (error) {
+        this.log("instance.metadata.secret-cleanup-failed", {
+          instanceId,
+          error: String(error),
+        });
+        return { cleaned: false, reason: "secret-cleanup-failed" };
+      }
+      try {
+        if (!claimHeld(acquired.claim)) {
+          this.log("instance.metadata.claim-lost", { instanceId });
+          return { cleaned: false, reason: "claim-lost" };
+        }
+        this.removeRecordChecked(instanceId);
+      } catch (error) {
+        this.log("instance.metadata.record-cleanup-failed", {
+          instanceId,
+          error: String(error),
+        });
+        return { cleaned: false, reason: "record-cleanup-failed" };
+      }
+      return { cleaned: true };
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (event, data) => this.log(event, data),
       });
-      return { cleaned: false, reason: "record-cleanup-failed" };
     }
-    return { cleaned: true };
   }
 
   /** Remove one record and verify that the file is really gone. */
@@ -1017,31 +1101,149 @@ export class DshInstanceManager {
 
   /**
    * Merge the newest in-memory identity into the persisted record without
-   * regressing a newer coordinator's lifecycle state, then save it best-effort.
+   * regressing a newer coordinator's lifecycle state.
    *
-   * Returns the record the Manager should keep in memory: the saved merged record
-   * when the write succeeded, otherwise the merged in-memory record. A record that
-   * is absent from disk is never recreated from memory.
+   * The per-instance claim is acquired BEFORE the record is read, and the fresh
+   * read under that claim is the only snapshot that is merged and saved. The claim
+   * is re-checked immediately before the actual write. A record that is absent
+   * from disk is never recreated from memory, and a caller whose claim could not
+   * be acquired keeps its complete in-memory identity without any unprotected
+   * persistence.
    */
-  private persistReconciledRecord(
+  private async persistReconciledRecord(
     record: InstanceRecord,
     event: string,
-  ): { record: InstanceRecord; saved: boolean } {
-    const latest = this.registry.get(record.instanceId);
-    const merged = mergeInstanceRecords(latest, record);
-    if (!latest) {
-      this.log(event, { instanceId: record.instanceId, error: "record-missing" });
-      return { record: merged, saved: false };
+    options: {
+      /** Persist only while the fresh record is still in one of these states. */
+      allowedStates?: readonly string[];
+      /** Explicit lifecycle transition, applied only from the listed fresh states. */
+      transition?: { from: readonly string[]; to: string };
+      waitMs?: number;
+    } = {},
+  ): Promise<ClaimedRecordSave> {
+    const instanceId = record.instanceId;
+    const acquired = await this.acquireClaim(instanceId, options.waitMs);
+    if (!acquired.ok) {
+      this.log(event, { instanceId, error: `claim-${acquired.reason}` });
+      return { record, saved: false, reason: "claim-blocked", error: `claim-${acquired.reason}` };
+    }
+    let merged: InstanceRecord = record;
+    try {
+      const latest = this.registry.get(instanceId);
+      if (!latest) {
+        this.log(event, { instanceId, error: "record-missing" });
+        return { record, saved: false, reason: "record-missing" };
+      }
+      merged = mergeInstanceRecords(latest, record);
+      if (options.allowedStates && !options.allowedStates.includes(latest.state)) {
+        this.log(event, { instanceId, error: "state-changed", state: latest.state });
+        return { record: merged, saved: false, reason: "state-changed" };
+      }
+      if (options.transition) {
+        if (!options.transition.from.includes(latest.state)) {
+          this.log(event, { instanceId, error: "state-changed", state: latest.state });
+          return { record: merged, saved: false, reason: "state-changed" };
+        }
+        merged = {
+          ...merged,
+          state: options.transition.to,
+          heartbeatAt: new Date(this.now()).toISOString(),
+        } as InstanceRecord;
+      }
+      if (!claimHeld(acquired.claim)) {
+        this.log(event, { instanceId, error: "claim-lost" });
+        return { record: merged, saved: false, reason: "claim-lost" };
+      }
+      this.registry.save(merged);
+      return { record: this.registry.get(instanceId) ?? merged, saved: true };
+    } catch (error) {
+      this.log(event, { instanceId, error: String(error) });
+      return { record: merged, saved: false, reason: "save-failed", error: String(error) };
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (releaseEvent, data) => this.log(releaseEvent, data),
+      });
+    }
+  }
+
+  /**
+   * Persist the launch intent for a brand-new instance under its claim.
+   *
+   * Creation is only allowed while no record exists; an existing record is never
+   * overwritten here (a competing coordinator may already own that instance).
+   */
+  private async saveStartIntent(record: InstanceRecord, event: string): Promise<ClaimedRecordSave> {
+    const instanceId = record.instanceId;
+    const acquired = await this.acquireClaim(instanceId);
+    if (!acquired.ok) {
+      this.log(event, { instanceId, error: `claim-${acquired.reason}` });
+      return { record, saved: false, reason: "claim-blocked", error: `claim-${acquired.reason}` };
     }
     try {
-      this.registry.save(merged);
-      return { record: this.registry.get(record.instanceId) ?? merged, saved: true };
+      if (this.registry.get(instanceId) !== null) {
+        this.log(event, { instanceId, error: "record-already-exists" });
+        return { record, saved: false, reason: "state-changed" };
+      }
+      if (!claimHeld(acquired.claim)) {
+        this.log(event, { instanceId, error: "claim-lost" });
+        return { record, saved: false, reason: "claim-lost" };
+      }
+      this.registry.save(record);
+      return { record: this.registry.get(instanceId) ?? record, saved: true };
     } catch (error) {
-      this.log(event, {
-        instanceId: record.instanceId,
-        error: String(error),
+      this.log(event, { instanceId, error: String(error) });
+      return { record, saved: false, reason: "save-failed", error: String(error) };
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (releaseEvent, data) => this.log(releaseEvent, data),
       });
-      return { record: merged, saved: false };
+    }
+  }
+
+  /**
+   * Apply a small record mutation under the per-instance claim.
+   *
+   * The fresh read under the claim is authoritative. `update` returns null to
+   * skip the write when a newer coordinator already changed the record (for
+   * example another window adopted it or a stop moved it out of `running`).
+   */
+  private async updateRecordUnderClaim(
+    instanceId: string,
+    event: string,
+    update: (fresh: InstanceRecord) => InstanceRecord | null,
+    waitMs?: number,
+  ): Promise<ClaimedRecordUpdate> {
+    const acquired = await this.acquireClaim(instanceId, waitMs);
+    if (!acquired.ok) {
+      this.log(event, { instanceId, error: `claim-${acquired.reason}` });
+      return {
+        record: null,
+        saved: false,
+        reason: "claim-blocked",
+        error: `claim-${acquired.reason}`,
+      };
+    }
+    try {
+      const fresh = this.registry.get(instanceId);
+      if (!fresh) {
+        this.log(event, { instanceId, error: "record-missing" });
+        return { record: null, saved: false, reason: "record-missing" };
+      }
+      const next = update(fresh);
+      if (!next) return { record: fresh, saved: false };
+      if (!claimHeld(acquired.claim)) {
+        this.log(event, { instanceId, error: "claim-lost" });
+        return { record: fresh, saved: false, reason: "claim-lost" };
+      }
+      this.registry.save(next);
+      return { record: this.registry.get(instanceId) ?? next, saved: true };
+    } catch (error) {
+      this.log(event, { instanceId, error: String(error) });
+      return { record: null, saved: false, reason: "save-failed", error: String(error) };
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (releaseEvent, data) => this.log(releaseEvent, data),
+      });
     }
   }
 
@@ -1060,34 +1262,56 @@ export class DshInstanceManager {
     fallback: InstanceRecord | null = null,
   ): Promise<InstanceRecord | null> {
     const at = new Date(this.now()).toISOString();
-    const latest = this.registry.get(instanceId);
-    const merged = latest
-      ? mergeInstanceRecords(latest, fallback ?? latest)
-      : fallback
-        ? mergeInstanceRecords(null, fallback)
-        : null;
-    if (!merged) {
+    const acquired = await this.acquireClaim(instanceId);
+    if (!acquired.ok) {
       this.log("instance.cleanup-pending.failed", {
         instanceId,
         reason,
-        error: "record-missing",
+        error: `claim-${acquired.reason}`,
       });
-      return null;
+      // No unprotected write: keep the complete in-memory identity.
+      const memory = fallback ?? this.record;
+      if (memory) this.record = memory;
+      return memory;
     }
-    const next = withCleanupPending(merged, reason, at);
-    if (!latest) {
-      // The record is gone from disk: do not recreate it from memory just because
-      // another coordinator may have intentionally removed it. Keep the identity
-      // available for a retry that sees a persisted record again.
-      if (fallback) this.record = next;
-      this.log("instance.cleanup-pending.failed", {
-        instanceId,
-        reason,
-        error: "record-missing",
-      });
-      return fallback ? next : null;
-    }
+    let next: InstanceRecord | null = null;
     try {
+      const latest = this.registry.get(instanceId);
+      const merged = latest
+        ? mergeInstanceRecords(latest, fallback ?? latest)
+        : fallback
+          ? mergeInstanceRecords(null, fallback)
+          : null;
+      if (!merged) {
+        this.log("instance.cleanup-pending.failed", {
+          instanceId,
+          reason,
+          error: "record-missing",
+        });
+        return null;
+      }
+      next = withCleanupPending(merged, reason, at);
+      if (!latest) {
+        // The record is gone from disk: do not recreate it from memory just because
+        // another coordinator may have intentionally removed it. Keep the identity
+        // available for a retry that sees a persisted record again.
+        if (fallback) this.record = next;
+        this.log("instance.cleanup-pending.failed", {
+          instanceId,
+          reason,
+          error: "record-missing",
+        });
+        return fallback ? next : null;
+      }
+      if (!claimHeld(acquired.claim)) {
+        this.log("instance.cleanup-pending.failed", {
+          instanceId,
+          reason,
+          error: "claim-lost",
+        });
+        if (fallback) this.record = next;
+        return next;
+      }
       this.registry.save(next);
       this.record = next;
       this.log("instance.cleanup-pending", { instanceId, reason });
@@ -1095,13 +1319,17 @@ export class DshInstanceManager {
     } catch (error) {
       // The disk may still be failing. Keep the complete in-memory identity so no
       // second instance can start; never claim a reload can recover this value.
-      this.record = next;
+      if (next) this.record = next;
       this.log("instance.cleanup-pending.failed", {
         instanceId,
         reason,
         error: String(error),
       });
       return next;
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (releaseEvent, data) => this.log(releaseEvent, data),
+      });
     }
   }
 
@@ -1130,15 +1358,19 @@ export class DshInstanceManager {
           }),
           state: INSTANCE_STATE.CLEANUP_PENDING,
         } as InstanceRecord;
-        try {
-          this.registry.save(repaired);
-          target = this.registry.get(instanceId) ?? repaired;
-        } catch (error) {
-          this.log("instance.recover.repair-save-failed", {
-            instanceId,
-            error: String(error),
-          });
-        }
+        // Repair is a read-merge-save too: acquire/reuse the per-instance claim,
+        // re-read the record and only then persist the repaired identity.
+        const saved = await this.persistReconciledRecord(
+          repaired,
+          "instance.recover.repair-save-failed",
+          {
+            transition: {
+              from: [INSTANCE_STATE.STARTING, INSTANCE_STATE.CLEANUP_PENDING],
+              to: INSTANCE_STATE.CLEANUP_PENDING,
+            },
+          },
+        );
+        if (saved.saved) target = saved.record;
       } else if (
         (authority.status === "none" || authority.status === "foreign") &&
         Number(record.port) > 0
@@ -1296,7 +1528,13 @@ export class DshInstanceManager {
             try {
               // Forget the secret first: on failure the record must remain so a
               // later activation can retry instead of leaving an orphan secret.
+              if (!claimHeld(acquired.claim)) {
+                throw new Error("the per-instance coordination claim was lost");
+              }
               await this.forgetLaunchUrl(fresh.instanceId);
+              if (!claimHeld(acquired.claim)) {
+                throw new Error("the per-instance coordination claim was lost");
+              }
               this.removeRecordChecked(fresh.instanceId);
             } catch (error) {
               throw new InstanceUnverifiedError(
@@ -1337,6 +1575,11 @@ export class DshInstanceManager {
       // Persist `running` BEFORE releasing the claim: this is the adoption commit
       // point. The reaper's post-claim read must observe `running`, so an
       // already-adopted instance is never killed from a historical `dormant`.
+      if (!claimHeld(acquired.claim)) {
+        throw new InstanceUnverifiedError(
+          "The per-instance coordination claim was lost before the adoption record could be persisted; refusing to report adoption.",
+        );
+      }
       const persisted = this.registry.touch(fresh.instanceId, {
         ...(verified.recordPatch ?? {}),
         state: INSTANCE_STATE.RUNNING,
@@ -1395,7 +1638,7 @@ export class DshInstanceManager {
       //    had run, so a stop that stopped nothing verified still removed its target.
       let stop: StopResult | null = null;
       if (startedRecord) {
-        const reconciled = this.persistReconciledRecord(
+        const reconciled = await this.persistReconciledRecord(
           startedRecord,
           "instance.stop.identity-save-failed",
         );
@@ -1608,6 +1851,10 @@ export class DshInstanceManager {
       return leave(`claim-${acquired.reason}`);
     }
     try {
+      if (!claimHeld(acquired.claim)) {
+        this.log("instance.stop.claim-lost", { instanceId, intent });
+        return leave("claim-lost");
+      }
       // Authoritative fresh read under the claim: the caller's snapshot may be stale
       // (adoption may have persisted `running` while this stop waited).
       const fresh = this.registry.get(instanceId);
@@ -1660,15 +1907,23 @@ export class DshInstanceManager {
       }
       if (target.cleanupOnly && target.record) {
         let cleaned = true;
-        try {
-          await this.forgetLaunchUrl(target.record.instanceId);
-          this.removeRecordChecked(target.record.instanceId);
-        } catch (error) {
+        if (!claimHeld(acquired.claim)) {
           cleaned = false;
-          this.log("instance.stop.metadata-cleanup-failed", {
-            instanceId: target.record.instanceId,
-            error: String(error),
-          });
+          this.log("instance.stop.claim-lost", { instanceId, intent });
+        } else {
+          try {
+            await this.forgetLaunchUrl(target.record.instanceId);
+            if (!claimHeld(acquired.claim)) {
+              throw new Error("the per-instance coordination claim was lost");
+            }
+            this.removeRecordChecked(target.record.instanceId);
+          } catch (error) {
+            cleaned = false;
+            this.log("instance.stop.metadata-cleanup-failed", {
+              instanceId: target.record.instanceId,
+              error: String(error),
+            });
+          }
         }
         const result: StopResult = {
           instanceId: target.record.instanceId,
@@ -1699,18 +1954,32 @@ export class DshInstanceManager {
         platform: this.platform,
         killTree: (pid) =>
           this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid),
-        removeRecord: (entry) => this.removeRecordChecked(entry.instanceId),
-        forgetSecret: (id) => this.forgetLaunchUrl(id),
-        markStale: (entry, decision) =>
-          this.registry.touch(entry.instanceId, {
+        removeRecord: (entry) => {
+          if (!claimHeld(acquired.claim)) {
+            throw new Error("the per-instance coordination claim was lost");
+          }
+          this.removeRecordChecked(entry.instanceId);
+        },
+        forgetSecret: (id) => {
+          if (!claimHeld(acquired.claim)) {
+            throw new Error("the per-instance coordination claim was lost");
+          }
+          return this.forgetLaunchUrl(id);
+        },
+        markStale: (entry, decision) => {
+          // Fencing: never persist a coordinator update after the claim was lost.
+          if (!claimHeld(acquired.claim)) return undefined;
+          return this.registry.touch(entry.instanceId, {
             state: INSTANCE_STATE.STALE,
             staleReason: decision.reason,
             staleAt: new Date(this.now()).toISOString(),
-          }),
+          });
+        },
         // UNKNOWN is never GONE: persist cleanup-pending and keep the identity and
         // the launch token so a later verified stop or adoption can still recover.
-        markCleanupPending: (entry, decision) =>
-          this.registry.touch(entry.instanceId, {
+        markCleanupPending: (entry, decision) => {
+          if (!claimHeld(acquired.claim)) return undefined;
+          return this.registry.touch(entry.instanceId, {
             state: INSTANCE_STATE.CLEANUP_PENDING,
             cleanupReason: decision.reason,
             cleanupAt: new Date(this.now()).toISOString(),
@@ -1720,7 +1989,8 @@ export class DshInstanceManager {
               status: decision.status,
               reason: decision.reason,
             },
-          }),
+          });
+        },
         // Fencing: a stop may only proceed while this host still owns the claim.
         assertClaim: () => claimHeld(acquired.claim),
         goneTimeoutMs: this.options.stopGoneTimeoutMs,
@@ -1800,8 +2070,18 @@ export class DshInstanceManager {
         const result = await cleanupStoppedRecord(fresh, {
           probeProcess: this.probeProcess,
           platform: this.platform,
-          removeRecord: (entry) => this.removeRecordChecked(entry.instanceId),
-          forgetSecret: (instanceId) => this.forgetLaunchUrl(instanceId),
+          removeRecord: (entry) => {
+            if (!claimHeld(acquired.claim)) {
+              throw new Error("the per-instance coordination claim was lost");
+            }
+            this.removeRecordChecked(entry.instanceId);
+          },
+          forgetSecret: (instanceId) => {
+            if (!claimHeld(acquired.claim)) {
+              throw new Error("the per-instance coordination claim was lost");
+            }
+            return this.forgetLaunchUrl(instanceId);
+          },
           log: (event, data) => this.log(event, data),
         });
         this.log("instance.cleanup.tombstone", { ...result });
@@ -1826,32 +2106,70 @@ export class DshInstanceManager {
     const stopOnExit = this.options.getStopOnExit?.() !== false;
     // Fast path: an instance this host already owns is marked dormant and gets its
     // reaper before awaiting anything (extension shutdown is not awaited by VS Code).
-    await this.retireRecord(stopOnExit);
+    const retired = await this.retireRecord(stopOnExit);
+    if (!retired) {
+      // No coordinated transition was possible; keep the complete in-memory
+      // identity so nothing claims this instance was cleaned up or released.
+      this.log("instance.dispose.context-retained", {
+        instanceId: this.record?.instanceId ?? null,
+      });
+      return;
+    }
     this.record = null;
     this.hostInfo = null;
     this.ownsHost = false;
   }
 
   /** Mark the currently owned record dormant and spawn its detached reaper. */
-  private async retireRecord(stopOnExit: boolean): Promise<void> {
+  private async retireRecord(stopOnExit: boolean): Promise<boolean> {
     const record = this.record;
-    if (!record) return;
+    if (!record) return true;
     const instanceId = record.instanceId;
     // Marking dormant under the cross-process claim keeps a concurrently waiting
-    // reaper from deciding on a half-written transition. The claim is best effort
-    // here (shutdown must not block for long); even without it the reaper's
-    // post-claim fresh read + heartbeat-age check still prevents a kill of a live host.
+    // reaper from deciding on a half-written transition. Shutdown must not block
+    // for long, so the wait is bounded; without the claim no uncoordinated write
+    // (and no reaper) is started.
     const acquired = await this.acquireClaim(instanceId, 3_000);
+    if (!acquired.ok) {
+      this.log("instance.dormant.claim-blocked", { instanceId, reason: acquired.reason });
+      return false;
+    }
+    let reaperNeeded = false;
+    let retired = true;
     try {
+      if (!claimHeld(acquired.claim)) {
+        this.log("instance.dormant.claim-lost", { instanceId });
+        return false;
+      }
+      if (this.registry.get(instanceId) === null) {
+        this.log("instance.dormant.record-gone", { instanceId });
+        return true;
+      }
       this.registry.touch(instanceId, { state: INSTANCE_STATE.DORMANT });
-      if (!acquired.ok) {
-        this.log("instance.dormant.claim-blocked", { instanceId, reason: acquired.reason });
+      if (stopOnExit) {
+        reaperNeeded = true;
+      } else {
+        try {
+          await this.forgetLaunchUrl(instanceId);
+          if (!claimHeld(acquired.claim)) {
+            throw new Error("the per-instance coordination claim was lost");
+          }
+          this.removeRecordChecked(instanceId);
+          this.log("instance.left-running", { instanceId, pid: record.pid });
+        } catch (error) {
+          // Keep the record when the cleanup failed so the unreachable secret/token
+          // can be retried instead of being silently orphaned.
+          retired = false;
+          this.log("instance.left-running.cleanup-failed", {
+            instanceId,
+            error: String(error),
+          });
+        }
       }
     } finally {
-      if (acquired.ok)
-        await releaseInstanceClaim(acquired.claim, { log: (event, data) => this.log(event, data) });
+      await releaseInstanceClaim(acquired.claim, { log: (event, data) => this.log(event, data) });
     }
-    if (stopOnExit) {
+    if (reaperNeeded) {
       spawnReaper({
         registryDirectory: this.registry.directory,
         recordFile: this.registry.fileFor(instanceId),
@@ -1862,20 +2180,8 @@ export class DshInstanceManager {
         platform: this.platform,
         spawnProcess: this.options.spawnProcess,
       });
-    } else {
-      try {
-        await this.forgetLaunchUrl(instanceId);
-        this.removeRecordChecked(instanceId);
-        this.log("instance.left-running", { instanceId, pid: record.pid });
-      } catch (error) {
-        // Keep the record when the cleanup failed so the unreachable secret/token
-        // can be retried instead of being silently orphaned.
-        this.log("instance.left-running.cleanup-failed", {
-          instanceId,
-          error: String(error),
-        });
-      }
     }
+    return retired;
   }
 
   // ---------------------------------------------------------------- heartbeat
@@ -1883,16 +2189,44 @@ export class DshInstanceManager {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.heartbeatTimer = setInterval(() => {
-      // A heartbeat must never resurrect a record while an explicit stop is running
-      // (it could overwrite cleanup-pending back to running).
-      if (!this.record || this.stopping) return;
-      const updated = this.registry.touch(this.record.instanceId, {
-        state: INSTANCE_STATE.RUNNING,
-      });
-      if (updated) this.record = updated;
+      if (this.heartbeatInFlight) return;
+      this.heartbeatInFlight = true;
+      void this.heartbeatOnce()
+        .catch((error: unknown) => this.log("instance.heartbeat.failed", { error: String(error) }))
+        .finally(() => {
+          this.heartbeatInFlight = false;
+        });
     }, HEARTBEAT_INTERVAL_MS);
     // Do not keep the Extension Host alive for a heartbeat.
     this.heartbeatTimer.unref?.();
+  }
+
+  /**
+   * Refresh one heartbeat under the per-instance claim.
+   *
+   * The fresh read decides: a record that another coordinator moved out of
+   * `running` (cleanup/stopped) or another window adopted is never written back.
+   */
+  private async heartbeatOnce(): Promise<void> {
+    const record = this.record;
+    if (!record || this.stopping) return;
+    const instanceId = record.instanceId;
+    const windowProcessId = this.options.windowProcessId ?? process.pid;
+    const at = new Date(this.now()).toISOString();
+    const updated = await this.updateRecordUnderClaim(
+      instanceId,
+      "instance.heartbeat.record-update-failed",
+      (fresh) => {
+        if (fresh.state !== INSTANCE_STATE.RUNNING) return null;
+        if (fresh.windowId !== this.options.windowId) return null;
+        if (fresh.windowProcessId !== windowProcessId) return null;
+        return { ...fresh, heartbeatAt: at } as InstanceRecord;
+      },
+      1_000,
+    );
+    if (updated.saved && updated.record && this.record?.instanceId === instanceId) {
+      this.record = updated.record;
+    }
   }
 
   private stopHeartbeat(): void {
@@ -1954,11 +2288,30 @@ export class DshInstanceManager {
     this.ownsHost = false;
     this.lastError = `DSH instance exited (${signal ?? code})`;
     if (recordAtExit) {
-      this.registry.touch(recordAtExit.instanceId, {
-        state: "exited",
-        exitCode: code,
-        exitSignal: signal ?? null,
-      });
+      await this.updateRecordUnderClaim(
+        recordAtExit.instanceId,
+        "instance.exit.record-update-failed",
+        (fresh) => {
+          // Never touch a record another coordinator already retired or another
+          // window adopted.
+          if (
+            fresh.state !== INSTANCE_STATE.RUNNING &&
+            fresh.state !== INSTANCE_STATE.DORMANT &&
+            fresh.state !== INSTANCE_STATE.STARTING
+          ) {
+            return null;
+          }
+          if (fresh.windowId !== this.options.windowId) return null;
+          if (fresh.windowProcessId !== (this.options.windowProcessId ?? process.pid)) return null;
+          return {
+            ...fresh,
+            state: "exited",
+            exitCode: code,
+            exitSignal: signal ?? null,
+            heartbeatAt: new Date(this.now()).toISOString(),
+          } as InstanceRecord;
+        },
+      );
     }
   }
 
@@ -2387,12 +2740,37 @@ export class DshInstanceManager {
     };
   }
 
-  /** Update one record field (used by the C2 transport to remember its adapter port). */
-  touchRecord(patch: InstanceRecordPatch): InstanceRecord | null {
-    if (!this.record) return null;
-    const updated = this.registry.touch(this.record.instanceId, patch);
-    if (updated) this.record = updated;
-    return updated;
+  /**
+   * Update one record field (used by the C2 transport to remember its adapter port).
+   *
+   * Claim-protected and guarded by the fresh record's state/window: a stale
+   * manager must not write into a record another coordinator retired or another
+   * window adopted.
+   */
+  async touchRecord(patch: InstanceRecordPatch): Promise<InstanceRecord | null> {
+    const record = this.record;
+    if (!record) return null;
+    const instanceId = record.instanceId;
+    const windowProcessId = this.options.windowProcessId ?? process.pid;
+    const updated = await this.updateRecordUnderClaim(
+      instanceId,
+      "instance.touch-record.failed",
+      (fresh) => {
+        if (fresh.state !== INSTANCE_STATE.RUNNING) return null;
+        if (fresh.windowId !== this.options.windowId) return null;
+        if (fresh.windowProcessId !== windowProcessId) return null;
+        return {
+          ...fresh,
+          ...patch,
+          heartbeatAt: new Date(this.now()).toISOString(),
+        } as InstanceRecord;
+      },
+    );
+    if (updated.saved && updated.record) {
+      if (this.record?.instanceId === instanceId) this.record = updated.record;
+      return updated.record;
+    }
+    return null;
   }
 }
 

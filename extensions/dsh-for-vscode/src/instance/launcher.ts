@@ -893,7 +893,7 @@ export class DshHostProcess {
       await waitForChildSettled(
         child,
         gracefulMs,
-        () => this.exited !== null || this.spawnResult === "not-spawned",
+        () => this.exited !== null || this.childClosed || this.spawnResult === "not-spawned",
       );
     }
     if (this.isNeverStarted()) return releaseUnstarted();

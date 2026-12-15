@@ -198,4 +198,80 @@ describe("mergeInstanceRecords (IR-07)", () => {
     const memory = makeRecord({ instanceId: INSTANCE_ID });
     expect(mergeInstanceRecords(null, memory)).toEqual(memory);
   });
+
+  it("refuses to merge records that belong to two different instances", () => {
+    const persisted = makeRecord({
+      instanceId: "instance-a",
+      state: INSTANCE_STATE.CLEANUP_PENDING,
+      pid: 1001,
+      port: 50001,
+      authority: "127.0.0.1:50001",
+      service: service({ pid: 1001, port: 50001, authority: "127.0.0.1:50001" }),
+    });
+    const current = makeRecord({
+      instanceId: "instance-b",
+      state: INSTANCE_STATE.RUNNING,
+      pid: 2002,
+      port: 50002,
+      authority: "127.0.0.1:50002",
+      service: service({ pid: 2002, port: 50002, authority: "127.0.0.1:50002" }),
+    });
+    const persistedBefore = structuredClone(persisted);
+    const currentBefore = structuredClone(current);
+
+    expect(() => mergeInstanceRecords(persisted, current)).toThrow(/different instanceId/);
+    // A refused merge must not fall back to a mixed identity/lifecycle record.
+    expect(persisted).toEqual(persistedBefore);
+    expect(current).toEqual(currentBefore);
+  });
+
+  it("does not modify either input record for a normal same-id merge", () => {
+    const persisted = makeRecord({
+      instanceId: INSTANCE_ID,
+      state: INSTANCE_STATE.CLEANUP_PENDING,
+      cleanupReason: "service-unconfirmed",
+      pid: 1001,
+      authority: null,
+      service: null,
+    });
+    const current = makeRecord({
+      instanceId: INSTANCE_ID,
+      state: INSTANCE_STATE.STARTING,
+      pid: 2002,
+      port: 50002,
+      authority: "127.0.0.1:50002",
+      service: service({ pid: 2002, port: 50002, authority: "127.0.0.1:50002" }),
+    });
+    const persistedBefore = structuredClone(persisted);
+    const currentBefore = structuredClone(current);
+
+    const merged = mergeInstanceRecords(persisted, current);
+
+    expect(merged).toMatchObject({
+      instanceId: INSTANCE_ID,
+      state: INSTANCE_STATE.CLEANUP_PENDING,
+      cleanupReason: "service-unconfirmed",
+      pid: 2002,
+      port: 50002,
+      authority: "127.0.0.1:50002",
+      service: { pid: 2002, port: 50002, authority: "127.0.0.1:50002" },
+    });
+    expect(persisted).toEqual(persistedBefore);
+    expect(current).toEqual(currentBefore);
+  });
+
+  it("keeps the persisted instanceId even if the in-memory record is newer", () => {
+    const persisted = makeRecord({
+      instanceId: INSTANCE_ID,
+      heartbeatAt: "2026-12-15T10:00:00.000Z",
+    });
+    const current = makeRecord({
+      instanceId: INSTANCE_ID,
+      heartbeatAt: "2026-12-15T10:05:00.000Z",
+    });
+
+    const merged = mergeInstanceRecords(persisted, current);
+    expect(merged.instanceId).toBe(INSTANCE_ID);
+    expect(merged.pid).toBe(current.pid);
+  });
 });
