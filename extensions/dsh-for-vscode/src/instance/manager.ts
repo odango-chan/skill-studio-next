@@ -28,7 +28,7 @@ import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.j
 import type { WorkspaceCwdSource } from "./config-overlay.js";
 import {
   ensureManagedWorkspaceDirectory,
-  findUserModelPatch,
+  findUserModelPatches,
   instanceLayout,
   resolveUserDshHome,
   workspaceWorkingDirectory,
@@ -481,11 +481,15 @@ export class DshInstanceManager {
       home: this.options.home ?? os.homedir(),
     });
     if (credentialsPatch) patchPaths.push(credentialsPatch);
-    const userModelPatch = findUserModelPatch({
+    // The user's own model configuration, read-only: profile patch first, then the
+    // DSH_HOME-level user patch (where provider plugins such as opencode-console
+    // register their adapter), in the same order DSH applies them.
+    for (const userPatch of findUserModelPatches({
       env: this.env,
       home: this.options.home ?? os.homedir(),
-    });
-    if (userModelPatch) patchPaths.push(userModelPatch);
+    })) {
+      patchPaths.push(userPatch);
+    }
     // Unify WorkspaceBinding and the real DSH process cwd: follow the bound active
     // root, otherwise use a managed neutral directory. The user's home directory and
     // `workspaceFolders[0]` are never a default workspace.

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   ensureManagedWorkspaceDirectory,
   findUserModelPatch,
+  findUserModelPatches,
   instanceLayout,
   MANAGED_NEUTRAL_WORKSPACE,
   resolveUserDshHome,
@@ -81,6 +82,42 @@ describe("config-overlay", () => {
     expect(findUserModelPatch({ userDshHome: userHome })).toBe(
       path.join(desktop, "cordis.patch.yml"),
     );
+  });
+
+  it("overlays the profile patch first and the DSH_HOME-level user patch last", () => {
+    const userHome = path.join(tempDirectory(), ".dsh");
+    roots.push(path.dirname(userHome));
+    const desktop = path.join(userHome, "profiles", "desktop");
+    fs.mkdirSync(desktop, { recursive: true });
+    fs.writeFileSync(
+      path.join(desktop, "cordis.patch.yml"),
+      "- id: agent-default-model\n  config:\n    provider: opencode-go\n",
+      "utf8",
+    );
+    fs.writeFileSync(
+      path.join(userHome, "cordis.patch.yml"),
+      "- id: llm-pi-ai\n  config:\n    providers:\n      opencode-go: {}\n",
+      "utf8",
+    );
+    expect(findUserModelPatches({ userDshHome: userHome })).toEqual([
+      path.join(desktop, "cordis.patch.yml"),
+      path.join(userHome, "cordis.patch.yml"),
+    ]);
+  });
+
+  it("skips a user-level patch that does not reference model configuration", () => {
+    const userHome = path.join(tempDirectory(), ".dsh");
+    roots.push(path.dirname(userHome));
+    fs.mkdirSync(path.join(userHome, "profiles", "web"), { recursive: true });
+    fs.writeFileSync(path.join(userHome, "cordis.patch.yml"), "- id: ui-settings\n", "utf8");
+    fs.writeFileSync(
+      path.join(userHome, "profiles", "web", "cordis.patch.yml"),
+      "- id: llm-pi-ai\n",
+      "utf8",
+    );
+    expect(findUserModelPatches({ userDshHome: userHome })).toEqual([
+      path.join(userHome, "profiles", "web", "cordis.patch.yml"),
+    ]);
   });
 
   it("follows the bound active root as the DSH cwd", () => {

@@ -92,6 +92,16 @@ export function writeCredentialsOverlay(options: {
  *
  * Returns null when no candidate references a model provider.
  */
+function patchMentionsModelConfig(file: string): boolean {
+  try {
+    return /agent-default-model|llm-pi-ai|llm-deepseek|opencode-console/u.test(
+      fs.readFileSync(file, "utf8"),
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function findUserModelPatch(
   options: { userDshHome?: string; env?: NodeJS.ProcessEnv; home?: string } = {},
 ): string | null {
@@ -101,14 +111,32 @@ export function findUserModelPatch(
     path.join(userHome, "profiles", profile, "cordis.patch.yml"),
   );
   for (const candidate of candidates) {
-    try {
-      const text = fs.readFileSync(candidate, "utf8");
-      if (/agent-default-model|llm-pi-ai|llm-deepseek/u.test(text)) return candidate;
-    } catch {
-      // try the next profile
-    }
+    if (patchMentionsModelConfig(candidate)) return candidate;
   }
   return null;
+}
+
+/**
+ * Every read-only model/provider patch the managed instance should overlay, in the
+ * order DSH applies them: the user's profile patch first, then the user's
+ * DSH_HOME-level user patch (`<DSH_HOME>/cordis.patch.yml`).
+ *
+ * The user-level patch is where provider plugins (for example `opencode-console`,
+ * which registers the `opencode-go` provider) are usually wired. It must be applied
+ * last, exactly as DSH applies it to the user's own profiles, so the effective
+ * model configuration inside the managed instance matches the user's.
+ */
+export function findUserModelPatches(
+  options: { userDshHome?: string; env?: NodeJS.ProcessEnv; home?: string } = {},
+): string[] {
+  const userHome =
+    options.userDshHome ?? resolveUserDshHome(options.env ?? process.env, options.home);
+  const patches: string[] = [];
+  const profilePatch = findUserModelPatch(options);
+  if (profilePatch !== null) patches.push(profilePatch);
+  const homePatch = path.join(userHome, "cordis.patch.yml");
+  if (patchMentionsModelConfig(homePatch)) patches.push(homePatch);
+  return patches;
 }
 
 /** Where the managed instance's real working directory came from. */
