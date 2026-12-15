@@ -764,4 +764,42 @@ describe("IR-01 startup failure cleanup", () => {
       false,
     );
   });
+
+  it("keeps the launcher context and kills nothing when the claim is lost during startup cleanup (IR-07 fencing)", async () => {
+    const harness = track(createHarness());
+    const manager = harness.manager;
+    const originalSave = manager.registry.save.bind(manager.registry);
+    let claimOverridden = false;
+    vi.spyOn(manager.registry, "save").mockImplementation((record: InstanceRecord) => {
+      const saved = originalSave(record);
+      if (!claimOverridden) {
+        claimOverridden = true;
+        const internals = manager as unknown as {
+          acquireClaim(
+            instanceId: string,
+            waitMs?: number,
+          ): Promise<{ ok: false; reason: "claim-busy" }>;
+        };
+        internals.acquireClaim = async () => ({ ok: false, reason: "claim-busy" });
+      }
+      return saved;
+    });
+
+    await expect(manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+    expect(claimOverridden).toBe(true);
+    expect(harness.spawnCount()).toBe(1);
+    const child = harness.state.children[0];
+    expect(child?.killed).toBe(false);
+    const persisted = manager.registry.list()[0];
+    expect(persisted?.state).toBe(INSTANCE_STATE.STARTING);
+    expect(persisted?.port).toBe(0);
+    expect(manager.record).toMatchObject({
+      state: INSTANCE_STATE.STARTING,
+      port: 54322,
+      authority: "127.0.0.1:54322",
+      launcherPid: 4243,
+    });
+    await expect(manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+    expect(harness.spawnCount()).toBe(1);
+  });
 });

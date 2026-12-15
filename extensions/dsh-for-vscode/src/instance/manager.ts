@@ -959,7 +959,19 @@ export class DshInstanceManager {
       });
     }
     let hostStop: HostStopResult | null = null;
-    if (recordStop?.exitConfirmed !== true && this.launchedHost.retainsContext) {
+    // Fencing: when the record stop could not obtain/keep the per-instance
+    // claim, another coordinator owns this instance. Do not fall through to a
+    // raw launcher-child stop without that authority; keep the context and let a
+    // later coordinated attempt finish the cleanup.
+    const recordStopBlockedByClaim =
+      recordStop?.action === "leave" &&
+      typeof recordStop.reason === "string" &&
+      recordStop.reason.startsWith("claim-");
+    if (
+      !recordStopBlockedByClaim &&
+      recordStop?.exitConfirmed !== true &&
+      this.launchedHost.retainsContext
+    ) {
       try {
         hostStop = await this.launchedHost.stop();
       } catch (error) {
