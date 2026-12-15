@@ -1,0 +1,225 @@
+﻿{
+    "command":  "pnpm exec vitest run extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts extensions/dsh-for-vscode/test/unit/record-merge.test.ts extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts --reporter=json",
+    "success":  true,
+    "numTotalTests":  47,
+    "numPassedTests":  47,
+    "numFailedTests":  0,
+    "files":  [
+                  {
+                      "name":  "extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts",
+                      "status":  "passed",
+                      "tests":  18,
+                      "assertions":  [
+                                         {
+                                             "fullName":  "DshHostProcess stop ownership refuses to kill a wrapper PID whose creation time changed",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop ownership refuses to kill when the wrapper identity cannot be read",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) reports stopped only after wrapper exit AND a confirmed-gone service",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) does not report success when a verified service keeps listening after taskkill",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) does not report success when taskkill fails but the wrapper exits and the service runs on",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) keeps the context when taskkill fails and the wrapper never exits, then succeeds on retry",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) reports service-unconfirmed on a failed listener probe and succeeds on retry",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) never kills an unverified listener and never treats it as our service exiting",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) treats a provably gone wrapper as already exited without killing anything",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess stop verifies the DSH service (RV-04) still verifies the service when the wrapper already exited at stop entry",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess start failure context (IR-01) retains the stop context when the launcher exits before printing a launch URL",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) proves a never-started spawn (ENOENT): releases context without waiting for exit or killing",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) proves a never-started spawn (EACCES): releases context without waiting for exit or killing",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) proves a never-started spawn (EUNKNOWN): releases context without waiting for exit or killing",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) returns never-started for a synchronous failed spawn and allows the next start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) never treats a post-spawn error as never-started and still verifies the service",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) keeps the context and never kills when the spawn outcome cannot be determined",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "DshHostProcess spawn lifecycle (IR-06) settles promptly on a close-only child and keeps the outcome unknown (IR06-F01)",
+                                             "status":  "passed"
+                                         }
+                                     ]
+                  },
+                  {
+                      "name":  "extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts",
+                      "status":  "passed",
+                      "tests":  6,
+                      "assertions":  [
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test A: Manager A\u0027s stale merge does not overwrite Manager B\u0027s CLEANUP_PENDING update",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test B: Manager A does not recreate a record Manager B already cleaned up",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test C: a failed Claim performs no unprotected write, keeps memory identity and does not start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test C (fresh start): a claim failure before the launch intent never spawns",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test D: normal competing updates keep lifecycle, ownership and the newest identity",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-07-F01 claim-protected lifecycle coordination Test D (fencing): a lost claim performs no kill and no record write",
+                                             "status":  "passed"
+                                         }
+                                     ]
+                  },
+                  {
+                      "name":  "extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts",
+                      "status":  "passed",
+                      "tests":  14,
+                      "assertions":  [
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup cleans up a launch-token redemption failure and only then allows a second start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup treats a SecretStorage write failure as a start failure and cleans the STARTING record",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup stops the service when the final RUNNING registry save fails",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup retains the context when the service identity probe fails and refuses a duplicate start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup keeps the context when the wrapper exits but the service still exists (no second start)",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup refuses ensureInstance after an unconfirmed stop of a recorded instance",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup recovers an unfinished cleanup after an Extension Host reload before allowing a new start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup never kills an unknown identity and refuses a duplicate start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup cleans a never-started spawn and allows a later ensureInstance to start",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup persists the latest launch authority with CLEANUP_PENDING when the authority save fails (IR-07 test A)",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup keeps the newest identity in memory when every Registry write fails (IR-07 test C)",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup recovers the persisted launch authority through the listener and service identity after a reload (IR-07 test B)",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup refuses to commit RUNNING over a competing CLEANUP_PENDING transition (IR-07 start)",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "IR-01 startup failure cleanup keeps the launcher context and kills nothing when the claim is lost during startup cleanup (IR-07 fencing)",
+                                             "status":  "passed"
+                                         }
+                                     ]
+                  },
+                  {
+                      "name":  "extensions/dsh-for-vscode/test/unit/record-merge.test.ts",
+                      "status":  "passed",
+                      "tests":  9,
+                      "assertions":  [
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) keeps every confirmed latest identity fact when the persisted record is incomplete",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) does not let a persisted null erase a newer confirmed service identity",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) does not let an incomplete memory record erase a persisted confirmed identity",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) keeps persisted lifecycle/coordination updates over a stale memory snapshot",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) prefers a newer memory identity conflict over an older persisted identity",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) returns the in-memory record unchanged when no persisted record exists",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) refuses to merge records that belong to two different instances",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) does not modify either input record for a normal same-id merge",
+                                             "status":  "passed"
+                                         },
+                                         {
+                                             "fullName":  "mergeInstanceRecords (IR-07) keeps the persisted instanceId even if the in-memory record is newer",
+                                             "status":  "passed"
+                                         }
+                                     ]
+                  }
+              ]
+}
