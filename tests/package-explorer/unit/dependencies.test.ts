@@ -1,0 +1,371 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  computeSnapshotDigest,
+  readDependencies,
+  validateSnapshotPath,
+} from "../../../extensions/package-explorer/src/dependencies";
+
+const FIXTURES = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "fixtures",
+  "workspaces",
+);
+
+const GOLDEN_DIGEST = "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f";
+/** Second published vector: one file, the Compiler v0.1 `mcp-ping` Tool Contract. */
+const SECOND_VECTOR_DIGEST =
+  "sha256:e767fe5bf3914658691d2502a44fc6ae0027f3499f92f854d6694bea8fd456b7";
+const SECOND_VECTOR_CONTENT = Buffer.from(
+  "eyJhcGlWZXJzaW9uIjoic2tpbGxjLnRvb2wvdjAuMSIsIm9wZXJhdGlvbnMiOlt7ImVmZmVjdCI6eyJhdXRob3JpdHkiOiJVTlZFUklGSUVEIiwiY2xhc3NpZmljYXRpb24iOiJVTktOT1dOIn0sImlkIjoicGluZyIsImlucHV0U2NoZW1hIjp7InR5cGUiOiJvYmplY3QifX1dfQ==",
+  "base64",
+);
+
+const temporaryDirectories: string[] = [];
+
+async function temporaryDirectory(prefix: string): Promise<string> {
+  const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
+
+afterEach(async () => {
+  while (temporaryDirectories.length > 0) {
+    const directory = temporaryDirectories.pop();
+    if (directory !== undefined) await rm(directory, { recursive: true, force: true });
+  }
+});
+
+describe("computeSnapshotDigest · published golden vectors", () => {
+  it("reproduces sha256:2fe116aa… for the reordered two-file schema bundle", () => {
+    const files = [
+      { path: "schemas/z.json", bytes: Buffer.from('{"type":"string"}', "utf8") },
+      { path: "schemas/a.json", bytes: Buffer.from('{"type":"object"}', "utf8") },
+    ];
+    expect(computeSnapshotDigest(files)).toBe(GOLDEN_DIGEST);
+    // Order of the input array must not matter: framing sorts by UTF-8 bytes.
+    expect(computeSnapshotDigest([...files].reverse())).toBe(GOLDEN_DIGEST);
+  });
+
+  it("reproduces sha256:e767fe5b… for the single-file mcp-ping vector", () => {
+    expect(
+      computeSnapshotDigest([{ path: "tool-contract.json", bytes: SECOND_VECTOR_CONTENT }]),
+    ).toBe(SECOND_VECTOR_DIGEST);
+  });
+
+  it("changes when a single byte changes", () => {
+    const original = Buffer.from('{"type":"object"}', "utf8");
+    const tampered = Buffer.from(original);
+    tampered[2] = 0x74;
+    expect(computeSnapshotDigest([{ path: "schemas/a.json", bytes: tampered }])).not.toBe(
+      GOLDEN_DIGEST,
+    );
+  });
+});
+
+describe("validateSnapshotPath", () => {
+  it("accepts contract paths", () => {
+    expect(validateSnapshotPath("schemas/a.json")).toEqual({ ok: true, value: "schemas/a.json" });
+    expect(validateSnapshotPath("tool-contract.json").ok).toBe(true);
+  });
+
+  it.each([
+    ["/absolute", "relative"],
+    ["a\\b", "'/' separators"],
+    ["C:/x", "':'"],
+    ["../x", "'.' or '..'"],
+    ["a/./b", "'.' or '..'"],
+    ["a//b", "empty segments"],
+    ["a/%2e%2e/b".replace("%2e", "."), "'.' or '..'"],
+  ])("rejects %s", (value) => {
+    expect(validateSnapshotPath(value).ok).toBe(false);
+  });
+
+  it("rejects over-long, NFD and non-string values", () => {
+    expect(validateSnapshotPath(`${"a".repeat(240)}/file.json`).ok).toBe(false);
+    // Exactly at the limit is still accepted.
+    expect(validateSnapshotPath(`${"a".repeat(230)}/file.json`).ok).toBe(true);
+    expect(validateSnapshotPath("cafe\u0301/x.json").ok).toBe(false);
+    expect(validateSnapshotPath(undefined).ok).toBe(false);
+    expect(validateSnapshotPath("").ok).toBe(false);
+  });
+});
+
+describe("readDependencies · fixture project root-h", () => {
+  it("resolves READY, BLOCKED, CORRUPT and INVALID_PROJECT independently", async () => {
+    const settings = JSON.parse(
+      await (await import("node:fs/promises")).readFile(
+        path.join(FIXTURES, "root-h-dependencies", ".vscode", "settings.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    const report = await readDependencies({
+      projectPath: path.join(FIXTURES, "root-h-dependencies"),
+      dependencies: settings["connectionAgent.skillStudio.dependencies"],
+      dependencyLock: settings["connectionAgent.skillStudio.dependencyLock"],
+    });
+
+    const byAlias = new Map(report.dependencies.map((entry) => [entry.alias, entry]));
+    const ready = byAlias.get("ready-demo");
+    expect(ready?.status).toBe("READY");
+    expect(ready?.snapshotDigest).toBe(GOLDEN_DIGEST);
+    expect(ready?.files.map((file) => file.path)).toEqual(["schemas/a.json", "schemas/z.json"]);
+    expect(ready?.diagnostic).toBeNull();
+
+    const blocked = byAlias.get("blocked-demo");
+    expect(blocked?.status).toBe("BLOCKED");
+    expect(blocked?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
+
+    const corrupt = byAlias.get("corrupt-demo");
+    expect(corrupt?.status).toBe("CORRUPT");
+    expect(corrupt?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+    expect(corrupt?.files).toEqual([]);
+
+    const orphan = byAlias.get("orphan-demo");
+    expect(orphan?.status).toBe("INVALID_PROJECT");
+    expect(orphan?.diagnostic?.code).toBe("ORPHAN_LOCK");
+
+    expect(report.diagnostics.some((entry) => entry.code === "ORPHAN_LOCK")).toBe(true);
+    expect(report.status).toBe("INVALID_PROJECT");
+  });
+});
+
+describe("readDependencies · structural conflicts", () => {
+  const read = async (name: string, dependencies: unknown, dependencyLock: unknown) =>
+    await readDependencies({
+      projectPath: path.join(FIXTURES, name),
+      dependencies,
+      dependencyLock,
+    });
+
+  it("reports INVALID_PROJECT for duplicate dependency ids", async () => {
+    const settings = JSON.parse(
+      await (await import("node:fs/promises")).readFile(
+        path.join(FIXTURES, "root-i-invalid-project", ".vscode", "settings.json"),
+        "utf8",
+      ),
+    ) as Record<string, unknown>;
+    const report = await read(
+      "root-i-invalid-project",
+      settings["connectionAgent.skillStudio.dependencies"],
+      settings["connectionAgent.skillStudio.dependencyLock"],
+    );
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.dependencies).toEqual([]);
+    expect(report.diagnostics.some((entry) => entry.code === "DUPLICATE_DEPENDENCY_ID")).toBe(true);
+  });
+
+  it("reports INVALID_PROJECT for an unsupported lock version", async () => {
+    const report = await read("root-j-bad-lock", [], { version: "skillc.lock/v9.9", entries: [] });
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.diagnostics.some((entry) => entry.code === "DEPENDENCY_LOCK_INVALID")).toBe(true);
+  });
+
+  it("reports READY when nothing is declared", async () => {
+    const report = await read("root-j-bad-lock", [], { version: "skillc.lock/v0.1", entries: [] });
+    expect(report.status).toBe("READY");
+    expect(report.dependencies).toEqual([]);
+  });
+
+  it("reports BLOCKED for a declaration without a lock entry", async () => {
+    const report = await read(
+      "root-j-bad-lock",
+      [{ id: "unlocked", kind: "schema-bundle", source: { type: "upload", upload: "x" } }],
+      { version: "skillc.lock/v0.1", entries: [] },
+    );
+    expect(report.dependencies[0]?.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("DEPENDENCY_UNLOCKED");
+  });
+
+  it("reports BLOCKED for an unpinned git revision", async () => {
+    const declaration = { id: "git-demo", kind: "tool-catalog", source: { type: "git" } };
+    const report = await read("root-j-bad-lock", [declaration], {
+      version: "skillc.lock/v0.1",
+      entries: [
+        {
+          ...declaration,
+          resolvedRevision: "abc123",
+          snapshotDigest: GOLDEN_DIGEST,
+          files: [{ path: "schemas/a.json", size: 17, sha256: `sha256:${"a".repeat(64)}` }],
+        },
+      ],
+    });
+    expect(report.dependencies[0]?.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("GIT_REVISION_NOT_PINNED");
+  });
+
+  it("reports INVALID_PROJECT when the lock source differs from the declaration", async () => {
+    const declaration = { id: "source-demo", kind: "schema-bundle", source: { type: "upload" } };
+    const report = await read("root-j-bad-lock", [declaration], {
+      version: "skillc.lock/v0.1",
+      entries: [
+        {
+          id: "source-demo",
+          kind: "schema-bundle",
+          source: { type: "git" },
+          snapshotDigest: GOLDEN_DIGEST,
+          files: [{ path: "schemas/a.json", size: 17, sha256: `sha256:${"a".repeat(64)}` }],
+        },
+      ],
+    });
+    expect(report.dependencies[0]?.status).toBe("INVALID_PROJECT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCK_SOURCE_MISMATCH");
+  });
+});
+
+describe("readDependencies · snapshot metadata limits", () => {
+  interface BuildOptions {
+    readonly files: unknown;
+    readonly digest?: string;
+  }
+
+  async function buildProject(options: BuildOptions): Promise<{
+    projectPath: string;
+    dependencies: unknown;
+    dependencyLock: unknown;
+  }> {
+    const projectPath = await temporaryDirectory("pkgx-deps-");
+    await mkdir(path.join(projectPath, ".skill-studio", "dependencies"), { recursive: true });
+    const declaration = { id: "limit-demo", kind: "schema-bundle", source: { type: "upload" } };
+    return {
+      projectPath,
+      dependencies: [declaration],
+      dependencyLock: {
+        version: "skillc.lock/v0.1",
+        entries: [
+          {
+            ...declaration,
+            snapshotDigest: options.digest ?? GOLDEN_DIGEST,
+            files: options.files,
+          },
+        ],
+      },
+    };
+  }
+
+  async function statusOf(options: BuildOptions): Promise<string> {
+    const project = await buildProject(options);
+    const report = await readDependencies({
+      projectPath: project.projectPath,
+      dependencies: project.dependencies,
+      dependencyLock: project.dependencyLock,
+    });
+    return report.dependencies[0]?.status ?? "missing";
+  }
+
+  const sha = `sha256:${"a".repeat(64)}`;
+
+  it("rejects a snapshot with more than 512 files", async () => {
+    const files = Array.from({ length: 513 }, (_, index) => ({
+      path: `f${index}.json`,
+      size: 1,
+      sha256: sha,
+    }));
+    expect(await statusOf({ files })).toBe("INVALID_PROJECT");
+  });
+
+  it("rejects a file above 2 MiB and a total above 16 MiB", async () => {
+    expect(
+      await statusOf({ files: [{ path: "big.json", size: 2 * 1024 * 1024 + 1, sha256: sha }] }),
+    ).toBe("INVALID_PROJECT");
+    const files = Array.from({ length: 9 }, (_, index) => ({
+      path: `f${index}.json`,
+      size: 2 * 1024 * 1024,
+      sha256: sha,
+    }));
+    expect(await statusOf({ files })).toBe("INVALID_PROJECT");
+  });
+
+  it("rejects duplicated, absolute, colon and traversal snapshot paths", async () => {
+    for (const badPath of ["a.json", "/abs.json", "c:/x.json", "../x.json", "a/b\\c.json"]) {
+      const files =
+        badPath === "a.json"
+          ? [
+              { path: "a.json", size: 1, sha256: sha },
+              { path: "a.json", size: 1, sha256: sha },
+            ]
+          : [{ path: badPath, size: 1, sha256: sha }];
+      expect(await statusOf({ files })).toBe("INVALID_PROJECT");
+    }
+  });
+
+  it("rejects a non-contract digest and an empty file list", async () => {
+    expect(
+      await statusOf({ files: [{ path: "a.json", size: 1, sha256: sha }], digest: "sha256:short" }),
+    ).toBe("INVALID_PROJECT");
+    expect(await statusOf({ files: [] })).toBe("INVALID_PROJECT");
+  });
+
+  it("reports BLOCKED when the store directory is missing", async () => {
+    const files = [{ path: "a.json", size: 1, sha256: sha }];
+    expect(await statusOf({ files })).toBe("BLOCKED");
+  });
+});
+
+describe("readDependencies · manifest and byte verification", () => {
+  it("reports CORRUPT when the manifest inventory disagrees with the lock", async () => {
+    const projectPath = path.join(FIXTURES, "root-h-dependencies");
+    const report = await readDependencies({
+      projectPath,
+      dependencies: [
+        {
+          id: "corrupt-demo",
+          kind: "schema-bundle",
+          source: { type: "upload", upload: "corrupt-demo" },
+        },
+      ],
+      dependencyLock: JSON.parse(
+        await (await import("node:fs/promises")).readFile(
+          path.join(projectPath, ".vscode", "settings.json"),
+          "utf8",
+        ),
+      )["connectionAgent.skillStudio.dependencyLock"],
+    });
+    expect(report.dependencies[0]?.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("reports BLOCKED when a locked file is missing from the store", async () => {
+    const projectPath = await temporaryDirectory("pkgx-missing-file-");
+    const digestDirectory = path.join(
+      projectPath,
+      ".skill-studio",
+      "dependencies",
+      GOLDEN_DIGEST.slice(7),
+    );
+    await mkdir(digestDirectory, { recursive: true });
+    const sha = `sha256:${"a".repeat(64)}`;
+    await writeFile(
+      path.join(digestDirectory, "manifest.json"),
+      JSON.stringify({
+        version: "skillc.snapshot-store/v0.1",
+        snapshotDigest: GOLDEN_DIGEST,
+        files: [{ path: "only.json", size: 1, sha256: sha }],
+      }),
+      "utf8",
+    );
+    const declaration = { id: "missing-file", kind: "schema-bundle", source: { type: "upload" } };
+    const report = await readDependencies({
+      projectPath,
+      dependencies: [declaration],
+      dependencyLock: {
+        version: "skillc.lock/v0.1",
+        entries: [
+          {
+            ...declaration,
+            snapshotDigest: GOLDEN_DIGEST,
+            files: [{ path: "only.json", size: 1, sha256: sha }],
+          },
+        ],
+      },
+    });
+    expect(report.dependencies[0]?.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
+  });
+});

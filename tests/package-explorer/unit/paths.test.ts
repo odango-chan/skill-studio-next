@@ -1,0 +1,126 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  classifyLinkTarget,
+  isPathInside,
+  readPathKind,
+  resolvePhysicalRoot,
+  validateConfiguredRoot,
+} from "../../../extensions/package-explorer/src/paths";
+
+const temporaryDirectories: string[] = [];
+
+async function temporaryDirectory(prefix: string): Promise<string> {
+  const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
+  temporaryDirectories.push(directory);
+  return directory;
+}
+
+afterEach(async () => {
+  while (temporaryDirectories.length > 0) {
+    const directory = temporaryDirectories.pop();
+    if (directory !== undefined) await rm(directory, { recursive: true, force: true });
+  }
+});
+
+describe("validateConfiguredRoot", () => {
+  it("accepts workspace-relative roots and normalizes separators", () => {
+    expect(validateConfiguredRoot("skills")).toEqual({ ok: true, value: "skills" });
+    expect(validateConfiguredRoot(".agents/skills")).toEqual({
+      ok: true,
+      value: ".agents/skills",
+    });
+    expect(validateConfiguredRoot("  skills  ")).toEqual({ ok: true, value: "skills" });
+    expect(validateConfiguredRoot("skills\\nested")).toEqual({ ok: true, value: "skills/nested" });
+  });
+
+  it.each([
+    ["", "empty"],
+    ["   ", "empty"],
+    ["/absolute/host", "absolute"],
+    ["\\\\server\\share", "absolute"],
+    ["C:/drive", "drive"],
+    ["c:\\drive", "drive"],
+    ["../escape", "."],
+    ["skills/../escape", "."],
+    ["./skills", "."],
+    ["skills//nested", "empty path segments"],
+    ["skills/", "empty path segments"],
+    ["~/skills", "home-directory expansion"],
+    ["skills/na:me", "invalid character"],
+    ["skills/trailing.", "must not end with a space or dot"],
+  ])("rejects %s (%s)", (value) => {
+    const result = validateConfiguredRoot(value);
+    expect(result.ok).toBe(false);
+  });
+
+  it("rejects non-string and over-long values", () => {
+    expect(validateConfiguredRoot(undefined).ok).toBe(false);
+    expect(validateConfiguredRoot(42).ok).toBe(false);
+    expect(validateConfiguredRoot("a/".repeat(200)).ok).toBe(false);
+  });
+});
+
+describe("isPathInside", () => {
+  it("accepts the root itself and descendants", () => {
+    expect(isPathInside("C:\\ws", "C:\\ws")).toBe(true);
+    expect(isPathInside("C:\\ws", "C:\\ws\\skills\\alpha")).toBe(true);
+  });
+
+  it("rejects sibling prefixes instead of doing a string prefix test", () => {
+    expect(isPathInside("C:\\ws", "C:\\ws-evil\\skills")).toBe(false);
+    expect(isPathInside("C:\\ws", "C:\\other\\ws")).toBe(false);
+    expect(isPathInside("C:\\ws\\a", "C:\\ws")).toBe(false);
+  });
+});
+
+describe("readPathKind", () => {
+  it("classifies file, directory, missing and link entries", async () => {
+    const root = await temporaryDirectory("pkgx-paths-");
+    await mkdir(path.join(root, "dir"), { recursive: true });
+    await writeFile(path.join(root, "file.txt"), "content\n", "utf8");
+    const linkPath = path.join(root, "dir-link");
+    await symlink(path.join(root, "dir"), linkPath, "junction");
+
+    expect(await readPathKind(path.join(root, "file.txt"))).toBe("file");
+    expect(await readPathKind(path.join(root, "dir"))).toBe("directory");
+    expect(await readPathKind(path.join(root, "absent"))).toBe("missing");
+    expect(await readPathKind(linkPath)).toBe("link");
+  });
+});
+
+describe("resolvePhysicalRoot", () => {
+  it("resolves an existing directory and refuses a file or a missing path", async () => {
+    const root = await temporaryDirectory("pkgx-root-");
+    await writeFile(path.join(root, "file.txt"), "content\n", "utf8");
+    expect(await resolvePhysicalRoot(root)).toBeDefined();
+    expect(await resolvePhysicalRoot(path.join(root, "file.txt"))).toBeUndefined();
+    expect(await resolvePhysicalRoot(path.join(root, "absent"))).toBeUndefined();
+  });
+});
+
+describe("classifyLinkTarget", () => {
+  it("distinguishes internal, external and unverifiable links without following them", async () => {
+    const root = await temporaryDirectory("pkgx-link-root-");
+    const outside = await temporaryDirectory("pkgx-link-outside-");
+    await mkdir(path.join(root, "inside"), { recursive: true });
+    await writeFile(path.join(outside, "secret.txt"), "outside\n", "utf8");
+
+    const internal = path.join(root, "internal-link");
+    const external = path.join(root, "external-link");
+    const broken = path.join(root, "broken-link");
+    await symlink(path.join(root, "inside"), internal, "junction");
+    await symlink(outside, external, "junction");
+    await symlink(path.join(root, "does-not-exist"), broken, "junction");
+
+    const physicalRoot = await resolvePhysicalRoot(root);
+    expect(physicalRoot).toBeDefined();
+    expect(await classifyLinkTarget(physicalRoot as string, internal)).toBe("internal");
+    expect(await classifyLinkTarget(physicalRoot as string, external)).toBe("outside");
+    expect(await classifyLinkTarget(physicalRoot as string, broken)).toBe("unverifiable");
+  });
+});
