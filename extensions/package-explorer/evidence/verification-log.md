@@ -71,6 +71,11 @@ instead of pretending the branch ran.
 
 Evidence file: `extensions/package-explorer/evidence/a2-consumer-report.json`.
 
+> Note: the recorded `vsix` SHA-256 values differ between the two reports
+> (`host-acceptance-report.json`, `a2-consumer-report.json`) because `vsce`
+> embeds ZIP timestamps, so re-packaging identical content produces a different
+> archive hash. Both reports package from the same committed `dist` build.
+
 ## Acceptance matrix
 
 | ID | Requirement | Evidence | Result |

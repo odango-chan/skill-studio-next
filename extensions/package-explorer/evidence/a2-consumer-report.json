@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-15T02:49:41.524Z",
+  "generatedAt": "2026-12-15T02:53:39.793Z",
   "vscodeVersion": "1.150.0",
-  "a1VsixSha256": "e7a99af4689b1211222a7ec0f262c42ffb51d9c8d5d1d8bcda5089486c4bf4d8",
+  "a1VsixSha256": "0f05664a7dae41b823e43aacf117827ad4ff09c08c224c79dd2f840413887df0",
   "environment": {
     "platform": "win32",
     "nodeVersion": "v24.18.0",
@@ -20,13 +20,13 @@
     "stubVsix": {
       "fileName": "skill-package-explorer-9.9.9.vsix",
       "bytes": 2643,
-      "sha256": "345e274f1dc5dc213a54b74af097cdb92fb694ff12c56da8ace574c1f419e60c"
+      "sha256": "9366070598ae18aa171a6ef542f23735c225a57cf70688bc71e21c94d75fe367"
     },
     "a1Vsix": {
       "fileName": "skill-package-explorer-0.1.0.vsix",
       "bytes": 38216,
       "entries": 17,
-      "sha256": "e7a99af4689b1211222a7ec0f262c42ffb51d9c8d5d1d8bcda5089486c4bf4d8"
+      "sha256": "0f05664a7dae41b823e43aacf117827ad4ff09c08c224c79dd2f840413887df0"
     },
     "blockers": {}
   },

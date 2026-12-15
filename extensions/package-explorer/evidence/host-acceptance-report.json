@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T02:42:48.495Z",
+  "generatedAt": "2026-12-15T02:52:51.841Z",
   "environment": {
     "platform": "win32",
     "release": "10.0.26300",
@@ -9,7 +9,7 @@
   "vsix": {
     "path": "<repository>/artifacts/package-explorer/skill-package-explorer-0.1.0.vsix",
     "bytes": 38216,
-    "sha256": "a4786988830e082ba36398a2357ccf378479f934ba1bcaa3f51ae842ae215998",
+    "sha256": "ebb653e76223889fc3ca1401d0d4294946a63049f42b0ca6d92a363882d05505",
     "entries": 17
   },
   "scenarios": [
@@ -84,7 +84,7 @@
         "createdSkillDetected": true,
         "createAttempts": 1,
         "editDetected": true,
-        "editAttempts": 2,
+        "editAttempts": 1,
         "burstWrites": 8,
         "burstEvents": 1,
         "deletedSkillDetected": true,
