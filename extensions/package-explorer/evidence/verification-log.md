@@ -35,7 +35,7 @@ node tests/package-explorer/fixtures/generate-workspaces.mjs --check
 |---|---|---|---|
 | 1 | Strict TypeScript compile of the extension | `pnpm exec tsc --noEmit -p extensions/package-explorer/tsconfig.json` | PASS (exit 0) |
 | 2 | Whole-repository gate (typecheck, 93 unit tests, Biome, builds, theme checks) | `pnpm run check` | PASS (exit 0) |
-| 3 | Package Explorer unit suite (62 cases) | `pnpm exec vitest run tests/package-explorer` | PASS (62/62) |
+| 3 | Package Explorer unit suite (63 cases) | `pnpm exec vitest run tests/package-explorer` | PASS (63/63) |
 | 4 | Fixture reproducibility | `node tests/package-explorer/fixtures/generate-workspaces.mjs --check` | PASS (63 files identical) |
 | 5 | VSIX packaging and content validation | `pnpm run test:package-explorer-package` | PASS (17 entries, no `src/`, no `test/`, no `evidence/`, no `node_modules`) |
 | 6 | Real Extension Host acceptance | `pnpm run test:package-explorer-host` | PASS (4/4 scenarios) |
@@ -68,6 +68,29 @@ Read-only proof from the same run:
 
 Evidence file: `extensions/package-explorer/evidence/host-acceptance-report.json`
 (sanitized: no local user profile path and no absolute workspace path).
+
+## Q-A1-01 · Windows roots and junctions — finding and fix
+
+The real host suite runs inside a temporary workspace whose path is an **8.3
+short path** (`c:\Users\Z00587~1\AppData\Local\Temp\...`), while every scanned
+path is the canonical long form (`c:\Users\z00587616\AppData\Local\Temp\...`).
+Two real defects were found here and fixed:
+
+1. `path.relative` between a short and a long form of the same directory is a
+   long `..\..\` chain, so raw comparison is not sufficient. `canonicalPath()`
+   now uses `realpath.native`, which expands short names, and ownership is
+   decided on canonical paths for both the root and the file target.
+2. The A2 consumer probe then exposed that `resolveResource()` rejected a real
+   listed resource with `OUTSIDE_WORKSPACE`, because the file target was passed
+   to a directory-only resolver. The target now uses the canonical *path*
+   resolver.
+
+Regression coverage: a unit test asserts that a short `%TEMP%` path expands to
+its long form, and the real host `read-only` scenario asserts
+`resolveResource(listedResourceUri)` returns the same kind and relative path.
+NTFS junctions are exercised in the same scenario: an internal junction reports
+`NOT_READABLE`, a junction leaving the workspace reports `OUTSIDE_WORKSPACE`, and
+a junction pretending to be a Skill directory never becomes a Skill.
 
 ## Golden Vector
 
