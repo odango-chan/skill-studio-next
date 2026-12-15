@@ -8,10 +8,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/package-explorer/tsconfig.json",
     "test": "vitest run",
     "lint": "biome check .",
     "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
+    "build:package-explorer": "tsc -p extensions/package-explorer/tsconfig.json",
+    "test:package-explorer-package": "pnpm run build:package-explorer && node scripts/package-explorer/package-vsix.mjs",
+    "test:package-explorer-host": "pnpm run build:package-explorer && node scripts/package-explorer/run-host-acceptance.mjs",
+    "test:package-explorer-a2": "pnpm run build:package-explorer && node scripts/package-explorer/run-a2-consumer.mjs",
     "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",
     "check:theme": "node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs",
     "test:theme-package": "node scripts/theme-vscode/package-theme.mjs",
