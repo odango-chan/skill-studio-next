@@ -1,6 +1,204 @@
 {
-  "name": "@skill-studio-next/package-explorer",
-  "version": "0.0.0",
+  "name": "skill-package-explorer",
+  "displayName": "SKILL Package Explorer",
+  "description": "Read-only native Package Explorer for SKILL Studio Packages: discovers Skills, classifies their resources and reports immutable dependency status.",
+  "publisher": "odango-chan",
+  "version": "0.1.0",
   "private": true,
-  "description": "Reserved A / read-only Package Explorer workspace. Not an installable product yet."
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "skill-studio",
+    "package",
+    "explorer",
+    "skills",
+    "read-only"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./dist/src/extension.js",
+  "activationEvents": [
+    "onView:skillPackageExplorer.skills",
+    "onView:skillPackageExplorer.dependencies",
+    "onCommand:skillPackageExplorer.open",
+    "onCommand:skillPackageExplorer.reveal",
+    "onCommand:skillPackageExplorer.copyRelativePath",
+    "onCommand:skillPackageExplorer.refresh",
+    "onCommand:skillPackageExplorer.inspectSkill",
+    "onCommand:skillPackageExplorer.inspectDependency"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "skillPackageExplorer.open",
+        "title": "Open",
+        "category": "SKILL Package Explorer"
+      },
+      {
+        "command": "skillPackageExplorer.reveal",
+        "title": "Reveal in Files",
+        "category": "SKILL Package Explorer"
+      },
+      {
+        "command": "skillPackageExplorer.copyRelativePath",
+        "title": "Copy Relative Path",
+        "category": "SKILL Package Explorer"
+      },
+      {
+        "command": "skillPackageExplorer.refresh",
+        "title": "Refresh",
+        "category": "SKILL Package Explorer"
+      },
+      {
+        "command": "skillPackageExplorer.inspectSkill",
+        "title": "Inspect Skill",
+        "category": "SKILL Package Explorer"
+      },
+      {
+        "command": "skillPackageExplorer.inspectDependency",
+        "title": "Inspect Dependency",
+        "category": "SKILL Package Explorer"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "skillPackageExplorer",
+          "title": "SKILL Packages",
+          "icon": "resources/package-explorer.svg"
+        }
+      ]
+    },
+    "views": {
+      "skillPackageExplorer": [
+        {
+          "type": "tree",
+          "id": "skillPackageExplorer.skills",
+          "name": "Skills",
+          "icon": "resources/skills.svg",
+          "contextualTitle": "SKILL Package Explorer"
+        },
+        {
+          "type": "tree",
+          "id": "skillPackageExplorer.dependencies",
+          "name": "Dependencies",
+          "icon": "resources/dependencies.svg",
+          "contextualTitle": "SKILL Package Explorer"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "skillPackageExplorer.refresh",
+          "when": "view == skillPackageExplorer.skills",
+          "group": "navigation@1"
+        },
+        {
+          "command": "skillPackageExplorer.refresh",
+          "when": "view == skillPackageExplorer.dependencies",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "skillPackageExplorer.open",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skillEntry)/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "skillPackageExplorer.reveal",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skill|lib|output)/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "skillPackageExplorer.copyRelativePath",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skill|lib|output)/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "skillPackageExplorer.inspectSkill",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(skill|link)$/",
+          "group": "inspect@1"
+        },
+        {
+          "command": "skillPackageExplorer.inspectDependency",
+          "when": "view == skillPackageExplorer.dependencies && viewItem =~ /^skillPackageExplorer\\.dependency/",
+          "group": "inspect@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "skillPackageExplorer.open",
+          "when": "false"
+        },
+        {
+          "command": "skillPackageExplorer.reveal",
+          "when": "false"
+        },
+        {
+          "command": "skillPackageExplorer.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "skillPackageExplorer.inspectSkill",
+          "when": "false"
+        },
+        {
+          "command": "skillPackageExplorer.inspectDependency",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SKILL Package Explorer",
+      "properties": {
+        "connectionAgent.skillStudio.skillsRoot": {
+          "type": "string",
+          "default": "skills",
+          "scope": "resource",
+          "markdownDescription": "Workspace-folder-relative directory that holds this project's Skills. Relative paths only; the value is resolved inside the open workspace folder and symlinks are never followed. An invalid value is reported as `PROJECT_CONFIG_INVALID` and never silently replaced by the default."
+        },
+        "connectionAgent.skillStudio.dependencies": {
+          "type": "array",
+          "default": [],
+          "scope": "resource",
+          "items": {
+            "type": "object"
+          },
+          "markdownDescription": "Read-only dependency declarations of the `skillc.project/v0.1` contract. The Package Explorer never adds, refreshes, updates or removes a declaration."
+        },
+        "connectionAgent.skillStudio.dependencyLock": {
+          "type": "object",
+          "default": {
+            "version": "skillc.lock/v0.1",
+            "entries": []
+          },
+          "scope": "resource",
+          "markdownDescription": "Read-only `skillc.lock/v0.1` dependency lock. Each entry must bind a declared dependency to an immutable `sha256:<64 hex>` snapshot digest stored under `.skill-studio/dependencies/<digest>/`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odango-chan/skill-studio-next.git",
+    "directory": "extensions/package-explorer"
+  }
 }

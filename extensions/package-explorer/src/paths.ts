@@ -1,0 +1,181 @@
+/**
+ * Path safety primitives.
+ *
+ * Every filesystem decision of the Package Explorer goes through this module:
+ *
+ * - the boundary is the *physical* root of the opened workspace folder
+ *   (`realpath`), never a string prefix of a `Uri`;
+ * - membership is decided with `path.relative`, so `..` escapes, sibling
+ *   prefixes and case differences cannot be smuggled in;
+ * - `lstat` is used for every entry, so symbolic links and NTFS junctions are
+ *   visible and are never followed, read through or recursed into.
+ *
+ * This module has no `vscode` dependency so it is unit testable directly.
+ */
+
+import { lstat, realpath } from "node:fs/promises";
+import path from "node:path";
+
+/** Directory names that are never enumerated, compared case-insensitively. */
+export const EXCLUDED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
+  ".git",
+  "node_modules",
+  ".venv",
+  "dist",
+  "build",
+  ".skill-studio",
+]);
+
+/** Maximum accepted length of the configured `skillsRoot` value. */
+export const MAX_CONFIG_ROOT_LENGTH = 240;
+
+/** Result of `lstat`-based classification of one path. */
+export type PathKind = "file" | "directory" | "link" | "other" | "missing" | "unreadable";
+
+/** Discriminated result of configured-root validation. */
+export type ConfigRootValidation =
+  { readonly ok: true; readonly value: string } | { readonly ok: false; readonly reason: string };
+
+/** How a link target relates to the workspace boundary. */
+export type LinkTargetClass = "internal" | "outside" | "unverifiable";
+
+const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/;
+const FORBIDDEN_SEGMENT_CHARACTERS = '<>:"|?*';
+
+/** Windows cannot represent these characters in a path segment. */
+function hasForbiddenSegmentCharacter(segment: string): boolean {
+  for (const character of segment) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return true;
+    if (FORBIDDEN_SEGMENT_CHARACTERS.includes(character)) return true;
+  }
+  return false;
+}
+
+/** Normalize a message out of an unknown thrown value. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+/** Convert a platform path into the POSIX form used by the contract. */
+export function toPosixPath(value: string): string {
+  return value.split("\\").join("/");
+}
+
+/**
+ * POSIX path of `candidatePath` relative to `basePath`.
+ * Returns an empty string when both are the same path.
+ */
+export function toRelativePosix(basePath: string, candidatePath: string): string {
+  return toPosixPath(path.relative(basePath, candidatePath));
+}
+
+/**
+ * Boundary check that does not use string prefixes.
+ *
+ * `path.relative` on Windows is case-insensitive, so casing differences do not
+ * produce false negatives, and a sibling such as `C:\ws-evil` is correctly
+ * rejected for the boundary `C:\ws`.
+ */
+export function isPathInside(basePath: string, candidatePath: string): boolean {
+  const relative = path.relative(basePath, candidatePath);
+  if (relative === "") return true;
+  if (path.isAbsolute(relative)) return false;
+  const firstSegment = relative.split(path.sep)[0];
+  return firstSegment !== "..";
+}
+
+/**
+ * Validate an explicitly configured `skillsRoot`.
+ *
+ * The value must stay workspace-folder relative. Absolute paths, drive
+ * letters, UNC prefixes, `.`/`..`, separators producing empty segments and
+ * Windows-reserved characters are rejected so a bad configuration is reported
+ * as `PROJECT_CONFIG_INVALID` instead of silently falling back.
+ */
+export function validateConfiguredRoot(raw: unknown): ConfigRootValidation {
+  if (typeof raw !== "string") return { ok: false, reason: "skillsRoot must be a string" };
+  const value = raw.trim();
+  if (value === "") return { ok: false, reason: "skillsRoot must not be empty" };
+  if (value.length > MAX_CONFIG_ROOT_LENGTH) {
+    return { ok: false, reason: `skillsRoot must be at most ${MAX_CONFIG_ROOT_LENGTH} characters` };
+  }
+  if (value.includes("\u0000")) return { ok: false, reason: "skillsRoot must not contain NUL" };
+  if (WINDOWS_DRIVE_PREFIX.test(value)) {
+    return { ok: false, reason: "skillsRoot must be workspace-relative, not a drive path" };
+  }
+  if (value.startsWith("/") || value.startsWith("\\")) {
+    return { ok: false, reason: "skillsRoot must be workspace-relative, not an absolute path" };
+  }
+  if (value.startsWith("~")) {
+    return { ok: false, reason: "skillsRoot must not use home-directory expansion" };
+  }
+  const segments = value.split(/[\\/]/);
+  for (const segment of segments) {
+    if (segment === "") {
+      return { ok: false, reason: "skillsRoot must not contain empty path segments" };
+    }
+    if (segment === "." || segment === "..") {
+      return { ok: false, reason: "skillsRoot must not contain '.' or '..' segments" };
+    }
+    if (hasForbiddenSegmentCharacter(segment)) {
+      return { ok: false, reason: `skillsRoot segment "${segment}" contains an invalid character` };
+    }
+    if (segment.endsWith(".") || segment.endsWith(" ")) {
+      return {
+        ok: false,
+        reason: `skillsRoot segment "${segment}" must not end with a space or dot`,
+      };
+    }
+  }
+  return { ok: true, value: segments.join("/") };
+}
+
+/** `lstat`-based classification. Links are reported as `link`, never followed. */
+export async function readPathKind(targetPath: string): Promise<PathKind> {
+  try {
+    const stats = await lstat(targetPath);
+    if (stats.isSymbolicLink()) return "link";
+    if (stats.isFile()) return "file";
+    if (stats.isDirectory()) return "directory";
+    return "other";
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOENT") return "missing";
+    return "unreadable";
+  }
+}
+
+/**
+ * Resolve the physical root of a directory.
+ * Returns `undefined` when the path is not an existing physical directory.
+ */
+export async function resolvePhysicalRoot(targetPath: string): Promise<string | undefined> {
+  try {
+    const resolved = await realpath(targetPath);
+    const stats = await lstat(resolved);
+    if (!stats.isDirectory()) return undefined;
+    return resolved;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Classify the target of a link without ever reading through it.
+ *
+ * `realpath` only resolves the link metadata; no target content is read and the
+ * link is never enumerated or recursed into.
+ */
+export async function classifyLinkTarget(
+  rootPhysicalPath: string,
+  linkPath: string,
+): Promise<LinkTargetClass> {
+  try {
+    const resolved = await realpath(linkPath);
+    return isPathInside(rootPhysicalPath, resolved) ? "internal" : "outside";
+  } catch {
+    return "unverifiable";
+  }
+}

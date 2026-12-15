@@ -1,0 +1,10 @@
+.vscode/**
+src/**
+test/**
+dist/test/**
+tsconfig.json
+evidence/**
+*.vsix
+*.map
+**/*.ts
+!dist/**/*.js
