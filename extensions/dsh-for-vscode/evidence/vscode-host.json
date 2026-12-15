@@ -2,11 +2,11 @@
   "schema": 4,
   "slice": "FD-C-01 / C2 + C3 (C side)",
   "layer": "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
-  "at": "2026-12-15T04:13:20.642Z",
+  "at": "2026-12-15T08:17:48.140Z",
   "command": "pnpm run test:extension-host",
-  "recordedAt": "2026-12-15T04:11:50.736Z",
+  "recordedAt": "2026-12-15T08:16:28.407Z",
   "source": {
-    "commit": "2734a988603da21f456b8eeea9ac900a4b706f83",
+    "commit": "a4265e518250d7608631a9b7c0adeb77d57e22f5",
     "branch": "feat/fd-c-01-dsh-vscode"
   },
   "worktree": {
@@ -28,8 +28,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/chat/chat-view.js",
-      "sha256": "d21dbf5e7b2400f0aee0ff8a413352b8b7acf41c3a7589822307b54e9333222f",
-      "bytes": 26437
+      "sha256": "b79610f696dfcc9747507eb0c3fbe7bcc980e767fad4a2d596390132b3228505",
+      "bytes": 27359
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/chat/shell.js",
@@ -37,9 +37,14 @@
       "bytes": 19281
     },
     {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/stop-outcome.js",
+      "sha256": "5cf284a4e7bbb599c5992eacbfbb016374f25c927a1a85696d13717bc3bc701b",
+      "bytes": 2389
+    },
+    {
       "path": "extensions/dsh-for-vscode/dist/src/extension.js",
-      "sha256": "637533d62b5afd0c5432f8fa4c89e70f586e9fec1f02b3d0ae9e97ee13d7bb9f",
-      "bytes": 23220
+      "sha256": "493176ee4529172b7c837d483488dc5316203f2c50573f374e3a17358a645ff4",
+      "bytes": 22867
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/claim.js",
@@ -58,23 +63,23 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
-      "sha256": "c26aa8f7e8af1a39d5ef372d57b0e361b6326d8945f0fa1ce14e91d56874cfc1",
-      "bytes": 42511
+      "sha256": "fb87e3c567e0fdb50e1eccb69b759be3f3ef84961181248b777808b4bcf7c149",
+      "bytes": 41757
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
-      "sha256": "40d288312996dcc99fa60c43d11bc9f27ecdc07f2b2b094c6c68e75cd76974e5",
-      "bytes": 27499
+      "sha256": "fa7fe32c1a60a03f51d30a225c6a55896198c2fc196007e2656901b8b82281c8",
+      "bytes": 35865
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "40634f309741144df14feb3a10489a614529b633d11b2a4e5f6e72954b9545a7",
-      "bytes": 70707
+      "sha256": "d28fffa58872d3f539e4a5660240d35afca641aab0338b9fa8028092fe26110f",
+      "bytes": 72874
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
-      "sha256": "9988a59b1367832a3173a57403bd01a70bc47f7014c0785a1423630d4d428349",
-      "bytes": 9874
+      "sha256": "f512bff2a299b6dab00c19695322b274f5699a4707a0a92276b18cfd23164031",
+      "bytes": 11561
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/reaper.js",
@@ -85,6 +90,11 @@
       "path": "extensions/dsh-for-vscode/dist/src/instance/registry.js",
       "sha256": "93b76eca1421bd4ffa3b3ae05c7da669e31e90de01271c34b37767de060e3e11",
       "bytes": 4379
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/bundled-plugin-path.js",
+      "sha256": "709c24850abb851a511ce6acccbf3a0b75ebd19916ecd1081fd3f9aae01ce5e8",
+      "bytes": 2174
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js",
@@ -112,9 +122,19 @@
       "bytes": 46710
     },
     {
+      "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
+      "sha256": "923f2f5b83d62db69c9052413bb9c64e2151533a00559e0bd8cec4d69ab5daf1",
+      "bytes": 44151
+    },
+    {
       "path": "extensions/dsh-for-vscode/dist/test/unit/bridge-protocol.test.js",
       "sha256": "c22d624cc58a77f2f4ade39cc097c72206d143ca159631aca38b1bab116f52ba",
       "bytes": 18194
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bundled-plugin-path.test.js",
+      "sha256": "559bbf125347e63bf01ead68a6f3fe2a87b1cc5869689069e51c16bc542e9b60",
+      "bytes": 5300
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/claim.test.js",
@@ -148,8 +168,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/launcher-stop.test.js",
-      "sha256": "48c0986a42eb4eadd71166a4bb1af06b1b7a7fe2b30ae5cce00dda18c332291f",
-      "bytes": 4336
+      "sha256": "403d840908248391cd3a5fcc59ef019d8aba6a6f17f708060dd3fb580596b061",
+      "bytes": 14751
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/launcher.test.js",
@@ -163,8 +183,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
-      "sha256": "a5019fa1c8ccd412f5cdd0291ed70f18c3f236544793a1790262602fcf180164",
-      "bytes": 27377
+      "sha256": "7d099bc2c25a6b4c6d63eb084a26ffba04e8732f502240045968da822e75c33d",
+      "bytes": 36475
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
@@ -180,6 +200,11 @@
       "path": "extensions/dsh-for-vscode/dist/test/unit/shell.test.js",
       "sha256": "5c672f6f5125c1a963cfc43a9e1b22e8ffecba1aa16973cb7cb2e0c3f2dd4f6b",
       "bytes": 14044
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/stop-outcome.test.js",
+      "sha256": "48eb37bea1997f5b36351432488118a0670f4f26a7bd345794278b9995e775ec",
+      "bytes": 4241
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-binding.test.js",
@@ -203,7 +228,7 @@
     "blocked": 4,
     "failed": 0,
     "status": "PASS",
-    "ms": 80197
+    "ms": 72121
   },
   "steps": [
     {
@@ -219,7 +244,7 @@
     {
       "name": "HOST.02 open DSH Chat starts one real managed instance and the adapter",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:52185"
+      "detail": "upstream 127.0.0.1:52243"
     },
     {
       "name": "HOST.03 the adapter serves the REAL DSH Web UI",
@@ -269,12 +294,12 @@
     {
       "name": "HOST.07 extension-host reload re-adopts the same live instance",
       "status": "PASS",
-      "detail": "adopted 16f1c718510fdbe4fa147ec7"
+      "detail": "adopted 2e0112d532177b4b220885c1"
     },
     {
       "name": "HOST.08 reconnect re-adopts the same instance and the same DSH session",
       "status": "PASS",
-      "detail": "upstream 127.0.0.1:52185"
+      "detail": "upstream 127.0.0.1:52243"
     },
     {
       "name": "HOST.C3.01 workspace binding follows a single local root",

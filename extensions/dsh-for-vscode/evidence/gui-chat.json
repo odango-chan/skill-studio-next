@@ -2,7 +2,7 @@
   "schema": 1,
   "slice": "FD-C-01 / C2",
   "layer": "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
-  "at": "2026-12-15T03:57:17.642Z",
+  "at": "2026-12-15T08:20:03.838Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -16,9 +16,9 @@
     "pinnedLauncher": true
   },
   "command": "pnpm run test:extension-gui",
-  "recordedAt": "2026-12-15T03:57:17.874Z",
+  "recordedAt": "2026-12-15T08:20:04.016Z",
   "source": {
-    "commit": "234a730574174e0373a5926f4dde8a871fa7c583",
+    "commit": "a4265e518250d7608631a9b7c0adeb77d57e22f5",
     "branch": "feat/fd-c-01-dsh-vscode"
   },
   "worktree": {
@@ -40,8 +40,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/chat/chat-view.js",
-      "sha256": "d21dbf5e7b2400f0aee0ff8a413352b8b7acf41c3a7589822307b54e9333222f",
-      "bytes": 26437
+      "sha256": "b79610f696dfcc9747507eb0c3fbe7bcc980e767fad4a2d596390132b3228505",
+      "bytes": 27359
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/chat/shell.js",
@@ -49,9 +49,14 @@
       "bytes": 19281
     },
     {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/stop-outcome.js",
+      "sha256": "5cf284a4e7bbb599c5992eacbfbb016374f25c927a1a85696d13717bc3bc701b",
+      "bytes": 2389
+    },
+    {
       "path": "extensions/dsh-for-vscode/dist/src/extension.js",
-      "sha256": "637533d62b5afd0c5432f8fa4c89e70f586e9fec1f02b3d0ae9e97ee13d7bb9f",
-      "bytes": 23220
+      "sha256": "493176ee4529172b7c837d483488dc5316203f2c50573f374e3a17358a645ff4",
+      "bytes": 22867
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/claim.js",
@@ -70,23 +75,23 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
-      "sha256": "c26aa8f7e8af1a39d5ef372d57b0e361b6326d8945f0fa1ce14e91d56874cfc1",
-      "bytes": 42511
+      "sha256": "fb87e3c567e0fdb50e1eccb69b759be3f3ef84961181248b777808b4bcf7c149",
+      "bytes": 41757
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
-      "sha256": "40d288312996dcc99fa60c43d11bc9f27ecdc07f2b2b094c6c68e75cd76974e5",
-      "bytes": 27499
+      "sha256": "fa7fe32c1a60a03f51d30a225c6a55896198c2fc196007e2656901b8b82281c8",
+      "bytes": 35865
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "40634f309741144df14feb3a10489a614529b633d11b2a4e5f6e72954b9545a7",
-      "bytes": 70707
+      "sha256": "d28fffa58872d3f539e4a5660240d35afca641aab0338b9fa8028092fe26110f",
+      "bytes": 72874
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
-      "sha256": "9988a59b1367832a3173a57403bd01a70bc47f7014c0785a1423630d4d428349",
-      "bytes": 9874
+      "sha256": "f512bff2a299b6dab00c19695322b274f5699a4707a0a92276b18cfd23164031",
+      "bytes": 11561
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/reaper.js",
@@ -97,6 +102,11 @@
       "path": "extensions/dsh-for-vscode/dist/src/instance/registry.js",
       "sha256": "93b76eca1421bd4ffa3b3ae05c7da669e31e90de01271c34b37767de060e3e11",
       "bytes": 4379
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/bundled-plugin-path.js",
+      "sha256": "709c24850abb851a511ce6acccbf3a0b75ebd19916ecd1081fd3f9aae01ce5e8",
+      "bytes": 2174
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js",
@@ -120,13 +130,23 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/host/index.js",
-      "sha256": "3a07211725f614a49397b88b45dddae48dc0807c2bde6fad13fb8f7c677a4d1c",
-      "bytes": 46000
+      "sha256": "9a54d6a438bbd6c2318ae1517d64b6405a59924d4e4b6a0ffe5b2e2a6e3f3b6a",
+      "bytes": 46710
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
+      "sha256": "923f2f5b83d62db69c9052413bb9c64e2151533a00559e0bd8cec4d69ab5daf1",
+      "bytes": 44151
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/bridge-protocol.test.js",
       "sha256": "c22d624cc58a77f2f4ade39cc097c72206d143ca159631aca38b1bab116f52ba",
       "bytes": 18194
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bundled-plugin-path.test.js",
+      "sha256": "559bbf125347e63bf01ead68a6f3fe2a87b1cc5869689069e51c16bc542e9b60",
+      "bytes": 5300
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/claim.test.js",
@@ -160,8 +180,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/launcher-stop.test.js",
-      "sha256": "48c0986a42eb4eadd71166a4bb1af06b1b7a7fe2b30ae5cce00dda18c332291f",
-      "bytes": 4336
+      "sha256": "403d840908248391cd3a5fcc59ef019d8aba6a6f17f708060dd3fb580596b061",
+      "bytes": 14751
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/launcher.test.js",
@@ -175,8 +195,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
-      "sha256": "a5019fa1c8ccd412f5cdd0291ed70f18c3f236544793a1790262602fcf180164",
-      "bytes": 27377
+      "sha256": "7d099bc2c25a6b4c6d63eb084a26ffba04e8732f502240045968da822e75c33d",
+      "bytes": 36475
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
@@ -194,6 +214,11 @@
       "bytes": 14044
     },
     {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/stop-outcome.test.js",
+      "sha256": "48eb37bea1997f5b36351432488118a0670f4f26a7bd345794278b9995e775ec",
+      "bytes": 4241
+    },
+    {
       "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-binding.test.js",
       "sha256": "73f3f6c52451e4ca730ce5bc3e1904ae9b4789f4d9e86c2c055322afa025a2de",
       "bytes": 19966
@@ -207,7 +232,7 @@
     "notRun": 0,
     "requiredFailures": 0,
     "status": "PASS",
-    "ms": 61544
+    "ms": 51429
   },
   "claim": {
     "chatOpenedByRealKeyboardAutomation": true,
@@ -234,7 +259,7 @@
       "name": "the real VS Code 1.150.0 executable is located",
       "required": true,
       "status": "PASS",
-      "ms": 2,
+      "ms": 1,
       "detail": {
         "executable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
         "source": "download-cache",
@@ -246,9 +271,9 @@
       "name": "a real VS Code Desktop window runs the extension under development, CDP attached",
       "required": true,
       "status": "PASS",
-      "ms": 8624,
+      "ms": 7785,
       "detail": {
-        "debugPort": 63394,
+        "debugPort": 56036,
         "workbench": {
           "title": "[Extension Development Host] workspace - Visual Studio Code",
           "url": "vscode-file://vscode-app/<temp>/skill-studio-next-vscode-cache/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
@@ -262,7 +287,7 @@
       "name": "DSH Chat is opened by real keyboard automation (Command Palette)",
       "required": true,
       "status": "PASS",
-      "ms": 2412,
+      "ms": 2234,
       "detail": {
         "paletteRows": [
           "SKILL Studio: Open DSH Chat",
@@ -279,29 +304,29 @@
       "name": "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
       "required": true,
       "status": "PASS",
-      "ms": 31057,
+      "ms": 24106,
       "detail": {
-        "shellWebviewTarget": "vscode-webview://1r0gk6vfbjh259usfnajefc6fgm3heqp39kmf3ji87elq69es5s6/index.html?id=19be6f4c-a40b-4d6c-b614-228af34714ac&parentId=1&origin=4608cad9-c282-401f-91b6-084361b17699&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=30208c26-f5d6-406f-8674-3e54be372192&purpose=webviewView",
+        "shellWebviewTarget": "vscode-webview://09tsei7hkubjjmi75capeoc6fgh8l8eq4pg9q669t7mh97e3t3h6/index.html?id=f483705b-7eda-464f-830f-4a6fee9344a4&parentId=1&origin=c0ba4b47-8bfb-413f-bb22-aacc9f314e5e&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=e77cd02f-a19b-4b67-bab5-a9621920e88e&purpose=webviewView",
         "dshFrame": {
           "title": "DeepSeek Harness",
-          "origin": "http://127.0.0.1:49250",
-          "path": "/dsh-b748e8688220e0d19329d04d/",
+          "origin": "http://127.0.0.1:64978",
+          "path": "/dsh-929a1e30767c3731edc49a0d/",
           "adapterSecret": "<redacted>"
         },
         "shellFrameElement": {
           "note": "shell iframe element was not readable over CDP"
         },
-        "dshModel": null,
-        "dshWorkspace": "Choose workspace",
+        "dshModel": "Select model, current Claude Haiku 5.5",
+        "dshWorkspace": "Default workspace",
         "composerPresent": true,
         "instance": {
-          "instanceId": "a143d1243f78debec3f55476",
-          "servicePid": 20880,
-          "port": 49239,
+          "instanceId": "5d51cbee7b72be516d2f60f3",
+          "servicePid": 28032,
+          "port": 64973,
           "state": "running",
-          "dshHome": "<temp>\\ssn-c2-gui-v4zz5c\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\a143d1243f78debec3f55476\\home",
+          "dshHome": "<temp>\\ssn-c2-gui-kibHkZ\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\5d51cbee7b72be516d2f60f3\\home",
           "dshVersion": "0.2.2-rc.5",
-          "workspaceCwd": "<temp>\\ssn-c2-gui-v4zz5c\\workspace",
+          "workspaceCwd": "<temp>\\ssn-c2-gui-kibHkZ\\workspace",
           "workspaceCwdSource": "active-root"
         }
       }
@@ -311,7 +336,7 @@
       "name": "a message is typed into the REAL DSH composer and submitted with a real key event",
       "required": true,
       "status": "PASS",
-      "ms": 1690,
+      "ms": 1473,
       "detail": {
         "composerSelector": "[data-composer-input=\"true\"]",
         "prompt": "Reply with exactly: FD-C-01-C2-GUI-OK",
@@ -321,7 +346,7 @@
           "chatVisible": true,
           "workingIndicatorSeen": true,
           "userMessageVisible": true,
-          "bodyTail": "Workspaces\ndefault-workspace\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n11:56\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
+          "bodyTail": "Workspaces\ndefault-workspace\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n16:19\nContext injection\nruntime-context\nContext injection\nskill-catalog\nContext injection\ntime-context\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
         }
       }
     },
@@ -330,14 +355,14 @@
       "name": "the REAL Agent reply is rendered in the DSH UI",
       "required": true,
       "status": "PASS",
-      "ms": 2056,
+      "ms": 1519,
       "detail": {
         "expectedToken": "FD-C-01-C2-GUI-OK",
         "replyText": "FD-C-01-C2-GUI-OK",
         "exactTokenMatch": true,
         "assistantMatches": 1,
-        "elapsedMs": 2056,
-        "conversationTail": "Workspaces\nFD-C-01 GUI Test Reply\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n11:57\nCompleted\nCompleted in 2s\n\nFD-C-01-C2-GUI-OK\n\n11:57\nMessage or run a task, / commands, @ files or sessions\n1 turns 1 steps·545 tok/s\n14.9K tok·Cache hit 0%\n1%"
+        "elapsedMs": 1519,
+        "conversationTail": "Workspaces\nFD-C-01 GUI Reply Check\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n16:19\nCompleted\nCompleted in 1s\n\nFD-C-01-C2-GUI-OK\n\n16:19\nMessage or run a task, / commands, @ files or sessions\n1 turns 1 steps·600 tok/s\n14.9K tok·Cache hit 0%\n1%"
       }
     },
     {
@@ -345,11 +370,11 @@
       "name": "the Chat<->DSH transport is HTTP + WebSocket, loopback only",
       "required": true,
       "status": "PASS",
-      "ms": 20,
+      "ms": 11,
       "detail": {
-        "adapterOrigin": "http://127.0.0.1:49250",
+        "adapterOrigin": "http://127.0.0.1:64978",
         "adapterPrefix": "<adapter-prefix>",
-        "upstreamAuthority": "127.0.0.1:49239",
+        "upstreamAuthority": "127.0.0.1:64973",
         "adapterStatus": {
           "requests": 53,
           "assets": 15,
@@ -359,9 +384,9 @@
           "failures": 0
         },
         "http": {
-          "responses": 44,
+          "responses": 38,
           "statuses": {
-            "200": 44
+            "200": 38
           },
           "apiResponses": 35,
           "documentResponses": 0,
@@ -369,56 +394,56 @@
           "samples": [
             {
               "status": 200,
-              "resourceType": "Stylesheet",
-              "mimeType": "text/css",
-              "path": "<adapter-prefix>/assets/vendor-DV2921Zo.css"
-            },
-            {
-              "status": 200,
-              "resourceType": "Stylesheet",
-              "mimeType": "text/css",
-              "path": "<adapter-prefix>/assets/index-CSAdOBx6.css"
-            },
-            {
-              "status": 200,
-              "resourceType": "Script",
-              "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/plugins/"
-            },
-            {
-              "status": 200,
-              "resourceType": "Script",
-              "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/assets/vendor-BUMdD3V7.js"
-            },
-            {
-              "status": 200,
-              "resourceType": "Script",
-              "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/assets/index-Ciz7DZxv.js"
-            },
-            {
-              "status": 200,
-              "resourceType": "Script",
-              "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/plugins/"
-            },
-            {
-              "status": 200,
-              "resourceType": "Fetch",
+              "resourceType": "Other",
               "mimeType": "application/json",
               "path": "<adapter-prefix>/api/settings/describe"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
+              "resourceType": "Other",
               "mimeType": "application/json",
               "path": "<adapter-prefix>/api/dynamicCordisRunner/syncInspectManifest"
+            },
+            {
+              "status": 200,
+              "resourceType": "Other",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/dynamicCordisRunner/inventory"
+            },
+            {
+              "status": 200,
+              "resourceType": "Other",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/session/modelCatalog"
+            },
+            {
+              "status": 200,
+              "resourceType": "Other",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/credentials/describe"
+            },
+            {
+              "status": 200,
+              "resourceType": "Other",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/web/listProviders"
+            },
+            {
+              "status": 200,
+              "resourceType": "EventSource",
+              "mimeType": "text/event-stream",
+              "path": "<adapter-prefix>/plugins/events"
+            },
+            {
+              "status": 200,
+              "resourceType": "Fetch",
+              "mimeType": "application/json",
+              "path": "<adapter-prefix>/api/agentPresets/list"
             }
           ]
         },
         "webSocket": {
-          "created": 1,
+          "created": 0,
           "handshakes": 1,
           "framesSent": 8,
           "framesReceived": 60
@@ -433,12 +458,12 @@
       "name": "optional: the Agent runs a trivial tool command",
       "required": false,
       "status": "PASS",
-      "ms": 5534,
+      "ms": 5456,
       "detail": {
         "matches": [
-          "The command output is:\n\nCode block\nFD-C-01-TOOL-OK"
+          "The command echo FD-C-01-TOOL-OK printed:\n\nCode block\nFD-C-01-TOOL-OK"
         ],
-        "bodyTail": "Workspaces\nFD-C-01 GUI Test Reply\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n11:57\nCompleted\nCompleted in 2s\n\nFD-C-01-C2-GUI-OK\n\n11:57\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n11:57\nCompleted\nCompleted in 3s\n\nThe command output is:\n\nCode block\nFD-C-01-TOOL-OK\n11:57\nMessage or run a task, / commands, @ files or sessions\n2 turns 3 steps·273 tok/s\n44.9K tok·Cache hit 66%\n2%"
+        "bodyTail": "Workspaces\nFD-C-01 GUI Reply Check\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n16:19\nCompleted\nCompleted in 1s\n\nFD-C-01-C2-GUI-OK\n\n16:19\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n16:19\nCompleted\nCompleted in 3s\n\nThe command echo FD-C-01-TOOL-OK printed:\n\nCode block\nFD-C-01-TOOL-OK\n16:19\nMessage or run a task, / commands, @ files or sessions\n2 turns 3 steps·239 tok/s\n45K tok·Cache hit 66%\n2%"
       }
     },
     {
@@ -446,11 +471,11 @@
       "name": "cleanup: managed instance stopped, window closed, temp data removed",
       "required": false,
       "status": "PASS",
-      "ms": 9635,
+      "ms": 8489,
       "detail": {
-        "instanceId": "a143d1243f78debec3f55476",
-        "servicePid": 20880,
-        "port": 49239,
+        "instanceId": "5d51cbee7b72be516d2f60f3",
+        "servicePid": 28032,
+        "port": 64973,
         "stateBeforeStop": "running",
         "stopCommand": {
           "recordGone": false,
@@ -478,7 +503,7 @@
           "secret field"
         ],
         "leaks": [],
-        "evidenceBytes": 17093
+        "evidenceBytes": 18286
       }
     }
   ]
