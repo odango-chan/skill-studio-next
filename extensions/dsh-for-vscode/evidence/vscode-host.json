@@ -226,8 +226,9 @@
     "passed": 24,
     "partial": 0,
     "blocked": 4,
+    "notRun": 0,
     "failed": 0,
-    "status": "PASS",
+    "status": "PARTIAL",
     "ms": 72121
   },
   "steps": [

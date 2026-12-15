@@ -356,7 +356,9 @@
     "total": 9,
     "passed": 7,
     "failed": 0,
+    "partial": 0,
     "blocked": 1,
+    "notRun": 1,
     "status": "PARTIAL"
   }
 }
