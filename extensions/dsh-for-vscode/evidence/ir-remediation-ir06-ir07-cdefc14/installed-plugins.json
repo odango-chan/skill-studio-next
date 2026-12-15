@@ -1,0 +1,607 @@
+{
+  "schema": 1,
+  "kind": "installed-extension-plugin-acceptance",
+  "slice": "FD-C-01 / C4 installed-extension plugin resources (RV-02)",
+  "layer": "real installed C VSIX in an isolated VS Code profile + managed DSH 0.2.2-rc.5 + native PluginManager",
+  "at": "2026-12-15T12:18:43.197Z",
+  "command": "pnpm run test:extension-installed-plugins",
+  "recordedAt": "2026-12-15T12:17:24.623Z",
+  "source": {
+    "commit": "cdefc14a91a3a1a77ac361d62b3d86c4222b40e8",
+    "branch": "feat/fd-c-01-dsh-vscode"
+  },
+  "worktree": {
+    "dirty": false,
+    "dirtyFileCount": 0,
+    "dirtyFiles": [],
+    "evidenceOutputsExcluded": true
+  },
+  "artifacts": [
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/editor-bridge.js",
+      "sha256": "1f49c3afaee3043cfb03cdd78566fba0d7dc6d418ce3255bfb3111f3321e36f7",
+      "bytes": 9073
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/protocol.js",
+      "sha256": "d52465bd61777e2cdbc626c12403f570d16a3542dd22c28774a1a4004260044e",
+      "bytes": 12599
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/chat-view.js",
+      "sha256": "b79610f696dfcc9747507eb0c3fbe7bcc980e767fad4a2d596390132b3228505",
+      "bytes": 27359
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/shell.js",
+      "sha256": "a479069cfcb07f2ac92a48651268cfd1bae9a305869b7613f088d1baf72db56d",
+      "bytes": 19281
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/stop-outcome.js",
+      "sha256": "5cf284a4e7bbb599c5992eacbfbb016374f25c927a1a85696d13717bc3bc701b",
+      "bytes": 2389
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/evidence-status.js",
+      "sha256": "c2443d3daca718e82bcb25ea822836188da6e4345e51dcabf4b28feedb2df7df",
+      "bytes": 1797
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/extension.js",
+      "sha256": "7bb931f096792dc68aaa46b2ab06b593bf4c3bb44f866edaa6ae7a00f04891cb",
+      "bytes": 23978
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/claim.js",
+      "sha256": "b04c615274e5b013983ada892881cfb453e62a5fdcf08a0a7cb088e5da4b9d7e",
+      "bytes": 15626
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/config-overlay.js",
+      "sha256": "78a9411dea910a07698de313b8b3a524e5e90361562c93f7f4de479f0e207504",
+      "bytes": 10195
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/contracts.js",
+      "sha256": "e4403f80136c7fd5c9d953425a86bbf9fe7e3ec040d80cae760f9ad52aece42d",
+      "bytes": 4444
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
+      "sha256": "f74fc81e8a92db7a5ad0517fcb38b8ce3d657bbdb3728b83c3ae9836144e7f8e",
+      "bytes": 42576
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
+      "sha256": "b99bf161ff93679a51c54bd3522ea451b7f5057a57aca85121f9ec96a9b2031f",
+      "bytes": 43711
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
+      "sha256": "620a968dd50b91a0abb2f27b804999247f4c6285bf10d3cbb1a64e350d37cccf",
+      "bytes": 100551
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
+      "sha256": "f512bff2a299b6dab00c19695322b274f5699a4707a0a92276b18cfd23164031",
+      "bytes": 11561
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/reaper.js",
+      "sha256": "fe1d353d484f24492dc0d1d13070658e6a5ade7106d9f134adb0f22b600802b9",
+      "bytes": 3723
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/record-merge.js",
+      "sha256": "1baa056bfb2915f973769bd89ad8d317b2ca5c7bec677f335d3fecd64fbf8724",
+      "bytes": 5153
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/registry.js",
+      "sha256": "93b76eca1421bd4ffa3b3ae05c7da669e31e90de01271c34b37767de060e3e11",
+      "bytes": 4379
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/bundled-plugin-path.js",
+      "sha256": "fc977e7c9dae35cff544a864436791f1b29f5a88822d6cea9870c2384ed69649",
+      "bytes": 2484
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js",
+      "sha256": "5b47f891d271ad364ceff9875a98347ec7ea9b58104344083abae2f2fc6f369b",
+      "bytes": 42422
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js",
+      "sha256": "e3b333670f2de32adfd811fa01487be3384e18ed74385678d99af58d668eed9c",
+      "bytes": 7831
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js",
+      "sha256": "b19b23244f8dbda67eac741aabd24a6acf882cf0873b1e45ed124cc509acafd4",
+      "bytes": 25806
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
+      "sha256": "747cb005d14b168fd4cace3e39a183282da2a0eb5354c266aabba4bd4c42357b",
+      "bytes": 12249
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/host/index.js",
+      "sha256": "f6bb34a0f29612d219cb578c022e32bf3bca53e49b543f2c184718294d98abd8",
+      "bytes": 46469
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
+      "sha256": "0893db9487e753355c6b71771121bb1c76dd50b200a15a4ad967c80df23816e2",
+      "bytes": 44951
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bridge-protocol.test.js",
+      "sha256": "c22d624cc58a77f2f4ade39cc097c72206d143ca159631aca38b1bab116f52ba",
+      "bytes": 18194
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bundled-plugin-path.test.js",
+      "sha256": "20bcada5d4c2866ae055a6d77ec8e9f87db81f55ad023bf922a13f0b2b077207",
+      "bytes": 8082
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/claim.test.js",
+      "sha256": "d8e8c37333de8f7189e7a43201bc815fe79eddff6eb37ce31234ee12841a3fc2",
+      "bytes": 7139
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/config-overlay.test.js",
+      "sha256": "502228de5e3048ca3c9738290d6938f88c1b41ad9be4d0dd655141eb4589f0be",
+      "bytes": 12273
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/dsh-auth.test.js",
+      "sha256": "02d63e8ccc58e7a39c0917fd84d92f4e4834ac85a0a4148607baf196a6bda0f0",
+      "bytes": 7070
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/editor-bridge.test.js",
+      "sha256": "6ff365de42c68e5acb0cc84de4b16538d2968690ae05001224f03b59e2981303",
+      "bytes": 24924
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/helpers.js",
+      "sha256": "884778ae0802ebb6c3760c282216bcbea6e5bb58e9a4d55e6b4aa7a6b7c63a36",
+      "bytes": 5374
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
+      "sha256": "b1f5ea70c3c1459114156459032f95d76c888a13407ff989645846654a2bf6bd",
+      "bytes": 30000
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher-stop.test.js",
+      "sha256": "ce6c1c35619f819964b041545644053af87616eb62faaa69e775c8225706b327",
+      "bytes": 22566
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher.test.js",
+      "sha256": "a778a13d877c4a0153e71c55964d2d6627b929ef44f1f6604737bf9d4c12df19",
+      "bytes": 9019
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter.test.js",
+      "sha256": "891e4e1e17cbcd068c9863f4000a37ec3f8e77027c8b6bbbc7faa58b5adb5783",
+      "bytes": 23059
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-start-failure.test.js",
+      "sha256": "d9fbad668c3615ff0508ce0d88b3fcdc703af2287e03239d9507e2abdc953be2",
+      "bytes": 29015
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-stop-semantics.test.js",
+      "sha256": "2af90ed62b4cbb3c96e6cd3a502d803b2ae1088cfc869a0b2bb38438c43e05d2",
+      "bytes": 8981
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-workspace-root.test.js",
+      "sha256": "f00a41be44f15814d8b2d6582fff2dd624cd92bb8aced75e01b9d1335f621203",
+      "bytes": 9799
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
+      "sha256": "e1592d0e0905b80408c87b76fdf056060a519fc273e7a455dffe64e6b9e700d3",
+      "bytes": 36560
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
+      "sha256": "7819d65b4287d957193be71a18429f4264434af61d4d5f1bfa3dd58fe50a43fd",
+      "bytes": 38972
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/record-merge.test.js",
+      "sha256": "80319b753e787ea26e52d979a644d7e9847f83ff54e82e67079e88b7760512af",
+      "bytes": 8534
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/registry.test.js",
+      "sha256": "55de81fc2a17e7d0cecc2410e463c28935502b84fcc422a7f7745976f9d4c464",
+      "bytes": 3569
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/shell.test.js",
+      "sha256": "5c672f6f5125c1a963cfc43a9e1b22e8ffecba1aa16973cb7cb2e0c3f2dd4f6b",
+      "bytes": 14044
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/stop-outcome.test.js",
+      "sha256": "48eb37bea1997f5b36351432488118a0670f4f26a7bd345794278b9995e775ec",
+      "bytes": 4241
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-binding.test.js",
+      "sha256": "73f3f6c52451e4ca730ce5bc3e1904ae9b4789f4d9e86c2c055322afa025a2de",
+      "bytes": 19966
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/DETAIL.md",
+      "sha256": "c406ed975497dda4b81704d5e4a8310bbf753c07af2d574d43152e88bf3b584a",
+      "bytes": 1758
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/README.md",
+      "sha256": "34248ee07b6afa5d6d9f97d2374f53aee5d7ec994531fed711f2fa806e8b0c61",
+      "bytes": 2048
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/cordis.patch.yml",
+      "sha256": "a2422b2fb503e6a4936b0a4b9cd4a46f408f4768f8f1a0f656711fb80e231cf8",
+      "bytes": 633
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/icon.svg",
+      "sha256": "e9f474553cd79cf0a036d609d4b70f518d7feaa637bb893b0efec35ce89fa57f",
+      "bytes": 348
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/lib/client.js",
+      "sha256": "daa76720c82e7760ff945a785412bc7eb163904821062da633b8182c30c36ddd",
+      "bytes": 55639
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/lib/index.js",
+      "sha256": "6c4aba5a607dd16756f95eca9c7d50fe54f606af9576392194fc0fc3e478ac33",
+      "bytes": 627
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/locale/en.json",
+      "sha256": "98f44b66ebbbcd8165b2cacd0aefd745c76fa45328654984d06501a3f1612e70",
+      "bytes": 243
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/locale/zh.json",
+      "sha256": "216a9941b8ea9c9c93a3c634e75755a66cdac519fc2e94570a9c64e7a908e430",
+      "bytes": 230
+    },
+    {
+      "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/package.json",
+      "sha256": "1ccb76f40b0c580faa117c56a4d6cf61286f4749d4134d51010225c7a3aa39e8",
+      "bytes": 786
+    }
+  ],
+  "environment": {
+    "vscode": "1.150.0",
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "cExtensionLoadedVia": "installed C VSIX in the isolated --extensions-dir (extensionDevelopmentPath is the test driver only)",
+    "extensionDevelopmentPath": "tests/fixtures/installed-plugin-driver",
+    "isolatedProfile": "<temp-run>",
+    "dshVersion": "0.2.2-rc.5",
+    "dshExpectedVersion": "0.2.2-rc.5",
+    "dshSupportedSeries": "0.2.2",
+    "launcher": "<temp>\\dsh-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd",
+    "pinnedLauncher": true,
+    "repoDevFallbackPresent": true,
+    "vscodeRequested": "1.150.0"
+  },
+  "cVsix": {
+    "file": "skill-studio-dsh.vsix",
+    "sha256": "e4a98ba2c1a7b376e007005cbda4856bc296ae0edb9cbf3fed51ccb940e15808",
+    "bytes": 148178,
+    "entryCount": 37,
+    "pluginRoot": "extension/resources/b-plugins/dsh-theme/",
+    "pluginFiles": [
+      "DETAIL.md",
+      "README.md",
+      "cordis.patch.yml",
+      "icon.svg",
+      "lib/client.js",
+      "lib/index.js",
+      "locale/en.json",
+      "locale/zh.json",
+      "package.json"
+    ],
+    "packageName": "@skill-studio-next/dsh-theme",
+    "packageVersion": "0.1.0",
+    "bundledFrom": "dsh/plugins/dsh-theme",
+    "resourcesPath": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme",
+    "matchesSource": true,
+    "comparedFiles": 9
+  },
+  "installedExtension": {
+    "actualVsixInstallPath": "<installed-extension-dir>",
+    "installedExtensionsDirectory": "<installed-extensions-dir>",
+    "installedByCli": true,
+    "installedPluginFiles": [
+      "DETAIL.md",
+      "README.md",
+      "cordis.patch.yml",
+      "icon.svg",
+      "lib/client.js",
+      "lib/index.js",
+      "locale/en.json",
+      "locale/zh.json",
+      "package.json"
+    ],
+    "matchesVsix": true,
+    "id": "odango-chan.skill-studio-dsh",
+    "version": "0.1.0",
+    "installedVia": "real C VSIX installed with the VS Code CLI into an isolated --extensions-dir",
+    "extensionPath": "<installed-extension-dir>",
+    "extensionsDirectory": "<installed-extensions-dir>",
+    "installedPluginSourcePath": "<installed-extension-dir>\\resources\\b-plugins\\dsh-theme",
+    "installedDevFallbackPresent": false,
+    "repoDevFallbackPresent": true,
+    "loadedFromInstalledDirectory": true,
+    "loadedFromDevelopmentCheckout": false
+  },
+  "resolver": {
+    "sourcePath": "<installed-extension-dir>\\resources\\b-plugins\\dsh-theme",
+    "candidates": [
+      "<installed-extension-dir>\\resources\\b-plugins\\dsh-theme"
+    ],
+    "insideInstalledExtension": true,
+    "outsideRepository": true,
+    "matchesInstalledResources": true,
+    "entryUsesShippedResolver": true,
+    "repoCaModePresentInCheckout": true,
+    "caModeResolvedFromInstalledExtension": false,
+    "unknownPluginResolved": false
+  },
+  "plugin": {
+    "firstBoot": {
+      "label": "first managed boot",
+      "dependencySpec": "link:<temp-run>/extensions/odango-chan.skill-studio-dsh-0.1.0/resources/b-plugins/dsh-theme",
+      "resolvedSourcePath": "<temp-run>\\extensions\\odango-chan.skill-studio-dsh-0.1.0\\resources\\b-plugins\\dsh-theme",
+      "packageName": "@skill-studio-next/dsh-theme",
+      "insideInstalledExtension": true,
+      "outsideRepository": true,
+      "matchesInstalledResources": true,
+      "instanceRunning": true,
+      "dshVersion": "0.2.2-rc.5",
+      "state": "loaded",
+      "installed": true,
+      "bundleSelected": true,
+      "loaderRowPresent": true,
+      "loadedInBoot": true,
+      "bootDocumentBytes": 41381,
+      "bootEntriesIncludePlugin": true
+    },
+    "uninstall": {
+      "state": "not-installed",
+      "installed": false,
+      "bundleSelected": false,
+      "loaderRowPresent": false,
+      "restartRequired": true,
+      "dependencyRemovedFromProfile": true,
+      "bundleSelectionRemovedFromProfile": true,
+      "chatUsable": true
+    },
+    "reinstall": {
+      "label": "after reinstall",
+      "dependencySpec": "link:<temp-run>/extensions/odango-chan.skill-studio-dsh-0.1.0/resources/b-plugins/dsh-theme",
+      "resolvedSourcePath": "<temp-run>\\extensions\\odango-chan.skill-studio-dsh-0.1.0\\resources\\b-plugins\\dsh-theme",
+      "packageName": "@skill-studio-next/dsh-theme",
+      "insideInstalledExtension": true,
+      "outsideRepository": true,
+      "matchesInstalledResources": true,
+      "state": "installed",
+      "installed": true,
+      "bundleSelected": true,
+      "restartRequired": true
+    },
+    "restartBoot": {
+      "label": "after reinstall + restart",
+      "dependencySpec": "link:<temp-run>/extensions/odango-chan.skill-studio-dsh-0.1.0/resources/b-plugins/dsh-theme",
+      "resolvedSourcePath": "<temp-run>\\extensions\\odango-chan.skill-studio-dsh-0.1.0\\resources\\b-plugins\\dsh-theme",
+      "packageName": "@skill-studio-next/dsh-theme",
+      "insideInstalledExtension": true,
+      "outsideRepository": true,
+      "matchesInstalledResources": true,
+      "restartCreatedNewInstance": true,
+      "instanceRunning": true,
+      "dshVersion": "0.2.2-rc.5",
+      "state": "loaded",
+      "installed": true,
+      "bundleSelected": true,
+      "loadedInBoot": true,
+      "bootDocumentBytes": 41381,
+      "bootEntriesIncludePlugin": true
+    },
+    "finalUninstall": {
+      "state": "not-installed",
+      "installed": false,
+      "bundleSelected": false,
+      "loaderRowPresent": false,
+      "restartRequired": true,
+      "dependencyRemovedFromProfile": true,
+      "bundleSelectionRemovedFromProfile": true,
+      "chatUsable": true
+    }
+  },
+  "stop": {
+    "stopped": true,
+    "processExited": true,
+    "connectedAfterStop": false,
+    "registryRecordsAfterStop": 0
+  },
+  "steps": [
+    {
+      "name": "INST.01 the installed C VSIX is active with its own complete bundled dsh-theme resources",
+      "status": "PASS",
+      "detail": {
+        "extensionPath": "<installed-extension-dir>",
+        "pluginFiles": 9,
+        "installedDevFallbackPresent": false
+      }
+    },
+    {
+      "name": "INST.02 the installed extension's shipped resolver selects its own resources, never the repo",
+      "status": "PASS",
+      "detail": {
+        "resolved": "<installed-extension-dir>/resources/b-plugins/dsh-theme"
+      }
+    },
+    {
+      "name": "INST.03 opening Chat auto-installs dsh-theme from installed resources and DSH loads it",
+      "status": "PASS",
+      "detail": {
+        "dshVersion": "0.2.2-rc.5",
+        "state": "loaded",
+        "source": "<installed-extension-dir>/resources/b-plugins/dsh-theme"
+      }
+    },
+    {
+      "name": "INST.04 native uninstall removes dsh-theme from the controlled profile and Chat stays usable",
+      "status": "PASS",
+      "detail": {
+        "state": "not-installed",
+        "chatHttpStatus": 200
+      }
+    },
+    {
+      "name": "INST.05 native reinstall links installed resources again and a DSH restart loads the plugin",
+      "status": "PASS",
+      "detail": {
+        "state": "loaded",
+        "dshVersion": "0.2.2-rc.5"
+      }
+    },
+    {
+      "name": "INST.06 final native uninstall cleans the controlled profile and Chat still works",
+      "status": "PASS",
+      "detail": {
+        "state": "not-installed",
+        "chatHttpStatus": 200
+      }
+    },
+    {
+      "name": "INST.07 the managed DSH stops cleanly and leaves no instance record",
+      "status": "PASS",
+      "detail": {
+        "stopped": true
+      }
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "partial": 0,
+    "blocked": 0,
+    "notRun": 0,
+    "status": "PASS",
+    "driverStatus": "PASS",
+    "outerStatus": "PASS"
+  },
+  "vsixLifecycle": {
+    "vsixPath": "<temp-run>\\skill-studio-dsh.vsix",
+    "install": {
+      "extensionId": "odango-chan.skill-studio-dsh",
+      "extensionVersion": "0.1.0",
+      "exitCode": 0,
+      "installedExtensionDirectory": "<installed-extension-dir>",
+      "installedPluginFiles": [
+        "DETAIL.md",
+        "README.md",
+        "cordis.patch.yml",
+        "icon.svg",
+        "lib/client.js",
+        "lib/index.js",
+        "locale/en.json",
+        "locale/zh.json",
+        "package.json"
+      ],
+      "matchesVsix": true
+    },
+    "listAfterInstall": [
+      "odango-chan.skill-studio-dsh"
+    ],
+    "uninstall": {
+      "exitCode": 0,
+      "uninstalled": true
+    },
+    "listAfterUninstall": [],
+    "installedDirectoryCleanup": "leftover-cleaned-by-vscode-on-next-start",
+    "installedPayloadMatchesVsix": true,
+    "leftoverManagedDshProcesses": 0
+  },
+  "outerSteps": [
+    {
+      "name": "INST.S.00 built resources, compiled installed test and pinned DSH launcher are available",
+      "status": "PASS",
+      "ms": 8,
+      "detail": {
+        "expectedDshVersion": "0.2.2-rc.5",
+        "launcher": "<temp>\\dsh-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd",
+        "resourcesPath": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme",
+        "sourcePath": "dsh/plugins/dsh-theme"
+      }
+    },
+    {
+      "name": "INST.S.01 the real C VSIX packages and ships the complete bundled dsh-theme payload",
+      "status": "PASS",
+      "ms": 2264,
+      "detail": {
+        "sha256": "e4a98ba2c1a7b376e007005cbda4856bc296ae0edb9cbf3fed51ccb940e15808",
+        "bytes": 148178,
+        "pluginFiles": 9
+      }
+    },
+    {
+      "name": "INST.S.02 the C VSIX installs with the VS Code CLI into a clean isolated profile",
+      "status": "PASS",
+      "ms": 1508,
+      "detail": {
+        "installed": "odango-chan.skill-studio-dsh",
+        "installedExtensionDirectory": "<installed-extension-dir>",
+        "pluginFiles": 9,
+        "matchesVsix": true
+      }
+    },
+    {
+      "name": "INST.S.03 the installed C extension resolves and loads dsh-theme from its own resources (real Extension Host + managed DSH)",
+      "status": "PASS",
+      "ms": 76338,
+      "detail": {
+        "extensionHost": "PASS",
+        "driver": "tests/fixtures/installed-plugin-driver",
+        "evidence": "extensions\\dsh-for-vscode\\evidence\\installed-plugins.json"
+      }
+    },
+    {
+      "name": "INST.S.04 the C VSIX uninstalls through the VS Code CLI and the isolated profile is clean",
+      "status": "PASS",
+      "ms": 16361,
+      "detail": {
+        "uninstalled": true,
+        "cleanup": "leftover-cleaned-by-vscode-on-next-start"
+      }
+    }
+  ],
+  "driver": {
+    "attempted": true,
+    "status": "PASS",
+    "error": null,
+    "extensionDevelopmentPath": "tests/fixtures/installed-plugin-driver"
+  }
+}
