@@ -1,0 +1,191 @@
+{
+  "generatedAt": "2026-12-15T02:25:55.505Z",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "nodeVersion": "v24.18.0",
+    "vscodeVersion": "1.150.0"
+  },
+  "vsix": {
+    "path": "<repository>/artifacts/package-explorer/skill-package-explorer-0.1.0.vsix",
+    "bytes": 38002,
+    "sha256": "fe9c425ab64e17102c6b058003bc5cd43ed84b002650cca9dc3c56c1c95430b4",
+    "entries": 17
+  },
+  "scenarios": [
+    {
+      "name": "read-only",
+      "workspace": "copy of root-a with internal/external junctions",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/read-only.cjs",
+      "result": "PASS",
+      "facts": {
+        "extensionId": "odango-chan.skill-package-explorer@0.1.0",
+        "views": [
+          "skillPackageExplorer.dependencies",
+          "skillPackageExplorer.skills"
+        ],
+        "activityBarContainer": "skillPackageExplorer",
+        "registeredCommands": 6,
+        "focusCommands": 3,
+        "package": {
+          "status": "READY",
+          "rootMode": "skills-root",
+          "skillCount": 2,
+          "resourceCount": 16
+        },
+        "resourceKinds": {
+          "SkillEntry": 2,
+          "Schema": 5,
+          "Other": 5,
+          "Reference": 2,
+          "Script": 2
+        },
+        "emptyDependencyStatus": "READY",
+        "structuredErrorCodes": [
+          "NOT_FOUND",
+          "UNSUPPORTED_SCHEME"
+        ],
+        "linkCodes": [
+          "NOT_READABLE",
+          "OUTSIDE_WORKSPACE"
+        ],
+        "treeShape": {
+          "projectChildren": 5,
+          "skillChildren": 6
+        },
+        "openedResource": "skills/alpha/references/guide.md",
+        "copiedRelativePath": "skills/alpha/references/guide.md",
+        "systemClipboardMatches": true,
+        "inspectedLines": 31,
+        "staleNodeRefused": true,
+        "apiSurface": [
+          "__integration",
+          "apiVersion",
+          "getDependencies",
+          "listPackages",
+          "listResources",
+          "onDidChange",
+          "refresh",
+          "resolveResource"
+        ],
+        "otherStudioExtensions": [],
+        "workspace": "<fixture-workspace>"
+      }
+    },
+    {
+      "name": "watch",
+      "workspace": "mutable copy of root-a",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/watch.cjs",
+      "result": "PASS",
+      "facts": {
+        "createdSkillDetected": true,
+        "createAttempts": 1,
+        "editDetected": true,
+        "editAttempts": 2,
+        "burstWrites": 8,
+        "burstEvents": 1,
+        "deletedSkillDetected": true,
+        "deleteAttempts": 1,
+        "skillsRootSwitched": true,
+        "watcherRebuilt": true,
+        "rebuildAttempts": 1,
+        "totalChangeEvents": 7,
+        "changeKinds": [
+          "dependencies-changed",
+          "package-changed"
+        ]
+      }
+    },
+    {
+      "name": "multi-root",
+      "workspace": "eleven-folder .code-workspace",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/multi-root.cjs",
+      "result": "PASS",
+      "facts": {
+        "folderNames": [
+          "root-a-skills-root",
+          "root-b-missing-root",
+          "root-c-standalone",
+          "root-d-invalid-config",
+          "root-e-incomplete",
+          "root-f-agents-skills",
+          "root-g-multi-root-a",
+          "root-g-multi-root-b",
+          "root-h-dependencies",
+          "root-i-invalid-project",
+          "root-j-bad-lock"
+        ],
+        "statuses": {
+          "root-a-skills-root": "READY",
+          "root-b-missing-root": "EMPTY",
+          "root-c-standalone": "READY",
+          "root-d-invalid-config": "ERROR",
+          "root-e-incomplete": "INCOMPLETE",
+          "root-f-agents-skills": "READY",
+          "root-g-multi-root-a": "READY",
+          "root-g-multi-root-b": "READY",
+          "root-h-dependencies": "READY",
+          "root-i-invalid-project": "READY",
+          "root-j-bad-lock": "READY"
+        },
+        "projectIsolation": true,
+        "standaloneRootMode": "standalone-root",
+        "agentsSkillsRoot": true,
+        "incompleteSkillCount": 6,
+        "dependencyStates": {
+          "ready-demo": "READY",
+          "blocked-demo": "BLOCKED",
+          "corrupt-demo": "CORRUPT",
+          "orphan-demo": "INVALID_PROJECT"
+        },
+        "invalidProjectDependencyCases": [
+          "duplicate-ids",
+          "unsupported-lock-version"
+        ],
+        "multiRootRootNodes": 11,
+        "dependencyTreeNodes": {
+          "aliases": 5,
+          "snapshotFiles": 2
+        }
+      }
+    },
+    {
+      "name": "post-uninstall",
+      "workspace": "copy of root-a",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/post-uninstall.cjs",
+      "result": "PASS",
+      "facts": {
+        "extensionRemoved": true,
+        "commandsRemoved": true,
+        "workspaceFileCount": 24
+      }
+    }
+  ],
+  "readOnly": {
+    "files": 27,
+    "changed": [],
+    "unchanged": true
+  },
+  "uninstalled": {
+    "listedAfterUninstall": false,
+    "changed": [],
+    "clean": true
+  },
+  "installedExtension": "odango-chan.skill-package-explorer@0.1.0",
+  "watch": {
+    "changed": [
+      "skills/alpha/references/guide.md"
+    ]
+  },
+  "multiRoot": {
+    "changed": [],
+    "unchanged": true
+  },
+  "ok": true,
+  "passed": 4,
+  "failed": 0
+}
