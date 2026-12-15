@@ -1238,7 +1238,15 @@ async function runAcceptance() {
     state.adapter = adapter;
     state.instanceRecord = readInstanceRecord(state.userDataDir);
 
-    const identity = await state.dsh.eval(dshIdentityExpression);
+    // The DSH React UI hydrates after the document load event; wait for the real
+    // composer to render instead of racing hydration (observed slower when the
+    // user's provider plugin is loaded).
+    let identity = await state.dsh.eval(dshIdentityExpression);
+    const composerDeadline = Date.now() + 45_000;
+    while ((!identity || identity.composerPresent !== true) && Date.now() < composerDeadline) {
+      await delay(500);
+      identity = await state.dsh.eval(dshIdentityExpression);
+    }
     assertCondition(
       identity && identity.title === "DeepSeek Harness",
       `the framed document is not the DSH Web UI (title ${identity ? identity.title : "none"})`,
