@@ -43,6 +43,47 @@ node tests/package-explorer/fixtures/generate-workspaces.mjs --check
 | 8 | Skill structure governance check | `node scripts/governance/check-skill-structure.mjs` | PASS (0 violations) |
 | 9 | Bilingual structure governance check | `node scripts/governance/check-bilingual.mjs` | PASS (0 violations; structure only) |
 | 10 | Governance test suite | `node --test tests/governance/*.test.mjs` | BLOCKED — `P3-11` needs a real Windows symlink (EPERM); see below |
+| 11 | A2 consumer acceptance (cross-extension API v1) | `pnpm run test:package-explorer-a2` | PASS (4/4 real host scenarios) |
+
+### A2 consumer acceptance detail
+
+`scripts/package-explorer/run-a2-consumer.mjs` deploys a minimal consumer
+extension that declares `extensionDependencies: ["odango-chan.skill-package-explorer"]`
+and drives four real Extension Host scenarios in isolated profiles.
+
+| Scenario | What it proves | Result |
+|---|---|---|
+| `normal` | A1 is installed from its VSIX, the consumer takes the API from `activate()`'s return value (never `extension.exports`), `apiVersion === 1`, `listPackages` / `listResources` / `getDependencies` with an explicit Project URI / `resolveResource` / `onDidChange` around `refresh()` all work, and a `code`-only structured error is observed | PASS (13/13 assertions) |
+| `no-a1` | With A1 absent, VS Code blocks the dependent extension before its own code runs; recorded truthfully as the real host behaviour | PASS (5/5) |
+| `a1-disabled` | With A1 installed but launched with `--disable-extension`, the same host-level dependency block applies | PASS (5/5) |
+| `api-version-mismatch` | An installed stub that really exports `apiVersion === 2` makes the consumer fail closed with `A2_UNSUPPORTED_API_VERSION` and call no API method | PASS (6/6) |
+
+Observed in `normal`: one `READY` Package, resources
+`SkillEntry:1 / Reference:1 / Script:1 / Schema:1`, `resolveResource` maps back to
+`skills/demo-a/SKILL.md`, one `onDidChange` event of kind `package-changed`
+around `refresh()`, and `getDependencies(<outside URI>)` throws `NOT_FOUND`
+observed through `code` only.
+
+Caveat kept explicit: because `extensionDependencies` makes VS Code reject the
+activation first, the consumer's own `A1_MISSING` branch is **not reachable at
+runtime**; the `no-a1` / `a1-disabled` evidence records the host-level block
+instead of pretending the branch ran.
+
+Evidence file: `extensions/package-explorer/evidence/a2-consumer-report.json`.
+
+## Acceptance matrix
+
+| ID | Requirement | Evidence | Result |
+|---|---|---|---|
+| A1-AT-01 | A1 installs independently, both views usable, no A2/B/C dependency | VSIX installed alone via the real CLI; `read-only` scenario asserts the extension is active, the Activity Bar container and both native tree views are contributed **and** registered (`workbench.view.extension.skillPackageExplorer`, `…skills.focus`, `…dependencies.focus`), the six commands are registered, `extensionDependencies`/`extensionPack` are absent, and the manifest contract is pinned by `tests/foundation/layout.test.ts` | PASS |
+| A1-AT-02 | Limited root discovery, standalone-root, EMPTY, INCOMPLETE | Unit `discovery.test.ts` over `root-a … root-f`; `multi-root` host scenario asserts per-folder `READY` / `EMPTY` / `INCOMPLETE` / `ERROR(PROJECT_CONFIG_INVALID)`, `standalone-root`, and explicit `.agents/skills` | PASS |
+| A1-AT-03 | Resource classification and Project ownership | Unit classification assertions plus `read-only` host scenario (`SkillEntry 2, Schema 5, Other 5, Reference 2, Script 2`; `lib`/`output` resources have `skillName: null`) | PASS |
+| A1-AT-04 | Open / Reveal / Copy real navigation | `read-only` scenario: `Open` produces a real `activeTextEditor` on the real file, a Skill node does not replace the editor, `Reveal in Files` executes, `Copy Relative Path` returns the workspace-folder relative path | PASS |
+| A1-AT-05 | End-to-end read-only | Runner hashes every file before/after: read-only workspace `27 files, changed: []`, multi-root `changed: []`; only the `watch` scenario mutates and it changes exactly `skills/alpha/references/guide.md` | PASS |
+| A1-AT-06 | Watcher, refresh, stale node invalidation | `watch` scenario: create/edit/delete detection, burst coalescing under 250 ms debounce, generation replacement, watcher rebuild after `skillsRoot` change; `read-only` scenario: a node captured before `refresh()` is refused while a fresh node of the same resource works | PASS |
+| A1-AT-07 | A2 `extensionDependencies` and API v1 | A2 consumer acceptance `normal` + `no-a1` + `a1-disabled` + `api-version-mismatch` | PASS |
+| A1-AT-08 | Errors, out-of-bounds, links, four dependency states | `read-only` (junction `NOT_READABLE` / `OUTSIDE_WORKSPACE`, `UNSUPPORTED_SCHEME`, `NOT_FOUND`), `multi-root` (`READY` / `BLOCKED` / `CORRUPT` / `INVALID_PROJECT`, duplicate ids, unsupported lock version), unit limits (`>512` files, `>2 MiB`, `>16 MiB`, duplicated/absolute/NFC/`..` paths) | PASS |
+| A1-AT-09 | Deactivation and uninstall have no side effects | `post-uninstall` scenario: extension, views and commands gone, no leftover registration; uninstall workspace `changed: []`; all timers, watchers, views, channels and emitters are owned by `context.subscriptions` | PASS |
 
 ### Real Extension Host acceptance detail
 
@@ -135,6 +176,15 @@ the same function is used by the production projection and by the tests.
    `REV-FD-A-01-DESIGN-02` / REV-013.
 6. **Design document status.** FD-A-01 is still a Draft. Nothing in this branch
    modifies its status or claims Owner approval.
+7. **The A2 consumer fixture declares no dependency.** Its workspace only holds
+   `skills/demo-a`, so `getDependencies()` there proves the explicit-URI call and
+   the `READY` / empty shape but observes no per-alias state. The four dependency
+   states are proven by `root-h`/`root-i`/`root-j` in the unit suite and in the
+   A1 `multi-root` host scenario instead.
+8. **The consumer's own `A1_MISSING` branch is source-reviewed, not runtime-proven.**
+   A declared `extensionDependencies` makes VS Code reject the activation before
+   the consumer's code runs, so the honest evidence is the host-level block
+   recorded in `no-a1` and `a1-disabled`.
 
 ## Environment limitation recorded as NOT_RUN
 
