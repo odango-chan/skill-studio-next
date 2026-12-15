@@ -824,6 +824,9 @@ function readInstanceRecord(userDataDir) {
       authority: record.authority,
       dshHome: record.dshHome,
       instanceDirectory: record.instanceDirectory,
+      dshVersion: record.dshVersion ?? null,
+      workspaceCwd: record.workspaceCwd ?? null,
+      workspaceCwdSource: record.workspaceCwdSource ?? null,
     };
   } catch {
     return null;
@@ -1293,6 +1296,9 @@ async function runAcceptance() {
             port: state.instanceRecord.port,
             state: state.instanceRecord.state,
             dshHome: state.instanceRecord.dshHome,
+            dshVersion: state.instanceRecord.dshVersion ?? null,
+            workspaceCwd: state.instanceRecord.workspaceCwd ?? null,
+            workspaceCwdSource: state.instanceRecord.workspaceCwdSource ?? null,
           }
         : null,
     };
