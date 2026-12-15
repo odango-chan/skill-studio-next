@@ -41,7 +41,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
-import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.mjs";
 import {
   BUNDLED_PLUGIN_RESOURCES_RELATIVE,
   BUNDLED_PLUGIN_SOURCE_RELATIVE,
@@ -644,22 +644,25 @@ try {
 
   const driverSteps = Array.isArray(evidence.steps) ? evidence.steps : [];
   const driverFailed = driverSteps.filter((entry) => entry.status === "FAIL").length;
-  const outerFailed = outerSteps.filter((entry) => entry.status === "FAIL").length;
   let driverStatus = "NOT_RUN";
   if (driverRun.attempted) {
-    driverStatus = driverRun.ok && driverFailed === 0 ? "PASS" : "FAIL";
+    driverStatus = driverRun.ok
+      ? summarizeEvidenceStatuses(driverSteps.map((entry) => entry.status)).status
+      : "FAIL";
   } else if (driverSteps.length > 0) {
-    driverStatus = driverFailed === 0 ? "PASS" : "FAIL";
+    driverStatus = summarizeEvidenceStatuses(driverSteps.map((entry) => entry.status)).status;
   }
-  const countedDriverFailures = driverStatus === "FAIL" ? Math.max(1, driverFailed) : driverFailed;
-  const failed = outerFailed + countedDriverFailures;
-  const total =
-    outerSteps.length +
-    driverSteps.length +
-    (driverStatus === "FAIL" && driverFailed === 0 ? 1 : 0);
-  const passed =
-    outerSteps.filter((entry) => entry.status === "PASS").length +
-    driverSteps.filter((entry) => entry.status === "PASS").length;
+  const outerStatus = summarizeEvidenceStatuses(outerSteps.map((entry) => entry.status)).status;
+  // One aggregation rule (IR-05). A driver run that failed without writing a FAIL
+  // step still counts as a FAIL; BLOCKED/NOT_RUN/PARTIAL steps make the evidence
+  // PARTIAL instead of a false PASS.
+  const summary = summarizeEvidenceStatuses([
+    ...outerSteps.map((entry) => entry.status),
+    ...driverSteps.map((entry) => entry.status),
+    ...(driverRun.attempted && !driverRun.ok && driverFailed === 0 ? ["FAIL"] : []),
+  ]);
+  const failed = summary.failed;
+  const passed = summary.passed;
 
   const outerInstalled = {
     actualVsixInstallPath: installedDirectory,
@@ -694,13 +697,9 @@ try {
   evidence.worktree = evidenceMeta.worktree;
   evidence.artifacts = evidenceMeta.artifacts;
   evidence.summary = {
-    total,
-    passed,
-    failed,
-    blocked: 0,
-    status: failed === 0 ? "PASS" : "FAIL",
+    ...summary,
     driverStatus,
-    outerStatus: outerFailed === 0 ? "PASS" : "FAIL",
+    outerStatus,
   };
 
   const redacted = redactDeep(evidence);

@@ -5,9 +5,11 @@ import {
   ensureManagedWorkspaceDirectory,
   findUserModelPatch,
   findUserModelPatches,
+  inspectActiveWorkspaceRoot,
   instanceLayout,
   MANAGED_NEUTRAL_WORKSPACE,
   resolveUserDshHome,
+  type WorkspaceRootFileSystem,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
 } from "../../src/instance/config-overlay.js";
@@ -120,12 +122,20 @@ describe("config-overlay", () => {
     ]);
   });
 
-  it("follows the bound active root as the DSH cwd", () => {
+  it("follows a valid bound active root as the DSH cwd", () => {
+    const workRoot = tempDirectory();
+    roots.push(workRoot);
     const plan = workspaceWorkingDirectory({
-      activeRoot: "C:\\work",
+      activeRoot: workRoot,
       instanceDirectory: "C:\\storage\\dsh-instances\\one",
     });
-    expect(plan).toEqual({ cwd: "C:\\work", source: "active-root", activeRoot: "C:\\work" });
+    expect(plan).toEqual({
+      state: "ACTIVE_ROOT_VALID",
+      cwd: workRoot,
+      source: "active-root",
+      activeRoot: workRoot,
+      reason: null,
+    });
   });
 
   it("uses a managed neutral directory (never home) when no root is bound", () => {
@@ -133,9 +143,11 @@ describe("config-overlay", () => {
     for (const activeRoot of [null, undefined, "", "  "]) {
       const plan = workspaceWorkingDirectory({ activeRoot, instanceDirectory });
       expect(plan).toEqual({
+        state: "UNBOUND",
         cwd: path.join(instanceDirectory, MANAGED_NEUTRAL_WORKSPACE),
         source: "managed-neutral",
         activeRoot: null,
+        reason: null,
       });
       expect(plan.cwd).not.toBe("C:\\Users\\u");
       expect(plan.cwd).not.toContain(".dsh");
@@ -145,5 +157,99 @@ describe("config-overlay", () => {
     const created = ensureManagedWorkspaceDirectory(directory);
     expect(created).toBe(path.join(directory, MANAGED_NEUTRAL_WORKSPACE));
     expect(fs.statSync(created).isDirectory()).toBe(true);
+  });
+
+  it("reports a deleted active root as INVALID and never a neutral fallback (IR-04)", () => {
+    const deleted = tempDirectory();
+    fs.rmSync(deleted, { recursive: true, force: true });
+    const instanceDirectory = path.join("C:\\storage", "dsh-instances", "one");
+    const plan = workspaceWorkingDirectory({ activeRoot: deleted, instanceDirectory });
+    expect(plan).toMatchObject({
+      state: "ACTIVE_ROOT_INVALID",
+      cwd: null,
+      source: null,
+      activeRoot: deleted,
+      reason: "root-missing",
+    });
+    expect(plan.cwd).not.toBe(path.join(instanceDirectory, MANAGED_NEUTRAL_WORKSPACE));
+  });
+
+  it("reports an active root that is actually a plain file as INVALID", () => {
+    const directory = tempDirectory();
+    roots.push(directory);
+    const file = path.join(directory, "not-a-directory.txt");
+    fs.writeFileSync(file, "plain file\n", "utf8");
+    expect(
+      workspaceWorkingDirectory({
+        activeRoot: file,
+        instanceDirectory: path.join(directory, "instance"),
+      }),
+    ).toMatchObject({
+      state: "ACTIVE_ROOT_INVALID",
+      cwd: null,
+      reason: "not-a-directory",
+    });
+  });
+
+  it("reports an inaccessible network directory as INACCESSIBLE, not neutral", () => {
+    const unreachable: WorkspaceRootFileSystem = {
+      statSync: () => {
+        const error = new Error("network path unavailable") as Error & { code?: string };
+        error.code = "ENETUNREACH";
+        throw error;
+      },
+      accessSync: () => {},
+    };
+    const denied: WorkspaceRootFileSystem = {
+      statSync: () => ({ isDirectory: () => true }),
+      accessSync: () => {
+        const error = new Error("access denied") as Error & { code?: string };
+        error.code = "EACCES";
+        throw error;
+      },
+    };
+    expect(
+      workspaceWorkingDirectory({
+        activeRoot: "\\\\server\\share\\project",
+        instanceDirectory: "C:\\storage\\instance",
+        fs: unreachable,
+      }),
+    ).toMatchObject({
+      state: "ACTIVE_ROOT_INACCESSIBLE",
+      cwd: null,
+      reason: "stat-failed:ENETUNREACH",
+    });
+    expect(
+      workspaceWorkingDirectory({
+        activeRoot: "\\\\server\\share\\project",
+        instanceDirectory: "C:\\storage\\instance",
+        fs: denied,
+      }),
+    ).toMatchObject({
+      state: "ACTIVE_ROOT_INACCESSIBLE",
+      cwd: null,
+      reason: "access-failed:EACCES",
+    });
+  });
+
+  it("allows a new valid selection after the previous active root became invalid", () => {
+    const oldRoot = tempDirectory();
+    const newRoot = tempDirectory();
+    roots.push(newRoot);
+    fs.rmSync(oldRoot, { recursive: true, force: true });
+    const instanceDirectory = path.join("C:\\storage", "dsh-instances", "one");
+    const invalid = workspaceWorkingDirectory({ activeRoot: oldRoot, instanceDirectory });
+    expect(invalid.state).toBe("ACTIVE_ROOT_INVALID");
+    const valid = workspaceWorkingDirectory({ activeRoot: newRoot, instanceDirectory });
+    expect(valid).toMatchObject({
+      state: "ACTIVE_ROOT_VALID",
+      cwd: newRoot,
+      source: "active-root",
+    });
+  });
+
+  it("reports UNBOUND for an explicitly absent root and keeps the neutral cwd", () => {
+    const inspection = inspectActiveWorkspaceRoot(null);
+    expect(inspection).toEqual({ state: "UNBOUND", activeRoot: null, reason: null });
   });
 });

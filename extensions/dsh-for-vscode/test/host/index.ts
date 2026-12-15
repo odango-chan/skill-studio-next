@@ -25,6 +25,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
+import { summarizeEvidenceStatuses } from "../../src/evidence-status.js";
 
 const execFileP = promisify(execFile);
 const EXTENSION_ID = "odango-chan.skill-studio-dsh";
@@ -1076,7 +1077,8 @@ export async function run(): Promise<void> {
     ...(typeof entry.detail === "string" ? { detail: redact(entry.detail) } : {}),
     ...(typeof entry.error === "string" ? { error: redact(entry.error) } : {}),
   }));
-  const failedCount = results.filter((entry) => entry.status === "FAIL").length;
+  const summary = summarizeEvidenceStatuses(results.map((entry) => entry.status));
+  const failedCount = summary.failed;
   const finalDiagnostics = await hooks.diagnostics().catch(() => null);
   interface EvidenceProvenance {
     command?: string | null;
@@ -1094,7 +1096,7 @@ export async function run(): Promise<void> {
     provenance = {};
   }
   const evidence = {
-    schema: 4,
+    schema: 5,
     slice: "FD-C-01 / C2 + C3 (C side)",
     layer: "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
     at: new Date().toISOString(),
@@ -1112,15 +1114,7 @@ export async function run(): Promise<void> {
       dshSupportedSeries: "0.2.2",
       pinnedLauncher: (process.env.SSN_DSH_LAUNCHER ?? "") !== "",
     },
-    summary: {
-      total: results.length,
-      passed: results.filter((entry) => entry.status === "PASS").length,
-      partial: results.filter((entry) => entry.status === "PARTIAL").length,
-      blocked: results.filter((entry) => entry.status === "BLOCKED").length,
-      failed: failedCount,
-      status: failedCount === 0 ? "PASS" : "FAIL",
-      ms: Date.now() - startedAt,
-    },
+    summary: { ...summary, ms: Date.now() - startedAt },
     steps: evidenceSteps,
   };
   const evidenceDirectory = path.join(extension.extensionPath, "evidence");

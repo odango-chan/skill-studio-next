@@ -33,7 +33,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
@@ -1246,7 +1246,7 @@ async function runAcceptance() {
     // user's provider plugin is loaded).
     let identity = await state.dsh.eval(dshIdentityExpression);
     const composerDeadline = Date.now() + 45_000;
-    while ((!identity || identity.composerPresent !== true) && Date.now() < composerDeadline) {
+    while (identity?.composerPresent !== true && Date.now() < composerDeadline) {
       await delay(500);
       identity = await state.dsh.eval(dshIdentityExpression);
     }
@@ -1475,26 +1475,16 @@ function buildEvidence(extraStep = null) {
     Boolean,
   );
   if (extraStep) stepEntries.push(extraStep);
-  const counts = { passed: 0, failed: 0, blocked: 0, notRun: 0 };
-  for (const entry of stepEntries) {
-    if (entry.status === "PASS") counts.passed += 1;
-    else if (entry.status === "FAIL") counts.failed += 1;
-    else if (entry.status === "BLOCKED") counts.blocked += 1;
-    else counts.notRun += 1;
-  }
+  const statusSummary = summarizeEvidenceStatuses(stepEntries.map((entry) => entry.status));
   const requiredFailures = stepEntries.filter(
     (entry) => entry.required && entry.status === "FAIL",
   ).length;
   const requiredBlocked = stepEntries.filter(
     (entry) => entry.required && entry.status === "BLOCKED",
   ).length;
-  const status = requiredFailures
-    ? "FAIL"
-    : requiredBlocked
-      ? "BLOCKED"
-      : counts.blocked + counts.notRun > 0
-        ? "PARTIAL"
-        : "PASS";
+  // IR-05: FAIL > PARTIAL (any BLOCKED/NOT_RUN/PARTIAL) > PASS. A required
+  // BLOCKED step is therefore PARTIAL, never the whole run marked PASS.
+  const status = statusSummary.status;
   const claim = {
     chatOpenedByRealKeyboardAutomation: statusOf("GUI.03") === "PASS",
     realDshDocumentFramedInChatWebview: statusOf("GUI.04") === "PASS",
@@ -1525,9 +1515,9 @@ function buildEvidence(extraStep = null) {
     },
     ...collectEvidenceMeta({ command: "pnpm run test:extension-gui" }),
     summary: {
-      total: stepEntries.length,
-      ...counts,
+      ...statusSummary,
       requiredFailures,
+      requiredBlocked,
       status,
       ms: Date.now() - startedAt,
     },

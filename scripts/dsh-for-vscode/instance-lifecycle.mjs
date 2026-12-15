@@ -29,7 +29,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -832,12 +832,7 @@ try {
     await cleanup();
   }
   fs.rmSync(base, { recursive: true, force: true });
-  evidence.summary = {
-    total: passed + failed,
-    passed,
-    failed,
-    status: failed === 0 ? "PASS" : "FAIL",
-  };
+  evidence.summary = summarizeEvidenceStatuses(results.map((entry) => entry.status));
   Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-lifecycle" }));
   evidence.steps = results.map((entry) => ({
     ...entry,

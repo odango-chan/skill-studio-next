@@ -21,14 +21,20 @@ import type { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
 import { PluginManager } from "../plugins/plugin-manager.js";
 import { request as dshRequest } from "../transport/dsh-auth.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
-import type { WorkspaceCwdSource } from "./config-overlay.js";
+import type {
+  WorkspaceCwdSource,
+  WorkspaceRootFileSystem,
+  WorkspaceRootState,
+} from "./config-overlay.js";
 import {
   ensureManagedWorkspaceDirectory,
   findUserModelPatches,
+  inspectActiveWorkspaceRoot,
   instanceLayout,
   resolveUserDshHome,
   workspaceWorkingDirectory,
@@ -67,7 +73,6 @@ import {
   launchSecretKey,
   missingServiceIdentity,
   recordedService,
-  recordSafeToForget,
   resolveStopTarget as resolveStopTargetIdentity,
   serviceRecordFields,
   stopVerified,
@@ -92,6 +97,10 @@ import {
 } from "./probes.js";
 import { spawnReaper } from "./reaper.js";
 import { InstanceRegistry } from "./registry.js";
+
+function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error));
+}
 
 /** Error code for "an instance exists but could not be verified" (never a duplicate start). */
 export const INSTANCE_UNVERIFIED = "INSTANCE_UNVERIFIED";
@@ -155,6 +164,10 @@ export interface InstanceManagerOptions {
   reaperGraceSeconds?: number;
   /** B plugin definitions the controlled profile should install/load (C4). */
   pluginDefinitions?: PluginDefinition[];
+  /** VS Code Extension Mode used for plugin resource resolution (IR-03). */
+  pluginSourceMode?: PluginResourceMode;
+  /** Filesystem used to inspect the active workspace root (injectable in tests). */
+  workspaceRootFs?: WorkspaceRootFileSystem;
 }
 
 /** Host facts the Chat transport needs. Contains no credential. */
@@ -192,6 +205,10 @@ export interface ManagerStatus {
 export interface ManagerWorkspaceStatus {
   /** The binding's current active root, or null when unbound. */
   activeRoot: string | null;
+  /** Explicit state of that root (never a silent neutral fallback). */
+  activeRootState: WorkspaceRootState;
+  /** Machine-readable reason when the bound root is invalid/inaccessible. */
+  activeRootError: string | null;
   /** cwd the running (or last) instance was started in, or null when idle. */
   cwd: string | null;
   cwdSource: WorkspaceCwdSource | null;
@@ -398,9 +415,58 @@ export class DshInstanceManager {
       this.startHeartbeat();
       return { ...restored.host, started: false };
     }
+    // No adoptable record remains. A failed start or unconfirmed stop may still
+    // retain the launcher context: it must be proven gone before any new start.
+    if (this.launchedHost.retainsContext) {
+      let cleanup: HostStopResult | null = null;
+      try {
+        cleanup = await this.launchedHost.stop();
+      } catch (error) {
+        this.log("instance.ensure.context-stop-failed", { error: String(error) });
+      }
+      if (cleanup?.stopped !== true) {
+        this.log("instance.ensure.context-retained", {
+          reason: cleanup?.reason ?? "stop-failed",
+          wrapperExited: cleanup?.wrapperExited ?? null,
+          serviceGone: cleanup?.serviceGone ?? null,
+        });
+        throw new InstanceUnverifiedError(
+          `A previous managed DSH start/stop still has an unconfirmed stop context (${cleanup?.reason ?? "stop-failed"}); ` +
+            "refusing to start a second instance until it is proven stopped.",
+        );
+      }
+    }
+    // The in-memory pointer is no longer valid once restore returned nothing; the
+    // registry remains the durable source while unresolved records are checked.
+    this.record = null;
+    this.hostInfo = null;
+    this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
     // instance) may the janitor touch stale records.
     await this.reapStaleInstances();
+    // Any record for THIS window/workspace that survived the restore attempt is an
+    // unresolved start/cleanup context. Never start a second DSH beside it.
+    const unresolved = this.registry
+      .list()
+      .filter(
+        (entry) =>
+          entry &&
+          entry.owner === OWNER_ID &&
+          entry.windowId === this.options.windowId &&
+          entry.workspaceKey === this.workspaceKeyValue &&
+          entry.state !== INSTANCE_STATE.STOPPED &&
+          entry.state !== INSTANCE_STATE.STALE,
+      );
+    if (unresolved.length > 0) {
+      this.log("instance.ensure.unresolved-context", {
+        instanceIds: unresolved.map((entry) => entry.instanceId),
+        states: unresolved.map((entry) => entry.state),
+      });
+      throw new InstanceUnverifiedError(
+        "An unfinished or unconfirmed managed DSH instance record still exists for this workspace; " +
+          "refusing to start a second instance. Use SKILL Studio: Stop DSH to re-verify the instance.",
+      );
+    }
     const started = await this.startOwnHost();
     this.lastError = null;
     return started;
@@ -499,15 +565,27 @@ export class DshInstanceManager {
     // root, otherwise use a managed neutral directory. The user's home directory and
     // `workspaceFolders[0]` are never a default workspace.
     const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
-    let cwdPlan = workspaceWorkingDirectory({ activeRoot, instanceDirectory: layout.directory });
-    if (cwdPlan.source === "active-root" && !fs.existsSync(cwdPlan.cwd)) {
-      this.log("instance.workspace-root.missing", { source: cwdPlan.source });
-      cwdPlan = workspaceWorkingDirectory({
-        activeRoot: null,
-        instanceDirectory: layout.directory,
+    const cwdPlan = workspaceWorkingDirectory({
+      activeRoot,
+      instanceDirectory: layout.directory,
+      fs: this.options.workspaceRootFs,
+    });
+    if (cwdPlan.cwd === null || cwdPlan.source === null) {
+      // A bound but invalid/inaccessible root must NOT be silently replaced by the
+      // managed-neutral directory: the user would believe DSH follows the project.
+      this.log("instance.workspace-root.invalid", {
+        state: cwdPlan.state,
+        reason: cwdPlan.reason,
       });
+      throw new Error(
+        `The bound DSH workspace root "${cwdPlan.activeRoot ?? activeRoot ?? ""}" is not usable ` +
+          `(${cwdPlan.state}: ${cwdPlan.reason ?? "unknown"}). Refusing to start the Agent in a different directory; ` +
+          "restore the folder, or explicitly select another root / unbind the workspace.",
+      );
     }
-    if (cwdPlan.source === "managed-neutral") {
+    const cwd = cwdPlan.cwd;
+    const cwdSource = cwdPlan.source;
+    if (cwdSource === "managed-neutral") {
       try {
         ensureManagedWorkspaceDirectory(layout.directory);
       } catch (error) {
@@ -518,7 +596,7 @@ export class DshInstanceManager {
         );
       }
     }
-    this.log("instance.workspace.cwd", { source: cwdPlan.source });
+    this.log("instance.workspace.cwd", { source: cwdSource, state: cwdPlan.state });
     const args = buildDshWebArgs({
       profile: MANAGED_PROFILE,
       fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
@@ -528,17 +606,87 @@ export class DshInstanceManager {
       Number(this.options.getAutoStartTimeoutMs?.()) > 0
         ? Number(this.options.getAutoStartTimeoutMs?.())
         : undefined;
-    const launched = await this.launchedHost.start({
-      launcher,
-      args,
-      timeoutMs,
-      dshHome: layout.home,
+    const startedAt = new Date(this.now()).toISOString();
+    let record: InstanceRecord = {
+      schema: RECORD_SCHEMA,
       instanceId,
+      owner: OWNER_ID,
+      ownerMarker: this.launchedHost.ownerMarker,
+      windowId: this.options.windowId,
+      windowProcessId: this.options.windowProcessId ?? process.pid,
+      workspaceKey: this.workspaceKeyValue,
+      workspaceFolders: [...this.options.workspaceFolders],
+      workspaceCwd: cwd,
+      workspaceCwdSource: cwdSource,
+      pid: 0,
+      processCreationTime: null,
+      executablePath: null,
+      serviceCommandLine: null,
       instanceDirectory: layout.directory,
-      // The managed instance runs in the bound active root, or in the managed
-      // neutral directory when the workspace is unbound.
-      cwd: cwdPlan.cwd,
-    });
+      service: null,
+      authority: null,
+      port: 0,
+      launcherPid: null,
+      launcherCreationTime: null,
+      launcherExecutablePath: null,
+      launcherCommandLine: null,
+      launcher: launcher.label,
+      commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
+      args,
+      dshHome: layout.home,
+      profile: MANAGED_PROFILE,
+      fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
+      patchPaths,
+      startedAt,
+      heartbeatAt: startedAt,
+      state: INSTANCE_STATE.STARTING,
+      extensionVersion: this.options.extensionVersion,
+      dshVersion: this.dshVersion,
+    } as InstanceRecord;
+    // Persist the launch INTENT before the DSH process exists. A Registry failure
+    // here aborts without spawning anything; an Extension Host reload can then see
+    // the unfinished start instead of silently creating a second instance.
+    this.registry.save(record);
+    this.log("instance.starting", { instanceId, cwd, cwdSource });
+    let launched: Awaited<ReturnType<DshHostProcess["start"]>>;
+    try {
+      launched = await this.launchedHost.start({
+        launcher,
+        args,
+        timeoutMs,
+        dshHome: layout.home,
+        instanceId,
+        instanceDirectory: layout.directory,
+        // The managed instance runs in the bound active root, or in the managed
+        // neutral directory when the workspace is unbound.
+        cwd,
+      });
+    } catch (error) {
+      return await this.cleanupFailedStart(instanceId, record, asError(error));
+    }
+    // Record the launch authority + wrapper facts as soon as they exist. Even if
+    // the service identity probe below fails, a reload can find a listener for
+    // this unique instance directory and finish the cleanup without guessing.
+    const authority = `127.0.0.1:${launched.port}`;
+    const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
+      includeCommandLine: true,
+    }).catch(() => null);
+    const wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
+    record = {
+      ...record,
+      launcherPid: launched.pid,
+      launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
+      launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
+      launcherCommandLine: wrapperIdentity?.commandLine ?? null,
+      launcher: launched.launcher,
+      port: launched.port,
+      authority,
+    };
+    try {
+      this.registry.save(record);
+    } catch (error) {
+      return await this.cleanupFailedStart(instanceId, record, asError(error));
+    }
 
     // The `ChildProcess` handle is the launcher wrapper (`cmd.exe` → `dsh.cmd`) on
     // Windows, not the Electron/Node process that actually serves DSH. Record the
@@ -553,96 +701,95 @@ export class DshInstanceManager {
       executablePath: string;
       commandLine?: string;
     } | null = null;
-    if (this.platform === "win32") {
-      const authority = await inspectAuthority(
-        { port: launched.port, instanceDirectory: layout.directory },
-        { probeListener: this.probeListener, platform: this.platform },
-      );
-      if (authority.status !== "match" || !authority.process) {
-        await this.launchedHost.stop().catch(() => {});
-        throw new Error(
-          `The DSH launch URL was printed, but the service process could not be identified ` +
-            `(${authority.status}). Refusing to record an unverifiable instance.`,
+    try {
+      if (this.platform === "win32") {
+        const authorityFacts = await inspectAuthority(
+          { port: launched.port, instanceDirectory: layout.directory },
+          { probeListener: this.probeListener, platform: this.platform },
         );
+        if (authorityFacts.status !== "match" || !authorityFacts.process) {
+          throw new Error(
+            `The DSH launch URL was printed, but the service process could not be identified ` +
+              `(${authorityFacts.status}). Refusing to record an unverifiable instance.`,
+          );
+        }
+        service = authorityFacts.process;
+      } else {
+        const info = await this.probeProcess(launched.pid ?? 0, { includeCommandLine: true });
+        service = info && !isProbeFailed(info) ? info : null;
       }
-      service = authority.process;
-    } else {
-      const info = await this.probeProcess(launched.pid ?? 0, { includeCommandLine: true });
-      service = info && !isProbeFailed(info) ? info : null;
-    }
-    const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
-      includeCommandLine: true,
-    }).catch(() => null);
-    const wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
-    const serviceFields = service
-      ? serviceRecordFields(service, {
-          port: launched.port,
-          authority: `127.0.0.1:${launched.port}`,
-          instanceDirectory: layout.directory,
-        })
-      : {
+      const serviceFields = service
+        ? serviceRecordFields(service, {
+            port: launched.port,
+            authority,
+            instanceDirectory: layout.directory,
+          })
+        : {
+            schema: RECORD_SCHEMA,
+            pid: launched.pid ?? 0,
+            processCreationTime: null,
+            executablePath: launcher.command,
+            service: null,
+          };
+      if (this.platform === "win32") {
+        // Never continue a start whose identity cannot authorise a later verified
+        // stop: an incomplete identity is UNKNOWN, not "verified with fewer checks".
+        const missing = missingServiceIdentity({
+          ...serviceFields,
           schema: RECORD_SCHEMA,
-          pid: launched.pid ?? 0,
-          processCreationTime: null,
-          executablePath: launcher.command,
-          service: null,
-        };
-    if (this.platform === "win32") {
-      // Never persist a record whose identity cannot authorise a later verified
-      // stop: an incomplete identity is UNKNOWN, and a record that can never be
-      // stopped is worse than refusing the instance now.
-      const missing = missingServiceIdentity({
-        ...serviceFields,
-        schema: RECORD_SCHEMA,
-      } as InstanceRecord);
-      if (missing) {
-        await this.launchedHost.stop().catch(() => {});
-        throw new Error(
-          `The DSH service identity is incomplete (missing ${missing}); refusing to record an instance whose stop could not be identity-verified.`,
-        );
+        } as InstanceRecord);
+        if (missing) {
+          throw new Error(
+            `The DSH service identity is incomplete (missing ${missing}); refusing to record an instance whose stop could not be identity-verified.`,
+          );
+        }
       }
+      record = {
+        ...record,
+        ...(serviceFields as InstanceRecord),
+        schema: RECORD_SCHEMA,
+        instanceId,
+        owner: OWNER_ID,
+        ownerMarker: this.launchedHost.ownerMarker,
+        windowId: this.options.windowId,
+        windowProcessId: this.options.windowProcessId ?? process.pid,
+        workspaceKey: this.workspaceKeyValue,
+        workspaceFolders: [...this.options.workspaceFolders],
+        workspaceCwd: cwd,
+        workspaceCwdSource: cwdSource,
+        launcherPid: launched.pid,
+        launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
+        launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
+        launcherCommandLine: wrapperIdentity?.commandLine ?? null,
+        launcher: launched.launcher,
+        commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
+        args,
+        dshHome: layout.home,
+        instanceDirectory: layout.directory,
+        profile: MANAGED_PROFILE,
+        fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
+        patchPaths,
+        authority,
+        port: launched.port,
+        startedAt,
+        heartbeatAt: new Date(this.now()).toISOString(),
+        state: INSTANCE_STATE.STARTING,
+        extensionVersion: this.options.extensionVersion,
+        dshVersion: this.dshVersion,
+      } as InstanceRecord;
+      // Persist the full service identity while the start is still incomplete: a
+      // reload can then prove the service gone (or kill only this verified
+      // identity) instead of leaking an unreachable process.
+      this.registry.save(record);
+    } catch (error) {
+      return await this.cleanupFailedStart(instanceId, record, asError(error));
     }
-    const record: InstanceRecord = {
-      ...(serviceFields as InstanceRecord),
-      schema: RECORD_SCHEMA,
-      instanceId,
-      owner: OWNER_ID,
-      ownerMarker: this.launchedHost.ownerMarker,
-      windowId: this.options.windowId,
-      windowProcessId: this.options.windowProcessId ?? process.pid,
-      workspaceKey: this.workspaceKeyValue,
-      workspaceFolders: [...this.options.workspaceFolders],
-      workspaceCwd: cwdPlan.cwd,
-      workspaceCwdSource: cwdPlan.source,
-      launcherPid: launched.pid,
-      launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
-      launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
-      launcherCommandLine: wrapperIdentity?.commandLine ?? null,
-      launcher: launched.launcher,
-      commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
-      args,
-      dshHome: layout.home,
-      instanceDirectory: layout.directory,
-      profile: MANAGED_PROFILE,
-      fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
-      patchPaths,
-      authority: null,
-      port: launched.port,
-      startedAt: new Date(this.now()).toISOString(),
-      heartbeatAt: new Date(this.now()).toISOString(),
-      state: INSTANCE_STATE.RUNNING,
-      extensionVersion: this.options.extensionVersion,
-      dshVersion: this.dshVersion,
-    } as InstanceRecord;
     try {
       // The launch URL is the credential: keep it in SecretStorage only. It is
       // never written to the registry, a log or a public URL.
       await this.storeLaunchUrl(instanceId, launched.url);
-      const authority = `127.0.0.1:${launched.port}`;
-      record.authority = authority;
-      let redeemed: RedeemedHost | null = null;
       if (this.options.redeemLaunchToken) {
-        redeemed = await this.redeemAndValidate(launched.url, authority);
+        const redeemed = await this.redeemAndValidate(launched.url, authority);
         if (!redeemed) {
           throw new Error(
             "the DSH launch token was rejected at its own launch authority; refusing to record an unauthenticated instance",
@@ -654,6 +801,11 @@ export class DshInstanceManager {
         record.service.authority = authority;
         record.service.port = launched.port;
       }
+      record = {
+        ...record,
+        state: INSTANCE_STATE.RUNNING,
+        heartbeatAt: new Date(this.now()).toISOString(),
+      } as InstanceRecord;
       this.registry.save(record);
       this.record = record;
       this.hostInfo = host;
@@ -673,20 +825,238 @@ export class DshInstanceManager {
       });
       return host;
     } catch (error) {
-      // A service that was spawned but whose token/record could not be persisted
-      // must not be left running without an identity.
-      await this.launchedHost.stop().catch(() => {});
-      try {
-        this.registry.remove(instanceId);
-        await this.forgetLaunchUrl(instanceId);
-      } catch {
-        // best effort; the record is still safer than an unrecorded live host
-      }
-      this.record = null;
-      this.ownsHost = false;
-      this.hostInfo = null;
-      throw error;
+      return await this.cleanupFailedStart(instanceId, record, asError(error));
     }
+  }
+
+  /**
+   * Unified cleanup for every start failure after the launch intent was persisted.
+   *
+   * The old failure paths called `launchedHost.stop().catch(() => {})` and then
+   * cleared the in-memory state regardless of the result, orphaning a service that
+   * was still alive. This path never forgets the identity/context until the old
+   * instance is proven stopped; it distinguishes process-exit proof (exitConfirmed)
+   * from metadata cleanup (cleaned), and always throws so the start fails.
+   */
+  private async cleanupFailedStart(
+    instanceId: string,
+    record: InstanceRecord,
+    launchError: Error,
+  ): Promise<never> {
+    const persisted = this.registry.get(instanceId);
+    const attemptRecord = persisted ?? record;
+    let recordStop: StopResult | null = null;
+    if (attemptRecord) {
+      try {
+        recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
+          intent: "cleanup",
+        });
+      } catch (error) {
+        this.log("instance.start-failure.record-stop-failed", {
+          instanceId,
+          error: String(error),
+        });
+      }
+    }
+    let hostStop: HostStopResult | null = null;
+    if (recordStop?.exitConfirmed !== true && this.launchedHost.retainsContext) {
+      try {
+        hostStop = await this.launchedHost.stop();
+      } catch (error) {
+        this.log("instance.start-failure.host-stop-failed", {
+          instanceId,
+          error: String(error),
+        });
+      }
+    }
+    let exitConfirmed = recordStop?.exitConfirmed === true || hostStop?.stopped === true;
+    if (!exitConfirmed && !this.launchedHost.retainsContext) {
+      // The launcher never held a child/launch context (spawn failed before it
+      // existed) or its own stop already confirmed the service gone. There is no
+      // instance left to prove stopped.
+      this.log("instance.start-failure.no-context", { instanceId });
+      exitConfirmed = true;
+    }
+    if (exitConfirmed && this.launchedHost.retainsContext) {
+      // The verified record path proved the service gone. Ask the launcher to
+      // clear its wrapper context; when the wrapper identity is unreadable, the
+      // independent record proof still authorises releasing that dead context.
+      try {
+        hostStop = await this.launchedHost.stop();
+      } catch (error) {
+        this.log("instance.start-failure.context-stop-failed", {
+          instanceId,
+          error: String(error),
+        });
+      }
+      if (this.launchedHost.retainsContext) this.launchedHost.releaseStoppedContext();
+    }
+    if (!exitConfirmed) {
+      const latest = this.registry.get(instanceId) ?? attemptRecord;
+      await this.markCleanupPendingBestEffort(instanceId, "startup-failure");
+      if (latest) this.record = this.registry.get(instanceId) ?? latest;
+      this.hostInfo = null;
+      this.ownsHost = false;
+      const reason = recordStop?.reason ?? hostStop?.reason ?? "unknown";
+      this.log("instance.start-failure.unconfirmed", {
+        instanceId,
+        error: launchError.message,
+        reason,
+      });
+      throw new InstanceUnverifiedError(
+        `The DSH start failed (${launchError.message}) and the launched instance could not be proven stopped (${reason}); ` +
+          "its record and stop context are retained, and no second instance will be started until it is confirmed stopped.",
+      );
+    }
+    const metadata = await this.completeMetadataCleanup(instanceId);
+    if (!metadata.cleaned) {
+      const latest = this.registry.get(instanceId) ?? attemptRecord;
+      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed");
+      this.record = this.registry.get(instanceId) ?? latest ?? null;
+      this.hostInfo = null;
+      this.ownsHost = false;
+      this.log("instance.start-failure.metadata-pending", {
+        instanceId,
+        reason: metadata.reason ?? null,
+      });
+      throw new InstanceUnverifiedError(
+        `The DSH start failed (${launchError.message}); the launched process was proven gone, ` +
+          `but its instance metadata could not be cleaned (${metadata.reason ?? "unknown"}); ` +
+          "the record and launch token are retained so the cleanup can be retried.",
+      );
+    }
+    this.record = null;
+    this.hostInfo = null;
+    this.ownsHost = false;
+    this.log("instance.start-failure.cleaned", { instanceId, error: launchError.message });
+    throw launchError;
+  }
+
+  /**
+   * Finish the metadata half of a stop after the process is proven gone.
+   *
+   * SecretStorage is cleaned before the registry record: if either write fails,
+   * the record stays as retry/recovery material. `cleaned` must never be reported
+   * as true just because `exitConfirmed` is true.
+   */
+  private async completeMetadataCleanup(
+    instanceId: string,
+  ): Promise<{ cleaned: boolean; reason?: string }> {
+    try {
+      await this.forgetLaunchUrl(instanceId);
+    } catch (error) {
+      this.log("instance.metadata.secret-cleanup-failed", {
+        instanceId,
+        error: String(error),
+      });
+      return { cleaned: false, reason: "secret-cleanup-failed" };
+    }
+    try {
+      this.removeRecordChecked(instanceId);
+    } catch (error) {
+      this.log("instance.metadata.record-cleanup-failed", {
+        instanceId,
+        error: String(error),
+      });
+      return { cleaned: false, reason: "record-cleanup-failed" };
+    }
+    return { cleaned: true };
+  }
+
+  /** Remove one record and verify that the file is really gone. */
+  private removeRecordChecked(instanceId: string): void {
+    this.registry.remove(instanceId);
+    if (fs.existsSync(this.registry.fileFor(instanceId))) {
+      throw new Error("the instance record still exists after removal");
+    }
+  }
+
+  /** Persist the unconfirmed cleanup state, best-effort (the disk may be failing). */
+  private async markCleanupPendingBestEffort(instanceId: string, reason: string): Promise<void> {
+    try {
+      const updated = this.registry.touch(instanceId, {
+        state: INSTANCE_STATE.CLEANUP_PENDING,
+        cleanupReason: reason,
+        cleanupAt: new Date(this.now()).toISOString(),
+        lastStopAttempt: {
+          at: new Date(this.now()).toISOString(),
+          action: "cleanup",
+          status: "unknown",
+          reason,
+        },
+      });
+      if (updated) this.record = updated;
+      this.log("instance.cleanup-pending", { instanceId, reason });
+    } catch (error) {
+      this.log("instance.cleanup-pending.failed", {
+        instanceId,
+        reason,
+        error: String(error),
+      });
+    }
+  }
+
+  /**
+   * Resolve an interrupted start/cleanup record after a reload.
+   *
+   * A listener whose command line embeds this unique instance directory may repair
+   * a missing service identity; an identity that cannot be proven is never killed.
+   * Only a confirmed process exit (and successful metadata cleanup) returns.
+   */
+  private async recoverUnfinishedStart(record: InstanceRecord): Promise<void> {
+    const instanceId = record.instanceId;
+    let target = record;
+    if (missingServiceIdentity(record) && this.platform === "win32") {
+      const authority = await inspectAuthority(record, {
+        probeListener: this.probeListener,
+        platform: this.platform,
+      });
+      if (authority.status === "match" && authority.process) {
+        const repaired = {
+          ...record,
+          ...serviceRecordFields(authority.process, {
+            port: record.port,
+            authority: record.authority ?? `127.0.0.1:${record.port}`,
+            instanceDirectory: record.instanceDirectory ?? "",
+          }),
+          state: INSTANCE_STATE.CLEANUP_PENDING,
+        } as InstanceRecord;
+        try {
+          this.registry.save(repaired);
+          target = this.registry.get(instanceId) ?? repaired;
+        } catch (error) {
+          this.log("instance.recover.repair-save-failed", {
+            instanceId,
+            error: String(error),
+          });
+        }
+      } else if (
+        (authority.status === "none" || authority.status === "foreign") &&
+        Number(record.port) > 0
+      ) {
+        // The launch line was observed, so this port was the service authority;
+        // nothing (or a foreign process) serves it now. The service is proven gone.
+        const metadata = await this.completeMetadataCleanup(instanceId);
+        if (metadata.cleaned) {
+          this.log("instance.recover.authority-gone", { instanceId, authority: authority.status });
+          return;
+        }
+        throw new InstanceUnverifiedError(
+          `The unfinished DSH instance's service is gone, but its metadata could not be cleaned (${metadata.reason ?? "unknown"}); retaining the record for retry.`,
+        );
+      }
+    }
+    const stop = await this.stopRecord(target, "unfinished-startup", { intent: "cleanup" });
+    if (stop.exitConfirmed === true && stop.cleaned === true) return;
+    if (stop.exitConfirmed === true) {
+      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed");
+      throw new InstanceUnverifiedError(
+        `The unfinished DSH instance's process exited, but its metadata could not be cleaned (${stop.reason}); retaining the record for retry.`,
+      );
+    }
+    throw new InstanceUnverifiedError(
+      `An unfinished DSH start could not be proven stopped (${stop.action}: ${stop.reason}); its identity is retained and no second instance will be started.`,
+    );
   }
 
   /**
@@ -748,11 +1118,33 @@ export class DshInstanceManager {
         });
         return null;
       }
+      // A STARTING record is a persisted launch intent that never committed; a
+      // CLEANUP_PENDING record is a stop/startup cleanup that did not finish. Both
+      // are recovered by proving the old service gone before any new start — never
+      // by ignoring the record (which would allow a second DSH) or killing an
+      // unverified identity.
+      if (
+        fresh.state === INSTANCE_STATE.STARTING ||
+        fresh.state === INSTANCE_STATE.CLEANUP_PENDING
+      ) {
+        this.log("instance.restore.unfinished-start", {
+          instanceId: fresh.instanceId,
+          state: fresh.state,
+        });
+        await this.recoverUnfinishedStart(fresh);
+        return null;
+      }
       const launchUrl = await this.readLaunchUrl(fresh.instanceId);
       if (!launchUrl) {
         this.log("instance.restore.no-secret", { instanceId: fresh.instanceId });
         const stop = await this.stopRecord(fresh, "no-launch-token");
-        if (stop.cleaned) return null;
+        if (stop.exitConfirmed === true && stop.cleaned === true) return null;
+        if (stop.exitConfirmed === true) {
+          throw new InstanceUnverifiedError(
+            `The managed DSH instance's process exited, but its metadata could not be cleaned (${stop.reason}); ` +
+              "retaining the record for retry and refusing to start a second instance.",
+          );
+        }
         // The secret is gone and the live process could not be proven gone. Starting
         // a fresh host here would duplicate a still-running instance.
         throw new InstanceUnverifiedError(
@@ -792,8 +1184,17 @@ export class DshInstanceManager {
             platform: this.platform,
           });
           if (authority.status === "none" || authority.status === "foreign") {
-            this.registry.remove(fresh.instanceId);
-            await this.forgetLaunchUrl(fresh.instanceId);
+            try {
+              // Forget the secret first: on failure the record must remain so a
+              // later activation can retry instead of leaving an orphan secret.
+              await this.forgetLaunchUrl(fresh.instanceId);
+              this.removeRecordChecked(fresh.instanceId);
+            } catch (error) {
+              throw new InstanceUnverifiedError(
+                `The DSH instance's recorded process is gone, but its metadata could not be cleaned (${String(error)}); ` +
+                  "retaining the record for retry and refusing to start a second instance.",
+              );
+            }
             this.log("instance.restore.gone", {
               instanceId: fresh.instanceId,
               authority: authority.status,
@@ -892,7 +1293,8 @@ export class DshInstanceManager {
       //    record stop was identity-verified. A refused or unproven stop never falls
       //    through to a raw `taskkill /T` of the child tree.
       const childMayStop =
-        startedRecord === null || (stop !== null && (stop.cleaned || stop.killed));
+        startedRecord === null ||
+        (stop !== null && (stop.exitConfirmed === true || stop.killed === true));
       let liveChildStop: HostStopResult;
       if (childMayStop) {
         liveChildStop = await this.launchedHost.stop();
@@ -913,14 +1315,10 @@ export class DshInstanceManager {
           reason: stop?.reason ?? null,
         });
       }
-      // `exitConfirmed` is the ONLY success signal:
-      //  - record path: the service was proven absent and its record/token cleaned.
-      //    `killed: true` (taskkill accepted) with `cleaned: false` stays unconfirmed.
-      //  - startup-failure path (no record): the launcher proved the wrapper exited
-      //    AND the launch authority has no listener.
-      const exitConfirmed = stop
-        ? stop.cleaned === true && recordSafeToForget({ stop })
-        : liveChildStop.stopped === true;
+      // `exitConfirmed` is the ONLY success signal and the Manager checks it
+      // DIRECTLY. `cleaned` is metadata cleanup and never substitutes for it; a
+      // successful kill request is likewise not process-exit proof.
+      const exitConfirmed = stop ? stop.exitConfirmed === true : liveChildStop.stopped === true;
       this.stopHeartbeat();
       this.log("instance.host.stop", {
         stopped: exitConfirmed,
@@ -929,31 +1327,71 @@ export class DshInstanceManager {
         exitConfirmed,
       });
       const currentRecord = this.record;
-      if (currentRecord) {
-        // Drop the identity record + launch secret only once the service is proven
-        // gone. A verified kill whose exit was not confirmed and an unknown/leave
-        // decision keep the record: removing it would orphan a still-running process
-        // with no identity left to re-verify or stop. The in-memory record, hostInfo
-        // and the Chat connection are kept too, so the public Stop entry can retry
-        // instead of answering `no-record` on the next attempt.
-        if (exitConfirmed) {
-          this.registry.remove(currentRecord.instanceId);
-          await this.forgetLaunchUrl(currentRecord.instanceId);
+      if (stop) {
+        if (!currentRecord) {
+          if (exitConfirmed) {
+            this.record = null;
+            this.hostInfo = null;
+            this.ownsHost = false;
+          }
+          return { ...stop, exitConfirmed };
+        }
+        // Drop the identity record + launch secret only once the service is
+        // proven gone AND the metadata cleanup succeeded. A verified kill whose
+        // exit was not confirmed and an unknown/leave decision keep the record:
+        // removing it would orphan a still-running process with no identity left
+        // to re-verify or stop. The in-memory record, hostInfo and Chat connection
+        // are kept too, so a later Stop can retry instead of returning no-record.
+        if (!exitConfirmed) {
+          this.log("instance.stop.unproven", {
+            instanceId: currentRecord.instanceId,
+            pid: currentRecord.pid,
+            action: stop.action,
+            status: stop.status,
+            killed: stop.killed,
+            cleaned: stop.cleaned,
+            exitConfirmed: false,
+          });
+          return { ...stop, exitConfirmed: false };
+        }
+        // The verified record stop proved the service gone. A launcher wrapper
+        // context that could not be cleared by its own stop is now dead context;
+        // retaining it would refuse every later start/restart for no reason.
+        if (this.launchedHost.retainsContext) this.launchedHost.releaseStoppedContext();
+        let cleaned = stop.cleaned === true;
+        if (cleaned) {
+          // stopRecord already attempted the cleanup; verify it really finished
+          // instead of trusting the flag (Registry/SecretStorage failures must not
+          // be ignored just because the process exited).
+          const metadata = await this.completeMetadataCleanup(currentRecord.instanceId);
+          cleaned = metadata.cleaned;
+        }
+        if (cleaned) {
           this.record = null;
           this.hostInfo = null;
           this.ownsHost = false;
         } else {
-          this.log("instance.stop.unproven", {
+          // Process exit is proven, but metadata cleanup is pending: it is no
+          // longer a running host, yet the record/token stay for retry.
+          this.hostInfo = null;
+          this.ownsHost = false;
+          this.record = this.registry.get(currentRecord.instanceId) ?? currentRecord;
+          await this.markCleanupPendingBestEffort(
+            currentRecord.instanceId,
+            "metadata-cleanup-failed",
+          );
+          this.log("instance.stop.metadata-pending", {
             instanceId: currentRecord.instanceId,
-            pid: currentRecord.pid,
-            action: stop ? stop.action : null,
-            status: stop ? stop.status : null,
-            killed: stop ? stop.killed : null,
-            cleaned: stop ? stop.cleaned : null,
-            exitConfirmed: false,
+            reason: cleaned ? null : stop.reason,
           });
         }
-      } else if (exitConfirmed) {
+        return { ...stop, cleaned, exitConfirmed: true };
+      }
+      // Launcher-only path (no persisted record: startup-failure cleanup, or the
+      // host had no record). `stopped` already means wrapper exited AND no
+      // listener serves the launch authority, i.e. the exit is confirmed.
+      if (exitConfirmed) {
+        this.record = null;
         this.hostInfo = null;
         this.ownsHost = false;
       } else {
@@ -962,11 +1400,6 @@ export class DshInstanceManager {
           wrapperExited: liveChildStop.wrapperExited,
           serviceGone: liveChildStop.serviceGone,
         });
-      }
-      if (stop) {
-        // Record path: `killed` only records that the termination request was
-        // accepted; `exitConfirmed` alone decides success.
-        return { ...stop, exitConfirmed };
       }
       return {
         instanceId: null,
@@ -989,14 +1422,23 @@ export class DshInstanceManager {
     const hadRecord = this.record !== null;
     const hadLauncherContext = this.launchedHost.retainsContext;
     const stop = await this.stop("restart");
-    if (
-      (hadRecord || hadLauncherContext) &&
-      (!stop.exitConfirmed || !recordSafeToForget({ stop }))
-    ) {
+    const stopped = hadRecord
+      ? stop.exitConfirmed === true && stop.cleaned === true
+      : stop.exitConfirmed === true;
+    if ((hadRecord || hadLauncherContext) && !stopped) {
       // The old instance was not proven stopped; starting another one would be the
       // silent duplicate this design forbids. Keep the record and report the refusal.
+      const detail =
+        stop.exitConfirmed === true && hadRecord
+          ? "the process exited but its instance metadata cleanup is still pending"
+          : "the managed DSH instance was not proven stopped";
       throw new InstanceUnverifiedError(
-        `cannot restart: the managed DSH instance was not proven stopped (${stop.action}: ${stop.reason}); its identity is retained so a later Stop can re-verify it`,
+        `cannot restart: ${detail} (${stop.action}: ${stop.reason}); its identity is retained so a later Stop can retry`,
+      );
+    }
+    if (this.launchedHost.retainsContext) {
+      throw new InstanceUnverifiedError(
+        "cannot restart: the previous launcher context is still retained; refusing to start a second instance",
       );
     }
     this.record = null;
@@ -1058,7 +1500,15 @@ export class DshInstanceManager {
         this.log("instance.stop.record-gone", { instanceId, intent });
         // Only a path that proved the service gone removes a record; forget the
         // token that belonged to it now that no identity is left.
-        await this.forgetLaunchUrl(instanceId);
+        try {
+          await this.forgetLaunchUrl(instanceId);
+        } catch (error) {
+          this.log("instance.stop.secret-cleanup-failed", {
+            instanceId,
+            error: String(error),
+          });
+          return leave("secret-cleanup-failed");
+        }
         return leave("record-gone");
       }
       if (intent === "janitor") {
@@ -1094,8 +1544,17 @@ export class DshInstanceManager {
         return result;
       }
       if (target.cleanupOnly && target.record) {
-        this.registry.remove(target.record.instanceId);
-        await this.forgetLaunchUrl(target.record.instanceId);
+        let cleaned = true;
+        try {
+          await this.forgetLaunchUrl(target.record.instanceId);
+          this.removeRecordChecked(target.record.instanceId);
+        } catch (error) {
+          cleaned = false;
+          this.log("instance.stop.metadata-cleanup-failed", {
+            instanceId: target.record.instanceId,
+            error: String(error),
+          });
+        }
         const result: StopResult = {
           instanceId: target.record.instanceId,
           pid: target.record.pid ?? null,
@@ -1103,10 +1562,16 @@ export class DshInstanceManager {
           status: "gone",
           reason: "process-gone",
           killed: false,
-          cleaned: true,
+          cleaned,
           exitConfirmed: true,
           killExitCode: null,
         };
+        if (!cleaned) {
+          await this.markCleanupPendingBestEffort(
+            target.record.instanceId,
+            "metadata-cleanup-failed",
+          );
+        }
         this.log("instance.stop.cleanup-only", {
           ...(result as unknown as Record<string, unknown>),
         });
@@ -1118,7 +1583,7 @@ export class DshInstanceManager {
         platform: this.platform,
         killTree: (pid) =>
           this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid),
-        removeRecord: (entry) => this.registry.remove(entry.instanceId),
+        removeRecord: (entry) => this.removeRecordChecked(entry.instanceId),
         forgetSecret: (id) => this.forgetLaunchUrl(id),
         markStale: (entry, decision) =>
           this.registry.touch(entry.instanceId, {
@@ -1219,7 +1684,7 @@ export class DshInstanceManager {
         const result = await cleanupStoppedRecord(fresh, {
           probeProcess: this.probeProcess,
           platform: this.platform,
-          removeRecord: (entry) => this.registry.remove(entry.instanceId),
+          removeRecord: (entry) => this.removeRecordChecked(entry.instanceId),
           forgetSecret: (instanceId) => this.forgetLaunchUrl(instanceId),
           log: (event, data) => this.log(event, data),
         });
@@ -1282,9 +1747,18 @@ export class DshInstanceManager {
         spawnProcess: this.options.spawnProcess,
       });
     } else {
-      this.registry.remove(instanceId);
-      await this.forgetLaunchUrl(instanceId);
-      this.log("instance.left-running", { instanceId, pid: record.pid });
+      try {
+        await this.forgetLaunchUrl(instanceId);
+        this.removeRecordChecked(instanceId);
+        this.log("instance.left-running", { instanceId, pid: record.pid });
+      } catch (error) {
+        // Keep the record when the cleanup failed so the unreachable secret/token
+        // can be retried instead of being silently orphaned.
+        this.log("instance.left-running.cleanup-failed", {
+          instanceId,
+          error: String(error),
+        });
+      }
     }
   }
 
@@ -1380,6 +1854,9 @@ export class DshInstanceManager {
       await this.options.secretStore.store(launchSecretKey(instanceId), launchUrl);
     } catch (error) {
       this.log("instance.secret-store-failed", { error: String(error) });
+      // The launch URL is the only way to authenticate the service. A failed
+      // SecretStorage write is a start failure, not something to ignore.
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -1396,8 +1873,11 @@ export class DshInstanceManager {
   async forgetLaunchUrl(instanceId: string): Promise<void> {
     try {
       await this.options.secretStore.delete(launchSecretKey(instanceId));
-    } catch {
-      // a missing secret is already forgotten
+    } catch (error) {
+      // A missing secret is already forgotten; a failing SecretStorage write is
+      // NOT. Callers that clean metadata must keep the record and retry.
+      this.log("instance.secret-delete-failed", { instanceId, error: String(error) });
+      throw error;
     }
   }
 
@@ -1470,6 +1950,7 @@ export class DshInstanceManager {
       launcherCommand: launcher?.command ?? "",
       userDshHome,
       pluginDefinitions: this.options.pluginDefinitions,
+      pluginSourceMode: this.options.pluginSourceMode ?? "production",
       log: (event, data) => this.log(event, data),
       platform: this.platform,
     });
@@ -1680,17 +2161,46 @@ export class DshInstanceManager {
   workspaceStatus(): ManagerWorkspaceStatus {
     const record = this.record;
     const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
-    if (!record) return { activeRoot, cwd: null, cwdSource: null, restartRequired: false };
+    if (!record) {
+      const inspection = inspectActiveWorkspaceRoot(activeRoot, {
+        fs: this.options.workspaceRootFs,
+      });
+      return {
+        activeRoot,
+        activeRootState: inspection.state,
+        activeRootError: inspection.reason,
+        cwd: null,
+        cwdSource: null,
+        restartRequired: false,
+      };
+    }
     const plan = workspaceWorkingDirectory({
       activeRoot,
       instanceDirectory: this.instanceDirectory(record.instanceId),
+      fs: this.options.workspaceRootFs,
     });
     const current = record.workspaceCwd ?? null;
+    const recordSource = (record.workspaceCwdSource as WorkspaceCwdSource | null) ?? null;
+    const planCwd = plan.cwd;
+    if (planCwd === null) {
+      // The bound root is invalid/inaccessible: report that state instead of
+      // pretending the neutral directory is the active workspace.
+      return {
+        activeRoot,
+        activeRootState: plan.state,
+        activeRootError: plan.reason,
+        cwd: current,
+        cwdSource: recordSource,
+        restartRequired: false,
+      };
+    }
     return {
       activeRoot,
-      cwd: current ?? plan.cwd,
-      cwdSource: (record.workspaceCwdSource as WorkspaceCwdSource | null) ?? plan.source,
-      restartRequired: current !== null && !this.samePathText(current, plan.cwd),
+      activeRootState: plan.state,
+      activeRootError: null,
+      cwd: current ?? planCwd,
+      cwdSource: recordSource ?? plan.source,
+      restartRequired: current !== null && !this.samePathText(current, planCwd),
     };
   }
 

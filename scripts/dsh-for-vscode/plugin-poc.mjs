@@ -33,7 +33,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -325,7 +325,7 @@ try {
 
   await step("C4.02 resolve the two B plugin definitions", async () => {
     assert(fs.existsSync(path.join(themeSourcePath, "package.json")), "dsh-theme bundle missing");
-    const defaults = defaultPluginDefinitions({ cwd: root });
+    const defaults = defaultPluginDefinitions({ cwd: root, mode: "development" });
     const defaultTheme = defaults.find((entry) => entry.id === "dsh-theme");
     assert(defaultTheme?.sourcePath !== null, "default definitions did not resolve dsh-theme");
     const defaultCaMode = defaults.find((entry) => entry.id === "ca-mode");
@@ -606,11 +606,7 @@ try {
   evidence.logs = logEvents.slice(0, 200).map((entry) => redactDeep(entry));
   evidence.summary = {
     requiredFailed,
-    total: results.length,
-    passed,
-    failed,
-    blocked,
-    status: requiredFailed === 0 ? (blocked > 0 ? "BLOCKED" : "PASS") : "FAIL",
+    ...summarizeEvidenceStatuses(results.map((entry) => entry.status)),
     chatUsable,
     boots: bootCount,
     nativeCommands: nativeCommands.length,

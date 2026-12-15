@@ -370,3 +370,36 @@ describe("DshHostProcess stop verifies the DSH service (RV-04)", () => {
     expect(host.retainsContext).toBe(false);
   });
 });
+
+describe("DshHostProcess start failure context (IR-01)", () => {
+  it("retains the stop context when the launcher exits before printing a launch URL", async () => {
+    const child = new FakeChildProcess(4242);
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const host = new DshHostProcess({
+      platform: "win32",
+      env: {},
+      probeProcess: async (pid) => ({
+        pid,
+        creationTime: "CT-A",
+        executablePath: "C:\\Windows\\cmd.exe",
+      }),
+      probeListener: async () => null,
+      killProcess,
+      spawnProcess: (() => {
+        setImmediate(() => child.emitExit(1));
+        return child;
+      }) as never,
+    });
+
+    await expect(
+      host.start({ launcher, timeoutMs: 5000, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow(/exited with code 1/);
+    // Without a launch authority the service cannot be proven gone, so the
+    // context must stay retained and no kill of an unknown service may happen.
+    expect(host.retainsContext).toBe(true);
+    expect(killProcess).not.toHaveBeenCalled();
+    await expect(
+      host.start({ launcher, timeoutMs: 100, instanceDirectory: INSTANCE_DIR }),
+    ).rejects.toThrow(/unconfirmed stop context/);
+  });
+});

@@ -97,8 +97,16 @@ interface DriverHooks {
 }
 
 interface BundledPluginPathModule {
-  resolveBundledPluginPath: (extensionPath: string, name: string) => string | null;
-  bundledPluginCandidates: (extensionPath: string, name: string) => string[];
+  resolveBundledPluginPath: (
+    extensionPath: string,
+    name: string,
+    mode?: "development" | "production",
+  ) => string | null;
+  bundledPluginCandidates: (
+    extensionPath: string,
+    name: string,
+    mode?: "development" | "production",
+  ) => string[];
 }
 
 interface PluginManagerModule {
@@ -667,7 +675,11 @@ export async function run(): Promise<void> {
     await step(
       "INST.02 the installed extension's shipped resolver selects its own resources, never the repo",
       async () => {
-        const resolved = resolverModule.resolveBundledPluginPath(extensionPath, PLUGIN_ID);
+        const resolved = resolverModule.resolveBundledPluginPath(
+          extensionPath,
+          PLUGIN_ID,
+          "production",
+        );
         assert.ok(resolved !== null, "the installed resolver returned null for dsh-theme");
         assert.ok(
           samePath(resolved, installedPluginSource),
@@ -686,18 +698,40 @@ export async function run(): Promise<void> {
           "the installed resolver returned the repository dsh-theme path",
         );
 
-        const candidates = resolverModule.bundledPluginCandidates(extensionPath, PLUGIN_ID);
+        const candidates = resolverModule.bundledPluginCandidates(
+          extensionPath,
+          PLUGIN_ID,
+          "production",
+        );
         assert.equal(
           candidates.length,
-          2,
-          "the resolver must have resources + dev fallback candidates",
+          1,
+          "production mode must have ONLY its own resources candidate",
         );
         assert.ok(
           samePath(candidates[0] ?? "", installedPluginSource),
           "the first resolver candidate is not the installed resources directory",
         );
+        // Development mode is the only mode that may include the checkout
+        // fallback candidate; the installed extension's adjacent checkout path
+        // still does not exist, proving the production null below is not an
+        // accident of a missing package.
+        const developmentCandidates = resolverModule.bundledPluginCandidates(
+          extensionPath,
+          PLUGIN_ID,
+          "development",
+        );
         assert.equal(
-          fs.existsSync(path.join(candidates[1] ?? "", "package.json")),
+          developmentCandidates.length,
+          2,
+          "development mode must have resources + dev fallback candidates",
+        );
+        assert.ok(
+          samePath(developmentCandidates[0] ?? "", installedPluginSource),
+          "the development resolver's first candidate is not the installed resources directory",
+        );
+        assert.equal(
+          fs.existsSync(path.join(developmentCandidates[1] ?? "", "package.json")),
           false,
           "the installed extension's development fallback unexpectedly exists",
         );
@@ -709,12 +743,12 @@ export async function run(): Promise<void> {
           "the repository ca-mode placeholder is missing from the checkout",
         );
         assert.equal(
-          resolverModule.resolveBundledPluginPath(extensionPath, "ca-mode"),
+          resolverModule.resolveBundledPluginPath(extensionPath, "ca-mode", "production"),
           null,
           "the installed resolver fell back to the development checkout for ca-mode",
         );
         assert.equal(
-          resolverModule.resolveBundledPluginPath(extensionPath, "not-a-real-plugin"),
+          resolverModule.resolveBundledPluginPath(extensionPath, "not-a-real-plugin", "production"),
           null,
           "the installed resolver resolved an unknown plugin",
         );

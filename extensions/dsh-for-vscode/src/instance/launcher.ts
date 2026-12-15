@@ -464,6 +464,18 @@ export class DshHostProcess {
   }
 
   /**
+   * Release the retained wrapper/launch context after an **independent** proof
+   * that the DSH service is gone (for example the verified registry stop already
+   * confirmed its exit). Never call this from a failed/unconfirmed stop: it would
+   * make a still-running service unreachable and allow a duplicate start.
+   */
+  releaseStoppedContext(): void {
+    this.child = null;
+    this.launch = null;
+    this.childIdentity = null;
+  }
+
+  /**
    * Start a DSH Web host and resolve once it printed its launch URL.
    *
    * The child is bound to one instance home: `DSH_HOME` is overridden so its
@@ -472,7 +484,15 @@ export class DshHostProcess {
    * read-only through loader overlays.
    */
   async start(options: StartHostOptions = {}): Promise<LaunchedHost> {
-    if (this.running) throw new Error("a DSH host started by this extension is already running");
+    // `running` is the wrapper handle; `retainsContext` also covers a stop that
+    // could not be confirmed (or a wrapper that exited while the service may still
+    // serve). Starting another DSH while any of that remains is the duplicate
+    // instance this lifecycle forbids.
+    if (this.running || this.retainsContext) {
+      throw new Error(
+        "a DSH host started by this extension is already running or has an unconfirmed stop context",
+      );
+    }
     const launcher = options.launcher ?? findLauncher({ platform: this.platform, env: this.env });
     if (!launcher) {
       throw new Error(
@@ -545,8 +565,26 @@ export class DshHostProcess {
         settled = true;
         clearTimeout(timer);
         if (error) {
-          this.stop().catch(() => {});
-          reject(error);
+          // Never ignore the stop result. A failed start must either prove the
+          // wrapper/service gone or retain the context so a later stop can finish
+          // and no second instance can be started.
+          void this.stop().then(
+            (stopResult) => {
+              if (!stopResult.stopped) {
+                this.log("dshHost.start.cleanup-unconfirmed", {
+                  reason: stopResult.reason,
+                  wrapperExited: stopResult.wrapperExited,
+                  serviceGone: stopResult.serviceGone,
+                  killRequested: stopResult.killRequested,
+                });
+              }
+              reject(error);
+            },
+            (stopError: unknown) => {
+              this.log("dshHost.start.cleanup-failed", { error: String(stopError) });
+              reject(error);
+            },
+          );
         } else if (value) {
           resolve(value);
         }

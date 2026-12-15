@@ -142,12 +142,91 @@ export function findUserModelPatches(
 /** Where the managed instance's real working directory came from. */
 export type WorkspaceCwdSource = "active-root" | "managed-neutral";
 
+/**
+ * State of the bound active workspace root.
+ *
+ * `INVALID` means the binding exists but is no longer a directory (deleted or a
+ * plain file); `INACCESSIBLE` means it exists as a directory but cannot be
+ * accessed (permissions, disconnected network share, failed probe). Neither may
+ * be silently replaced by the managed-neutral directory.
+ */
+export type WorkspaceRootState =
+  "UNBOUND" | "ACTIVE_ROOT_VALID" | "ACTIVE_ROOT_INVALID" | "ACTIVE_ROOT_INACCESSIBLE";
+
+/** Minimal filesystem surface used to inspect an active root (injectable in tests). */
+export interface WorkspaceRootFileSystem {
+  statSync(path: string): { isDirectory(): boolean };
+  accessSync(path: string, mode?: number): void;
+}
+
+export interface WorkspaceRootInspection {
+  state: WorkspaceRootState;
+  /** The bound path, or null when no root is bound. */
+  activeRoot: string | null;
+  /** Machine-readable reason for an invalid/inaccessible root, otherwise null. */
+  reason: string | null;
+}
+
+function errorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : "unknown";
+}
+
+/**
+ * Inspect the bound active root without ever substituting another directory.
+ *
+ * The checks are deliberately ordered: existence/type first (`ENOENT`/`ENOTDIR`
+ * is INVALID, a non-directory is INVALID), then accessibility (any failure is
+ * INACCESSIBLE). A missing or unreadable network share is INACCESSIBLE, never
+ * the neutral directory.
+ */
+export function inspectActiveWorkspaceRoot(
+  activeRoot: string | null | undefined,
+  options: { fs?: WorkspaceRootFileSystem } = {},
+): WorkspaceRootInspection {
+  const root =
+    typeof activeRoot === "string" && activeRoot.trim() !== "" ? activeRoot.trim() : null;
+  if (root === null) return { state: "UNBOUND", activeRoot: null, reason: null };
+  const fileSystem: WorkspaceRootFileSystem = options.fs ?? fs;
+  let stats: { isDirectory(): boolean };
+  try {
+    stats = fileSystem.statSync(root);
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      return { state: "ACTIVE_ROOT_INVALID", activeRoot: root, reason: "root-missing" };
+    }
+    return {
+      state: "ACTIVE_ROOT_INACCESSIBLE",
+      activeRoot: root,
+      reason: `stat-failed:${code}`,
+    };
+  }
+  if (!stats.isDirectory()) {
+    return { state: "ACTIVE_ROOT_INVALID", activeRoot: root, reason: "not-a-directory" };
+  }
+  try {
+    fileSystem.accessSync(root, fs.constants.R_OK | fs.constants.X_OK);
+  } catch (error) {
+    return {
+      state: "ACTIVE_ROOT_INACCESSIBLE",
+      activeRoot: root,
+      reason: `access-failed:${errorCode(error)}`,
+    };
+  }
+  return { state: "ACTIVE_ROOT_VALID", activeRoot: root, reason: null };
+}
+
 /** Resolved working directory for one managed instance (never a guess). */
 export interface WorkspaceCwdPlan {
-  cwd: string;
-  source: WorkspaceCwdSource;
-  /** The bound active root this cwd follows, or null for the neutral directory. */
+  state: WorkspaceRootState;
+  /** Resolved cwd, or null when the bound root is invalid/inaccessible. */
+  cwd: string | null;
+  source: WorkspaceCwdSource | null;
+  /** The bound active root this cwd follows, or null for UNBOUND. */
   activeRoot: string | null;
+  /** Reason for an invalid/inaccessible root, otherwise null. */
+  reason: string | null;
 }
 
 /** Name of the managed neutral working directory inside one instance directory. */
@@ -166,6 +245,10 @@ export const MANAGED_NEUTRAL_WORKSPACE = "workspace";
  *    one) the instance runs in a **managed neutral directory** under its own
  *    instance directory. The user's home directory and `workspaceFolders[0]` are
  *    never used as a default workspace.
+ *  - with a bound root that is missing, not a directory, or inaccessible the plan
+ *    carries no cwd and an explicit invalid/inaccessible state. Returning the
+ *    neutral directory here was the silent-fallback bug: the user would believe
+ *    DSH still follows the project while the Agent ran somewhere else.
  *
  * The returned neutral path is not created here; call
  * {@link ensureManagedWorkspaceDirectory} before spawning in it.
@@ -173,16 +256,36 @@ export const MANAGED_NEUTRAL_WORKSPACE = "workspace";
 export function workspaceWorkingDirectory(options: {
   activeRoot?: string | null;
   instanceDirectory: string;
+  fs?: WorkspaceRootFileSystem;
 }): WorkspaceCwdPlan {
-  const root =
-    typeof options.activeRoot === "string" && options.activeRoot.trim() !== ""
-      ? options.activeRoot.trim()
-      : null;
-  if (root !== null) return { cwd: root, source: "active-root", activeRoot: root };
+  const inspection = inspectActiveWorkspaceRoot(options.activeRoot, { fs: options.fs });
+  if (inspection.state === "ACTIVE_ROOT_VALID" && inspection.activeRoot !== null) {
+    return {
+      state: inspection.state,
+      cwd: inspection.activeRoot,
+      source: "active-root",
+      activeRoot: inspection.activeRoot,
+      reason: null,
+    };
+  }
+  if (
+    inspection.state === "ACTIVE_ROOT_INVALID" ||
+    inspection.state === "ACTIVE_ROOT_INACCESSIBLE"
+  ) {
+    return {
+      state: inspection.state,
+      cwd: null,
+      source: null,
+      activeRoot: inspection.activeRoot,
+      reason: inspection.reason,
+    };
+  }
   return {
+    state: "UNBOUND",
     cwd: path.join(options.instanceDirectory, MANAGED_NEUTRAL_WORKSPACE),
     source: "managed-neutral",
     activeRoot: null,
+    reason: null,
   };
 }
 

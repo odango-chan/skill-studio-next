@@ -13,11 +13,38 @@
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** Repository root, derived from this script's location (scripts/dsh-for-vscode/). */
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+// One aggregation implementation for every FD-C-01 evidence document (IR-05).
+// The acceptance package scripts build the extension before running, so the
+// compiled helper is available; test/host imports the same TypeScript source.
+const require = createRequire(import.meta.url);
+const evidenceStatus = require(
+  path.join(repoRoot, "extensions", "dsh-for-vscode", "dist", "src", "evidence-status.js"),
+);
+
+/** Count step statuses and apply the PARTIAL/FAIL/PASS rule. */
+export function summarizeEvidenceStatuses(statuses) {
+  return evidenceStatus.summarizeEvidenceStatuses(statuses);
+}
+
+/** Count step objects (`{ status }`) or raw status strings with the same rule. */
+export function summarizeEvidenceSteps(steps) {
+  return evidenceStatus.summarizeEvidenceStatuses(
+    (steps ?? []).map((entry) =>
+      typeof entry === "string"
+        ? entry
+        : entry && typeof entry === "object"
+          ? entry.status
+          : "NOT_RUN",
+    ),
+  );
+}
 
 /** Paths that are run output, not source state. */
 const EVIDENCE_PREFIX = "extensions/dsh-for-vscode/evidence/";

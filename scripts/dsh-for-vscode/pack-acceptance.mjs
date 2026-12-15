@@ -34,7 +34,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
-import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.mjs";
 import {
   BUNDLED_PLUGIN_RESOURCES_RELATIVE,
   BUNDLED_PLUGIN_SOURCE_RELATIVE,
@@ -471,13 +471,7 @@ try {
   await rm(isolated, { recursive: true, force: true });
   Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-pack" }));
   evidence.cVsix = cVsixEvidence;
-  evidence.summary = {
-    total: results.length,
-    passed,
-    failed,
-    blocked,
-    status: failed === 0 ? (blocked === 0 ? "PASS" : "PARTIAL") : "FAIL",
-  };
+  evidence.summary = summarizeEvidenceStatuses(results.map((entry) => entry.status));
   evidence.steps = results.map((entry) => ({
     ...entry,
     ...(typeof entry.detail === "string" ? { detail: sanitize(entry.detail) } : {}),

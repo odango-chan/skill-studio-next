@@ -444,26 +444,6 @@ export async function stopVerified(
     exitConfirmed: false,
     killExitCode: null,
   };
-  const cleanup = async (): Promise<void> => {
-    if (record && typeof resolved.removeRecord === "function") {
-      try {
-        await resolved.removeRecord(record);
-      } catch (error) {
-        log("instance.stop.record-remove-failed", { error: String(error) });
-      }
-    }
-    if (typeof resolved.forgetSecret === "function" && result.instanceId) {
-      try {
-        await resolved.forgetSecret(result.instanceId);
-      } catch (error) {
-        log("instance.stop.secret-forget-failed", { error: String(error) });
-      }
-    }
-    result.cleaned = true;
-    // Proven absent (already gone, or a verified kill whose exit was confirmed).
-    // This is the only path that authorises the caller to report "stopped".
-    result.exitConfirmed = true;
-  };
   const markCleanupPending = async (reason: string): Promise<void> => {
     if (record && typeof resolved.markCleanupPending === "function") {
       try {
@@ -472,6 +452,37 @@ export async function stopVerified(
         log("instance.stop.mark-pending-failed", { error: String(error) });
       }
     }
+  };
+  /**
+   * Clean the registry record and the launch token after the process was proven
+   * gone. `exitConfirmed` and `cleaned` are independent: the process proof is set
+   * even when a Registry/SecretStorage write fails, while `cleaned` stays false
+   * and the record is kept for a later retry.
+   */
+  const cleanup = async (): Promise<void> => {
+    let metadataCleaned = true;
+    // Forget the secret first. If it fails, the record must stay so a later
+    // activation can retry instead of leaving an unreachable orphan secret.
+    if (typeof resolved.forgetSecret === "function" && result.instanceId) {
+      try {
+        await resolved.forgetSecret(result.instanceId);
+      } catch (error) {
+        metadataCleaned = false;
+        log("instance.stop.secret-forget-failed", { error: String(error) });
+      }
+    }
+    if (metadataCleaned && record && typeof resolved.removeRecord === "function") {
+      try {
+        await resolved.removeRecord(record);
+      } catch (error) {
+        metadataCleaned = false;
+        log("instance.stop.record-remove-failed", { error: String(error) });
+      }
+    }
+    // Proven absent (already gone, or a verified kill whose exit was confirmed).
+    result.exitConfirmed = true;
+    result.cleaned = metadataCleaned;
+    if (!metadataCleaned) await markCleanupPending("metadata-cleanup-failed");
   };
 
   if (decision.action === STOP_ACTION.CLEANUP) {
@@ -728,13 +739,17 @@ export async function cleanupStoppedRecord(
  *
  * A verified kill whose wait timed out keeps the record: dropping it would leave a
  * still-running process with no identity left to re-verify or stop later (an
- * orphan).
+ * orphan). A launcher child handle is not proof of the DSH service exit, and a
+ * `cleaned` bit is metadata cleanup, not process-exit proof: both `exitConfirmed`
+ * and `cleaned` must be true for the record to be safely forgotten.
  */
 export function recordSafeToForget(
-  options: { liveChild?: boolean; stop?: { cleaned?: boolean } | null } = {},
+  options: {
+    liveChild?: boolean;
+    stop?: { cleaned?: boolean; exitConfirmed?: boolean } | null;
+  } = {},
 ): boolean {
-  if (options.liveChild === true) return true;
-  return Boolean(options.stop && options.stop.cleaned === true);
+  return options.stop?.exitConfirmed === true && options.stop?.cleaned === true;
 }
 
 /**

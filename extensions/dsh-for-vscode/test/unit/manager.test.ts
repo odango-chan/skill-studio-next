@@ -480,6 +480,8 @@ describe("DshInstanceManager", () => {
     expect(manager.record?.workspaceCwdSource).toBe("active-root");
     expect(manager.workspaceStatus()).toEqual({
       activeRoot: workRoot,
+      activeRootState: "ACTIVE_ROOT_VALID",
+      activeRootError: null,
       cwd: workRoot,
       cwdSource: "active-root",
       restartRequired: false,

@@ -52,6 +52,13 @@ export const REAPER_CLAIM_WAIT_SECONDS = 30;
 
 /** Persisted lifecycle states of a managed instance record. */
 export const INSTANCE_STATE = Object.freeze({
+  /**
+   * A start was requested and its intent is persisted before the DSH process is
+   * spawned. This is explicitly **not** a usable instance: the service identity
+   * may still be unknown. A reload that finds it must either prove the service
+   * gone and clean up, or retain it and refuse to start a second instance.
+   */
+  STARTING: "starting",
   RUNNING: "running",
   DORMANT: "dormant",
   /**
@@ -103,11 +110,16 @@ export interface StopResult {
    */
   killed: boolean;
   /**
-   * The service was proven absent and its record + launch token were cleaned.
+   * The managed record and its launch token were cleaned up. This is metadata
+   * cleanup completion, **not** proof that the target service exited: a process
+   * can be proven gone (`exitConfirmed`) while a Registry or SecretStorage
+   * cleanup failed (`cleaned: false`).
    */
   cleaned: boolean;
   /**
-   * The **only** field that authorises "DSH stopped" / idle / restart decisions.
+   * The **only** field that authorises "DSH stopped" / idle decisions. A
+   * confirmed kill request, a `cleaned: true` record or a finished Registry
+   * cleanup never substitutes for it.
    *
    * True when the service is proven not to be running:
    *  - a recorded instance was proven gone/cleaned (`cleaned: true`), or

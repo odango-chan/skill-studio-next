@@ -327,10 +327,60 @@ describe("stop policy", () => {
   });
 
   it("decides what may be forgotten only after a proven exit", () => {
-    expect(recordSafeToForget({ liveChild: true })).toBe(true);
-    expect(recordSafeToForget({ stop: { cleaned: true } })).toBe(true);
-    expect(recordSafeToForget({ stop: { cleaned: false } })).toBe(false);
+    // A child handle or a `cleaned` flag is not process-exit proof; only the
+    // direct exitConfirmed proof together with completed metadata cleanup is.
+    expect(recordSafeToForget({ liveChild: true })).toBe(false);
+    expect(recordSafeToForget({ stop: { cleaned: true } })).toBe(false);
+    expect(recordSafeToForget({ stop: { cleaned: true, exitConfirmed: false } })).toBe(false);
+    expect(recordSafeToForget({ stop: { cleaned: false, exitConfirmed: true } })).toBe(false);
+    expect(recordSafeToForget({ stop: { cleaned: true, exitConfirmed: true } })).toBe(true);
     expect(recordSafeToForget({})).toBe(false);
+  });
+
+  it("keeps process-exit proof separate from a failed SecretStorage cleanup (IR-02)", async () => {
+    const record = makeRecord();
+    const removeRecord = vi.fn();
+    const markCleanupPending = vi.fn();
+    const result = await stopVerified(record, {
+      probeProcess: async () => null,
+      removeRecord,
+      forgetSecret: async () => {
+        throw new Error("SecretStorage write failed");
+      },
+      markCleanupPending,
+      platform: "win32",
+      log: silentLog,
+    });
+    expect(result).toMatchObject({
+      action: "cleanup",
+      cleaned: false,
+      exitConfirmed: true,
+    });
+    expect(removeRecord).not.toHaveBeenCalled();
+    expect(markCleanupPending).toHaveBeenCalledOnce();
+  });
+
+  it("reports cleaned=false when the registry removal fails after a proven exit (IR-02)", async () => {
+    const record = makeRecord();
+    const forgetSecret = vi.fn();
+    const markCleanupPending = vi.fn();
+    const result = await stopVerified(record, {
+      probeProcess: async () => null,
+      forgetSecret,
+      removeRecord: () => {
+        throw new Error("registry write failed");
+      },
+      markCleanupPending,
+      platform: "win32",
+      log: silentLog,
+    });
+    expect(result).toMatchObject({
+      action: "cleanup",
+      cleaned: false,
+      exitConfirmed: true,
+    });
+    expect(forgetSecret).toHaveBeenCalledOnce();
+    expect(markCleanupPending).toHaveBeenCalledOnce();
   });
 });
 

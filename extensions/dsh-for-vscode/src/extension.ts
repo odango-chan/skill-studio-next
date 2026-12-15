@@ -15,6 +15,7 @@ import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
@@ -95,14 +96,19 @@ function dshChatConfig(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration("skillStudio.dshChat");
 }
 
+/** VS Code Extension Mode -> the plugin resource resolution rule. */
+function pluginResourceMode(context: vscode.ExtensionContext): PluginResourceMode {
+  return context.extensionMode === vscode.ExtensionMode.Development ? "development" : "production";
+}
+
 /** The two independent B plugins the controlled DSH profile manages (C4). */
-function bPluginDefinitions(extensionPath: string): PluginDefinition[] {
+function bPluginDefinitions(extensionPath: string, mode: PluginResourceMode): PluginDefinition[] {
   return [
     {
       id: "dsh-theme",
       packageName: "@skill-studio-next/dsh-theme",
       displayName: "SKILL Studio Theme",
-      sourcePath: resolveBundledPluginPath(extensionPath, "dsh-theme"),
+      sourcePath: resolveBundledPluginPath(extensionPath, "dsh-theme", mode),
       entryId: "skill-studio-theme",
     },
     {
@@ -121,6 +127,7 @@ export function createManager(
   getActiveWorkspaceRoot: () => string | null = () => null,
 ): DshInstanceManager {
   const folders = workspaceFolderFacts();
+  const pluginMode = pluginResourceMode(context);
   return new DshInstanceManager({
     extensionPath: context.extensionPath,
     globalStoragePath: context.globalStorageUri.fsPath,
@@ -157,7 +164,8 @@ export function createManager(
     // C2: the real DSH launch-token handshake; never writes the token anywhere.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
     // C4: only the independent B plugins shipped/side-loaded with this extension.
-    pluginDefinitions: bPluginDefinitions(context.extensionPath),
+    pluginDefinitions: bPluginDefinitions(context.extensionPath, pluginMode),
+    pluginSourceMode: pluginMode,
   });
 }
 
@@ -271,7 +279,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
    * stays visible as `manager.workspaceStatus().restartRequired`.
    */
   const maybeRestartForWorkspaceRoot = async (reason: string): Promise<void> => {
-    if (!manager.workspaceRestartRequired()) return;
+    const workspace = manager.workspaceStatus();
+    if (
+      workspace.activeRootState === "ACTIVE_ROOT_INVALID" ||
+      workspace.activeRootState === "ACTIVE_ROOT_INACCESSIBLE"
+    ) {
+      // Never restart into a neutral directory when the bound root disappeared.
+      log("extension.workspace.root-unusable", {
+        reason,
+        state: workspace.activeRootState,
+        error: workspace.activeRootError,
+      });
+      vscode.window.showWarningMessage(
+        `SKILL Studio: the bound DSH workspace root is no longer usable (${workspace.activeRootState}: ${
+          workspace.activeRootError ?? "unknown"
+        }). DSH will not be restarted in a different directory; restore the folder or select another active root.`,
+      );
+      return;
+    }
+    if (!workspace.restartRequired) return;
     log("extension.workspace.restart-required", { reason });
     const choice = await vscode.window.showInformationMessage(
       "SKILL Studio: the DSH active workspace root changed. Restart the managed DSH to run it in the new root?",

@@ -208,6 +208,7 @@ function createFixture(
     definitions?: PluginDefinition[] | ((bundleDir: string) => PluginDefinition[]);
     seedManifest?: (home: string, profileDir: string) => void;
     profile?: string;
+    mode?: "development" | "production";
   } = {},
 ): ManagerFixture {
   const root = options.root ?? tempRoot();
@@ -240,6 +241,9 @@ function createFixture(
     launcherCommand: "C:\\fake\\dsh.cmd",
     userDshHome: userHome,
     pluginDefinitions: definitions,
+    // The unit fixture exercises development-like plugin definitions by default;
+    // production resource errors have their own explicit tests below.
+    pluginSourceMode: options.mode ?? "development",
     runCommand: fake.runCommand,
     log: (event, data) => logs.push({ event, data }),
   });
@@ -418,6 +422,19 @@ describe("PluginManager install / upgrade", () => {
     const status = await fixture.manager.install("dsh-theme");
     expect(status.state).toBe(PLUGIN_STATE.FAILED);
     expect(status.error).toContain("source-path-missing");
+  });
+
+  it("reports the missing bundled resources as a source error in production mode (IR-03)", async () => {
+    const fixture = createFixture({
+      seedManifest: (_home, dir) => seedProfile(dir),
+      definitions: [definition(null)],
+      mode: "production",
+    });
+    const status = await fixture.manager.install("dsh-theme");
+    expect(status.state).toBe(PLUGIN_STATE.FAILED);
+    expect(status.error).toContain("bundled-plugin-resources-missing");
+    expect(status.reason).toBe("bundled-plugin-resources-missing");
+    expect(fixture.fake.state.calls).toHaveLength(0);
   });
 
   it("re-runs the native add for an upgrade", async () => {
@@ -761,7 +778,7 @@ describe("boot document and manifest helpers", () => {
 
 describe("default definitions", () => {
   it("defines the real theme bundle and the reserved ca-mode placeholder", () => {
-    const definitions = defaultPluginDefinitions();
+    const definitions = defaultPluginDefinitions({ mode: "development" });
     const theme = definitions.find((entry) => entry.id === DEFAULT_THEME_ID);
     expect(theme?.packageName).toBe(DEFAULT_THEME_PACKAGE);
     expect(theme?.entryId).toBe("skill-studio-theme");
@@ -787,13 +804,33 @@ describe("default definitions", () => {
     const definitions = defaultPluginDefinitions({
       env: { SSN_DSH_THEME_PATH: bundle },
       cwd: root,
+      mode: "development",
     });
     expect(definitions[0]?.sourcePath).toBe(path.resolve(bundle));
     const missing = defaultPluginDefinitions({
       env: { SSN_DSH_THEME_PATH: path.join(root, "nope") },
       cwd: root,
+      mode: "development",
     });
     expect(missing[0]?.sourcePath).toBeNull();
+  });
+
+  it("never scans a development checkout or env override in production mode (IR-03)", () => {
+    const root = tempRoot();
+    const bundle = path.join(root, "custom-theme");
+    fs.mkdirSync(bundle, { recursive: true });
+    fs.writeFileSync(
+      path.join(bundle, "package.json"),
+      JSON.stringify({ name: THEME_BUNDLE }),
+      "utf8",
+    );
+    for (const options of [
+      { mode: "production" as const },
+      { mode: "production" as const, env: { SSN_DSH_THEME_PATH: bundle }, cwd: root },
+    ]) {
+      const definitions = defaultPluginDefinitions(options);
+      expect(definitions[0]?.sourcePath).toBeNull();
+    }
   });
 
   it("derives status facts from a manifest without inventing loader facts", () => {

@@ -32,6 +32,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { MANAGED_PROFILE_TEMPLATE } from "../instance/contracts.js";
 import { buildSpawnArgs } from "../instance/launcher.js";
+import type { PluginResourceMode } from "./bundled-plugin-path.js";
 
 /** Reason reported for every operation when the managed home is not isolated. */
 export const REFUSAL_REASON = "refusing-to-manage-user-dsh-home";
@@ -106,6 +107,12 @@ export interface PluginManagerOptions {
   userDshHome: string;
   /** defaults to the two SKILL Studio B plugins */
   pluginDefinitions?: PluginDefinition[];
+  /**
+   * VS Code Extension Mode. Production (the default) must never scan a
+   * development checkout for a plugin bundle; the real extension passes its
+   * `ExtensionContext.extensionMode` here.
+   */
+  pluginSourceMode?: PluginResourceMode;
   /** injected in tests */
   runCommand?: (
     file: string,
@@ -231,15 +238,18 @@ function isThemeBundleDirectory(directory: string): boolean {
 /**
  * Resolve the local `dsh-theme` bundle directory.
  *
- * `SSN_DSH_THEME_PATH` wins when set (test/POC override). Otherwise the repository
- * is discovered by walking up from the current working directory, because the
- * compiled extension can run with an arbitrary cwd inside VS Code. Absence is
- * reported as `null` — the caller then reports PENDING_POC instead of pretending a
- * bundle exists.
+ * Development mode: `SSN_DSH_THEME_PATH` wins when set (test/POC override),
+ * otherwise the repository is discovered by walking up from the current working
+ * directory, because the compiled extension can run with an arbitrary cwd inside
+ * VS Code. Production mode never scans the environment or an adjacent checkout:
+ * only an explicitly supplied installed-extension resources path is valid, so
+ * this default resolver returns `null`. Absence is reported as `null` — the caller
+ * then reports the bundle source as unavailable instead of pretending it exists.
  */
 export function resolveDefaultThemeSourcePath(
-  options: { env?: NodeJS.ProcessEnv; cwd?: string } = {},
+  options: { env?: NodeJS.ProcessEnv; cwd?: string; mode?: PluginResourceMode } = {},
 ): string | null {
+  if ((options.mode ?? "production") !== "development") return null;
   const env = options.env ?? process.env;
   const configured = env.SSN_DSH_THEME_PATH;
   if (typeof configured === "string" && configured.trim() !== "") {
@@ -258,14 +268,18 @@ export function resolveDefaultThemeSourcePath(
 
 /** The two SKILL Studio B plugin definitions (theme real, CA Mode reserved). */
 export function defaultPluginDefinitions(
-  options: { env?: NodeJS.ProcessEnv; cwd?: string } = {},
+  options: { env?: NodeJS.ProcessEnv; cwd?: string; mode?: PluginResourceMode } = {},
 ): PluginDefinition[] {
   return [
     {
       id: DEFAULT_THEME_ID,
       packageName: DEFAULT_THEME_PACKAGE,
       displayName: "SKILL Studio Theme",
-      sourcePath: resolveDefaultThemeSourcePath(options),
+      sourcePath: resolveDefaultThemeSourcePath({
+        env: options.env,
+        cwd: options.cwd,
+        mode: options.mode,
+      }),
       entryId: DEFAULT_THEME_ENTRY_ID,
     },
     {
@@ -514,6 +528,7 @@ export class PluginManager {
   private readonly now: () => number;
   private readonly log: (event: string, data?: Record<string, unknown>) => void;
   private readonly platform: NodeJS.Platform;
+  private readonly pluginSourceMode: PluginResourceMode;
   private readonly timeoutMs: number;
   private readonly refusalReason: string | null;
   private readonly runtime = new Map<string, RuntimeFacts>();
@@ -524,10 +539,11 @@ export class PluginManager {
     this.profile = options.profile;
     this.launcherCommand = options.launcherCommand;
     this.userDshHome = path.resolve(options.userDshHome);
+    this.pluginSourceMode = options.pluginSourceMode ?? "production";
     this.definitions =
       options.pluginDefinitions !== undefined
         ? options.pluginDefinitions.map((definition) => ({ ...definition }))
-        : defaultPluginDefinitions();
+        : defaultPluginDefinitions({ mode: this.pluginSourceMode });
     this.platform = options.platform ?? process.platform;
     this.now = options.now ?? (() => Date.now());
     this.log = options.log ?? (() => {});
@@ -817,8 +833,19 @@ export class PluginManager {
       return this.pendingPocStatus(definition, operation, "reserved-placeholder-not-installable");
     }
     if (definition.sourcePath === null || definition.sourcePath.trim() === "") {
-      // A real plugin whose local bundle is not distributable yet: honest PENDING_POC,
-      // never FAILED and never a fabricated install.
+      if (this.pluginSourceMode === "production") {
+        // An installed extension with no bundled resources must report the source
+        // error. Falling back to an adjacent development checkout (or claiming
+        // PENDING_POC success) would hide a broken installation.
+        return {
+          ...this.statusFor(definition, this.readManifest(), operation),
+          state: PLUGIN_STATE.FAILED,
+          error: `bundled-plugin-resources-missing: ${definition.id}`,
+          reason: "bundled-plugin-resources-missing",
+        };
+      }
+      // Development: a real plugin whose local bundle is not built yet is an
+      // honest PENDING_POC, never a fabricated install.
       return this.pendingPocStatus(definition, operation, "source-path-unavailable");
     }
     const sourcePath = path.resolve(definition.sourcePath);
@@ -906,14 +933,26 @@ export class PluginManager {
     if (definition.placeholder === true) {
       return { ...base, lastOperation };
     }
+    let described = base;
+    if (
+      this.pluginSourceMode === "production" &&
+      base.state === PLUGIN_STATE.NOT_INSTALLED &&
+      (definition.sourcePath === null || definition.sourcePath.trim() === "")
+    ) {
+      described = {
+        ...base,
+        error: `bundled-plugin-resources-missing: ${definition.id}`,
+        reason: "bundled-plugin-resources-missing",
+      };
+    }
     const facts = this.runtime.get(definition.id);
     const loaderRowPresent = facts?.loaderRowPresent ?? null;
     const loadedInBoot = facts?.loadedInBoot ?? null;
     const state =
-      base.state === PLUGIN_STATE.INSTALLED && loadedInBoot === true
+      described.state === PLUGIN_STATE.INSTALLED && loadedInBoot === true
         ? PLUGIN_STATE.LOADED
-        : base.state;
-    return { ...base, state, loaderRowPresent, loadedInBoot, lastOperation };
+        : described.state;
+    return { ...described, state, loaderRowPresent, loadedInBoot, lastOperation };
   }
 
   /** Build a FAILED status while preserving the manifest facts already observed. */
