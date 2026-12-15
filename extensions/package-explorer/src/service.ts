@@ -61,6 +61,19 @@ interface FolderRuntimeState {
   inFlight: Promise<void> | null;
   timer: ReturnType<typeof setTimeout> | null;
   watchers: vscode.Disposable[];
+  /** Discovery root the current watchers were built for. */
+  watcherRoot: string | null;
+}
+
+/**
+ * Workspace-relative discovery root used for the watcher scope.
+ * An illegal configured value falls back to the default here only so a watcher
+ * exists at all; the Project itself still reports `PROJECT_CONFIG_INVALID`.
+ */
+function watcherRootFor(configuration: FolderConfiguration): string {
+  if (configuration.skillsRoot === undefined) return DEFAULT_SKILLS_ROOT;
+  const validated = validateConfiguredRoot(configuration.skillsRoot);
+  return validated.ok ? validated.value : DEFAULT_SKILLS_ROOT;
 }
 
 /** Read the folder scoped Studio configuration. */
@@ -98,17 +111,19 @@ export class PackageExplorerService implements vscode.Disposable {
   readonly onDidChange = this.changeEmitter.event;
 
   constructor() {
+    const watchedKeys = ["skillsRoot", "dependencies", "dependencyLock"];
     this.disposables.push(
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (
-          !["skillsRoot", "dependencies", "dependencyLock"].some((key) =>
-            event.affectsConfiguration(`${CONFIG_NAMESPACE}.${key}`),
-          )
-        ) {
-          return;
+        const fullKeys = watchedKeys.map((key) => `${CONFIG_NAMESPACE}.${key}`);
+        if (!fullKeys.some((key) => event.affectsConfiguration(key))) return;
+        // Only the Projects whose resolved configuration actually changed are
+        // rescanned, and only their watchers are rebuilt.
+        for (const folder of this.listFolders()) {
+          const affected = fullKeys.some((key) => event.affectsConfiguration(key, folder.uri));
+          if (!affected) continue;
+          this.createWatchers(folder);
+          void this.refreshFolder(folder);
         }
-        this.rebuildAllWatchers();
-        void this.refreshAll();
       }),
       vscode.workspace.onDidChangeWorkspaceFolders((event) => {
         for (const removed of event.removed) this.forgetFolder(removed);
@@ -215,6 +230,12 @@ export class PackageExplorerService implements vscode.Disposable {
     const generation = state.generation;
     const configuration = readFolderConfiguration(folder);
     const configFingerprint = configurationFingerprint(configuration);
+    const watcherRoot = watcherRootFor(configuration);
+    if (state.watcherRoot !== watcherRoot) {
+      // The watcher scope must converge to the root the scan actually used,
+      // which also covers a configuration value that became visible late.
+      this.createWatchers(folder);
+    }
     let scannedPackage: ScannedPackage;
     let dependencies: ScannedDependencyReport;
     try {
@@ -322,6 +343,7 @@ export class PackageExplorerService implements vscode.Disposable {
       inFlight: null,
       timer: null,
       watchers: [],
+      watcherRoot: null,
     };
     this.states.set(key, created);
     return created;
@@ -344,15 +366,6 @@ export class PackageExplorerService implements vscode.Disposable {
     }
   }
 
-  private rebuildAllWatchers(): void {
-    for (const [key, state] of this.states) {
-      for (const watcher of state.watchers) watcher.dispose();
-      state.watchers = [];
-      void key;
-    }
-    for (const folder of this.listFolders()) this.createWatchers(folder);
-  }
-
   /**
    * Watcher scope is deliberately bounded to the discovery root, the root
    * `SKILL.md`, the project `lib` / `output` trees and the dependency snapshot
@@ -364,11 +377,8 @@ export class PackageExplorerService implements vscode.Disposable {
     for (const watcher of state.watchers) watcher.dispose();
     state.watchers = [];
     const configuration = readFolderConfiguration(folder);
-    const validated =
-      configuration.skillsRoot === undefined
-        ? { ok: true as const, value: DEFAULT_SKILLS_ROOT }
-        : validateConfiguredRoot(configuration.skillsRoot);
-    const rootRelative = validated.ok ? validated.value : DEFAULT_SKILLS_ROOT;
+    const rootRelative = watcherRootFor(configuration);
+    state.watcherRoot = rootRelative;
     const patterns = [
       `${rootRelative}/**`,
       "SKILL.md",
