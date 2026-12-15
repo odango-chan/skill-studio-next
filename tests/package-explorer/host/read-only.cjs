@@ -242,6 +242,15 @@ exports.run = async function run() {
   );
   facts.openedResource = editorTarget.relativePath;
 
+  // resolveResource() must map a listed resource URI back to its identity.
+  // The listed URI is a canonical long path while the workspace folder can be an
+  // 8.3 short path, which is why ownership is decided on canonical paths.
+  const resolvedTarget = await api.resolveResource(editorTarget.uri);
+  assert.equal(resolvedTarget.kind, "Reference");
+  assert.equal(resolvedTarget.relativePath, "skills/alpha/references/guide.md");
+  assert.equal(resolvedTarget.packageUri.toString(), folder.uri.toString());
+  facts.resolvedResource = resolvedTarget.relativePath;
+
   // A directory-like node only expands: it must not call showTextDocument.
   await vscode.commands.executeCommand("skillPackageExplorer.open", firstSkillItem());
   assert.equal(

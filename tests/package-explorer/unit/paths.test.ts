@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -100,6 +101,18 @@ describe("resolvePhysicalRoot", () => {
     expect(await resolvePhysicalRoot(root)).toBeDefined();
     expect(await resolvePhysicalRoot(path.join(root, "file.txt"))).toBeUndefined();
     expect(await resolvePhysicalRoot(path.join(root, "absent"))).toBeUndefined();
+  });
+
+  it("expands a Windows 8.3 short path to its canonical long form", async () => {
+    // A workspace opened through a short path must still compare equal to the
+    // long-form paths produced by a scan; the plain realpath keeps the short
+    // name and would break every ownership check.
+    const resolved = await resolvePhysicalRoot(os.tmpdir());
+    expect(resolved).toBeDefined();
+    expect(resolved).toBe(realpathSync.native(os.tmpdir()));
+    if (os.tmpdir().includes("~")) {
+      expect(resolved).not.toContain("~");
+    }
   });
 });
 

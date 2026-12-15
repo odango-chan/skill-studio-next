@@ -13,6 +13,7 @@ import path from "node:path";
 import * as vscode from "vscode";
 
 import {
+  canonicalPath,
   classifyLinkTarget,
   errorMessage,
   isPathInside,
@@ -268,7 +269,7 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
         }
         const physicalRoot = await resolvePhysicalRoot(rawRoot);
         if (physicalRoot === undefined) continue;
-        const targetPhysical = await resolvePhysicalRoot(targetPath);
+        const targetPhysical = canonicalPath(targetPath);
         if (targetPhysical !== undefined && isPathInside(physicalRoot, targetPhysical)) {
           owner = { folder, physicalRoot };
           break;
@@ -282,7 +283,7 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
         );
       }
       const snapshot = await requireSnapshot(owner.folder);
-      const targetPhysical = (await resolvePhysicalRoot(targetPath)) ?? targetPath;
+      const targetPhysical = canonicalPath(targetPath) ?? targetPath;
       const wanted = toRelativePosix(owner.physicalRoot, targetPhysical);
       const resource = snapshot.package.resources.find(
         (candidate) => toRelativePosix(owner.physicalRoot, candidate.path) === wanted,

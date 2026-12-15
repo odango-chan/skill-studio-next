@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T02:25:55.505Z",
+  "generatedAt": "2026-12-15T02:42:48.495Z",
   "environment": {
     "platform": "win32",
     "release": "10.0.26300",
@@ -8,8 +8,8 @@
   },
   "vsix": {
     "path": "<repository>/artifacts/package-explorer/skill-package-explorer-0.1.0.vsix",
-    "bytes": 38002,
-    "sha256": "fe9c425ab64e17102c6b058003bc5cd43ed84b002650cca9dc3c56c1c95430b4",
+    "bytes": 38216,
+    "sha256": "a4786988830e082ba36398a2357ccf378479f934ba1bcaa3f51ae842ae215998",
     "entries": 17
   },
   "scenarios": [
@@ -55,6 +55,7 @@
           "skillChildren": 6
         },
         "openedResource": "skills/alpha/references/guide.md",
+        "resolvedResource": "skills/alpha/references/guide.md",
         "copiedRelativePath": "skills/alpha/references/guide.md",
         "systemClipboardMatches": true,
         "inspectedLines": 31,

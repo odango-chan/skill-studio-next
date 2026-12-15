@@ -13,7 +13,8 @@
  * This module has no `vscode` dependency so it is unit testable directly.
  */
 
-import { lstat, realpath } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import path from "node:path";
 
 /** Directory names that are never enumerated, compared case-insensitively. */
@@ -148,12 +149,30 @@ export async function readPathKind(targetPath: string): Promise<PathKind> {
 }
 
 /**
+ * Canonical physical path.
+ *
+ * The native implementation is required on Windows: the plain `realpath`
+ * preserves an 8.3 short name such as `C:\Users\Z00587~1\...`, so a workspace
+ * opened through a short path would never compare equal to the long-form paths
+ * produced by a scan, and every ownership check would fail. `realpath.native`
+ * expands the short name.
+ */
+export function canonicalPath(targetPath: string): string | undefined {
+  try {
+    return realpathSync.native(targetPath);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Resolve the physical root of a directory.
  * Returns `undefined` when the path is not an existing physical directory.
  */
 export async function resolvePhysicalRoot(targetPath: string): Promise<string | undefined> {
+  const resolved = canonicalPath(targetPath);
+  if (resolved === undefined) return undefined;
   try {
-    const resolved = await realpath(targetPath);
     const stats = await lstat(resolved);
     if (!stats.isDirectory()) return undefined;
     return resolved;
@@ -172,10 +191,7 @@ export async function classifyLinkTarget(
   rootPhysicalPath: string,
   linkPath: string,
 ): Promise<LinkTargetClass> {
-  try {
-    const resolved = await realpath(linkPath);
-    return isPathInside(rootPhysicalPath, resolved) ? "internal" : "outside";
-  } catch {
-    return "unverifiable";
-  }
+  const resolved = canonicalPath(linkPath);
+  if (resolved === undefined) return "unverifiable";
+  return isPathInside(rootPhysicalPath, resolved) ? "internal" : "outside";
 }
