@@ -67,15 +67,21 @@ describe("validateConfiguredRoot", () => {
 });
 
 describe("isPathInside", () => {
+  // The boundary helper must behave the same on Windows and POSIX, so the
+  // fixtures use a platform-appropriate absolute root instead of a hard-coded
+  // Windows path.
+  const root = process.platform === "win32" ? "C:\\ws" : "/ws";
+  const siblingPrefix = process.platform === "win32" ? "C:\\ws-evil" : "/ws-evil";
+
   it("accepts the root itself and descendants", () => {
-    expect(isPathInside("C:\\ws", "C:\\ws")).toBe(true);
-    expect(isPathInside("C:\\ws", "C:\\ws\\skills\\alpha")).toBe(true);
+    expect(isPathInside(root, root)).toBe(true);
+    expect(isPathInside(root, path.join(root, "skills", "alpha"))).toBe(true);
   });
 
   it("rejects sibling prefixes instead of doing a string prefix test", () => {
-    expect(isPathInside("C:\\ws", "C:\\ws-evil\\skills")).toBe(false);
-    expect(isPathInside("C:\\ws", "C:\\other\\ws")).toBe(false);
-    expect(isPathInside("C:\\ws\\a", "C:\\ws")).toBe(false);
+    expect(isPathInside(root, path.join(siblingPrefix, "skills"))).toBe(false);
+    expect(isPathInside(root, path.join(path.parse(root).root, "other", "ws"))).toBe(false);
+    expect(isPathInside(path.join(root, "a"), root)).toBe(false);
   });
 });
 
