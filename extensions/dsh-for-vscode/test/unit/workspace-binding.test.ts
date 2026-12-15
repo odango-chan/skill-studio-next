@@ -345,3 +345,46 @@ describe("WorkspaceBinding containsPath", () => {
     expect(multi.containsPath("/work/one/app.ts", { platform: "linux" })).toBe(false);
   });
 });
+
+describe("WorkspaceBinding declared root set", () => {
+  it("exposes the declared roots and only file roots as legal editor targets", () => {
+    const first = root("C:\\work\\one", { uri: "file:///C:/work/one" });
+    const remote = root("C:\\remote", {
+      scheme: "vscode-remote",
+      uri: "vscode-remote://ssh-remote+box/work",
+    });
+    const binding = bindingWith([first, remote]);
+    expect(binding.roots()).toEqual([first, remote]);
+    expect(binding.fileRoots()).toEqual([first]);
+    expect(binding.declaredRootFor("C:\\work\\one\\src\\app.ts", { platform: "win32" })).toEqual(
+      first,
+    );
+    expect(binding.declaredRootFor("C:\\work\\two\\app.ts", { platform: "win32" })).toBeNull();
+  });
+
+  it("answers the declared-root lookup independently of the active root", () => {
+    const first = root("/work/one", { uri: "file:///work/one" });
+    const second = root("/work/two", { uri: "file:///work/two" });
+    const binding = bindingWith([first, second]);
+    // UNBOUND_MULTI_ROOT: no active root, but both declared roots are legal targets.
+    expect(binding.snapshot().activeRoot).toBeNull();
+    expect(binding.declaredRootFor("/work/one/app.ts", { platform: "linux" })).toEqual(first);
+    expect(binding.declaredRootFor("/work/two/src/app.ts", { platform: "linux" })).toEqual(second);
+    expect(binding.containsPath("/work/one/app.ts", { platform: "linux" })).toBe(false);
+
+    binding.selectActiveRoot(second.uri);
+    expect(binding.snapshot().state).toBe("MANUAL");
+    expect(binding.declaredRootFor("/work/one/app.ts", { platform: "linux" })).toEqual(first);
+    expect(
+      binding.declaredRootFor("/work/three/app.ts", { platform: "linux" }),
+    ).toBeNull();
+  });
+
+  it("returns defensive copies of the declared roots", () => {
+    const first = root("/work/one", { uri: "file:///work/one" });
+    const binding = bindingWith([first]);
+    const roots = binding.roots();
+    roots[0]!.fsPath = "/mutated";
+    expect(binding.roots()[0]?.fsPath).toBe("/work/one");
+  });
+});

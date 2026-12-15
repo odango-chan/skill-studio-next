@@ -401,15 +401,17 @@ export function renderShell(options: ShellOptions): string {
     if (!message || typeof message.type !== "string") return;
 
     // ---- frame -> shell -> host -------------------------------------------------
-    // Only the framed DSH document may ask the extension to open a workspace file.
-    // The check binds BOTH the source window and its exact loopback origin; a
-    // nested/foreign page can never reach the extension host through this path.
+    // Only the framed DSH document may send a ca/* control message to the
+    // extension host. The check binds BOTH the source window and its exact loopback
+    // origin; a nested/foreign page can never reach the extension host through this
+    // path. Unknown ca/* operations are forwarded too, so the host can answer them
+    // with an explicit unsupported-operation result instead of silence.
     if (event.source === frame.contentWindow) {
       if (currentFrameOrigin === "" || event.origin !== currentFrameOrigin) return;
-      if (message.type !== ${scriptLiteral(MESSAGE.EDITOR_OPEN)}) return;
+      if (message.type.indexOf("ca/") !== 0) return;
       const target = message.target;
       vscode.postMessage({
-        type: ${scriptLiteral(MESSAGE.EDITOR_OPEN)},
+        type: message.type,
         protocolVersion: message.protocolVersion,
         requestId: message.requestId,
         instanceId: message.instanceId,
@@ -418,7 +420,7 @@ export function renderShell(options: ShellOptions): string {
         frameOrigin: event.origin,
         target:
           target && typeof target === "object"
-            ? { uri: target.uri, line: target.line, column: target.column }
+            ? { uri: target.uri, path: target.path, line: target.line, column: target.column }
             : null,
       });
       return;

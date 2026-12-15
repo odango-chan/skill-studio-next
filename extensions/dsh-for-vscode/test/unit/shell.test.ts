@@ -242,19 +242,22 @@ describe("renderShell page protocol", () => {
     expect(html).not.toContain("one-shot-launch-secret");
   });
 
-  it("forwards ca/editor.open only from the framed DSH window and its exact origin", () => {
+  it("forwards ca/* control messages only from the framed DSH window and its exact origin", () => {
     const html = render({ frameUrl: FRAME_URL });
     // The bridge message and both sides of the origin/window binding are present.
     expect(MESSAGE.EDITOR_OPEN).toBe("ca/editor.open");
     expect(MESSAGE.EDITOR_OPEN_RESULT).toBe("ca/editor.open.result");
     expect(html).toContain("event.source === frame.contentWindow");
     expect(html).toContain("event.origin !== currentFrameOrigin");
-    expect(html).toContain('message.type !== "ca/editor.open"');
+    // Any ca/* operation is forwarded (so unknown ones get a correlated refusal);
+    // everything else is ignored.
+    expect(html).toContain('message.type.indexOf("ca/") !== 0');
     expect(html).toContain("frameOrigin: event.origin");
     expect(html).toContain("currentFrameOrigin = new URL(url).origin");
     // The forwarded payload is an explicit whitelist, never a spread of the
     // untrusted event data.
     expect(html).toContain("target:");
+    expect(html).toContain("path: target.path");
     expect(html).not.toContain("...message");
     // The result travels back into the DSH document with an exact target origin.
     expect(html).toContain("frame.contentWindow.postMessage(message, currentFrameOrigin)");

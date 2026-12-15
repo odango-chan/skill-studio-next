@@ -23,7 +23,14 @@ import path from "node:path";
 import * as vscode from "vscode";
 import { EditorBridge } from "../bridge/editor-bridge.js";
 import type { EditorBridgeContext } from "../bridge/protocol.js";
-import { EDITOR_BRIDGE_SOURCE, EDITOR_OPEN_MESSAGE } from "../bridge/protocol.js";
+import {
+  describeEditorOpenError,
+  EDITOR_BRIDGE_PROTOCOL_VERSION,
+  EDITOR_BRIDGE_SOURCE,
+  EDITOR_OPEN_MESSAGE,
+  EDITOR_OPEN_RESULT_MESSAGE,
+  UNSUPPORTED_OPERATION_REASON,
+} from "../bridge/protocol.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
 import type { AuthenticatedHost } from "../transport/dsh-auth.js";
@@ -591,8 +598,30 @@ export class DshChatView implements vscode.WebviewViewProvider {
         this.postMessage(response as unknown as Record<string, unknown>);
         return;
       }
-      default:
+      default: {
+        // An unsupported `ca/*` operation must get an explicit correlated refusal
+        // instead of silence, so the DSH client can report it.
+        if (payload.type.startsWith("ca/")) {
+          const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+          this.lastBridgeResult = {
+            requestId,
+            ok: false,
+            error: UNSUPPORTED_OPERATION_REASON,
+          };
+          this.log("dshChat.message.unsupported", { type: payload.type.slice(0, 80) });
+          this.postMessage({
+            type: EDITOR_OPEN_RESULT_MESSAGE,
+            protocolVersion: EDITOR_BRIDGE_PROTOCOL_VERSION,
+            requestId,
+            instanceId: this.manager.record?.instanceId ?? null,
+            ok: false,
+            error: UNSUPPORTED_OPERATION_REASON,
+            message: `${describeEditorOpenError(UNSUPPORTED_OPERATION_REASON)} (${payload.type.slice(0, 80)})`,
+          });
+          return;
+        }
         this.log("dshChat.message.unknown", { type: payload.type });
+      }
     }
   }
 

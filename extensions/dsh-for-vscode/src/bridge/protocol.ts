@@ -20,6 +20,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** Protocol version this build speaks. */
 export const EDITOR_BRIDGE_PROTOCOL_VERSION = "1.0";
@@ -34,6 +35,8 @@ export const EDITOR_BRIDGE_SOURCE = "ca-mode";
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
 /** The only accepted target URL protocol. */
 const TARGET_PROTOCOL = "file:";
+/** Stable error code for a `ca/*` message the bridge does not implement. */
+export const UNSUPPORTED_OPERATION_REASON = "unsupported-operation";
 
 /** Identity of the controlled instance this window may accept editor requests from. */
 export interface EditorBridgeContext {
@@ -45,7 +48,10 @@ export interface EditorBridgeContext {
 
 /** The file position the Chat asks the central editor to reveal. */
 export interface EditorOpenTarget {
+  /** Absolute file URL of the target (normalised from `uri` or `path`). */
   uri: string;
+  /** Absolute filesystem path of the target (the original file, never a copy). */
+  fsPath: string;
   line: number;
   column: number;
 }
@@ -69,8 +75,49 @@ export interface EditorOpenResponse {
   requestId: string;
   instanceId: string | null;
   ok: boolean;
+  /** Stable machine-readable failure code (absent when `ok` is true). */
   error?: string;
+  /** Human-readable explanation of `error` (absent when `ok` is true). */
+  message?: string;
   opened?: { uri: string; line: number; column: number };
+}
+
+/**
+ * Human-readable text for one stable bridge error code.
+ *
+ * The `error` field stays the machine contract; `message` is what the DSH client
+ * (or a diagnostic log reader) can show without knowing the code table.
+ */
+export function describeEditorOpenError(reason: string): string {
+  if (reason.startsWith("open-failed:")) {
+    const detail = reason.slice("open-failed:".length).trim();
+    return detail === "" || detail === "unknown"
+      ? "VS Code could not open the file."
+      : `VS Code could not open the file: ${detail}`;
+  }
+  const messages: Record<string, string> = {
+    "no-controlled-instance": "No controlled DSH instance is bound to this window.",
+    "unsupported-message": "The message is not a supported ca/editor.open request.",
+    "unsupported-protocol": "The editor bridge protocol version is not supported.",
+    "invalid-request-id": "requestId is missing or malformed.",
+    unauthenticated: "The request is not bound to the controlled DSH instance.",
+    "instance-mismatch": "The request names a different DSH instance than this window.",
+    unauthorized: "The request does not match this window's controlled instance.",
+    "unsupported-source": "The request source is not the supported ca-mode client.",
+    "frame-origin-mismatch": "The request did not originate from the framed DSH origin.",
+    "invalid-target-uri": "The target must be an absolute file: URL or an absolute path.",
+    "invalid-target-position": "line and column must be non-negative integers.",
+    "workspace-UNBOUND": "No workspace folder is open, so no workspace file can be opened.",
+    "unsupported-root-scheme": "The workspace has no local file: root to open files in.",
+    "outside-workspace": "The target is outside every workspace root declared by this window.",
+    "outside-workspace-realpath":
+      "The target resolves outside the workspace roots (symbolic link or junction).",
+    "path-unresolvable": "The target does not exist or cannot be resolved.",
+    "root-unresolvable": "The workspace root cannot be resolved on disk.",
+    "not-a-file": "The target is not a regular file.",
+    [UNSUPPORTED_OPERATION_REASON]: "This operation is not supported by the editor bridge.",
+  };
+  return messages[reason] ?? `The editor open request was refused (${reason}).`;
 }
 
 /** Result of validating one raw request. */
@@ -111,6 +158,7 @@ function normalizePosition(value: unknown): number | null {
 export function parseEditorOpenRequest(
   raw: unknown,
   context: EditorBridgeContext,
+  options: { platform?: NodeJS.Platform } = {},
 ): ParseEditorOpenResult {
   if (!isRecord(raw) || raw.type !== EDITOR_OPEN_MESSAGE) {
     return { ok: false, reason: "unsupported-message" };
@@ -161,22 +209,47 @@ export function parseEditorOpenRequest(
     return { ok: false, reason: "frame-origin-mismatch", requestId };
   }
   const target = raw.target;
-  if (!isRecord(target) || typeof target.uri !== "string") {
+  if (!isRecord(target)) {
     return { ok: false, reason: "invalid-target-uri", requestId };
   }
-  let url: URL;
+  // Accept either the canonical absolute `file:` URI or an absolute fs path (the
+  // candidate message shape a DSH client hook can produce without URL encoding).
+  const platform = options.platform ?? process.platform;
+  const pathApi = platform === "win32" ? path.win32 : path.posix;
+  let fsPath: string | null = null;
+  if (typeof target.uri === "string" && target.uri !== "") {
+    let url: URL;
+    try {
+      url = new URL(target.uri);
+    } catch {
+      return { ok: false, reason: "invalid-target-uri", requestId };
+    }
+    if (
+      url.protocol !== TARGET_PROTOCOL ||
+      url.username !== "" ||
+      url.password !== "" ||
+      url.search !== "" ||
+      url.hash !== ""
+    ) {
+      return { ok: false, reason: "invalid-target-uri", requestId };
+    }
+    try {
+      fsPath = fileURLToPath(url);
+    } catch {
+      return { ok: false, reason: "invalid-target-uri", requestId };
+    }
+  } else if (typeof target.path === "string" && target.path !== "") {
+    fsPath = target.path;
+  } else {
+    return { ok: false, reason: "invalid-target-uri", requestId };
+  }
+  if (fsPath === null || !pathApi.isAbsolute(fsPath)) {
+    return { ok: false, reason: "invalid-target-uri", requestId };
+  }
+  let normalizedUri: string;
   try {
-    url = new URL(target.uri);
+    normalizedUri = pathToFileURL(fsPath).href;
   } catch {
-    return { ok: false, reason: "invalid-target-uri", requestId };
-  }
-  if (
-    url.protocol !== TARGET_PROTOCOL ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.search !== "" ||
-    url.hash !== ""
-  ) {
     return { ok: false, reason: "invalid-target-uri", requestId };
   }
   const line = normalizePosition(target.line);
@@ -192,7 +265,7 @@ export function parseEditorOpenRequest(
     nonce,
     source,
     frameOrigin,
-    target: Object.freeze({ uri: url.href, line, column }),
+    target: Object.freeze({ uri: normalizedUri, fsPath, line, column }),
   };
   return { ok: true, request: Object.freeze(request) };
 }

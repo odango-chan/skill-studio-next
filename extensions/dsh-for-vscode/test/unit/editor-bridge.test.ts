@@ -241,29 +241,64 @@ describe("EditorBridge happy path", () => {
     expect(response.ok).toBe(true);
   });
 
-  it("honours an explicit manual selection in a multi-root window", async () => {
+  it("opens files in any declared root of a multi-root window; the active root stays explicit", async () => {
     const fixture = createWorkspace();
     const first = path.join(fixture.root, "first");
     const second = path.join(fixture.root, "second");
     const firstFile = writeFile(first, "src/first.ts");
     const secondFile = writeFile(second, "src/second.ts");
     const sandbox = createBridge({ folders: [fileRoot(first), fileRoot(second)] });
+    expect(sandbox.binding.snapshot().state).toBe("UNBOUND_MULTI_ROOT");
+    expect(sandbox.binding.snapshot().activeRoot).toBeNull();
 
+    // A legal multi-root workspace stores legal files in every declared root, so a
+    // declared-root file opens even before an active root is chosen.
     const before = await sandbox.bridge.handle(
       openRequest(sandbox.context, pathToFileURL(secondFile).href),
     );
-    expect(before.error).toBe("workspace-UNBOUND_MULTI_ROOT");
+    expect(before.ok).toBe(true);
 
     expect(sandbox.binding.selectActiveRoot(fileRoot(second).uri).ok).toBe(true);
     const opened = await sandbox.bridge.handle(
       openRequest(sandbox.context, pathToFileURL(secondFile).href),
     );
     expect(opened.ok).toBe(true);
-    const outsideSelection = await sandbox.bridge.handle(
+    // The active root selects the DSH cwd default; it does not shrink the legal
+    // file set to one root.
+    const otherDeclared = await sandbox.bridge.handle(
       openRequest(sandbox.context, pathToFileURL(firstFile).href),
     );
-    expect(outsideSelection.error).toBe("outside-workspace");
-    expect(sandbox.openDocument).toHaveBeenCalledTimes(1);
+    expect(otherDeclared.ok).toBe(true);
+    expect(sandbox.openDocument).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses a file that is in no declared root of a multi-root window", async () => {
+    const fixture = createWorkspace();
+    const first = path.join(fixture.root, "first");
+    const second = path.join(fixture.root, "second");
+    writeFile(first, "src/first.ts");
+    writeFile(second, "src/second.ts");
+    const outsideFile = writeFile(fixture.outside, "secret.txt");
+    const sandbox = createBridge({ folders: [fileRoot(first), fileRoot(second)] });
+    const response = await sandbox.bridge.handle(
+      openRequest(sandbox.context, pathToFileURL(outsideFile).href),
+    );
+    expect(response).toMatchObject({ ok: false, error: "outside-workspace" });
+    expect(response.message).toContain("outside");
+    expect(sandbox.openDocument).not.toHaveBeenCalled();
+  });
+
+  it("accepts the candidate absolute-path target form", async () => {
+    const fixture = createWorkspace();
+    const file = writeFile(fixture.workspace, "src/app.ts");
+    const sandbox = createBridge({ folders: [fileRoot(fixture.workspace)] });
+    const base = openRequest(sandbox.context, pathToFileURL(file).href);
+    const response = await sandbox.bridge.handle({
+      ...base,
+      target: { path: file, line: 2, column: 1 },
+    });
+    expect(response.ok).toBe(true);
+    expect(response.opened).toEqual({ uri: pathToFileURL(file).href, line: 2, column: 1 });
   });
 });
 
@@ -282,6 +317,7 @@ describe("EditorBridge context and binding rejections", () => {
       instanceId: null,
       ok: false,
       error: "no-controlled-instance",
+      message: "No controlled DSH instance is bound to this window.",
     });
     expect(sandbox.openDocument).not.toHaveBeenCalled();
     expect(sandbox.bridge.lastContextState()).toBe("no-controlled-instance");
@@ -305,28 +341,31 @@ describe("EditorBridge context and binding rejections", () => {
     expect(sandbox.openDocument).not.toHaveBeenCalled();
   });
 
-  it("rejects a multi-root workspace until the user selects a root", async () => {
+  it("accepts a local file root in a mixed multi-root window without an active selection", async () => {
     const fixture = createWorkspace();
     const file = writeFile(fixture.workspace, "src/app.ts");
     const sandbox = createBridge({
       folders: [fileRoot(fixture.workspace), remoteRoot("remote")],
     });
+    expect(sandbox.binding.snapshot().state).toBe("UNBOUND_MULTI_ROOT");
     const response = await sandbox.bridge.handle(
       openRequest(sandbox.context, pathToFileURL(file).href),
     );
-    expect(response.error).toBe("workspace-UNBOUND_MULTI_ROOT");
-    expect(sandbox.openDocument).not.toHaveBeenCalled();
+    expect(response.ok).toBe(true);
+    expect(sandbox.openDocument).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects a non-file active root", async () => {
+  it("rejects a window whose only declared root is not a local file root", async () => {
+    const fixture = createWorkspace();
+    const file = writeFile(fixture.workspace, "src/app.ts");
     const remote = remoteRoot("remote");
     const sandbox = createBridge({ folders: [remote] });
-    // A non-file root is UNBOUND by default; only an explicit selection makes it
-    // MANUAL, and only then does the bridge's scheme check apply.
+    // The remote root can still be selected as the active root (MANUAL); the editor
+    // bridge only opens local `file:` targets, so there is no legal file root.
     const manual = sandbox.binding.selectActiveRoot(remote.uri);
     expect(manual.ok).toBe(true);
     const response = await sandbox.bridge.handle(
-      openRequest(sandbox.context, "file:///work/remote/src/app.ts"),
+      openRequest(sandbox.context, pathToFileURL(file).href),
     );
     expect(response.error).toBe("unsupported-root-scheme");
     expect(sandbox.openDocument).not.toHaveBeenCalled();

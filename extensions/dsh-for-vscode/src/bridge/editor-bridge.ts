@@ -22,10 +22,10 @@
  */
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { WorkspaceBinding, WorkspaceBindingSnapshot } from "../workspace/workspace-binding.js";
 import type { EditorBridgeContext, EditorOpenResponse } from "./protocol.js";
 import {
+  describeEditorOpenError,
   EDITOR_BRIDGE_PROTOCOL_VERSION,
   EDITOR_OPEN_RESULT_MESSAGE,
   isPathWithin,
@@ -106,7 +106,8 @@ export class EditorBridge {
       // Only the current window's controlled DSH may ask the editor to open files.
       return this.reject(rawRequestId(raw), null, "no-controlled-instance");
     }
-    const parsed = parseEditorOpenRequest(raw, context);
+    const platformForParse = this.deps.platform ?? process.platform;
+    const parsed = parseEditorOpenRequest(raw, context, { platform: platformForParse });
     if (!parsed.ok) {
       return this.reject(parsed.requestId ?? rawRequestId(raw), context.instanceId, parsed.reason);
     }
@@ -114,31 +115,26 @@ export class EditorBridge {
     const requestId = request.requestId;
     const instanceId = request.instanceId;
     const platform = this.deps.platform ?? process.platform;
-    const pathApi = pathApiFor(platform);
     const binding = this.deps.getBinding();
     const snapshot: WorkspaceBindingSnapshot = binding.snapshot();
-    const activeRoot = snapshot.activeRoot;
-    if (activeRoot === null) {
-      return this.reject(requestId, instanceId, `workspace-${snapshot.state}`);
+    // The legal target set is every root this window DECLARES, not only the active
+    // root: a legal multi-root workspace may open a file in any declared root. The
+    // active root still decides the workspace-follow / DSH cwd choice.
+    if (snapshot.rootCount === 0) {
+      return this.reject(requestId, instanceId, "workspace-UNBOUND");
     }
-    if (activeRoot.scheme !== "file") {
+    const declaredRoots = binding.fileRoots();
+    if (declaredRoots.length === 0) {
       return this.reject(requestId, instanceId, "unsupported-root-scheme");
     }
-    let fsPath: string;
-    try {
-      fsPath = fileURLToPath(new URL(request.target.uri));
-    } catch {
+    const fsPath = request.target.fsPath;
+    if (fsPath === "" || !pathApiFor(platform).isAbsolute(fsPath)) {
       return this.reject(requestId, instanceId, "invalid-target-uri");
     }
-    if (fsPath === "" || !pathApi.isAbsolute(fsPath)) {
-      return this.reject(requestId, instanceId, "invalid-target-uri");
-    }
-    // Lexical fast reject against the binding, then the explicit-root boundary
-    // check; both are platform-correct and reject path traversal and prefix tricks.
-    if (
-      !binding.containsPath(fsPath, { platform }) ||
-      !isPathWithin(activeRoot.fsPath, fsPath, { platform })
-    ) {
+    // Lexical fast reject against the declared root set: a traversal or a
+    // prefix-sharing sibling root is refused before the filesystem is touched.
+    const declaredRoot = binding.declaredRootFor(fsPath, { platform });
+    if (declaredRoot === null) {
       return this.reject(requestId, instanceId, "outside-workspace");
     }
     // Resolve the real candidate first: a missing/unreadable target is unresolvable,
@@ -152,15 +148,22 @@ export class EditorBridge {
     if (typeof realPath !== "string" || realPath === "") {
       return this.reject(requestId, instanceId, "path-unresolvable");
     }
-    let realRoot: string;
-    try {
-      realRoot = await this.deps.realpath(activeRoot.fsPath);
-    } catch {
+    // The lexical check above cannot see a link that leaves the workspace; the real
+    // path can. The real candidate must stay inside the real path of at least one
+    // declared root. A root that no longer resolves is skipped, and a root set that
+    // resolves nowhere is refused instead of trusted.
+    const realRoots: string[] = [];
+    for (const root of declaredRoots) {
+      try {
+        realRoots.push(await this.deps.realpath(root.fsPath));
+      } catch {
+        // a missing root cannot authorise anything
+      }
+    }
+    if (realRoots.length === 0) {
       return this.reject(requestId, instanceId, "root-unresolvable");
     }
-    // The lexical check above cannot see a link that leaves the workspace; the real
-    // path can. A root that moved/resolved elsewhere is not the workspace either.
-    if (!isPathWithin(realRoot, realPath, { platform })) {
+    if (!realRoots.some((realRoot) => isPathWithin(realRoot, realPath, { platform }))) {
       return this.reject(requestId, instanceId, "outside-workspace-realpath");
     }
     const statFile = this.deps.statFile;
@@ -225,6 +228,7 @@ export class EditorBridge {
       instanceId,
       ok: false,
       error: reason,
+      message: describeEditorOpenError(reason),
     };
   }
 }

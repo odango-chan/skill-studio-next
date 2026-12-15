@@ -8,8 +8,11 @@
  */
 
 import { randomBytes } from "node:crypto";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  describeEditorOpenError,
   EDITOR_BRIDGE_PROTOCOL_VERSION,
   EDITOR_BRIDGE_SOURCE,
   EDITOR_OPEN_MESSAGE,
@@ -18,7 +21,13 @@ import {
   parseEditorOpenRequest,
 } from "../../src/bridge/protocol.js";
 
-const TARGET = { uri: "file:///work/project/src/app.ts", line: 3, column: 7 };
+const TARGET_PATH = path.resolve(path.sep, "work", "project", "src", "app.ts");
+const TARGET = {
+  uri: pathToFileURL(TARGET_PATH).href,
+  fsPath: TARGET_PATH,
+  line: 3,
+  column: 7,
+};
 
 function makeContext(overrides: Partial<EditorBridgeContext> = {}): EditorBridgeContext {
   return {
@@ -83,7 +92,23 @@ describe("parseEditorOpenRequest happy path", () => {
     );
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) throw new Error("the valid request must be accepted");
-    expect(parsed.request.target).toEqual({ uri: TARGET.uri, line: 0, column: 0 });
+    expect(parsed.request.target).toEqual({
+      uri: TARGET.uri,
+      fsPath: TARGET_PATH,
+      line: 0,
+      column: 0,
+    });
+  });
+
+  it("accepts the candidate absolute-path target form and normalises it to a file URI", () => {
+    const context = makeContext();
+    const parsed = parseEditorOpenRequest(
+      request(context, { target: { path: TARGET_PATH, line: 3, column: 7 } }),
+      context,
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error("the candidate path request must be accepted");
+    expect(parsed.request.target).toEqual(TARGET);
   });
 });
 
@@ -267,6 +292,17 @@ describe("parseEditorOpenRequest target rejections", () => {
     }
   });
 
+  it("rejects a relative path target and a target with neither uri nor path", () => {
+    const context = makeContext();
+    for (const target of [{ path: "src/app.ts" }, {}]) {
+      expect(parseEditorOpenRequest(request(context, { target }), context)).toEqual({
+        ok: false,
+        reason: "invalid-target-uri",
+        requestId: "req-1",
+      });
+    }
+  });
+
   it("keeps the documented validation order", () => {
     const context = makeContext();
     // Protocol wins over the invalid correlation id.
@@ -352,5 +388,14 @@ describe("isPathWithin", () => {
   it("treats the posix root as containing everything absolute", () => {
     expect(isPathWithin("/", "/etc/hosts", { platform: "linux" })).toBe(true);
     expect(isPathWithin("/work", "/work2/app.ts", { platform: "linux" })).toBe(false);
+  });
+});
+
+describe("describeEditorOpenError", () => {
+  it("maps stable codes to human-readable messages and keeps open-failed detail", () => {
+    expect(describeEditorOpenError("unsupported-operation")).toContain("not supported");
+    expect(describeEditorOpenError("outside-workspace")).toContain("outside");
+    expect(describeEditorOpenError("open-failed:read-only-editor")).toContain("read-only-editor");
+    expect(describeEditorOpenError("some-unknown-reason")).toContain("some-unknown-reason");
   });
 });

@@ -59,6 +59,7 @@ try {
     SSN_C3_JUNCTION: junctionPath,
   };
   for (const [key, value] of Object.entries(c3)) process.env[key] = value;
+  process.env.SSN_REPO_ROOT = root;
 
   const vscodeExecutablePath = await downloadAndUnzipVSCode({ version: "1.150.0", cachePath });
   await runTests({

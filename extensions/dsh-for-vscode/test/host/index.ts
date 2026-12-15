@@ -117,7 +117,12 @@ interface BridgeContext {
 
 interface Hooks {
   manager: {
-    record: { instanceId: string; pid: number } | null;
+    record: {
+      instanceId: string;
+      pid: number;
+      workspaceCwd?: string | null;
+      workspaceCwdSource?: string | null;
+    } | null;
     registry: { list: () => Array<{ instanceId: string; pid: number; state: string }> };
   };
   view: ViewHooks;
@@ -284,6 +289,30 @@ function editorGroupCount(): number {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Read the REAL working directory of a Windows process (PEB current directory).
+ *
+ * Used to verify the actual managed DSH process cwd, not just the binding or the
+ * persisted record.
+ */
+async function probeProcessCwd(pid: number): Promise<string> {
+  const repoRoot =
+    process.env.SSN_REPO_ROOT ?? path.resolve(__dirname, "../../../../..");
+  const script = path.join(repoRoot, "scripts", "dsh-for-vscode", "process-cwd.ps1");
+  try {
+    const { stdout } = await execFileP(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, String(pid)],
+      { windowsHide: true, timeout: 20_000 },
+    );
+    const match = /^CWD=(.*)$/mu.exec(String(stdout ?? ""));
+    const captured = match?.[1];
+    return captured === undefined ? "" : captured.trim();
+  } catch {
+    return "";
+  }
 }
 
 async function waitForDiagnostics(
@@ -690,6 +719,35 @@ export async function run(): Promise<void> {
     return `FOLLOW ${binding.activeRoot.fsPath}`;
   });
 
+  await step(
+    "HOST.C3.01b the managed DSH process actually runs in the single workspace root",
+    async () => {
+      const record = hooks.manager.record;
+      assert.ok(record, "no managed instance record");
+      const workspace = process.env.SSN_C3_WORKSPACE ?? "";
+      assert.ok(workspace, "missing C3 workspace fixture");
+      assert.equal(
+        record.workspaceCwdSource,
+        "active-root",
+        `the managed DSH cwd did not follow the bound root (${String(record.workspaceCwdSource)})`,
+      );
+      assert.equal(
+        samePath(record.workspaceCwd ?? "", workspace),
+        true,
+        `the recorded cwd ${String(record.workspaceCwd)} is not the workspace root`,
+      );
+      // The OS-level current directory of the real DSH service process.
+      const actual = await probeProcessCwd(record.pid);
+      assert.ok(actual !== "", "could not read the real DSH process working directory");
+      assert.equal(
+        samePath(actual, workspace),
+        true,
+        `the real DSH process cwd ${actual} is not the workspace root`,
+      );
+      return "real DSH cwd follows the workspace root";
+    },
+  );
+
   await step("HOST.C3.02 opens a real workspace file in the central editor", async () => {
     const context = hooks.bridgeContext();
     assert.ok(context, "no bridge context while connected");
@@ -775,11 +833,36 @@ export async function run(): Promise<void> {
   });
 
   await step(
-    "HOST.C3.06 multi-root is UNBOUND_MULTI_ROOT until the user explicitly selects",
+    "HOST.C3.05b an unsupported ca/* operation gets a correlated refusal",
+    async () => {
+      const context = hooks.bridgeContext();
+      assert.ok(context);
+      const { inner } = c3Paths();
+      const requestId = `req-unsupported-${Date.now().toString(36)}`;
+      const message = bridgeMessage(context, inner, {
+        type: "ca/editor.reveal",
+        requestId,
+      });
+      await hooks.handleBridgeMessage(message);
+      const result = await waitForBridgeResult(hooks, requestId);
+      assert.equal(result.ok, false, "an unsupported operation was reported as ok");
+      assert.equal(
+        result.error,
+        "unsupported-operation",
+        `unsupported operation reported ${String(result.error)}`,
+      );
+      return "unsupported-operation with requestId";
+    },
+  );
+
+  await step(
+    "HOST.C3.06 multi-root: UNBOUND_MULTI_ROOT, explicit selection, declared-root file opens",
     async () => {
       const outside = process.env.SSN_C3_OUTSIDE ?? "";
       const workspace = process.env.SSN_C3_WORKSPACE ?? "";
+      const outsideFile = process.env.SSN_C3_OUTSIDE_FILE ?? "";
       assert.ok(outside && workspace, "missing C3 workspace fixtures");
+      assert.ok(outsideFile, "missing C3 outside file fixture");
       // The headless test window is a single-folder window; VS Code updates its
       // `workspaceFolders` list but does not emit `onDidChangeWorkspaceFolders` for a
       // folder added at runtime (observed: events=0 below), so the binding state
@@ -802,12 +885,36 @@ export async function run(): Promise<void> {
       assert.equal(multi.state, "UNBOUND_MULTI_ROOT", `multi-root state is ${multi.state}`);
       assert.equal(multi.activeRoot, null, "multi-root must not auto-select a root");
 
+      // R3: the declared root set is the legal file set. A file in the second
+      // declared root opens even before an active root exists (UNBOUND_MULTI_ROOT).
+      const context = hooks.bridgeContext();
+      assert.ok(context, "no bridge context while connected");
+      const openSecond = bridgeMessage(context, outsideFile);
+      await hooks.handleBridgeMessage(openSecond);
+      const secondResult = await waitForBridgeResult(hooks, openSecond.requestId);
+      assert.equal(
+        secondResult.ok,
+        true,
+        `a file in a declared multi-root was refused: ${String(secondResult.error)}`,
+      );
+
       const selected = hooks.binding.selectActiveRoot(first.uri);
       assert.equal(selected.ok, true, "explicit root selection failed");
       if (selected.ok) {
         assert.equal(selected.snapshot.state, "MANUAL");
         assert.equal(selected.snapshot.activeRoot?.uri, first.uri);
       }
+      // The active root selects the DSH cwd default; it does not shrink the legal
+      // file set to one root.
+      const openWhileActive = bridgeMessage(context, outsideFile);
+      await hooks.handleBridgeMessage(openWhileActive);
+      const activeResult = await waitForBridgeResult(hooks, openWhileActive.requestId);
+      assert.equal(
+        activeResult.ok,
+        true,
+        `the active root shrank the legal file set: ${String(activeResult.error)}`,
+      );
+
       const followed = hooks.binding.restoreFollow();
       assert.equal(
         followed.state,
@@ -817,7 +924,7 @@ export async function run(): Promise<void> {
 
       const single = hooks.binding.updateFolders([first]);
       assert.equal(single.state, "FOLLOW", `binding did not return to FOLLOW (${single.state})`);
-      return "UNBOUND_MULTI_ROOT -> MANUAL -> UNBOUND_MULTI_ROOT -> FOLLOW";
+      return "UNBOUND_MULTI_ROOT -> declared-root opens -> MANUAL -> UNBOUND_MULTI_ROOT -> FOLLOW";
     },
   );
 

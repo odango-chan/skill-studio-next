@@ -246,6 +246,36 @@ export class WorkspaceBinding {
     return this.snapshot();
   }
 
+  /** Every root the window currently declares (the legal workspace root set). */
+  roots(): WorkspaceRoot[] {
+    return this.folders.map(cloneRoot);
+  }
+
+  /** Declared roots the editor bridge may open files in (`file:` scheme only). */
+  fileRoots(): WorkspaceRoot[] {
+    return this.folders.filter((folder) => folder.scheme === "file").map(cloneRoot);
+  }
+
+  /**
+   * The declared `file:` root that lexically contains `fsPath`, or null.
+   *
+   * This is the declared root SET, deliberately independent of the active root: a
+   * legal multi-root workspace may open a file in any declared root, while the
+   * active root remains the workspace-follow / DSH cwd choice. The editor bridge
+   * still applies the real-path check on top of this lexical answer.
+   */
+  declaredRootFor(
+    fsPath: string,
+    options: { platform?: NodeJS.Platform } = {},
+  ): WorkspaceRoot | null {
+    const platform = options.platform ?? process.platform;
+    for (const folder of this.folders) {
+      if (folder.scheme !== "file") continue;
+      if (pathWithin(folder.fsPath, fsPath, platform)) return cloneRoot(folder);
+    }
+    return null;
+  }
+
   /**
    * Apply the user's explicit active-root choice.
    *
