@@ -29,9 +29,17 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { LogSink, Platform, ProcessProbeAnswer } from "./contracts.js";
+import type { ListenerProbeAnswer, LogSink, Platform, ProcessProbeAnswer } from "./contracts.js";
 import { INSTANCE_ENV, OWNER_ENV, OWNER_VALUE, PROBE_FAILED } from "./contracts.js";
-import { isProbeFailed, killProcessTree, probeWindowsProcess } from "./probes.js";
+import type { ListenerProbeFn } from "./probes.js";
+import {
+  commandLineMentionsPath,
+  isProbeFailed,
+  killProcessTree,
+  normalizeKillResult,
+  probeWindowsListener,
+  probeWindowsProcess,
+} from "./probes.js";
 
 /** The one line `dsh web` prints on a successful boot. */
 export const LAUNCH_LINE = /^\s*dsh web:\s*(https?:\/\/\S+)\s*$/u;
@@ -307,6 +315,28 @@ function redactLaunchToken(text: string): string {
   return text.replace(/([?&](?:token|__adapter)=)[^&\s"']+/giu, "$1<redacted>");
 }
 
+/** Wait for one child `exit` event (or a timeout) without leaking the listener. */
+function waitForChildExit(
+  child: ChildProcess,
+  timeoutMs: number,
+  hasExited: () => boolean,
+): Promise<void> {
+  if (hasExited()) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | null = null;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      child.removeListener("exit", finish);
+      resolve();
+    };
+    timer = setTimeout(finish, timeoutMs);
+    child.once("exit", finish);
+  });
+}
+
 /** One hosted DSH child process and the state the extension tracks for it. */
 export interface DshHostProcessOptions {
   spawnProcess?: typeof spawn;
@@ -319,6 +349,12 @@ export interface DshHostProcessOptions {
     pid: number,
     options?: { includeCommandLine?: boolean },
   ) => Promise<ProcessProbeAnswer>;
+  /**
+   * Listening-socket probe used to confirm that the DSH **service** actually
+   * exited. The `ChildProcess` handle is only the launcher wrapper on Windows,
+   * so wrapper exit alone is never proof that the service stopped.
+   */
+  probeListener?: ListenerProbeFn;
   /** Process-tree kill primitive (tests inject; default is the one taskkill site). */
   killProcess?: (pid: number) => Promise<unknown>;
 }
@@ -337,7 +373,32 @@ export interface StartHostOptions {
   timeoutMs?: number;
   dshHome?: string | null;
   instanceId?: string | null;
+  /** Instance directory embedded in the service command line (ownership fact). */
+  instanceDirectory?: string | null;
   cwd?: string;
+}
+
+/**
+ * Outcome of stopping a launched host.
+ *
+ * `stopped` is true only when the launcher wrapper exited **and** the DSH service
+ * was proven gone (no listener on the launch authority, or the verified service
+ * process was killed and its listener disappeared). A successful `taskkill` exit
+ * code alone never sets `stopped`.
+ */
+export interface HostStopResult {
+  stopped: boolean;
+  reason: string;
+  pid: number | null;
+  /** A termination request was sent (taskkill / child signal). */
+  killRequested: boolean;
+  /** The OS accepted the launch-wrapper termination request; null when not sent. */
+  killOk: boolean | null;
+  killExitCode: number | null;
+  /** The launcher wrapper (cmd.exe shim) has exited. */
+  wrapperExited: boolean;
+  /** true = launch authority proven gone; false = a verified listener still serves; null = unknown. */
+  serviceGone: boolean | null;
 }
 
 export class DshHostProcess {
@@ -350,12 +411,15 @@ export class DshHostProcess {
     pid: number,
     options?: { includeCommandLine?: boolean },
   ) => Promise<ProcessProbeAnswer>;
+  private readonly probeListener: ListenerProbeFn;
   private readonly killProcess: (pid: number) => Promise<unknown>;
   child: ChildProcess | null = null;
   launch: { url: string; port: number; token: string } | null = null;
   startedAt: string | null = null;
   dshHome: string | null = null;
   instanceId: string | null = null;
+  /** Instance directory used to prove a listener belongs to this instance. */
+  instanceDirectory: string | null = null;
   /**
    * Identity of the exact wrapper process this instance spawned.
    *
@@ -367,6 +431,7 @@ export class DshHostProcess {
   private childIdentity: { pid: number; creationTime: string } | null = null;
   /** In-flight identity capture for the spawned child; `stop()` waits for it. */
   private identityCapture: Promise<void> | null = null;
+  private stopPromise: Promise<HostStopResult> | null = null;
   private stdout = "";
   private stderr = "";
   private exited: { code: number | null; signal: string | null; at: string } | null = null;
@@ -378,6 +443,7 @@ export class DshHostProcess {
     this.env = options.env ?? process.env;
     const now = options.now ?? (() => Date.now());
     this.probeProcess = options.probeProcess ?? probeWindowsProcess;
+    this.probeListener = options.probeListener ?? probeWindowsListener;
     this.killProcess = options.killProcess ?? killProcessTree;
     this.ownerMarker = `${OWNER_VALUE}:${process.pid}:${now().toString(36)}`;
   }
@@ -385,6 +451,16 @@ export class DshHostProcess {
   /** True when this instance owns a live child. */
   get running(): boolean {
     return Boolean(this.child) && this.exited === null;
+  }
+
+  /**
+   * Whether stop context (wrapper handle, launch authority, identity) is retained.
+   *
+   * A failed/unconfirmed stop keeps this context so a later stop can re-verify and
+   * finish the cleanup. A caller must not start a second instance while it is true.
+   */
+  get retainsContext(): boolean {
+    return this.child !== null || this.launch !== null || this.childIdentity !== null;
   }
 
   /**
@@ -452,6 +528,13 @@ export class DshHostProcess {
     this.child = child;
     this.dshHome = childEnv.DSH_HOME ?? null;
     this.instanceId = childEnv[INSTANCE_ENV] ?? null;
+    const pathApi = pathApiFor(this.platform);
+    this.instanceDirectory =
+      typeof options.instanceDirectory === "string" && options.instanceDirectory !== ""
+        ? options.instanceDirectory
+        : typeof options.dshHome === "string" && options.dshHome !== ""
+          ? pathApi.dirname(options.dshHome)
+          : null;
     this.childIdentity = null;
     this.identityCapture = null;
 
@@ -532,16 +615,44 @@ export class DshHostProcess {
   }
 
   /**
-   * Stop the child this instance started.
+   * Stop the child this instance started and prove the DSH service exited.
    *
-   * A child that already exited is not signalled again. On Windows the launcher is
-   * a `cmd.exe` wrapper, so the process tree is stopped through the shared
-   * process-tree kill helper; otherwise `SIGTERM` is sent. Only ever called for an
-   * owned child, whose live `ChildProcess` handle is the identity.
+   * The kill request is only one step. On Windows the `ChildProcess` handle is the
+   * `cmd.exe`/`dsh.cmd` wrapper, so a successful `taskkill` exit code (or a wrapper
+   * `exit` event) does **not** prove the service stopped; the launch authority is
+   * re-probed and only "nothing listens on it" (or a verified service kill followed
+   * by that observation) authorises `stopped: true`. A failed kill, a still-running
+   * wrapper, or an unconfirmed service exit keeps the wrapper handle, launch
+   * authority and identity context so a later stop can re-verify and finish.
    */
-  async stop(options: { gracefulMs?: number } = {}): Promise<{ stopped: boolean; reason: string }> {
+  async stop(
+    options: { gracefulMs?: number; serviceConfirmMs?: number } = {},
+  ): Promise<HostStopResult> {
+    if (this.stopPromise) return this.stopPromise;
+    this.stopPromise = this.stopInner(options).finally(() => {
+      this.stopPromise = null;
+    });
+    return this.stopPromise;
+  }
+
+  private async stopInner(options: {
+    gracefulMs?: number;
+    serviceConfirmMs?: number;
+  }): Promise<HostStopResult> {
     const child = this.child;
-    if (!child) return { stopped: false, reason: "never-started" };
+    const pid = child?.pid ?? null;
+    const wrapperAlreadyExited = this.exited !== null || child === null;
+    const neverStarted: HostStopResult = {
+      stopped: false,
+      reason: "never-started",
+      pid,
+      killRequested: false,
+      killOk: null,
+      killExitCode: null,
+      wrapperExited: wrapperAlreadyExited,
+      serviceGone: null,
+    };
+    if (!child && !this.launch && !this.childIdentity) return neverStarted;
     if (this.identityCapture) {
       try {
         await this.identityCapture;
@@ -549,16 +660,16 @@ export class DshHostProcess {
         // identity stays unknown and the kill is refused below
       }
     }
-    if (this.exited !== null) {
-      this.child = null;
-      this.childIdentity = null;
-      return { stopped: false, reason: "already-exited" };
-    }
     const gracefulMs = Number.isFinite(options.gracefulMs) ? (options.gracefulMs as number) : 4000;
-    const pid = child.pid;
-    this.log("dshHost.stop", { pid: pid ?? null });
+    const serviceConfirmMs = Number.isFinite(options.serviceConfirmMs)
+      ? (options.serviceConfirmMs as number)
+      : 3000;
+    let killRequested = false;
+    let killOk: boolean | null = null;
+    let killExitCode: number | null = null;
+    let wrapperGoneByProbe = false;
 
-    if (this.platform === "win32" && typeof pid === "number") {
+    if (this.platform === "win32" && typeof pid === "number" && pid > 0 && this.exited === null) {
       // Ownership re-check before the kill: the captured creation time proves the
       // PID still belongs to the exact wrapper this instance spawned. A reused PID
       // (or a failed probe) must never be killed through `taskkill /T`.
@@ -569,70 +680,196 @@ export class DshHostProcess {
         facts = PROBE_FAILED;
       }
       if (facts === null) {
-        // The wrapper is already gone; treat the handle as exited.
+        // The wrapper is already gone; its exit event may still be pending. The
+        // service is confirmed separately below.
+        wrapperGoneByProbe = true;
         this.log("dshHost.stop.already-gone", { pid });
-        this.child = null;
-        this.launch = null;
-        this.childIdentity = null;
-        return { stopped: false, reason: "already-exited" };
-      }
-      if (isProbeFailed(facts)) {
+      } else if (isProbeFailed(facts)) {
         this.log("dshHost.stop.identity-unknown", { pid });
-        return { stopped: false, reason: "identity-unknown" };
-      }
-      if (this.childIdentity === null || facts.creationTime !== this.childIdentity.creationTime) {
+        return { ...neverStarted, reason: "identity-unknown", wrapperExited: false };
+      } else if (
+        this.childIdentity === null ||
+        facts.creationTime !== this.childIdentity.creationTime
+      ) {
         this.log("dshHost.stop.identity-mismatch", { pid });
-        return { stopped: false, reason: "identity-mismatch" };
+        return { ...neverStarted, reason: "identity-mismatch", wrapperExited: false };
+      } else {
+        // The shared process-tree helper keeps the one kill primitive in `probes.ts`.
+        killRequested = true;
+        this.log("dshHost.stop", { pid });
+        try {
+          const kill = normalizeKillResult(await this.killProcess(pid));
+          killOk = kill.ok;
+          killExitCode = kill.exitCode;
+          if (!kill.ok) {
+            this.log("dshHost.stop.kill-failed", {
+              pid,
+              exitCode: kill.exitCode,
+              error: kill.error ?? null,
+            });
+          }
+        } catch (error) {
+          killOk = false;
+          this.log("dshHost.stop.kill-error", { pid, error: String(error) });
+        }
       }
-      // The shared process-tree helper keeps the one kill primitive in `probes.ts`.
+    } else if (this.platform !== "win32" && this.exited === null) {
+      killRequested = true;
       try {
-        await this.killProcess(pid);
-      } catch {
-        // Wait for the exit event below; the caller decides from the final state.
-      }
-    } else {
-      try {
-        child.kill("SIGTERM");
+        child?.kill("SIGTERM");
       } catch {
         // the child may already be gone
       }
     }
 
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, gracefulMs);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
-    if (this.exited === null) {
+    // Wait for the wrapper exit whether or not the kill request was accepted: a
+    // failed taskkill is not proof, but the wrapper may still exit on its own.
+    if (this.exited === null && !wrapperGoneByProbe && child) {
+      await waitForChildExit(child, gracefulMs, () => this.exited !== null);
+    }
+    if (this.exited === null && !wrapperGoneByProbe) {
       try {
-        child.kill("SIGKILL");
+        child?.kill("SIGKILL");
       } catch {
         // best effort
       }
-      await new Promise<void>((resolve) => {
-        if (this.exited !== null) {
-          resolve();
-          return;
+      if (child) await waitForChildExit(child, 750, () => this.exited !== null);
+    }
+    const wrapperExited = this.exited !== null || child === null || wrapperGoneByProbe;
+    if (!wrapperExited) {
+      // The wrapper itself did not exit: no service claim may be made. Keep the
+      // handle every identity fact so a retry can act on the same proven identity.
+      const reason = killRequested && killOk === false ? "kill-failed" : "still-running";
+      this.log("dshHost.stop.still-running", { pid: pid ?? null, killOk, reason });
+      return {
+        stopped: false,
+        reason,
+        pid,
+        killRequested,
+        killOk,
+        killExitCode,
+        wrapperExited: false,
+        serviceGone: null,
+      };
+    }
+
+    // Wrapper exited. Prove the DSH service is gone: on Windows the wrapper is only
+    // cmd.exe/dsh.cmd, so probe the launch authority; on POSIX the spawned child is
+    // the service itself.
+    let serviceGone: boolean | null;
+    if (this.platform !== "win32") {
+      serviceGone = true;
+    } else {
+      serviceGone = await this.confirmServiceGone({ timeoutMs: serviceConfirmMs });
+    }
+    if (serviceGone === true) {
+      this.child = null;
+      this.launch = null;
+      this.childIdentity = null;
+      return {
+        stopped: true,
+        reason:
+          (wrapperAlreadyExited || wrapperGoneByProbe) && !killRequested
+            ? "already-exited"
+            : "stopped",
+        pid,
+        killRequested,
+        killOk,
+        killExitCode,
+        wrapperExited: true,
+        serviceGone: true,
+      };
+    }
+    // Unknown or still-listening: keep handle, launch authority and identity for a
+    // later re-verified stop. This is NOT a cleanup success.
+    const reason = serviceGone === false ? "service-still-running" : "service-unconfirmed";
+    this.log("dshHost.stop.service-unconfirmed", {
+      pid: pid ?? null,
+      killOk,
+      serviceGone,
+    });
+    return {
+      stopped: false,
+      reason,
+      pid,
+      killRequested,
+      killOk,
+      killExitCode,
+      wrapperExited: true,
+      serviceGone,
+    };
+  }
+
+  /**
+   * Prove no DSH service is listening on this instance's launch authority.
+   *
+   * Returns `true` when nothing listens, `false` when a verified listener still
+   * serves, and `null` when the answer is unknown (probe failure, no launch
+   * authority, or a listener that cannot be proven to belong to this instance).
+   *
+   * A listener is only killed when its command line embeds this instance's unique
+   * directory: an unverified process is never killed and is never mistaken for our
+   * service having exited.
+   */
+  private async confirmServiceGone(options: { timeoutMs: number }): Promise<boolean | null> {
+    const port = this.launch?.port ?? null;
+    if (port === null || port <= 0) {
+      this.log("dshHost.stop.service-unverified", { reason: "no-launch-port" });
+      return null;
+    }
+    const deadline = Date.now() + Math.max(0, options.timeoutMs);
+    let killedListenerPid: number | null = null;
+    let justKilled = false;
+    for (;;) {
+      let listener: ListenerProbeAnswer;
+      try {
+        listener = await this.probeListener(port);
+      } catch {
+        listener = PROBE_FAILED;
+      }
+      if (isProbeFailed(listener)) {
+        // A failed probe is UNKNOWN, never proof the service exited.
+        this.log("dshHost.stop.service-probe-failed", { port });
+        return null;
+      }
+      if (listener === null) return true;
+      const instanceDirectory = this.instanceDirectory;
+      const ours =
+        typeof instanceDirectory === "string" &&
+        instanceDirectory !== "" &&
+        commandLineMentionsPath(listener.commandLine, instanceDirectory);
+      if (!ours) {
+        // Cannot prove this listener is ours: never kill it, never report success.
+        this.log("dshHost.stop.service-listener-unverified", { port, pid: listener.pid });
+        return null;
+      }
+      if (killedListenerPid !== listener.pid) {
+        killedListenerPid = listener.pid;
+        justKilled = true;
+        this.log("dshHost.stop.service-kill", { pid: listener.pid, port });
+        try {
+          const kill = normalizeKillResult(await this.killProcess(listener.pid));
+          if (!kill.ok) {
+            this.log("dshHost.stop.service-kill-failed", {
+              pid: listener.pid,
+              exitCode: kill.exitCode,
+              error: kill.error ?? null,
+            });
+          }
+        } catch (error) {
+          this.log("dshHost.stop.service-kill-error", {
+            pid: listener.pid,
+            error: String(error),
+          });
         }
-        const timer = setTimeout(resolve, 750);
-        child.once("exit", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
+      }
+      if (Date.now() >= deadline && !justKilled) {
+        this.log("dshHost.stop.service-still-listening", { port, pid: listener.pid });
+        return false;
+      }
+      justKilled = false;
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    if (this.exited === null) {
-      // The child did not confirm its exit: keep the handle so a retry can act on
-      // the same proven identity instead of reporting a stop that never happened.
-      this.log("dshHost.stop.still-running", { pid: pid ?? null });
-      return { stopped: false, reason: "still-running" };
-    }
-    this.child = null;
-    this.launch = null;
-    this.childIdentity = null;
-    return { stopped: true, reason: "stopped" };
   }
 
   /** Diagnostics record for the extension's status output (never credentials). */

@@ -218,6 +218,44 @@ export interface KillResult {
 }
 
 /**
+ * Normalise a kill primitive answer into a {@link KillResult}.
+ *
+ * `ok` means only that the termination request was accepted by the OS. It is
+ * **never** proof that the process (or its descendants) exited; callers must still
+ * confirm the service is gone. An unrecognised or missing answer is a failed
+ * request, not a success.
+ */
+export function normalizeKillResult(value: unknown): KillResult {
+  if (value === false) return { ok: false, exitCode: null };
+  if (value === true) return { ok: true, exitCode: 0 };
+  if (typeof value === "object" && value !== null) {
+    const record = value as { ok?: unknown; exitCode?: unknown; error?: unknown };
+    const error = typeof record.error === "string" ? record.error : undefined;
+    const withError = (result: KillResult): KillResult =>
+      error === undefined ? result : { ...result, error };
+    if (record.ok === false) {
+      return withError({
+        ok: false,
+        exitCode: typeof record.exitCode === "number" ? record.exitCode : null,
+      });
+    }
+    if (record.ok === true) {
+      return withError({
+        ok: true,
+        exitCode: typeof record.exitCode === "number" ? record.exitCode : 0,
+      });
+    }
+    if (typeof record.exitCode === "number") {
+      return withError({ ok: record.exitCode === 0, exitCode: record.exitCode });
+    }
+    return withError({ ok: false, exitCode: null });
+  }
+  // Legacy test doubles returned a truthy non-object; keep accepting a plain
+  // boolean success while refusing missing/undefined answers as unconfirmed.
+  return { ok: false, exitCode: null, error: "unrecognized-kill-result" };
+}
+
+/**
  * Kill one process tree. This is the **only** taskkill call site in the
  * extension; policy (whether a kill is allowed at all) lives in the identity
  * module.

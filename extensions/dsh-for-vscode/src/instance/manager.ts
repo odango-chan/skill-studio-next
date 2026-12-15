@@ -74,7 +74,7 @@ import {
   verifyInstance,
   workspaceKey,
 } from "./identity.js";
-import type { LauncherCandidate } from "./launcher.js";
+import type { HostStopResult, LauncherCandidate } from "./launcher.js";
 import {
   buildDshWebArgs,
   DshHostProcess,
@@ -146,6 +146,10 @@ export interface InstanceManagerOptions {
   killProcess?: (pid: number) => Promise<unknown>;
   /** Default cross-process claim wait for restore/stop operations. */
   claimWaitMs?: number;
+  /** How long a verified stop waits for the recorded service to exit (tests inject). */
+  stopGoneTimeoutMs?: number;
+  /** Poll interval for that exit confirmation (tests inject). */
+  stopGonePollMs?: number;
   claimHelperScript?: string;
   reaperScriptPath?: (name: string) => string;
   reaperGraceSeconds?: number;
@@ -270,6 +274,7 @@ export class DshInstanceManager {
       env: this.env,
       now: this.now,
       probeProcess: this.probeProcess,
+      probeListener: this.probeListener,
       killProcess: options.killProcess,
     });
     this.compatibility = dshCompatibility(null, { source: "not-probed" });
@@ -529,6 +534,7 @@ export class DshInstanceManager {
       timeoutMs,
       dshHome: layout.home,
       instanceId,
+      instanceDirectory: layout.directory,
       // The managed instance runs in the bound active root, or in the managed
       // neutral directory when the workspace is unbound.
       cwd: cwdPlan.cwd,
@@ -887,32 +893,50 @@ export class DshInstanceManager {
       //    through to a raw `taskkill /T` of the child tree.
       const childMayStop =
         startedRecord === null || (stop !== null && (stop.cleaned || stop.killed));
-      let liveChildStop: { stopped: boolean; reason: string };
+      let liveChildStop: HostStopResult;
       if (childMayStop) {
         liveChildStop = await this.launchedHost.stop();
       } else {
-        liveChildStop = { stopped: false, reason: "skipped-unverified" };
+        liveChildStop = {
+          stopped: false,
+          reason: "skipped-unverified",
+          pid: this.launchedHost.child?.pid ?? null,
+          killRequested: false,
+          killOk: null,
+          killExitCode: null,
+          wrapperExited: false,
+          serviceGone: null,
+        };
         this.log("instance.stop.child-skipped", {
           instanceId: startedRecord?.instanceId ?? null,
           action: stop?.action ?? null,
           reason: stop?.reason ?? null,
         });
       }
-      const wasLiveChild = liveChildStop.stopped === true;
+      // `exitConfirmed` is the ONLY success signal:
+      //  - record path: the service was proven absent and its record/token cleaned.
+      //    `killed: true` (taskkill accepted) with `cleaned: false` stays unconfirmed.
+      //  - startup-failure path (no record): the launcher proved the wrapper exited
+      //    AND the launch authority has no listener.
+      const exitConfirmed = stop
+        ? stop.cleaned === true && recordSafeToForget({ stop })
+        : liveChildStop.stopped === true;
       this.stopHeartbeat();
       this.log("instance.host.stop", {
-        stopped: stop ? stop.killed || stop.cleaned : liveChildStop.stopped,
+        stopped: exitConfirmed,
         reason: stop ? stop.action : liveChildStop.reason,
+        killed: stop ? stop.killed : liveChildStop.killOk,
+        exitConfirmed,
       });
       const currentRecord = this.record;
       if (currentRecord) {
-        // Drop the identity record + launch secret only once the process is proven
+        // Drop the identity record + launch secret only once the service is proven
         // gone. A verified kill whose exit was not confirmed and an unknown/leave
         // decision keep the record: removing it would orphan a still-running process
-        // with no identity left to re-verify or stop. The in-memory record is kept
-        // too, so the public Stop entry can retry instead of answering `no-record`
-        // on the next attempt.
-        if (recordSafeToForget({ liveChild: wasLiveChild && !stop, stop })) {
+        // with no identity left to re-verify or stop. The in-memory record, hostInfo
+        // and the Chat connection are kept too, so the public Stop entry can retry
+        // instead of answering `no-record` on the next attempt.
+        if (exitConfirmed) {
           this.registry.remove(currentRecord.instanceId);
           await this.forgetLaunchUrl(currentRecord.instanceId);
           this.record = null;
@@ -924,25 +948,37 @@ export class DshInstanceManager {
             pid: currentRecord.pid,
             action: stop ? stop.action : null,
             status: stop ? stop.status : null,
+            killed: stop ? stop.killed : null,
             cleaned: stop ? stop.cleaned : null,
+            exitConfirmed: false,
           });
         }
-      } else {
+      } else if (exitConfirmed) {
         this.hostInfo = null;
         this.ownsHost = false;
-      }
-      return (
-        stop ?? {
-          instanceId: null,
-          pid: null,
-          action: "leave",
-          status: "unknown",
+      } else {
+        this.log("instance.stop.unproven-no-record", {
           reason: liveChildStop.reason,
-          killed: false,
-          cleaned: false,
-          killExitCode: null,
-        }
-      );
+          wrapperExited: liveChildStop.wrapperExited,
+          serviceGone: liveChildStop.serviceGone,
+        });
+      }
+      if (stop) {
+        // Record path: `killed` only records that the termination request was
+        // accepted; `exitConfirmed` alone decides success.
+        return { ...stop, exitConfirmed };
+      }
+      return {
+        instanceId: null,
+        pid: liveChildStop.pid,
+        action: exitConfirmed ? (liveChildStop.killRequested ? "kill" : "cleanup") : "leave",
+        status: exitConfirmed ? "gone" : "unknown",
+        reason: liveChildStop.reason,
+        killed: liveChildStop.killOk === true,
+        cleaned: false,
+        exitConfirmed,
+        killExitCode: liveChildStop.killExitCode,
+      };
     } finally {
       this.stopping = false;
     }
@@ -951,12 +987,16 @@ export class DshInstanceManager {
   /** Restart the managed host: verified stop, then a fresh verified start. */
   async restart(): Promise<ManagerHostInfo> {
     const hadRecord = this.record !== null;
+    const hadLauncherContext = this.launchedHost.retainsContext;
     const stop = await this.stop("restart");
-    if (hadRecord && !recordSafeToForget({ stop })) {
+    if (
+      (hadRecord || hadLauncherContext) &&
+      (!stop.exitConfirmed || !recordSafeToForget({ stop }))
+    ) {
       // The old instance was not proven stopped; starting another one would be the
       // silent duplicate this design forbids. Keep the record and report the refusal.
       throw new InstanceUnverifiedError(
-        `cannot restart: the managed DSH instance was not stopped (${stop.action}: ${stop.reason}); it is left running with its identity intact`,
+        `cannot restart: the managed DSH instance was not proven stopped (${stop.action}: ${stop.reason}); its identity is retained so a later Stop can re-verify it`,
       );
     }
     this.record = null;
@@ -998,6 +1038,7 @@ export class DshInstanceManager {
         reason: detail,
         killed: false,
         cleaned: false,
+        exitConfirmed: false,
         killExitCode: null,
       };
       this.log("instance.stop.leave", { intent, ...result });
@@ -1046,6 +1087,7 @@ export class DshInstanceManager {
           reason: target.blocked,
           killed: false,
           cleaned: false,
+          exitConfirmed: false,
           killExitCode: null,
         };
         this.log("instance.stop.blocked", { intent, ...result });
@@ -1062,6 +1104,7 @@ export class DshInstanceManager {
           reason: "process-gone",
           killed: false,
           cleaned: true,
+          exitConfirmed: true,
           killExitCode: null,
         };
         this.log("instance.stop.cleanup-only", {
@@ -1099,6 +1142,8 @@ export class DshInstanceManager {
           }),
         // Fencing: a stop may only proceed while this host still owns the claim.
         assertClaim: () => claimHeld(acquired.claim),
+        goneTimeoutMs: this.options.stopGoneTimeoutMs,
+        gonePollMs: this.options.stopGonePollMs,
         log: (event, data) => this.log(event, data),
       });
       this.log("instance.reap", {

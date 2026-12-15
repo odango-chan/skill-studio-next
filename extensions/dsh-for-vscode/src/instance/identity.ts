@@ -70,6 +70,7 @@ import {
   commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
+  normalizeKillResult,
   normalizePathText,
   probeWindowsListener,
   probeWindowsProcess,
@@ -395,30 +396,6 @@ export async function waitForProcessGone(
   }
 }
 
-/** Normalise a taskkill result into `{ ok, exitCode }`. */
-function normalizeKillResult(value: unknown): KillResult {
-  if (value === false) return { ok: false, exitCode: null };
-  if (value === undefined || value === null || value === true) return { ok: true, exitCode: 0 };
-  if (typeof value === "object") {
-    const record = value as { ok?: unknown; exitCode?: unknown };
-    if (record.ok === false) {
-      return {
-        ok: false,
-        exitCode: typeof record.exitCode === "number" ? record.exitCode : null,
-      };
-    }
-    if (record.ok === true) {
-      return { ok: true, exitCode: typeof record.exitCode === "number" ? record.exitCode : 0 };
-    }
-    if (typeof record.exitCode === "number") {
-      return { ok: record.exitCode === 0, exitCode: record.exitCode };
-    }
-    return { ok: false, exitCode: null };
-  }
-  // Legacy test doubles (and older callers) returned a truthy non-object.
-  return { ok: Boolean(value), exitCode: null };
-}
-
 /** Options accepted by {@link stopVerified}. */
 export interface StopVerifiedOptions {
   probeProcess?: ProcessProbeFn;
@@ -464,6 +441,7 @@ export async function stopVerified(
     reason: decision.reason,
     killed: false,
     cleaned: false,
+    exitConfirmed: false,
     killExitCode: null,
   };
   const cleanup = async (): Promise<void> => {
@@ -482,6 +460,9 @@ export async function stopVerified(
       }
     }
     result.cleaned = true;
+    // Proven absent (already gone, or a verified kill whose exit was confirmed).
+    // This is the only path that authorises the caller to report "stopped".
+    result.exitConfirmed = true;
   };
   const markCleanupPending = async (reason: string): Promise<void> => {
     if (record && typeof resolved.markCleanupPending === "function") {

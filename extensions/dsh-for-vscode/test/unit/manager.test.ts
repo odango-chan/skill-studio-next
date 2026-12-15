@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProcessFacts } from "../../src/instance/contracts.js";
-import { INSTANCE_STATE } from "../../src/instance/contracts.js";
+import { INSTANCE_STATE, PROBE_FAILED } from "../../src/instance/contracts.js";
 import type { InstanceManagerOptions } from "../../src/instance/manager.js";
 import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/manager.js";
 import {
@@ -647,5 +647,228 @@ describe("DshInstanceManager", () => {
     await manager.dispose();
     expect(manager.registry.get("left-running")).toBeNull();
     expect(secrets.values.size).toBe(0);
+  });
+
+  // --- RV-01: a successful kill request is never a proven stop by itself. ---
+
+  it("keeps the record, token and host info when taskkill succeeds but the service stays alive (RV-01)", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "kill-unconfirmed",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        probeProcess: async () => matchingFacts(record),
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+        stopGoneTimeoutMs: 20,
+        stopGonePollMs: 5,
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    manager.record = record;
+    manager.hostInfo = {
+      instanceId: record.instanceId,
+      authority: record.authority ?? "",
+      port: record.port,
+      started: true,
+    };
+    manager.ownsHost = true;
+
+    const result = await manager.stop("stop-command");
+
+    // taskkill accepted, but the recorded identity still probes as alive.
+    expect(result).toMatchObject({
+      action: "kill",
+      killed: true,
+      cleaned: false,
+      exitConfirmed: false,
+    });
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(killProcess).toHaveBeenCalledWith(record.pid);
+    // Unconfirmed: everything needed for a later re-verified retry is retained.
+    expect(manager.record?.instanceId).toBe("kill-unconfirmed");
+    expect(manager.registry.get("kill-unconfirmed")).not.toBeNull();
+    expect(secrets.values.size).toBeGreaterThan(0);
+    expect(manager.hostInfo?.instanceId).toBe("kill-unconfirmed");
+    expect(manager.ownsHost).toBe(true);
+  });
+
+  it("retains the record and token when the exit probe is unreadable after a successful kill (RV-01)", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "probe-unconfirmed",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    let phase: "verified" | "probe-failed" = "verified";
+    const killProcess = vi.fn(async () => {
+      phase = "probe-failed";
+      return { ok: true, exitCode: 0 };
+    });
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        probeProcess: async () => (phase === "probe-failed" ? PROBE_FAILED : matchingFacts(record)),
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+        stopGoneTimeoutMs: 20,
+        stopGonePollMs: 5,
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    manager.record = record;
+    manager.hostInfo = {
+      instanceId: record.instanceId,
+      authority: record.authority ?? "",
+      port: record.port,
+      started: true,
+    };
+    manager.ownsHost = true;
+
+    const result = await manager.stop("stop-command");
+
+    expect(result).toMatchObject({
+      action: "kill",
+      killed: true,
+      cleaned: false,
+      exitConfirmed: false,
+    });
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(manager.record?.instanceId).toBe("probe-unconfirmed");
+    expect(manager.registry.get("probe-unconfirmed")).not.toBeNull();
+    expect(secrets.values.size).toBeGreaterThan(0);
+    expect(manager.hostInfo?.instanceId).toBe("probe-unconfirmed");
+  });
+
+  it("completes cleanup on a later stop once the service is proven gone (RV-01)", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "kill-retry",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    let phase: "alive" | "gone" = "alive";
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        probeProcess: async () => (phase === "gone" ? null : matchingFacts(record)),
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+        stopGoneTimeoutMs: 20,
+        stopGonePollMs: 5,
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    manager.record = record;
+    manager.hostInfo = {
+      instanceId: record.instanceId,
+      authority: record.authority ?? "",
+      port: record.port,
+      started: true,
+    };
+    manager.ownsHost = true;
+
+    const first = await manager.stop("stop-command");
+    expect(first).toMatchObject({
+      action: "kill",
+      killed: true,
+      cleaned: false,
+      exitConfirmed: false,
+    });
+
+    phase = "gone";
+    const second = await manager.stop("stop-command");
+    expect(second).toMatchObject({
+      action: "cleanup",
+      killed: false,
+      cleaned: true,
+      exitConfirmed: true,
+    });
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(manager.record).toBeNull();
+    expect(manager.registry.get("kill-retry")).toBeNull();
+    expect(secrets.values.size).toBe(0);
+    expect(manager.hostInfo).toBeNull();
+    expect(manager.ownsHost).toBe(false);
+  });
+
+  it("refuses to restart while the stop is unconfirmed and never starts a second instance (RV-01)", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "restart-refused",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    const spawnProcess = vi.fn(() => {
+      throw new Error("must not spawn a second instance while the first may run");
+    });
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        spawnProcess: spawnProcess as never,
+        probeProcess: async () => matchingFacts(record),
+        probeListener: async () => null,
+        killProcess: killProcess as never,
+        stopGoneTimeoutMs: 20,
+        stopGonePollMs: 5,
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    manager.record = record;
+    manager.hostInfo = {
+      instanceId: record.instanceId,
+      authority: record.authority ?? "",
+      port: record.port,
+      started: true,
+    };
+    manager.ownsHost = true;
+
+    await expect(manager.restart()).rejects.toBeInstanceOf(InstanceUnverifiedError);
+
+    expect(spawnProcess).not.toHaveBeenCalled();
+    // The refusal keeps the identity so a later Stop can re-verify and finish.
+    expect(manager.record?.instanceId).toBe("restart-refused");
+    expect(manager.registry.get("restart-refused")).not.toBeNull();
+    expect(secrets.values.size).toBeGreaterThan(0);
+    expect(manager.hostInfo?.instanceId).toBe("restart-refused");
   });
 });

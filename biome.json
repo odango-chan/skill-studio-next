@@ -19,6 +19,7 @@
       "tests/fixtures/vscode-extension/src/**",
       "tests/fixtures/theme-vscode-host/**",
       "tests/fixtures/theme-vscode-driver/**",
+      "tests/fixtures/installed-plugin-driver/**",
       "extensions/theme-vscode/package.json",
       "extensions/dsh-for-vscode/**",
       "scripts/dsh-for-vscode/**",

@@ -11,12 +11,11 @@
  * renderer or an agent loop.
  */
 
-import fs from "node:fs";
-import path from "node:path";
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
@@ -94,23 +93,6 @@ function activeWorkspaceRoot(binding: WorkspaceBinding): string | null {
 /** The contributed `skillStudio.dshChat` settings, read live at call time. */
 function dshChatConfig(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration("skillStudio.dshChat");
-}
-
-/**
- * Absolute path of one B plugin bundle shipped with, or beside, this extension.
- *
- * A packaged extension ships the bundles under `resources/b-plugins/`; in the
- * development checkout the B plugin workspace is at `<repo>/dsh/plugins/<name>`.
- */
-function resolveBundledPluginPath(extensionPath: string, name: string): string | null {
-  const candidates = [
-    path.join(extensionPath, "resources", "b-plugins", name),
-    path.resolve(extensionPath, "..", "..", "dsh", "plugins", name),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
-  }
-  return null;
 }
 
 /** The two independent B plugins the controlled DSH profile manages (C4). */
@@ -333,11 +315,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     }),
     vscode.commands.registerCommand("skillStudio.stopDsh", async () => {
       const result = await view.stopManagedHost();
-      vscode.window.showInformationMessage(
-        result.stopped
-          ? "The DSH instance started by SKILL Studio has been stopped."
-          : `SKILL Studio refused to stop the DSH instance (${result.reason}).`,
-      );
+      if (result.stopped) {
+        vscode.window.showInformationMessage(
+          "The DSH instance started by SKILL Studio has been stopped.",
+        );
+      } else if (result.reason === "never-started") {
+        vscode.window.showInformationMessage("No managed DSH instance is running for this window.");
+      } else {
+        // Never report a stop that was not proven: the instance and its record
+        // are kept so the user can retry Stop.
+        vscode.window.showWarningMessage(
+          `SKILL Studio could not confirm that the DSH instance stopped (${result.reason}). ` +
+            "The instance, its record and its launch token are kept; use Stop again to retry.",
+        );
+      }
       return { ...result, view: await view.diagnostics() };
     }),
     vscode.commands.registerCommand("skillStudio.restoreDsh", async () => {

@@ -4,6 +4,10 @@
  *
  * Proves:
  *  - the three VSIXs package from this repository (extension pack only composes A+C);
+ *  - the actual C VSIX ships the complete bundled `dsh-theme` B plugin under
+ *    `extension/resources/b-plugins/dsh-theme` (exact allowlist, byte-identical to
+ *    `dsh/plugins/dsh-theme`, no src/test/evidence or credential files), so an
+ *    installed C extension can install the theme without a development checkout;
  *  - installing the pack plus its two member extensions yields exactly those three
  *    extensions (no B plugin, no DSH plugin bundled into the pack);
  *  - launching VS Code with the installed extensions (no Chat opened) does NOT start
@@ -31,6 +35,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { collectEvidenceMeta } from "./evidence-meta.mjs";
+import {
+  BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+  BUNDLED_PLUGIN_SOURCE_RELATIVE,
+} from "./prepare-b-plugins.mjs";
+import { assertBundledPluginMatchesSource, inspectBundledPluginVscx } from "./vsix-inspect.mjs";
 
 const execFileP = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -202,6 +211,7 @@ await writeFile(path.join(workspace, "README.md"), "# S5 pack acceptance fixture
 
 let vscodeExecutablePath;
 let launched = null;
+let cVsixEvidence = null;
 const evidence = {
   schema: 1,
   slice: "FD-C-01 / S5",
@@ -212,6 +222,8 @@ const evidence = {
     platform: `${process.platform}-${process.arch}`,
     node: process.version,
   },
+  // Filled by S5.01b from the REAL C VSIX container (SHA-256 + bundled plugin list).
+  cVsix: null,
   // External dependencies deliberately NOT delivered by this stage's Pack. Recorded
   // here so no unimplemented capability can be read as PASS.
   externalDependencies: [
@@ -280,6 +292,46 @@ try {
     assert(!packManifest.contributes, "the pack must not contribute runtime features");
     return { packMembers: packManifest.extensionPack };
   });
+
+  await step(
+    "S5.01b the C VSIX ships the complete bundled dsh-theme plugin (resources, no dev fallback)",
+    async () => {
+      const inspected = inspectBundledPluginVscx(extensionVsix);
+      const sourceDirectory = path.join(root, "dsh", "plugins", "dsh-theme");
+      const sourceManifest = JSON.parse(
+        await readFile(path.join(sourceDirectory, "package.json"), "utf8"),
+      );
+      assert(
+        inspected.packageName === sourceManifest.name,
+        `bundled manifest name ${String(inspected.packageName)} != ${String(sourceManifest.name)}`,
+      );
+      assert(
+        inspected.packageVersion === sourceManifest.version,
+        `bundled manifest version ${String(inspected.packageVersion)} != ${String(sourceManifest.version)}`,
+      );
+      // Every bundled byte must equal the single source under dsh/plugins/dsh-theme.
+      const sourceCheck = assertBundledPluginMatchesSource(extensionVsix, sourceDirectory);
+      cVsixEvidence = {
+        file: inspected.vsixFile,
+        sha256: inspected.sha256,
+        bytes: inspected.bytes,
+        entryCount: inspected.entryCount,
+        pluginRoot: inspected.pluginRoot,
+        pluginFiles: inspected.pluginFiles,
+        packageName: inspected.packageName,
+        packageVersion: inspected.packageVersion,
+        bundledFrom: BUNDLED_PLUGIN_SOURCE_RELATIVE,
+        resourcesPath: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+        matchesSource: true,
+        comparedFiles: sourceCheck.comparedFiles,
+      };
+      return {
+        sha256: inspected.sha256,
+        pluginFiles: inspected.pluginFiles.length,
+        resourcesPath: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+      };
+    },
+  );
 
   await step("S5.02 installing the pack and members yields exactly A+C (no B plugin)", async () => {
     for (const vsix of [themeVsix, extensionVsix, packVsix]) {
@@ -418,6 +470,7 @@ try {
   if (launched?.pid) await killProcessTree(launched.pid);
   await rm(isolated, { recursive: true, force: true });
   Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-pack" }));
+  evidence.cVsix = cVsixEvidence;
   evidence.summary = {
     total: results.length,
     passed,

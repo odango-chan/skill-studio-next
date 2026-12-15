@@ -38,6 +38,7 @@ import type { LocalAdapter } from "../transport/local-adapter.js";
 import { startLocalAdapter } from "../transport/local-adapter.js";
 import type { WorkspaceBinding } from "../workspace/workspace-binding.js";
 import { MESSAGE, renderShell } from "./shell.js";
+import { classifyManagedStop, stopAllowsRestart } from "./stop-outcome.js";
 
 /** Contributed view id. */
 export const VIEW_ID = "skillStudio.dshChat";
@@ -484,36 +485,63 @@ export class DshChatView implements vscode.WebviewViewProvider {
     return this.connect({ reason: "reconnect", force: true });
   }
 
-  /** Stop the adapter and the managed host this extension started. */
-  async stopManagedHost(): Promise<{ stopped: boolean; reason: string }> {
+  /**
+   * Stop the adapter and the managed host this extension started.
+   *
+   * Only a proven service exit is reported as stopped. A `killed` request whose
+   * exit was not confirmed keeps the adapter, host info, record and launch token
+   * (via the manager) and reports a retryable "not confirmed" state instead of
+   * idle, so the user is never told DSH stopped when it may still be running.
+   */
+  async stopManagedHost(): Promise<{
+    stopped: boolean;
+    confirmed: boolean;
+    restartSafe: boolean;
+    reason: string;
+  }> {
     const result = await this.manager.stop("stop-command");
-    const stopped = result.killed || result.cleaned;
-    this.log("dshChat.host.stop", { action: result.action, reason: result.reason, stopped });
-    if (stopped) {
+    const outcome = classifyManagedStop(result);
+    this.log("dshChat.host.stop", {
+      action: result.action,
+      status: result.status,
+      reason: result.reason,
+      killed: result.killed,
+      cleaned: result.cleaned,
+      exitConfirmed: result.exitConfirmed,
+      state: outcome.state,
+    });
+    if (outcome.confirmed) {
       this.disposeAdapter();
       this.hostInfo = null;
-      this.postState({ status: "idle", label: "DSH stopped" });
+      this.postState({ status: "idle", label: outcome.label, detail: outcome.detail });
     } else {
-      // A refused/unproven stop leaves the instance (and its Chat) running; report
-      // the refusal instead of pretending the Chat is idle.
+      // A refused or unconfirmed stop leaves the instance (and its Chat) running.
+      // Keep the adapter, host info and retry context; never pretend the Chat is
+      // idle or dispose the connection the user may still need.
+      this.lastError = `${outcome.label} (${result.reason})`;
       this.postState({
         status: "error",
-        label: "DSH stop refused",
-        detail: "This window's managed DSH instance could not be identity-verified for a stop.",
+        label: outcome.label,
+        detail: outcome.detail,
         error: result.reason,
-        retryable: true,
+        retryable: outcome.retryable,
       });
     }
-    return { stopped, reason: result.reason };
+    return {
+      stopped: outcome.confirmed,
+      confirmed: outcome.confirmed,
+      restartSafe: stopAllowsRestart(result),
+      reason: result.reason,
+    };
   }
 
   /** Restart the managed host and reconnect. */
   async restart(): Promise<ConnectResult> {
     const stop = await this.stopManagedHost();
-    if (!stop.stopped && this.manager.record !== null) {
+    if (!stop.restartSafe) {
       // Refusing the restart is the only safe answer: the old instance could not be
       // proven stopped, so starting a second one would create a duplicate.
-      const message = `cannot restart: the managed DSH instance was not stopped (${stop.reason})`;
+      const message = `cannot restart: the managed DSH instance was not proven stopped (${stop.reason})`;
       this.log("dshChat.restart.refused", { reason: stop.reason });
       return { error: message };
     }

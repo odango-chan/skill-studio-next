@@ -97,8 +97,28 @@ export interface StopResult {
   action: StopAction;
   status: ProcessIdentityStatus;
   reason: string;
+  /**
+   * A termination request was issued and the OS accepted it. This says nothing
+   * about whether the DSH service actually exited.
+   */
   killed: boolean;
+  /**
+   * The service was proven absent and its record + launch token were cleaned.
+   */
   cleaned: boolean;
+  /**
+   * The **only** field that authorises "DSH stopped" / idle / restart decisions.
+   *
+   * True when the service is proven not to be running:
+   *  - a recorded instance was proven gone/cleaned (`cleaned: true`), or
+   *  - a startup-failure cleanup with no record proved the launcher wrapper
+   *    exited **and** the launch authority has no listener.
+   *
+   * `killed: true, cleaned: false, exitConfirmed: false` is an UNCONFIRMED stop:
+   * the record, launch token, host info and Chat connection must be retained so
+   * the stop can be retried, and the user must not be told the instance stopped.
+   */
+  exitConfirmed: boolean;
   killExitCode: number | null;
 }
 

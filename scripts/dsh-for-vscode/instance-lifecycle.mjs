@@ -40,7 +40,9 @@ const { DshInstanceManager, InstanceUnverifiedError } = require(path.join(dist, 
 const { DshHostProcess, buildDshWebArgs, detectDshVersion, findLauncher } = require(
   path.join(dist, "launcher.js"),
 );
-const { probeWindowsListener, probeWindowsProcess } = require(path.join(dist, "probes.js"));
+const { probeWindowsListener, probeWindowsProcess, killProcessTree } = require(
+  path.join(dist, "probes.js"),
+);
 const { dshCompatibility } = require(path.join(dist, "identity.js"));
 const { instanceLayout } = require(path.join(dist, "config-overlay.js"));
 
@@ -180,6 +182,9 @@ function managerFor({
   claimWaitMs,
   log,
   getActiveWorkspaceRoot,
+  killProcess,
+  stopGoneTimeoutMs,
+  stopGonePollMs,
 }) {
   return new DshInstanceManager({
     extensionPath,
@@ -199,6 +204,9 @@ function managerFor({
     redeemLaunchToken: async (launchUrl) => redeemLaunchToken(launchUrl),
     claimWaitMs: claimWaitMs ?? 15_000,
     reaperGraceSeconds,
+    ...(killProcess ? { killProcess } : {}),
+    ...(stopGoneTimeoutMs ? { stopGoneTimeoutMs } : {}),
+    ...(stopGonePollMs ? { stopGonePollMs } : {}),
   });
 }
 
@@ -302,6 +310,7 @@ const secretsB = new MemorySecrets();
 let externalHost = null;
 let managerA = null;
 let managerA2 = null;
+let managerA3 = null;
 let managerB = null;
 let managerW = null;
 let sleeper = null;
@@ -583,22 +592,97 @@ try {
   );
 
   await step(
-    "C1.12 verified stop of window A removes instance, record and launch token",
+    "C1.12 a successful kill request alone is not a stop; retry proves exit and cleans up (RV-01)",
     async () => {
-      const result = await managerA2.stop("stop-command");
+      assert(managerA2, "window A manager is missing");
+      // RV-01 regression on the real DSH service: the injected kill only *requests*
+      // termination (returns ok) and does not touch the process. The service keeps
+      // running, so a successful kill result must never be reported as stopped.
+      let killMode = "noop";
+      managerA3 = managerFor({
+        storage: storageA,
+        windowId: "window-a",
+        secrets: secretsA,
+        reaperGraceSeconds: 6,
+        stopGoneTimeoutMs: 900,
+        stopGonePollMs: 100,
+        killProcess: async (pid) => {
+          if (killMode === "noop") return { ok: true, exitCode: 0 };
+          return await killProcessTree(pid);
+        },
+      });
+      const adopted = await managerA3.adopt();
       assert(
-        result.action === "kill" && result.killed && result.cleaned,
-        `verified stop result: ${JSON.stringify(result)}`,
+        adopted.status === "adopted",
+        `window A re-adoption failed: ${adopted.status} ${adopted.reason ?? ""}`,
+      );
+      const originalCreation = managerA3.record?.processCreationTime ?? null;
+
+      const unconfirmed = await managerA3.stop("stop-command");
+      assert(
+        unconfirmed.action === "kill" &&
+          unconfirmed.killed === true &&
+          unconfirmed.cleaned === false &&
+          unconfirmed.exitConfirmed === false,
+        `kill-accepted-but-unconfirmed result: ${JSON.stringify(unconfirmed)}`,
+      );
+      const stillAlive = await probeWindowsProcess(instanceA.servicePid);
+      assert(stillAlive, "the DSH service died although the kill was only a request");
+      assert(
+        managerA3.record?.instanceId === instanceA.instanceId,
+        "the unconfirmed stop dropped the in-memory record",
+      );
+      assert(
+        managerA3.registry.get(instanceA.instanceId) !== null,
+        "the unconfirmed stop removed the persisted record",
+      );
+      const retainedTokens = [...secretsA.values.keys()].filter((key) =>
+        key.includes(".launchToken"),
+      );
+      assert(retainedTokens.length === 1, "the unconfirmed stop dropped the launch token");
+
+      // Restart must refuse: the old service may still be running, so starting a
+      // second instance would be the silent duplicate this design forbids.
+      let restartRefused = false;
+      try {
+        await managerA3.restart();
+      } catch (error) {
+        restartRefused = error instanceof InstanceUnverifiedError;
+      }
+      assert(restartRefused, "restart was allowed while the stop was unconfirmed");
+      const aliveAfterRestart = await probeWindowsProcess(instanceA.servicePid);
+      assert(
+        aliveAfterRestart && aliveAfterRestart.creationTime === originalCreation,
+        "the refused restart changed or killed the live service",
+      );
+
+      // A later retry with a real kill proves the exit and completes the cleanup.
+      killMode = "real";
+      const retry = await managerA3.stop("stop-command");
+      assert(
+        retry.exitConfirmed === true && retry.cleaned === true,
+        `retry did not prove the stop: ${JSON.stringify(retry)}`,
       );
       const gone = await probeWindowsProcess(instanceA.servicePid);
-      assert(gone === null, "the service process is still alive after a verified stop");
+      assert(gone === null, "the service process is still alive after a verified retry stop");
       assert(
-        managerA2.registry.get(instanceA.instanceId) === null,
+        managerA3.registry.get(instanceA.instanceId) === null,
         "the record survived a verified stop",
       );
       const tokenKeys = [...secretsA.values.keys()].filter((key) => key.includes(".launchToken"));
       assert(tokenKeys.length === 0, "the launch token survived a verified stop");
-      return { action: result.action, killed: true, cleaned: true };
+      // The older adopted manager referenced the same record; its in-memory handle
+      // must not be retried now that the instance was cleaned up by the retry.
+      managerA2.record = null;
+      managerA2.hostInfo = null;
+      managerA2.ownsHost = false;
+      return {
+        unconfirmedKilled: true,
+        recordAndTokenRetained: true,
+        restartRefused: true,
+        retryExitConfirmed: true,
+        action: retry.action,
+      };
     },
   );
 
@@ -615,7 +699,10 @@ try {
       const result = await managerB.stop("stop-command");
       // Stopping a host this process started first stops the launcher wrapper tree;
       // re-probing then legitimately reports the already-gone service as `cleanup`.
-      const stopped = (result.action === "kill" || result.action === "cleanup") && result.cleaned;
+      const stopped =
+        (result.action === "kill" || result.action === "cleanup") &&
+        result.cleaned &&
+        result.exitConfirmed === true;
       if (!stopped) {
         const diagnostics = await managerB.diagnostics();
         const reaperLogs = [];
@@ -705,7 +792,7 @@ try {
       );
 
       const stopped = await managerW.stop("stop-command");
-      assert(stopped.killed || stopped.cleaned, `window W stop failed (${stopped.reason})`);
+      assert(stopped.exitConfirmed === true, `window W stop failed (${stopped.reason})`);
       return { followedRoot: true, restartAppliedNewRoot: true, realCwdVerified: true };
     },
   );
@@ -718,6 +805,9 @@ try {
   });
 } finally {
   for (const cleanup of [
+    async () => {
+      if (managerA3) await managerA3.dispose().catch(() => {});
+    },
     async () => {
       if (managerA2) await managerA2.dispose().catch(() => {});
     },
