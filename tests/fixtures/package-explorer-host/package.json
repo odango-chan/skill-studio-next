@@ -1,0 +1,14 @@
+{
+  "name": "package-explorer-host-fixture",
+  "displayName": "SKILL Package Explorer Host Fixture",
+  "description": "Extension Host fixture used only to launch the real VS Code test host for the SKILL Package Explorer acceptance suite.",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": []
+}
