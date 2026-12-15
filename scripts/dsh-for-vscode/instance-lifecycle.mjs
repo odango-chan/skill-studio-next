@@ -190,7 +190,8 @@ function managerFor({
     extensionVersion: "0.1.0",
     secretStore: secrets,
     log: log ?? (() => {}),
-    getAutoStartCommand: () => "",
+    // Optional pinned launcher supplied by the test runner (verified baseline series).
+    getAutoStartCommand: () => process.env.SSN_DSH_LAUNCHER ?? "",
     getAutoStartTimeoutMs: () => 120_000,
     getStopOnExit: () => true,
     isTrusted: () => true,
@@ -316,7 +317,12 @@ const evidence = {
 };
 
 try {
-  const launcher = findLauncher({ platform: process.platform, env: process.env });
+  // Optional pinned launcher supplied by the test runner (verified baseline series).
+  const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+  const launcher =
+    pinnedLauncher !== ""
+      ? { command: pinnedLauncher, args: [], label: "env-pinned" }
+      : findLauncher({ platform: process.platform, env: process.env });
   await step("C1.01 resolve the installed DSH launcher", async () => {
     assert(launcher, "no DSH launcher was found");
     return { label: launcher.label, command: path.basename(launcher.command) };
@@ -655,7 +661,10 @@ try {
         "the recorded cwd is not the bound active root",
       );
       const firstCwd = await probeProcessCwd(firstRecord.pid);
-      assert(sameDir(firstCwd, workspaceOne), `the real DSH cwd is not the bound root (${firstCwd})`);
+      assert(
+        sameDir(firstCwd, workspaceOne),
+        `the real DSH cwd is not the bound root (${firstCwd})`,
+      );
 
       // The binding switched to another root while DSH was running. DSH has no
       // dynamic workspace-sync interface: the change is reported pending until the

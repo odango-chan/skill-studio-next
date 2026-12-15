@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
+import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
@@ -90,6 +91,11 @@ function activeWorkspaceRoot(binding: WorkspaceBinding): string | null {
     : null;
 }
 
+/** The contributed `skillStudio.dshChat` settings, read live at call time. */
+function dshChatConfig(): vscode.WorkspaceConfiguration {
+  return vscode.workspace.getConfiguration("skillStudio.dshChat");
+}
+
 /**
  * Absolute path of one B plugin bundle shipped with, or beside, this extension.
  *
@@ -151,6 +157,21 @@ export function createManager(
       },
     },
     log,
+    // The contributed settings must actually reach the manager (the earlier wiring
+    // omitted them, so autoStartCommand / autoStartTimeoutMs / stopOnExit were dead).
+    getAutoStartCommand: () => {
+      const value = dshChatConfig().get("autoStartCommand", "");
+      return typeof value === "string" ? value : "";
+    },
+    getAutoStartTimeoutMs: () => {
+      const value = Number(dshChatConfig().get("autoStartTimeoutMs", 45_000));
+      return Number.isFinite(value) && value > 0 ? value : 45_000;
+    },
+    getStopOnExit: () => {
+      const value = dshChatConfig().get<boolean>("stopOnExit", true);
+      return value !== false;
+    },
+    isTrusted: () => vscode.workspace.isTrusted,
     // C2: the real DSH launch-token handshake; never writes the token anywhere.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
     // C4: only the independent B plugins shipped/side-loaded with this extension.
@@ -391,6 +412,95 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       }
       return result;
     }),
+    // The simplest discoverable entry (R4): VS Code native Quick Pick over the two
+    // B plugins in THIS window's controlled DSH profile. No separate management page.
+    vscode.commands.registerCommand("skillStudio.manageBPlugins", async () => {
+      const statuses = await manager.pluginStatuses();
+      if (statuses.length === 0) {
+        vscode.window.showInformationMessage(
+          "SKILL Studio: open DSH Chat first; the managed B plugins live in this window's controlled DSH profile.",
+        );
+        return statuses;
+      }
+      const picked = await vscode.window.showQuickPick(
+        statuses.map((status) => ({
+          label: status.displayName,
+          description: status.state,
+          detail: `${status.packageName}${status.reason ? ` — ${status.reason}` : ""}`,
+          pluginId: status.id,
+        })),
+        {
+          title: "SKILL Studio: Managed DSH Plugins",
+          placeHolder: "Choose a plugin to manage in this window's controlled DSH profile",
+        },
+      );
+      if (!picked) return statuses;
+      const status = statuses.find((entry) => entry.id === picked.pluginId);
+      if (!status) return statuses;
+      if (status.state === "PENDING_POC") {
+        vscode.window.showInformationMessage(
+          `SKILL Studio: ${status.displayName} is not implemented yet (PENDING_POC); nothing was installed.`,
+        );
+        return statuses;
+      }
+      const actions: Array<{ label: string; description: string; action: ManagedPluginAction }> =
+        [];
+      if (status.state === "not-installed" || status.state === "failed") {
+        actions.push({
+          label: "Install or Repair",
+          description: "install the local B plugin bundle into the controlled profile",
+          action: "install",
+        });
+      }
+      if (status.installed && status.bundleSelected) {
+        actions.push({
+          label: "Disable",
+          description: "keep it installed but stop loading it",
+          action: "disable",
+        });
+      }
+      if (status.installed && !status.bundleSelected) {
+        actions.push({
+          label: "Enable",
+          description: "load it again in the controlled profile",
+          action: "enable",
+        });
+      }
+      actions.push(
+        {
+          label: "Upgrade",
+          description: "re-link the local B plugin bundle",
+          action: "upgrade",
+        },
+        {
+          label: "Uninstall",
+          description: "remove it from the controlled profile",
+          action: "uninstall",
+        },
+      );
+      const chosen = await vscode.window.showQuickPick(actions, {
+        title: `${status.displayName} (${status.state})`,
+        placeHolder: "Choose an action",
+      });
+      if (!chosen) return statuses;
+      const result = await manager.managePlugin(status.id, chosen.action);
+      if (result.restartRequired) {
+        const choice = await vscode.window.showInformationMessage(
+          `SKILL Studio: ${status.displayName} is now ${result.status.state}. Restart the managed DSH to apply it.`,
+          "Restart DSH",
+          "Later",
+        );
+        if (choice === "Restart DSH") {
+          await revealChat();
+          await view.restart();
+        }
+      } else {
+        vscode.window.showInformationMessage(
+          `SKILL Studio: ${status.displayName} is now ${result.status.state}.`,
+        );
+      }
+      return await manager.pluginStatuses();
+    }),
   );
 
   return {
@@ -418,6 +528,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       activeWorkspaceRoot: () => activeWorkspaceRoot(binding),
       plugins: () => manager.pluginStatuses(),
       installBPlugins: () => manager.installBPlugins(),
+      managePlugin: (pluginId: string, action: ManagedPluginAction) =>
+        manager.managePlugin(pluginId, action),
       simulateShutdown: async () => {
         view.dispose();
         await manager.dispose();

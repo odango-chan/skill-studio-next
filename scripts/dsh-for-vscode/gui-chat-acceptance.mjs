@@ -1155,6 +1155,25 @@ async function runAcceptance() {
     state.userDataDir = path.join(state.tempRoot, "user-data");
     state.extensionsDir = path.join(state.tempRoot, "extensions");
     fs.mkdirSync(state.workspace, { recursive: true });
+    // Optional pinned DSH launcher (verified baseline series) for this isolated
+    // VS Code profile; otherwise the extension resolves the installed DSH.
+    const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+    if (pinnedLauncher !== "") {
+      const settingsDirectory = path.join(state.userDataDir, "User");
+      fs.mkdirSync(settingsDirectory, { recursive: true });
+      fs.writeFileSync(
+        path.join(settingsDirectory, "settings.json"),
+        JSON.stringify(
+          {
+            "skillStudio.dshChat.autoStartCommand": pinnedLauncher,
+            "skillStudio.dshChat.autoStartTimeoutMs": 120000,
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+    }
 
     const port = await getFreePort();
     state.debugPort = port;

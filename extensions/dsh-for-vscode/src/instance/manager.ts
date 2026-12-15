@@ -25,6 +25,7 @@ import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.j
 import { PluginManager } from "../plugins/plugin-manager.js";
 import { request as dshRequest } from "../transport/dsh-auth.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
+import type { WorkspaceCwdSource } from "./config-overlay.js";
 import {
   ensureManagedWorkspaceDirectory,
   findUserModelPatch,
@@ -33,7 +34,6 @@ import {
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
 } from "./config-overlay.js";
-import type { WorkspaceCwdSource } from "./config-overlay.js";
 import type {
   DshCompatibility,
   InstanceRecord,
@@ -194,6 +194,9 @@ export interface ManagerWorkspaceStatus {
   /** True when the binding changed after start and DSH still runs in the old cwd. */
   restartRequired: boolean;
 }
+
+/** One interactive B-plugin lifecycle action exposed by the Quick Pick entry. */
+export type ManagedPluginAction = "install" | "upgrade" | "enable" | "disable" | "uninstall";
 
 export interface ManagerDiagnostics extends ManagerStatus {
   platform: string;
@@ -490,7 +493,10 @@ export class DshInstanceManager {
     let cwdPlan = workspaceWorkingDirectory({ activeRoot, instanceDirectory: layout.directory });
     if (cwdPlan.source === "active-root" && !fs.existsSync(cwdPlan.cwd)) {
       this.log("instance.workspace-root.missing", { source: cwdPlan.source });
-      cwdPlan = workspaceWorkingDirectory({ activeRoot: null, instanceDirectory: layout.directory });
+      cwdPlan = workspaceWorkingDirectory({
+        activeRoot: null,
+        instanceDirectory: layout.directory,
+      });
     }
     if (cwdPlan.source === "managed-neutral") {
       try {
@@ -1460,6 +1466,68 @@ export class DshInstanceManager {
       this.log("plugins.status.failed", { error: String(error) });
       return this.plugins;
     });
+  }
+
+  /**
+   * Run one B-plugin lifecycle action against THIS window's controlled profile.
+   *
+   * This is the single entry the VS Code Quick Pick uses: install, upgrade, enable,
+   * disable and uninstall all go through the native PluginManager, which refuses any
+   * home other than the controlled instance home and never touches the user's own
+   * DSH environment. `ca-mode` stays PENDING_POC (never installable). The
+   * `restartRequired` answer is honest: DSH loads bundles at page boot, so a changed
+   * selection only changes what the running page loaded after a restart.
+   */
+  async managePlugin(
+    pluginId: string,
+    action: ManagedPluginAction,
+  ): Promise<{ status: PluginStatus; restartRequired: boolean }> {
+    const manager = this.currentPluginManager();
+    if (!manager) {
+      return {
+        status: {
+          id: pluginId,
+          packageName: pluginId,
+          displayName: pluginId,
+          state: "failed",
+          installed: false,
+          bundleSelected: false,
+          dependencySpec: null,
+          loaderRowPresent: null,
+          loadedInBoot: null,
+          lastOperation: action,
+          error: "no managed DSH instance is recorded for this window",
+          reason: "no-managed-instance",
+        },
+        restartRequired: false,
+      };
+    }
+    const before = (await manager.status()).find((entry) => entry.id === pluginId);
+    const wasLoaded = before?.loadedInBoot === true;
+    let status: PluginStatus;
+    switch (action) {
+      case "install":
+        status = await manager.install(pluginId);
+        break;
+      case "upgrade":
+        status = await manager.upgrade(pluginId);
+        break;
+      case "enable":
+        status = await manager.enable(pluginId);
+        break;
+      case "disable":
+        status = await manager.disable(pluginId);
+        break;
+      case "uninstall":
+        status = await manager.uninstall(pluginId);
+        break;
+    }
+    const statuses = await this.refreshPluginStatuses(true).catch(() => [status]);
+    const confirmed = statuses.find((entry) => entry.id === pluginId) ?? status;
+    const restartRequired =
+      (confirmed.installed && confirmed.state !== "loaded") ||
+      (wasLoaded && confirmed.state !== "loaded");
+    return { status: confirmed, restartRequired };
   }
 
   /**

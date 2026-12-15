@@ -375,16 +375,16 @@ describe("WorkspaceBinding declared root set", () => {
     binding.selectActiveRoot(second.uri);
     expect(binding.snapshot().state).toBe("MANUAL");
     expect(binding.declaredRootFor("/work/one/app.ts", { platform: "linux" })).toEqual(first);
-    expect(
-      binding.declaredRootFor("/work/three/app.ts", { platform: "linux" }),
-    ).toBeNull();
+    expect(binding.declaredRootFor("/work/three/app.ts", { platform: "linux" })).toBeNull();
   });
 
   it("returns defensive copies of the declared roots", () => {
     const first = root("/work/one", { uri: "file:///work/one" });
     const binding = bindingWith([first]);
     const roots = binding.roots();
-    roots[0]!.fsPath = "/mutated";
+    const entry = roots[0];
+    if (entry === undefined) throw new Error("the declared root is missing");
+    entry.fsPath = "/mutated";
     expect(binding.roots()[0]?.fsPath).toBe("/work/one");
   });
 });

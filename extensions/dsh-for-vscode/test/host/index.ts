@@ -37,6 +37,12 @@ const REQUIRED_COMMANDS = [
   "skillStudio.restoreDsh",
   "skillStudio.dshDiagnostics",
   "skillStudio.openDshInBrowser",
+  "skillStudio.manageBPlugins",
+  "skillStudio.pluginStatus",
+  "skillStudio.installBPlugins",
+  "skillStudio.workspaceBindingStatus",
+  "skillStudio.selectDshActiveRoot",
+  "skillStudio.restoreDshFollowRoot",
 ];
 
 const results: Array<{
@@ -65,6 +71,9 @@ interface Diag {
     dshHome: string | null;
     pid: number | null;
     state: string | null;
+    dshVersion?: string | null;
+    workspaceCwd?: string | null;
+    workspaceCwdSource?: string | null;
     dshCompatibility: { ok: boolean };
     registry: Array<{ instanceId: string; state: string }>;
   };
@@ -133,6 +142,13 @@ interface Hooks {
   diagnostics: () => Promise<Diag>;
   handleBridgeMessage: (message: unknown) => Promise<void>;
   bridgeContext: () => BridgeContext | null;
+  managePlugin: (
+    pluginId: string,
+    action: "install" | "upgrade" | "enable" | "disable" | "uninstall",
+  ) => Promise<{
+    status: { id: string; state: string; installed: boolean; bundleSelected: boolean };
+    restartRequired: boolean;
+  }>;
 }
 
 async function step(name: string, fn: () => Promise<unknown> | unknown): Promise<void> {
@@ -298,8 +314,7 @@ function delay(ms: number): Promise<void> {
  * persisted record.
  */
 async function probeProcessCwd(pid: number): Promise<string> {
-  const repoRoot =
-    process.env.SSN_REPO_ROOT ?? path.resolve(__dirname, "../../../../..");
+  const repoRoot = process.env.SSN_REPO_ROOT ?? path.resolve(__dirname, "../../../../..");
   const script = path.join(repoRoot, "scripts", "dsh-for-vscode", "process-cwd.ps1");
   try {
     const { stdout } = await execFileP(
@@ -339,6 +354,14 @@ export async function run(): Promise<void> {
   await vscode.workspace
     .getConfiguration("skillStudio.dshChat")
     .update("autoStartTimeoutMs", 120_000, vscode.ConfigurationTarget.Global);
+  // Optional pinned DSH launcher supplied by the test runner (the verified
+  // baseline series) so the real runs use the documented DSH version.
+  const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+  if (pinnedLauncher !== "") {
+    await vscode.workspace
+      .getConfiguration("skillStudio.dshChat")
+      .update("autoStartCommand", pinnedLauncher, vscode.ConfigurationTarget.Global);
+  }
 
   let firstInstanceId: string | null = null;
   let firstPid: number | null = null;
@@ -486,6 +509,35 @@ export async function run(): Promise<void> {
       const theme = installed.statuses.find((entry) => entry.id === "dsh-theme");
       assert.equal(theme?.state, "loaded", `theme state is ${theme?.state}`);
       return "pluginStatus/installBPlugins consistent";
+    },
+  );
+
+  await step(
+    "HOST.C4.03 managed plugin entry: ca-mode stays PENDING_POC and dsh-theme upgrade keeps the Chat usable",
+    async () => {
+      // The interactive Quick Pick itself cannot be driven in the headless host; the
+      // contributed command is checked and the manager entry it calls is exercised
+      // directly against the controlled profile.
+      const commands = await vscode.commands.getCommands(true);
+      assert.ok(
+        commands.includes("skillStudio.manageBPlugins"),
+        "the Manage Managed DSH Plugins Quick Pick command is not contributed",
+      );
+      const caMode = await hooks.managePlugin("ca-mode", "install");
+      assert.equal(caMode.status.state, "PENDING_POC", `ca-mode state is ${caMode.status.state}`);
+      assert.equal(caMode.status.installed, false, "the ca-mode placeholder was installed");
+      assert.equal(caMode.restartRequired, false, "a PENDING_POC plugin asked for a restart");
+
+      const theme = await hooks.managePlugin("dsh-theme", "upgrade");
+      assert.equal(theme.status.installed, true, "dsh-theme is not installed after the upgrade");
+      assert.ok(
+        theme.status.state === "loaded" || theme.status.state === "installed",
+        `dsh-theme state after upgrade is ${theme.status.state}`,
+      );
+      // A B-plugin operation must never break the base Chat.
+      const diagnostics = await hooks.diagnostics();
+      assert.equal(diagnostics.connected, true, "plugin management broke the Chat connection");
+      return `manage entry ok; ca-mode ${caMode.status.state}; theme ${theme.status.state}`;
     },
   );
 
@@ -832,28 +884,25 @@ export async function run(): Promise<void> {
     return "5 identity/protocol negatives";
   });
 
-  await step(
-    "HOST.C3.05b an unsupported ca/* operation gets a correlated refusal",
-    async () => {
-      const context = hooks.bridgeContext();
-      assert.ok(context);
-      const { inner } = c3Paths();
-      const requestId = `req-unsupported-${Date.now().toString(36)}`;
-      const message = bridgeMessage(context, inner, {
-        type: "ca/editor.reveal",
-        requestId,
-      });
-      await hooks.handleBridgeMessage(message);
-      const result = await waitForBridgeResult(hooks, requestId);
-      assert.equal(result.ok, false, "an unsupported operation was reported as ok");
-      assert.equal(
-        result.error,
-        "unsupported-operation",
-        `unsupported operation reported ${String(result.error)}`,
-      );
-      return "unsupported-operation with requestId";
-    },
-  );
+  await step("HOST.C3.05b an unsupported ca/* operation gets a correlated refusal", async () => {
+    const context = hooks.bridgeContext();
+    assert.ok(context);
+    const { inner } = c3Paths();
+    const requestId = `req-unsupported-${Date.now().toString(36)}`;
+    const message = bridgeMessage(context, inner, {
+      type: "ca/editor.reveal",
+      requestId,
+    });
+    await hooks.handleBridgeMessage(message);
+    const result = await waitForBridgeResult(hooks, requestId);
+    assert.equal(result.ok, false, "an unsupported operation was reported as ok");
+    assert.equal(
+      result.error,
+      "unsupported-operation",
+      `unsupported operation reported ${String(result.error)}`,
+    );
+    return "unsupported-operation with requestId";
+  });
 
   await step(
     "HOST.C3.06 multi-root: UNBOUND_MULTI_ROOT, explicit selection, declared-root file opens",
@@ -1018,6 +1067,7 @@ export async function run(): Promise<void> {
     ...(typeof entry.error === "string" ? { error: redact(entry.error) } : {}),
   }));
   const failedCount = results.filter((entry) => entry.status === "FAIL").length;
+  const finalDiagnostics = await hooks.diagnostics().catch(() => null);
   const evidence = {
     schema: 3,
     slice: "FD-C-01 / C2 + C3 (C side)",
@@ -1028,6 +1078,8 @@ export async function run(): Promise<void> {
       platform: `${process.platform}-${process.arch}`,
       node: process.version,
       extensionPath: "<extension>",
+      dshVersion: finalDiagnostics?.instance.dshVersion ?? null,
+      dshSupportedSeries: "0.2.2",
     },
     summary: {
       total: results.length,

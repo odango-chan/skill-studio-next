@@ -188,7 +188,11 @@ const definitions = [
   },
 ];
 
-const launcher = findLauncher({ platform: process.platform, env: process.env });
+const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+const launcher =
+  pinnedLauncher !== ""
+    ? { command: pinnedLauncher, args: [], label: "env-pinned" }
+    : findLauncher({ platform: process.platform, env: process.env });
 const nativeRunner = createDshCommandRunner({ platform: process.platform });
 const nativeCommands = [];
 const logEvents = [];

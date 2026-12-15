@@ -315,7 +315,10 @@ export interface DshHostProcessOptions {
   env?: NodeJS.ProcessEnv;
   now?: () => number;
   /** Process probe used to capture and re-verify the spawned child's identity. */
-  probeProcess?: (pid: number, options?: { includeCommandLine?: boolean }) => Promise<ProcessProbeAnswer>;
+  probeProcess?: (
+    pid: number,
+    options?: { includeCommandLine?: boolean },
+  ) => Promise<ProcessProbeAnswer>;
   /** Process-tree kill primitive (tests inject; default is the one taskkill site). */
   killProcess?: (pid: number) => Promise<unknown>;
 }

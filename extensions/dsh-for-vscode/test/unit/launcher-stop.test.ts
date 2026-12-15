@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
-import { PROBE_FAILED } from "../../src/instance/contracts.js";
 import type { ProcessProbeAnswer } from "../../src/instance/contracts.js";
+import { PROBE_FAILED } from "../../src/instance/contracts.js";
 import { DshHostProcess } from "../../src/instance/launcher.js";
 import { FakeChildProcess } from "./helpers.js";
 

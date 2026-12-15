@@ -535,6 +535,27 @@ describe("DshInstanceManager", () => {
     expect(fs.statSync(neutral).isDirectory()).toBe(true);
   });
 
+  it("managePlugin reports a failed status without throwing when no instance is recorded", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: new MemorySecrets(),
+        platform: "linux",
+      }),
+    );
+    managers.push(manager);
+    const result = await manager.managePlugin("dsh-theme", "install");
+    expect(result.status).toMatchObject({
+      id: "dsh-theme",
+      state: "failed",
+      installed: false,
+      reason: "no-managed-instance",
+    });
+    expect(result.restartRequired).toBe(false);
+  });
+
   it("marks the record dormant and spawns the detached reaper on shutdown", async () => {
     const storage = tempDirectory();
     storages.push(storage);

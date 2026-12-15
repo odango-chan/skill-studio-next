@@ -39,7 +39,8 @@
     "onCommand:skillStudio.restartDsh",
     "onCommand:skillStudio.restoreDsh",
     "onCommand:skillStudio.dshDiagnostics",
-    "onCommand:skillStudio.openDshInBrowser"
+    "onCommand:skillStudio.openDshInBrowser",
+    "onCommand:skillStudio.manageBPlugins"
   ],
   "contributes": {
     "commands": [
@@ -86,6 +87,11 @@
       {
         "command": "skillStudio.installBPlugins",
         "title": "Install or Repair Managed B Plugins",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.manageBPlugins",
+        "title": "Manage Managed DSH Plugins (Quick Pick)",
         "category": "SKILL Studio"
       },
       {
