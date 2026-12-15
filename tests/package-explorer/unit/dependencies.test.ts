@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -103,9 +103,9 @@ describe("validateSnapshotPath", () => {
 });
 
 describe("readDependencies · fixture project root-h", () => {
-  it("resolves READY, BLOCKED, CORRUPT and INVALID_PROJECT independently", async () => {
+  it("resolves READY, BLOCKED and CORRUPT independently without invalidating the project", async () => {
     const settings = JSON.parse(
-      await (await import("node:fs/promises")).readFile(
+      await readFile(
         path.join(FIXTURES, "root-h-dependencies", ".vscode", "settings.json"),
         "utf8",
       ),
@@ -116,12 +116,26 @@ describe("readDependencies · fixture project root-h", () => {
       dependencyLock: settings["connectionAgent.skillStudio.dependencyLock"],
     });
 
+    // root-h holds exactly the three declared dependencies; the orphan Lock
+    // entry lives in the separate root-m-orphan-lock fixture.
+    expect(report.configInvalid).toBe(false);
+    expect(report.dependencies.map((entry) => entry.alias)).toEqual([
+      "ready-demo",
+      "blocked-demo",
+      "corrupt-demo",
+    ]);
+    expect(report.dependencies.some((entry) => entry.alias === "orphan-demo")).toBe(false);
+    expect(report.diagnostics).toEqual([]);
+
     const byAlias = new Map(report.dependencies.map((entry) => [entry.alias, entry]));
     const ready = byAlias.get("ready-demo");
     expect(ready?.status).toBe("READY");
     expect(ready?.snapshotDigest).toBe(GOLDEN_DIGEST);
     expect(ready?.files.map((file) => file.path)).toEqual(["schemas/a.json", "schemas/z.json"]);
     expect(ready?.diagnostic).toBeNull();
+    // Internal projection keeps the raw source for declaration/lock
+    // comparison; the public API projects a summary string instead.
+    expect(ready?.source).toEqual({ type: "upload", upload: "ready-demo" });
 
     const blocked = byAlias.get("blocked-demo");
     expect(blocked?.status).toBe("BLOCKED");
@@ -132,14 +146,59 @@ describe("readDependencies · fixture project root-h", () => {
     expect(corrupt?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
     expect(corrupt?.files).toEqual([]);
 
-    const orphan = byAlias.get("orphan-demo");
-    expect(orphan?.status).toBe("INVALID_PROJECT");
-    expect(orphan?.diagnostic?.code).toBe("ORPHAN_LOCK");
+    // A single BLOCKED/CORRUPT dependency does not turn the Project
+    // configuration invalid; the aggregate report status stays CORRUPT.
+    expect(report.status).toBe("CORRUPT");
+  });
+});
 
-    expect(report.diagnostics.some((entry) => entry.code === "ORPHAN_LOCK")).toBe(true);
+describe("readDependencies · fixture project root-m (orphan Lock)", () => {
+  async function rootMSettings(): Promise<Record<string, unknown>> {
+    return JSON.parse(
+      await readFile(path.join(FIXTURES, "root-m-orphan-lock", ".vscode", "settings.json"), "utf8"),
+    ) as Record<string, unknown>;
+  }
+
+  it("rejects the orphan Lock at Project level without inventing an alias", async () => {
+    const settings = await rootMSettings();
+    const report = await readDependencies({
+      projectPath: path.join(FIXTURES, "root-m-orphan-lock"),
+      dependencies: settings["connectionAgent.skillStudio.dependencies"],
+      dependencyLock: settings["connectionAgent.skillStudio.dependencyLock"],
+    });
+
+    expect(report.configInvalid).toBe(true);
     expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.dependencies).toEqual([]);
+    expect(report.dependencies.some((entry) => entry.alias === "orphan-demo")).toBe(false);
+    // The orphan Lock is the only project-level defect: exactly one
+    // ORPHAN_LOCK diagnostic and no fabricated DependencyInfo alias.
+    expect(report.diagnostics.map((entry) => entry.code)).toEqual(["ORPHAN_LOCK"]);
+  });
+
+  it("would be READY if the same snapshot were declared, proving the snapshot itself is valid", async () => {
+    const settings = await rootMSettings();
+    const report = await readDependencies({
+      projectPath: path.join(FIXTURES, "root-m-orphan-lock"),
+      dependencies: [
+        {
+          id: "orphan-demo",
+          kind: "tool-catalog",
+          source: { type: "upload", upload: "orphan-demo" },
+        },
+      ],
+      dependencyLock: settings["connectionAgent.skillStudio.dependencyLock"],
+    });
+
     expect(report.configInvalid).toBe(false);
-    expect(ready?.source).toEqual({ type: "upload", upload: "ready-demo" });
+    expect(report.status).toBe("READY");
+    expect(report.dependencies).toHaveLength(1);
+    expect(report.dependencies[0]?.alias).toBe("orphan-demo");
+    expect(report.dependencies[0]?.status).toBe("READY");
+    expect(report.dependencies[0]?.snapshotDigest).toBe(
+      "sha256:6c28901c03fe3616d685cfc7256b8e1a9eae0e16a08d5e1c9676caf1ae3fbe11",
+    );
+    expect(report.dependencies[0]?.files.map((file) => file.path)).toEqual(["orphan.json"]);
   });
 });
 
@@ -153,7 +212,7 @@ describe("readDependencies · structural conflicts", () => {
 
   it("reports INVALID_PROJECT for duplicate dependency ids", async () => {
     const settings = JSON.parse(
-      await (await import("node:fs/promises")).readFile(
+      await readFile(
         path.join(FIXTURES, "root-i-invalid-project", ".vscode", "settings.json"),
         "utf8",
       ),
@@ -169,11 +228,41 @@ describe("readDependencies · structural conflicts", () => {
     expect(report.diagnostics.some((entry) => entry.code === "DUPLICATE_DEPENDENCY_ID")).toBe(true);
   });
 
+  it("reports INVALID_PROJECT for duplicate ids inside the lock", async () => {
+    const lockEntry = {
+      id: "dup-lock",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "dup-lock" },
+      snapshotDigest: GOLDEN_DIGEST,
+      files: [{ path: "schemas/a.json", size: 17, sha256: `sha256:${"a".repeat(64)}` }],
+    };
+    const report = await read("root-j-bad-lock", [], {
+      version: "skillc.lock/v0.1",
+      entries: [lockEntry, lockEntry],
+    });
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.configInvalid).toBe(true);
+    expect(report.dependencies).toEqual([]);
+    expect(report.diagnostics.some((entry) => entry.code === "DUPLICATE_DEPENDENCY_ID")).toBe(true);
+  });
+
   it("reports INVALID_PROJECT for an unsupported lock version", async () => {
     const report = await read("root-j-bad-lock", [], { version: "skillc.lock/v9.9", entries: [] });
     expect(report.status).toBe("INVALID_PROJECT");
-    expect(report.diagnostics.some((entry) => entry.code === "DEPENDENCY_LOCK_INVALID")).toBe(true);
     expect(report.configInvalid).toBe(true);
+    expect(report.dependencies).toEqual([]);
+    expect(report.diagnostics.some((entry) => entry.code === "DEPENDENCY_LOCK_INVALID")).toBe(true);
+  });
+
+  it("reports INVALID_PROJECT for an unusable lock shape", async () => {
+    const report = await read("root-j-bad-lock", [], {
+      version: "skillc.lock/v0.1",
+      entries: "not-an-array",
+    });
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.configInvalid).toBe(true);
+    expect(report.dependencies).toEqual([]);
+    expect(report.diagnostics.some((entry) => entry.code === "DEPENDENCY_LOCK_INVALID")).toBe(true);
   });
 
   it("reports READY when nothing is declared", async () => {
@@ -189,6 +278,10 @@ describe("readDependencies · structural conflicts", () => {
       [{ id: "unlocked", kind: "schema-bundle", source: { type: "upload", upload: "x" } }],
       { version: "skillc.lock/v0.1", entries: [] },
     );
+    // A single BLOCKED dependency is a legal per-dependency state.
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("BLOCKED");
+    expect(report.dependencies).toHaveLength(1);
     expect(report.dependencies[0]?.status).toBe("BLOCKED");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("DEPENDENCY_UNLOCKED");
   });
@@ -206,6 +299,9 @@ describe("readDependencies · structural conflicts", () => {
         },
       ],
     });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("BLOCKED");
+    expect(report.dependencies).toHaveLength(1);
     expect(report.dependencies[0]?.status).toBe("BLOCKED");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("GIT_REVISION_NOT_PINNED");
   });
@@ -224,8 +320,46 @@ describe("readDependencies · structural conflicts", () => {
         },
       ],
     });
+    // A source/kind mismatch is a single per-dependency INVALID_PROJECT, not a
+    // project-level configuration failure.
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.dependencies).toHaveLength(1);
     expect(report.dependencies[0]?.status).toBe("INVALID_PROJECT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCK_SOURCE_MISMATCH");
+    expect(report.diagnostics).toEqual([]);
+  });
+
+  it("rejects a declared dependency together with an orphan Lock at Project level", async () => {
+    const declared = {
+      id: "declared-demo",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "declared-demo" },
+    };
+    const report = await read("root-j-bad-lock", [declared], {
+      version: "skillc.lock/v0.1",
+      entries: [
+        {
+          ...declared,
+          snapshotDigest: GOLDEN_DIGEST,
+          files: [{ path: "schemas/a.json", size: 17, sha256: `sha256:${"a".repeat(64)}` }],
+        },
+        {
+          id: "orphan-demo",
+          kind: "tool-catalog",
+          source: { type: "upload", upload: "orphan-demo" },
+          snapshotDigest: `sha256:${"b".repeat(64)}`,
+          files: [{ path: "orphan.json", size: 2, sha256: `sha256:${"c".repeat(64)}` }],
+        },
+      ],
+    });
+    // An orphan Lock entry invalidates the whole project projection; no
+    // declared or orphan alias is returned and no fictional alias is invented.
+    expect(report.configInvalid).toBe(true);
+    expect(report.status).toBe("INVALID_PROJECT");
+    expect(report.dependencies).toEqual([]);
+    expect(report.dependencies.some((entry) => entry.alias === "orphan-demo")).toBe(false);
+    expect(report.diagnostics.map((entry) => entry.code)).toEqual(["ORPHAN_LOCK"]);
   });
 });
 
@@ -259,13 +393,17 @@ describe("readDependencies · snapshot metadata limits", () => {
     };
   }
 
-  async function statusOf(options: BuildOptions): Promise<string> {
+  async function reportOf(options: BuildOptions) {
     const project = await buildProject(options);
-    const report = await readDependencies({
+    return await readDependencies({
       projectPath: project.projectPath,
       dependencies: project.dependencies,
       dependencyLock: project.dependencyLock,
     });
+  }
+
+  async function statusOf(options: BuildOptions): Promise<string> {
+    const report = await reportOf(options);
     return report.dependencies[0]?.status ?? "missing";
   }
 
@@ -314,13 +452,31 @@ describe("readDependencies · snapshot metadata limits", () => {
 
   it("reports BLOCKED when the store directory is missing", async () => {
     const files = [{ path: "a.json", size: 1, sha256: sha }];
-    expect(await statusOf({ files })).toBe("BLOCKED");
+    const report = await reportOf({ files });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("BLOCKED");
+    expect(report.dependencies).toHaveLength(1);
+    expect(report.dependencies[0]?.status).toBe("BLOCKED");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
   });
 });
 
 describe("readDependencies · manifest and byte verification", () => {
-  it("reports CORRUPT when the manifest inventory disagrees with the lock", async () => {
+  it("reports CORRUPT when stored snapshot bytes disagree with the lock", async () => {
     const projectPath = path.join(FIXTURES, "root-h-dependencies");
+    const settings = JSON.parse(
+      await readFile(path.join(projectPath, ".vscode", "settings.json"), "utf8"),
+    ) as {
+      "connectionAgent.skillStudio.dependencyLock": {
+        readonly version: string;
+        readonly entries: readonly { readonly id?: unknown }[];
+      };
+    };
+    const lock = settings["connectionAgent.skillStudio.dependencyLock"];
+    // root-h now holds three lock entries; scope the lock to corrupt-demo so
+    // the other entries are not treated as orphan Lock entries.
+    const corruptEntry = lock.entries.find((entry) => entry.id === "corrupt-demo");
+    expect(corruptEntry).toBeDefined();
     const report = await readDependencies({
       projectPath,
       dependencies: [
@@ -330,13 +486,59 @@ describe("readDependencies · manifest and byte verification", () => {
           source: { type: "upload", upload: "corrupt-demo" },
         },
       ],
-      dependencyLock: JSON.parse(
-        await (await import("node:fs/promises")).readFile(
-          path.join(projectPath, ".vscode", "settings.json"),
-          "utf8",
-        ),
-      )["connectionAgent.skillStudio.dependencyLock"],
+      dependencyLock: {
+        version: lock.version,
+        entries: corruptEntry === undefined ? [] : [corruptEntry],
+      },
     });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies).toHaveLength(1);
+    expect(report.dependencies[0]?.status).toBe("CORRUPT");
+    expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
+  });
+
+  it("reports CORRUPT when the manifest inventory disagrees with the lock", async () => {
+    const projectPath = await temporaryDirectory("pkgx-manifest-inventory-");
+    const digestDirectory = path.join(
+      projectPath,
+      ".skill-studio",
+      "dependencies",
+      GOLDEN_DIGEST.slice(7),
+    );
+    await mkdir(digestDirectory, { recursive: true });
+    const declaration = {
+      id: "manifest-demo",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "manifest-demo" },
+    };
+    const sha = `sha256:${"a".repeat(64)}`;
+    await writeFile(
+      path.join(digestDirectory, "manifest.json"),
+      JSON.stringify({
+        version: "skillc.snapshot-store/v0.1",
+        snapshotDigest: GOLDEN_DIGEST,
+        files: [{ path: "schemas/other.json", size: 17, sha256: sha }],
+      }),
+      "utf8",
+    );
+    const report = await readDependencies({
+      projectPath,
+      dependencies: [declaration],
+      dependencyLock: {
+        version: "skillc.lock/v0.1",
+        entries: [
+          {
+            ...declaration,
+            snapshotDigest: GOLDEN_DIGEST,
+            files: [{ path: "schemas/a.json", size: 17, sha256: sha }],
+          },
+        ],
+      },
+    });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("CORRUPT");
+    expect(report.dependencies).toHaveLength(1);
     expect(report.dependencies[0]?.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
@@ -375,6 +577,9 @@ describe("readDependencies · manifest and byte verification", () => {
         ],
       },
     });
+    expect(report.configInvalid).toBe(false);
+    expect(report.status).toBe("BLOCKED");
+    expect(report.dependencies).toHaveLength(1);
     expect(report.dependencies[0]?.status).toBe("BLOCKED");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_MISSING");
   });
@@ -439,6 +644,7 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
       dependencies: source.dependencies,
       dependencyLock: source.dependencyLock,
     });
+    expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
@@ -455,6 +661,7 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
       dependencies: project.dependencies,
       dependencyLock: project.dependencyLock,
     });
+    expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
@@ -474,6 +681,7 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
       dependencies: project.dependencies,
       dependencyLock: project.dependencyLock,
     });
+    expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
@@ -488,6 +696,7 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
       dependencies: project.dependencies,
       dependencyLock: project.dependencyLock,
     });
+    expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });
@@ -502,6 +711,7 @@ describe("readDependencies · controlled snapshot path and actual size safety", 
       dependencies: project.dependencies,
       dependencyLock: project.dependencyLock,
     });
+    expect(report.configInvalid).toBe(false);
     expect(report.status).toBe("CORRUPT");
     expect(report.dependencies[0]?.diagnostic?.code).toBe("LOCKED_SNAPSHOT_CORRUPT");
   });

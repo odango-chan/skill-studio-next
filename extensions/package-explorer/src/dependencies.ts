@@ -15,11 +15,9 @@
  */
 
 import { createHash } from "node:crypto";
-import type { FileHandle } from "node:fs/promises";
-import { open } from "node:fs/promises";
 import path from "node:path";
 
-import { errorMessage, resolvePhysicalRoot, walkControlledPath } from "./paths";
+import { errorMessage, openControlledRead, resolvePhysicalRoot, walkControlledPath } from "./paths";
 import type {
   DependencyKind,
   DependencyReadInput,
@@ -84,7 +82,7 @@ function uint64BigEndian(value: number): Buffer {
 
 type BoundedReadFailure = {
   readonly ok: false;
-  readonly reason: "missing" | "unreadable" | "too-large" | "mismatch" | "changed";
+  readonly reason: "missing" | "unreadable" | "link" | "too-large" | "mismatch" | "changed";
   readonly message: string;
 };
 
@@ -107,20 +105,18 @@ async function readBoundedFile(
     readonly remainingTotalBytes?: number;
   },
 ): Promise<BoundedReadResult> {
-  let handle: FileHandle;
-  try {
-    handle = await open(filePath, "r");
-  } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    if (code === "ENOENT") {
+  const opened = await openControlledRead(filePath);
+  if (!opened.ok) {
+    if (opened.reason === "missing") {
       return { ok: false, reason: "missing", message: "the file is missing" };
     }
     return {
       ok: false,
-      reason: "unreadable",
-      message: `the file could not be opened: ${errorMessage(error)}`,
+      reason: opened.reason === "link" ? "link" : "unreadable",
+      message: opened.message,
     };
   }
+  const handle = opened.handle;
   try {
     const stats = await handle.stat();
     if (!stats.isFile()) {
@@ -754,26 +750,46 @@ export async function readDependencies(
   const lockUsable = lock.projectInvalid.length === 0;
   const configInvalid = !lockUsable;
 
+  // A lock version/shape failure is a Project-level configuration failure:
+  // reject the whole projection instead of inventing per-dependency entries.
+  if (!lockUsable) {
+    return {
+      projectPath,
+      status: "INVALID_PROJECT",
+      configInvalid: true,
+      dependencies: [],
+      diagnostics,
+    };
+  }
+
   const dependencies: ScannedDependency[] = [];
   const declaredAliases = new Set(declarations.map((declaration) => declaration.alias));
 
-  for (const declaration of declarations) {
-    if (!lockUsable) {
-      dependencies.push({
-        alias: declaration.alias,
-        kind: declaration.kind,
-        source: declaration.source,
-        status: "INVALID_PROJECT",
-        snapshotDigest: null,
-        resolvedRevision: null,
-        files: [],
-        diagnostic: {
-          code: "DEPENDENCY_LOCK_INVALID",
-          message: "dependencyLock is not a usable skillc.lock/v0.1 object",
-        },
+  // An orphan Lock entry is also a Project-level configuration failure (the
+  // old `skillc.resolver/v0.1` `ORPHAN_LOCK` branch was unreachable because the
+  // strict project-configuration validation failed first). Do not fabricate a
+  // DependencyInfo alias for it and do not mix it into the normal list.
+  const orphanEntries = [...lock.entries.values()].filter(
+    (entry) => !declaredAliases.has(entry.alias),
+  );
+  if (orphanEntries.length > 0) {
+    for (const entry of orphanEntries) {
+      diagnostics.push({
+        code: "ORPHAN_LOCK",
+        message: `dependencyLock entry "${entry.alias}" has no dependency declaration`,
+        path: entry.alias,
       });
-      continue;
     }
+    return {
+      projectPath,
+      status: "INVALID_PROJECT",
+      configInvalid: true,
+      dependencies: [],
+      diagnostics,
+    };
+  }
+
+  for (const declaration of declarations) {
     const entry = lock.entries.get(declaration.alias);
     if (entry === undefined) {
       dependencies.push({
@@ -850,29 +866,7 @@ export async function readDependencies(
     });
   }
 
-  for (const entry of lock.entries.values()) {
-    if (declaredAliases.has(entry.alias)) continue;
-    diagnostics.push({
-      code: "ORPHAN_LOCK",
-      message: `dependencyLock entry "${entry.alias}" has no dependency declaration`,
-      path: entry.alias,
-    });
-    dependencies.push({
-      alias: entry.alias,
-      kind: entry.kind,
-      source: isRecord(entry.source) ? entry.source : null,
-      status: "INVALID_PROJECT",
-      snapshotDigest: entry.snapshotDigest,
-      resolvedRevision: entry.resolvedRevision,
-      files: [],
-      diagnostic: {
-        code: "ORPHAN_LOCK",
-        message: "dependencyLock entry has no corresponding dependency declaration",
-      },
-    });
-  }
-
-  const status = lockUsable ? aggregateStatus(dependencies) : "INVALID_PROJECT";
+  const status = aggregateStatus(dependencies);
   return { projectPath, status, configInvalid, dependencies, diagnostics };
 }
 

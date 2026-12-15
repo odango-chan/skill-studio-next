@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-15T05:15:51.541Z",
+  "generatedAt": "2026-12-15T09:38:26.710Z",
   "vscodeVersion": "1.150.0",
-  "a1VsixSha256": "15c4be876e72b688f1fb0815b77442f56c6956b1e98e5dcaa039f93bf7c03bfc",
+  "a1VsixSha256": "1b96b32ab4c19c3a82a86c48326c2f9fa580ec89a8dcbed0c925a2cbc0e83312",
   "environment": {
     "platform": "win32",
     "nodeVersion": "v24.18.0",
@@ -9,6 +9,15 @@
   },
   "setup": {
     "tempRootForm": "canonical-realpath",
+    "workspace": {
+      "layout": "multi-root .code-workspace",
+      "workspaceFile": "a2-consumer.code-workspace",
+      "projects": [
+        "fixture-workspace",
+        "ready-project",
+        "orphan-lock-project"
+      ]
+    },
     "consumerBuild": {
       "command": "pnpm exec tsc -p tests/fixtures/package-explorer-a2-consumer/tsconfig.json",
       "exitCode": 0
@@ -20,13 +29,13 @@
     "stubVsix": {
       "fileName": "skill-package-explorer-9.9.9.vsix",
       "bytes": 2643,
-      "sha256": "d9390d9a76893737cab722b4162fba14ff4563ccc12b7b4d5baa7338b46be401"
+      "sha256": "03558f22043bf68e5ed7dc9adb260c7a7273b215e8de48333aba6dd92580f3a2"
     },
     "a1Vsix": {
       "fileName": "skill-package-explorer-0.1.0.vsix",
-      "bytes": 46364,
-      "entries": 18,
-      "sha256": "15c4be876e72b688f1fb0815b77442f56c6956b1e98e5dcaa039f93bf7c03bfc"
+      "bytes": 54176,
+      "entries": 19,
+      "sha256": "1b96b32ab4c19c3a82a86c48326c2f9fa580ec89a8dcbed0c925a2cbc0e83312"
     },
     "blockers": {}
   },
@@ -43,7 +52,7 @@
           "pass": true
         },
         {
-          "name": "the fixture workspace is the only open folder",
+          "name": "the fixture workspace opens three Projects from a real .code-workspace",
           "pass": true
         },
         {
@@ -55,7 +64,7 @@
           "pass": true
         },
         {
-          "name": "consumer takes the API from activate()'s return value and never uses instanceof",
+          "name": "consumer takes the API from activate()'s return value and uses only the public API",
           "pass": true
         },
         {
@@ -63,27 +72,51 @@
           "pass": true
         },
         {
+          "name": "the probe observed the multi-root .code-workspace layout",
+          "pass": true
+        },
+        {
           "name": "A2_PROBE_OUT contains the same JSON as the command result",
           "pass": true
         },
         {
-          "name": "listPackages returns one valid READY Package for the workspace",
+          "name": "listPackages returns three Projects with corrected statuses, discoveries and omitted optional fields",
           "pass": true
         },
         {
-          "name": "listResources(packageUri) classifies every fixture resource",
+          "name": "listResources(packageUri) classifies files and real directories",
           "pass": true
         },
         {
-          "name": "getDependencies(explicit Project URI) returns four non-empty DependencyInfo entries",
+          "name": "getDependencies(normal Project) returns four entries with the corrected public shape",
           "pass": true
         },
         {
-          "name": "onDidChange observed Project-scoped updated events around refresh()",
+          "name": "listPackages() exposes the orphan-Lock Project as a PARTIAL Project with a legal root",
+          "pass": true
+        },
+        {
+          "name": "listResources(orphanProjectUri) still lists the Project's real resources",
+          "pass": true
+        },
+        {
+          "name": "getDependencies(orphanProjectUri) throws PROJECT_CONFIG_INVALID with no fictional alias",
+          "pass": true
+        },
+        {
+          "name": "the normal Project's dependencies are unaffected by the orphan-Lock Project",
+          "pass": true
+        },
+        {
+          "name": "onDidChange observed Project-scoped updated events for every Project around refresh()",
           "pass": true
         },
         {
           "name": "resolveResource(uri) resolves the real SkillEntry",
+          "pass": true
+        },
+        {
+          "name": "resolveResource(listed directory) returns matching ResourceInfo (isDirectory true, kind Other)",
           "pass": true
         },
         {
@@ -103,7 +136,13 @@
         "launch": {
           "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
           "extensionTestsPath": "tests/package-explorer/a2-host/index.cjs",
-          "workspace": "<fixture-workspace>",
+          "workspace": "<workspace-root>",
+          "workspaceFile": "a2-consumer.code-workspace",
+          "workspaceProjects": [
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
+          ],
           "isolatedProfile": "<isolated-profile>",
           "disableExtension": null
         },
@@ -131,8 +170,11 @@
           ]
         },
         "workspaceFolders": [
-          "fixture-workspace"
+          "fixture-workspace",
+          "ready-project",
+          "orphan-lock-project"
         ],
+        "workspaceFile": "a2-consumer.code-workspace",
         "consumerExports": {
           "commandId": "skillStudioNext.a2Probe",
           "a1ExtensionId": "odango-chan.skill-package-explorer",
@@ -149,7 +191,15 @@
           "file": "dist/extension.js",
           "awaitsActivateReturnValue": true,
           "readsPreActivationExports": false,
-          "usesInstanceof": false
+          "usesInstanceof": false,
+          "publicApiOnly": true,
+          "forbiddenTokensChecked": [
+            "__integration",
+            "readDependencies",
+            "scanPackage",
+            "createExplorerApi",
+            "PackageExplorerService"
+          ]
         },
         "probeReportSummary": {
           "probe": "skillStudioNext.a2Probe",
@@ -158,138 +208,296 @@
           "apiSource": "activate-return-value",
           "uiSelectionDependent": false
         },
+        "probeWorkspace": {
+          "folderCount": 3,
+          "folderNames": [
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
+          ],
+          "workspaceFilePresent": true,
+          "workspaceFileName": "a2-consumer.code-workspace"
+        },
         "probeOutMatchesReturn": true,
         "packages": {
-          "count": 1,
+          "count": 3,
           "displayNames": [
-            "fixture-workspace"
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
           ],
           "statuses": [
-            "READY"
+            "PARTIAL",
+            "READY",
+            "PARTIAL"
+          ],
+          "discoveries": [
+            "configured-root",
+            "configured-root",
+            "configured-root"
           ],
           "allStatusesValid": true,
-          "discoveries": [
-            "skills-root"
-          ]
+          "allDiscoveriesValid": true,
+          "allSkillsRootUrisPresent": true,
+          "allOptionalFieldsOmittedNotNil": true,
+          "perPackage": {
+            "fixture-workspace": {
+              "displayName": "fixture-workspace",
+              "status": "PARTIAL",
+              "discovery": "configured-root",
+              "statusValid": true,
+              "discoveryValid": true,
+              "skillsRootUriPresent": true,
+              "skillsRootUriRelative": "skills",
+              "diagnosticCodePresent": false,
+              "diagnosticCode": null,
+              "diagnosticMessagePresent": false,
+              "optionalFieldsUseNull": false
+            },
+            "ready-project": {
+              "displayName": "ready-project",
+              "status": "READY",
+              "discovery": "configured-root",
+              "statusValid": true,
+              "discoveryValid": true,
+              "skillsRootUriPresent": true,
+              "skillsRootUriRelative": "skills",
+              "diagnosticCodePresent": false,
+              "diagnosticCode": null,
+              "diagnosticMessagePresent": false,
+              "optionalFieldsUseNull": false
+            },
+            "orphan-lock-project": {
+              "displayName": "orphan-lock-project",
+              "status": "PARTIAL",
+              "discovery": "configured-root",
+              "statusValid": true,
+              "discoveryValid": true,
+              "skillsRootUriPresent": true,
+              "skillsRootUriRelative": "skills",
+              "diagnosticCodePresent": false,
+              "diagnosticCode": null,
+              "diagnosticMessagePresent": false,
+              "optionalFieldsUseNull": false
+            }
+          },
+          "normalProject": "fixture-workspace",
+          "readyProject": "ready-project",
+          "orphanProject": "orphan-lock-project"
         },
         "resources": {
-          "total": 4,
+          "total": 8,
+          "fileCount": 4,
+          "directoryCount": 4,
           "countsByKind": {
             "SkillEntry": 1,
             "Reference": 1,
             "Script": 1,
             "Schema": 1,
-            "Other": 0
+            "Other": 4
           },
           "skillEntryCount": 1,
-          "relativePaths": [
+          "fileRelativePaths": [
             "skills/demo-a/SKILL.md",
             "skills/demo-a/references/notes.md",
             "skills/demo-a/schemas/a.json",
             "skills/demo-a/scripts/run.py"
+          ],
+          "directoryRelativePaths": [
+            "skills/demo-a",
+            "skills/demo-a/references",
+            "skills/demo-a/schemas",
+            "skills/demo-a/scripts"
           ]
         },
         "dependencies": {
           "explicitProjectUri": true,
-          "projectUriSource": "listPackages()[0].packageUri",
+          "projectUriSource": "listPackages() by displayName",
+          "projectDisplayName": "fixture-workspace",
           "count": 4,
           "entries": [
             {
               "alias": "ready-demo",
               "kind": "schema-bundle",
-              "source": {
-                "type": "upload",
-                "upload": "ready-demo"
-              },
+              "source": "upload:sha256:bf8b697c2a2a0ec23620fc312de5bfd0585d45e34dd06655675bc3ea1b9660e6",
+              "sourceIsString": true,
+              "sourceSummaryValid": true,
+              "snapshotDigestPresent": true,
               "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
               "snapshotUriPresent": true,
               "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
               "status": "READY",
+              "diagnosticCodePresent": false,
               "diagnosticCode": null,
-              "diagnosticMessage": null
+              "diagnosticMessagePresent": false,
+              "diagnosticMessage": null,
+              "optionalFieldsUseNull": false
             },
             {
               "alias": "blocked-demo",
               "kind": "schema-bundle",
-              "source": {
-                "type": "upload",
-                "upload": "blocked-demo"
-              },
+              "source": "upload:sha256:dd9b30c39ebfdf65e573ffeff8f2f65dd44e35c2b1040334342db58250f1f9ab",
+              "sourceIsString": true,
+              "sourceSummaryValid": true,
+              "snapshotDigestPresent": true,
               "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
               "snapshotUriPresent": false,
               "snapshotUriRelative": null,
               "status": "BLOCKED",
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCKED_SNAPSHOT_MISSING",
-              "diagnosticMessage": "Dependency snapshot store entry is missing"
+              "diagnosticMessagePresent": true,
+              "diagnosticMessage": "Dependency snapshot store entry is missing",
+              "optionalFieldsUseNull": false
             },
             {
               "alias": "corrupt-demo",
               "kind": "schema-bundle",
-              "source": {
-                "type": "upload",
-                "upload": "corrupt-demo"
-              },
+              "source": "upload:sha256:dd154e8c8c1f311f1f51f4496619f697434422878297c242837635945c6eece3",
+              "sourceIsString": true,
+              "sourceSummaryValid": true,
+              "snapshotDigestPresent": true,
               "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
               "snapshotUriPresent": false,
               "snapshotUriRelative": null,
               "status": "CORRUPT",
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT",
-              "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock"
+              "diagnosticMessagePresent": true,
+              "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock",
+              "optionalFieldsUseNull": false
             },
             {
               "alias": "invalid-demo",
               "kind": "schema-bundle",
-              "source": {
-                "type": "upload",
-                "upload": "invalid-declared"
-              },
+              "source": "upload:sha256:daec9e501d0f651791b3b776888662c83b2e89130304506efd06c0066bd76de2",
+              "sourceIsString": true,
+              "sourceSummaryValid": true,
+              "snapshotDigestPresent": true,
               "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
               "snapshotUriPresent": false,
               "snapshotUriRelative": null,
               "status": "INVALID_PROJECT",
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCK_SOURCE_MISMATCH",
-              "diagnosticMessage": "Dependency lock source or kind differs from the declaration"
+              "diagnosticMessagePresent": true,
+              "diagnosticMessage": "Dependency lock source or kind differs from the declaration",
+              "optionalFieldsUseNull": false
             }
           ],
           "perAlias": {
             "ready-demo": {
               "status": "READY",
-              "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+              "snapshotDigestPresent": true,
               "snapshotUriPresent": true,
+              "diagnosticCodePresent": false,
               "diagnosticCode": null
             },
             "blocked-demo": {
               "status": "BLOCKED",
-              "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+              "snapshotDigestPresent": true,
               "snapshotUriPresent": false,
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCKED_SNAPSHOT_MISSING"
             },
             "corrupt-demo": {
               "status": "CORRUPT",
-              "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+              "snapshotDigestPresent": true,
               "snapshotUriPresent": false,
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT"
             },
             "invalid-demo": {
               "status": "INVALID_PROJECT",
-              "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "snapshotDigestPresent": true,
               "snapshotUriPresent": false,
+              "diagnosticCodePresent": true,
               "diagnosticCode": "LOCK_SOURCE_MISMATCH"
             }
           },
           "allStatusesValid": true,
           "allProjectUrisMatch": true,
-          "expectedStatusesPresent": true
+          "allKindsAreStrings": true,
+          "allSourcesAreStrings": true,
+          "allSourceSummariesValid": true,
+          "allSourceSummariesUnique": true,
+          "allOptionalFieldsOmittedNotNil": true,
+          "expectedStatusesPresent": true,
+          "singleInvalidDependencyRetained": true
+        },
+        "orphanPackage": {
+          "displayName": "orphan-lock-project",
+          "status": "PARTIAL",
+          "discovery": "configured-root",
+          "statusValid": true,
+          "discoveryValid": true,
+          "skillsRootUriPresent": true,
+          "skillsRootUriRelative": "skills",
+          "diagnosticCodePresent": false,
+          "diagnosticCode": null,
+          "diagnosticMessagePresent": false,
+          "optionalFieldsUseNull": false
+        },
+        "orphanResources": {
+          "listed": true,
+          "threw": false,
+          "errorCode": null,
+          "count": 2,
+          "skillEntryCount": 1,
+          "allKindsValid": true,
+          "allShapesValid": true,
+          "relativePaths": [
+            "skills/orphan-skill",
+            "skills/orphan-skill/SKILL.md"
+          ]
+        },
+        "orphanDependencyLookup": {
+          "method": "getDependencies",
+          "explicitProjectUri": true,
+          "attempted": true,
+          "returned": false,
+          "returnedAliases": null,
+          "threw": true,
+          "errorCode": "PROJECT_CONFIG_INVALID",
+          "expectedCode": "PROJECT_CONFIG_INVALID",
+          "messagePresent": true
+        },
+        "orphanStructuredError": {
+          "check": "code-only",
+          "usedInstanceof": false,
+          "code": "PROJECT_CONFIG_INVALID",
+          "messagePresent": true,
+          "structured": true
+        },
+        "normalDependenciesAfterOrphanLookup": {
+          "count": 4,
+          "aliases": [
+            "ready-demo",
+            "blocked-demo",
+            "corrupt-demo",
+            "invalid-demo"
+          ],
+          "unchanged": true
         },
         "changeEvents": {
           "subscribed": true,
           "refreshAwaited": true,
-          "observed": 1,
+          "observed": 3,
           "reasons": [
+            "updated",
+            "updated",
             "updated"
           ],
           "allReasonsValid": true,
-          "updatedForPackage": true
+          "updatedForPackage": true,
+          "updatedForEveryPackage": true,
+          "allProjectsKnown": true,
+          "projectDisplayNames": [
+            "ready-project",
+            "orphan-lock-project",
+            "fixture-workspace"
+          ],
+          "distinctProjectCount": 3
         },
         "resolvedResource": {
           "kind": "SkillEntry",
@@ -297,10 +505,22 @@
           "isDirectory": false,
           "matchesListedResource": true
         },
+        "resolvedDirectoryResource": {
+          "targetRelativePath": "skills/demo-a/references",
+          "targetKind": "Other",
+          "targetIsDirectory": true,
+          "resolved": true,
+          "kind": "Other",
+          "isDirectory": true,
+          "relativePath": "skills/demo-a/references",
+          "uriMatches": true,
+          "matchesListedResource": true
+        },
         "readySnapshotResource": {
           "alias": "ready-demo",
           "snapshotUriPresent": true,
           "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+          "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
           "file": "schemas/a.json",
           "resolved": true,
           "kind": "Other",
@@ -344,136 +564,306 @@
           "apiVersion": 1,
           "apiSource": "activate-return-value",
           "uiSelectionDependent": false,
+          "workspace": {
+            "folderCount": 3,
+            "folderNames": [
+              "fixture-workspace",
+              "ready-project",
+              "orphan-lock-project"
+            ],
+            "workspaceFilePresent": true,
+            "workspaceFileName": "a2-consumer.code-workspace"
+          },
           "packages": {
-            "count": 1,
+            "count": 3,
             "displayNames": [
-              "fixture-workspace"
+              "fixture-workspace",
+              "ready-project",
+              "orphan-lock-project"
             ],
             "statuses": [
-              "READY"
+              "PARTIAL",
+              "READY",
+              "PARTIAL"
+            ],
+            "discoveries": [
+              "configured-root",
+              "configured-root",
+              "configured-root"
             ],
             "allStatusesValid": true,
-            "discoveries": [
-              "skills-root"
-            ]
+            "allDiscoveriesValid": true,
+            "allSkillsRootUrisPresent": true,
+            "allOptionalFieldsOmittedNotNil": true,
+            "perPackage": {
+              "fixture-workspace": {
+                "displayName": "fixture-workspace",
+                "status": "PARTIAL",
+                "discovery": "configured-root",
+                "statusValid": true,
+                "discoveryValid": true,
+                "skillsRootUriPresent": true,
+                "skillsRootUriRelative": "skills",
+                "diagnosticCodePresent": false,
+                "diagnosticCode": null,
+                "diagnosticMessagePresent": false,
+                "optionalFieldsUseNull": false
+              },
+              "ready-project": {
+                "displayName": "ready-project",
+                "status": "READY",
+                "discovery": "configured-root",
+                "statusValid": true,
+                "discoveryValid": true,
+                "skillsRootUriPresent": true,
+                "skillsRootUriRelative": "skills",
+                "diagnosticCodePresent": false,
+                "diagnosticCode": null,
+                "diagnosticMessagePresent": false,
+                "optionalFieldsUseNull": false
+              },
+              "orphan-lock-project": {
+                "displayName": "orphan-lock-project",
+                "status": "PARTIAL",
+                "discovery": "configured-root",
+                "statusValid": true,
+                "discoveryValid": true,
+                "skillsRootUriPresent": true,
+                "skillsRootUriRelative": "skills",
+                "diagnosticCodePresent": false,
+                "diagnosticCode": null,
+                "diagnosticMessagePresent": false,
+                "optionalFieldsUseNull": false
+              }
+            },
+            "normalProject": "fixture-workspace",
+            "readyProject": "ready-project",
+            "orphanProject": "orphan-lock-project"
           },
           "resources": {
             "packageDisplayName": "fixture-workspace",
-            "total": 4,
+            "total": 8,
             "countsByKind": {
               "SkillEntry": 1,
               "Reference": 1,
               "Script": 1,
               "Schema": 1,
-              "Other": 0
+              "Other": 4
             },
             "skillEntryCount": 1,
+            "fileCount": 4,
+            "directoryCount": 4,
             "allKindsValid": true,
             "allShapesValid": true,
-            "allResourcesAreFiles": true,
-            "relativePaths": [
+            "allDirectoryFlagsAreBooleans": true,
+            "allDirectoriesKindOther": true,
+            "mixedFilesAndDirectories": true,
+            "allResourcesAreFiles": false,
+            "fileRelativePaths": [
               "skills/demo-a/SKILL.md",
               "skills/demo-a/references/notes.md",
               "skills/demo-a/schemas/a.json",
+              "skills/demo-a/scripts/run.py"
+            ],
+            "directoryRelativePaths": [
+              "skills/demo-a",
+              "skills/demo-a/references",
+              "skills/demo-a/schemas",
+              "skills/demo-a/scripts"
+            ],
+            "relativePaths": [
+              "skills/demo-a",
+              "skills/demo-a/SKILL.md",
+              "skills/demo-a/references",
+              "skills/demo-a/references/notes.md",
+              "skills/demo-a/schemas",
+              "skills/demo-a/schemas/a.json",
+              "skills/demo-a/scripts",
               "skills/demo-a/scripts/run.py"
             ]
           },
           "dependencies": {
             "explicitProjectUri": true,
-            "projectUriSource": "listPackages()[0].packageUri",
+            "projectUriSource": "listPackages() by displayName",
+            "projectDisplayName": "fixture-workspace",
             "count": 4,
             "entries": [
               {
                 "alias": "ready-demo",
                 "kind": "schema-bundle",
-                "source": {
-                  "type": "upload",
-                  "upload": "ready-demo"
-                },
+                "source": "upload:sha256:bf8b697c2a2a0ec23620fc312de5bfd0585d45e34dd06655675bc3ea1b9660e6",
+                "sourceIsString": true,
+                "sourceSummaryValid": true,
+                "snapshotDigestPresent": true,
                 "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
                 "snapshotUriPresent": true,
                 "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
                 "status": "READY",
+                "diagnosticCodePresent": false,
                 "diagnosticCode": null,
-                "diagnosticMessage": null
+                "diagnosticMessagePresent": false,
+                "diagnosticMessage": null,
+                "optionalFieldsUseNull": false
               },
               {
                 "alias": "blocked-demo",
                 "kind": "schema-bundle",
-                "source": {
-                  "type": "upload",
-                  "upload": "blocked-demo"
-                },
+                "source": "upload:sha256:dd9b30c39ebfdf65e573ffeff8f2f65dd44e35c2b1040334342db58250f1f9ab",
+                "sourceIsString": true,
+                "sourceSummaryValid": true,
+                "snapshotDigestPresent": true,
                 "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
                 "snapshotUriPresent": false,
                 "snapshotUriRelative": null,
                 "status": "BLOCKED",
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCKED_SNAPSHOT_MISSING",
-                "diagnosticMessage": "Dependency snapshot store entry is missing"
+                "diagnosticMessagePresent": true,
+                "diagnosticMessage": "Dependency snapshot store entry is missing",
+                "optionalFieldsUseNull": false
               },
               {
                 "alias": "corrupt-demo",
                 "kind": "schema-bundle",
-                "source": {
-                  "type": "upload",
-                  "upload": "corrupt-demo"
-                },
+                "source": "upload:sha256:dd154e8c8c1f311f1f51f4496619f697434422878297c242837635945c6eece3",
+                "sourceIsString": true,
+                "sourceSummaryValid": true,
+                "snapshotDigestPresent": true,
                 "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
                 "snapshotUriPresent": false,
                 "snapshotUriRelative": null,
                 "status": "CORRUPT",
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT",
-                "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock"
+                "diagnosticMessagePresent": true,
+                "diagnosticMessage": "Dependency snapshot file \"schemas/a.json\" SHA-256 does not match the lock",
+                "optionalFieldsUseNull": false
               },
               {
                 "alias": "invalid-demo",
                 "kind": "schema-bundle",
-                "source": {
-                  "type": "upload",
-                  "upload": "invalid-declared"
-                },
+                "source": "upload:sha256:daec9e501d0f651791b3b776888662c83b2e89130304506efd06c0066bd76de2",
+                "sourceIsString": true,
+                "sourceSummaryValid": true,
+                "snapshotDigestPresent": true,
                 "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
                 "snapshotUriPresent": false,
                 "snapshotUriRelative": null,
                 "status": "INVALID_PROJECT",
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCK_SOURCE_MISMATCH",
-                "diagnosticMessage": "Dependency lock source or kind differs from the declaration"
+                "diagnosticMessagePresent": true,
+                "diagnosticMessage": "Dependency lock source or kind differs from the declaration",
+                "optionalFieldsUseNull": false
               }
             ],
             "perAlias": {
               "ready-demo": {
                 "status": "READY",
-                "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+                "snapshotDigestPresent": true,
                 "snapshotUriPresent": true,
+                "diagnosticCodePresent": false,
                 "diagnosticCode": null
               },
               "blocked-demo": {
                 "status": "BLOCKED",
-                "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+                "snapshotDigestPresent": true,
                 "snapshotUriPresent": false,
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCKED_SNAPSHOT_MISSING"
               },
               "corrupt-demo": {
                 "status": "CORRUPT",
-                "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+                "snapshotDigestPresent": true,
                 "snapshotUriPresent": false,
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCKED_SNAPSHOT_CORRUPT"
               },
               "invalid-demo": {
                 "status": "INVALID_PROJECT",
-                "snapshotDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "snapshotDigestPresent": true,
                 "snapshotUriPresent": false,
+                "diagnosticCodePresent": true,
                 "diagnosticCode": "LOCK_SOURCE_MISMATCH"
               }
             },
             "allStatusesValid": true,
             "allProjectUrisMatch": true,
-            "expectedStatusesPresent": true
+            "allKindsAreStrings": true,
+            "allSourcesAreStrings": true,
+            "allSourceSummariesValid": true,
+            "allSourceSummariesUnique": true,
+            "allOptionalFieldsOmittedNotNil": true,
+            "expectedStatusesPresent": true,
+            "singleInvalidDependencyRetained": true
+          },
+          "orphanProject": {
+            "displayName": "orphan-lock-project",
+            "orphanLockAlias": "orphan-demo",
+            "foundInListPackages": true,
+            "projectUriSource": "listPackages() by displayName",
+            "matchesWorkspaceFolder": true,
+            "package": {
+              "displayName": "orphan-lock-project",
+              "status": "PARTIAL",
+              "discovery": "configured-root",
+              "statusValid": true,
+              "discoveryValid": true,
+              "skillsRootUriPresent": true,
+              "skillsRootUriRelative": "skills",
+              "diagnosticCodePresent": false,
+              "diagnosticCode": null,
+              "diagnosticMessagePresent": false,
+              "optionalFieldsUseNull": false
+            },
+            "resources": {
+              "listed": true,
+              "threw": false,
+              "errorCode": null,
+              "count": 2,
+              "skillEntryCount": 1,
+              "allKindsValid": true,
+              "allShapesValid": true,
+              "relativePaths": [
+                "skills/orphan-skill",
+                "skills/orphan-skill/SKILL.md"
+              ]
+            },
+            "dependenciesLookup": {
+              "method": "getDependencies",
+              "explicitProjectUri": true,
+              "attempted": true,
+              "returned": false,
+              "returnedAliases": null,
+              "threw": true,
+              "errorCode": "PROJECT_CONFIG_INVALID",
+              "expectedCode": "PROJECT_CONFIG_INVALID",
+              "messagePresent": true
+            },
+            "structuredError": {
+              "check": "code-only",
+              "usedInstanceof": false,
+              "code": "PROJECT_CONFIG_INVALID",
+              "messagePresent": true,
+              "structured": true
+            },
+            "normalDependenciesAfterOrphanLookup": {
+              "count": 4,
+              "aliases": [
+                "ready-demo",
+                "blocked-demo",
+                "corrupt-demo",
+                "invalid-demo"
+              ],
+              "unchanged": true
+            },
+            "noFictionalAliasReturned": true
           },
           "readySnapshotResource": {
             "alias": "ready-demo",
             "snapshotUriPresent": true,
             "snapshotUriRelative": ".skill-studio/dependencies/2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+            "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
             "file": "schemas/a.json",
             "resolved": true,
             "kind": "Other",
@@ -490,17 +880,38 @@
           "changeEvents": {
             "subscribed": true,
             "refreshAwaited": true,
-            "observed": 1,
+            "observed": 3,
             "reasons": [
+              "updated",
+              "updated",
               "updated"
             ],
             "allReasonsValid": true,
-            "updatedForPackage": true
+            "updatedForPackage": true,
+            "updatedForEveryPackage": true,
+            "allProjectsKnown": true,
+            "projectDisplayNames": [
+              "ready-project",
+              "orphan-lock-project",
+              "fixture-workspace"
+            ],
+            "distinctProjectCount": 3
           },
           "resolvedResource": {
             "kind": "SkillEntry",
             "relativePath": "skills/demo-a/SKILL.md",
             "isDirectory": false,
+            "matchesListedResource": true
+          },
+          "resolvedDirectoryResource": {
+            "targetRelativePath": "skills/demo-a/references",
+            "targetKind": "Other",
+            "targetIsDirectory": true,
+            "resolved": true,
+            "kind": "Other",
+            "isDirectory": true,
+            "relativePath": "skills/demo-a/references",
+            "uriMatches": true,
             "matchesListedResource": true
           },
           "outsideWorkspaceLookup": {
@@ -554,7 +965,13 @@
         "launch": {
           "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
           "extensionTestsPath": "tests/package-explorer/a2-host/no-a1.cjs",
-          "workspace": "<fixture-workspace>",
+          "workspace": "<workspace-root>",
+          "workspaceFile": "a2-consumer.code-workspace",
+          "workspaceProjects": [
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
+          ],
           "isolatedProfile": "<isolated-profile>",
           "disableExtension": null
         },
@@ -622,7 +1039,13 @@
         "launch": {
           "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
           "extensionTestsPath": "tests/package-explorer/a2-host/no-a1.cjs",
-          "workspace": "<fixture-workspace>",
+          "workspace": "<workspace-root>",
+          "workspaceFile": "a2-consumer.code-workspace",
+          "workspaceProjects": [
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
+          ],
           "isolatedProfile": "<isolated-profile>",
           "disableExtension": "odango-chan.skill-package-explorer"
         },
@@ -702,7 +1125,13 @@
         "launch": {
           "extensionDevelopmentPath": "tests/fixtures/package-explorer-a2-consumer",
           "extensionTestsPath": "tests/package-explorer/a2-host/api-version-mismatch.cjs",
-          "workspace": "<fixture-workspace>",
+          "workspace": "<workspace-root>",
+          "workspaceFile": "a2-consumer.code-workspace",
+          "workspaceProjects": [
+            "fixture-workspace",
+            "ready-project",
+            "orphan-lock-project"
+          ],
           "isolatedProfile": "<isolated-profile>",
           "disableExtension": null
         },

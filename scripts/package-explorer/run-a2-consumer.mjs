@@ -16,6 +16,17 @@
 //   6. writes a sanitized evidence report. No user-profile or absolute temp
 //      path is ever written into the evidence JSON.
 //
+// The workspace opened by every scenario is a generated multi-root
+// `.code-workspace` with three Projects:
+//   - fixture-workspace: one READY Skill, the READY/BLOCKED/CORRUPT and
+//     single-dependency INVALID_PROJECT entries, and the READY/corrupt
+//     snapshot stores;
+//   - ready-project: one READY Skill and no dependency declarations, proving a
+//     genuinely READY Package and the omitted optional Package fields;
+//   - orphan-lock-project: `dependencies: []` with an undeclared orphan Lock
+//     entry, proving the Project-level PROJECT_CONFIG_INVALID rejection while
+//     listResources still works and the normal Project stays unaffected.
+//
 // CLI: node scripts/package-explorer/run-a2-consumer.mjs [--root <dir>] [--json]
 //        [--keep] [--vscode-path <Code.exe>] [--out <json>]
 // Exit codes: 0 = pass, 1 = failure, 2 = usage error.
@@ -56,7 +67,12 @@ const RUNNER_COMMAND = [
   "scripts/package-explorer/run-a2-consumer.mjs",
   ...process.argv.slice(2).map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)),
 ].join(" ");
-const WORKSPACE_NAME = "fixture-workspace";
+const WORKSPACE_NAME = "a2-workspace";
+const WORKSPACE_FILE_NAME = "a2-consumer.code-workspace";
+const NORMAL_PROJECT_NAME = "fixture-workspace";
+const READY_PROJECT_NAME = "ready-project";
+const ORPHAN_PROJECT_NAME = "orphan-lock-project";
+const ORPHAN_LOCK_ALIAS = "orphan-demo";
 const USAGE =
   "Usage: node scripts/package-explorer/run-a2-consumer.mjs [--root <dir>] [--json] [--keep] [--vscode-path <Code.exe>] [--out <json>]";
 
@@ -70,6 +86,26 @@ description: Minimal A2 consumer acceptance Skill scanned by the real Package Ex
 Read-only A2 consumer fixture. Do not edit during a run.
 `;
 
+const READY_SKILL_DOCUMENT = `---
+name: demo-b
+description: Ready-only A2 consumer acceptance Skill proving a READY Package projection.
+---
+
+# demo-b
+
+Read-only A2 consumer fixture. Do not edit during a run.
+`;
+
+const ORPHAN_SKILL_DOCUMENT = `---
+name: orphan-skill
+description: Skill of the A2 Project whose dependency Lock carries an orphan entry.
+---
+
+# orphan-skill
+
+Read-only A2 consumer fixture. Do not edit during a run.
+`;
+
 const GOLDEN_SNAPSHOT_DIGEST =
   "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f";
 const CORRUPT_SNAPSHOT_DIGEST =
@@ -77,6 +113,7 @@ const CORRUPT_SNAPSHOT_DIGEST =
 const BLOCKED_SNAPSHOT_DIGEST =
   "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da";
 const INVALID_SNAPSHOT_DIGEST = `sha256:${"c".repeat(64)}`;
+const ORPHAN_SNAPSHOT_DIGEST = `sha256:${"d".repeat(64)}`;
 const SHA_A = "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0";
 const SHA_C = "sha256:7cb541e84f226754a46c21c79f131fa2898354e1242456e6fd1c162bce319553";
 const SHA_Z = "sha256:00404e686415370f1711c4d7acfa2905444d3cf23cef2e10c47d445ebe690f96";
@@ -154,8 +191,44 @@ const A2_DEPENDENCY_SETTINGS = `${JSON.stringify(
   2,
 )}\n`;
 
+/** Folder-scoped settings of the READY-only Project: no dependencies are declared. */
+const READY_PROJECT_SETTINGS = `${JSON.stringify(
+  {
+    "connectionAgent.skillStudio.skillsRoot": "skills",
+  },
+  null,
+  2,
+)}\n`;
+
+/**
+ * Folder-scoped settings of the orphan-Lock Project: `dependencies` is an
+ * explicit empty array, while the Lock carries an entry that no declaration
+ * backs. The Lock entry is structurally valid so the Project-level
+ * `ORPHAN_LOCK` branch (and not a shape error) is what must reject it.
+ */
+const ORPHAN_PROJECT_SETTINGS = `${JSON.stringify(
+  {
+    "connectionAgent.skillStudio.skillsRoot": "skills",
+    "connectionAgent.skillStudio.dependencies": [],
+    "connectionAgent.skillStudio.dependencyLock": {
+      version: "skillc.lock/v0.1",
+      entries: [
+        {
+          id: ORPHAN_LOCK_ALIAS,
+          kind: "schema-bundle",
+          source: { type: "upload", upload: ORPHAN_LOCK_ALIAS },
+          snapshotDigest: ORPHAN_SNAPSHOT_DIGEST,
+          files: [{ path: "orphan.json", size: 2, sha256: SHA_EMPTY_OBJECT }],
+        },
+      ],
+    },
+  },
+  null,
+  2,
+)}\n`;
+
 /** Deterministic minimal Package scanned by A1 (root -> skills/demo-a). */
-const FIXTURE_FILES = new Map([
+const NORMAL_FIXTURE_FILES = new Map([
   [".vscode/settings.json", A2_DEPENDENCY_SETTINGS],
   ["skills/demo-a/SKILL.md", SKILL_DOCUMENT],
   [
@@ -205,6 +278,25 @@ const FIXTURE_FILES = new Map([
     '{"type":"boolean"}',
   ],
 ]);
+
+/** READY-only Project: one READY Skill, no dependency declarations, no Lock. */
+const READY_FIXTURE_FILES = new Map([
+  [".vscode/settings.json", READY_PROJECT_SETTINGS],
+  ["skills/demo-b/SKILL.md", READY_SKILL_DOCUMENT],
+]);
+
+/** Orphan-Lock Project: one READY Skill, `dependencies: []`, orphan Lock entry. */
+const ORPHAN_FIXTURE_FILES = new Map([
+  [".vscode/settings.json", ORPHAN_PROJECT_SETTINGS],
+  ["skills/orphan-skill/SKILL.md", ORPHAN_SKILL_DOCUMENT],
+]);
+
+/** The three Projects of the generated multi-root workspace, in folder order. */
+const WORKSPACE_PROJECTS = [
+  { name: NORMAL_PROJECT_NAME, files: NORMAL_FIXTURE_FILES },
+  { name: READY_PROJECT_NAME, files: READY_FIXTURE_FILES },
+  { name: ORPHAN_PROJECT_NAME, files: ORPHAN_FIXTURE_FILES },
+];
 
 /**
  * The four scenarios. `requires` names setup blocker keys; when any is set the
@@ -436,10 +528,24 @@ function packageStubVsix(root, outFile) {
 
 async function createFixtureWorkspace(workspaceDir) {
   await mkdir(workspaceDir, { recursive: true });
-  for (const [relativePath, content] of FIXTURE_FILES) {
-    const absolute = path.join(workspaceDir, ...relativePath.split("/"));
-    await mkdir(path.dirname(absolute), { recursive: true });
-    await writeFile(absolute, content, "utf8");
+  // A real multi-root `.code-workspace`: each folder's `.vscode/settings.json`
+  // is folder-scoped configuration, so no Project can inherit another's root or
+  // dependencies and a shared `settings` value cannot leak.
+  const workspaceFile = {
+    folders: WORKSPACE_PROJECTS.map((project) => ({ path: project.name })),
+    settings: {},
+  };
+  await writeFile(
+    path.join(workspaceDir, WORKSPACE_FILE_NAME),
+    `${JSON.stringify(workspaceFile, null, 2)}\n`,
+    "utf8",
+  );
+  for (const project of WORKSPACE_PROJECTS) {
+    for (const [relativePath, content] of project.files) {
+      const absolute = path.join(workspaceDir, project.name, ...relativePath.split("/"));
+      await mkdir(path.dirname(absolute), { recursive: true });
+      await writeFile(absolute, content, "utf8");
+    }
   }
 }
 
@@ -514,7 +620,9 @@ async function runScenario(spec, context) {
   entry.observed.launch = {
     extensionDevelopmentPath: CONSUMER_FIXTURE_REL,
     extensionTestsPath: spec.hostTestRel,
-    workspace: "<fixture-workspace>",
+    workspace: "<workspace-root>",
+    workspaceFile: WORKSPACE_FILE_NAME,
+    workspaceProjects: WORKSPACE_PROJECTS.map((project) => project.name),
     isolatedProfile: "<isolated-profile>",
     disableExtension: disableExtension ? EXTENSION_ID : null,
   };
@@ -573,7 +681,7 @@ async function runScenario(spec, context) {
       vscodeExecutablePath: context.vscodeExecutablePath,
       extensionDevelopmentPath: path.join(context.root, CONSUMER_FIXTURE_REL),
       extensionTestsPath: path.join(context.root, spec.hostTestRel),
-      launchArgs: [context.workspaceDir, ...commonArgs, ...spec.extraLaunchArgs],
+      launchArgs: [context.workspaceFile, ...commonArgs, ...spec.extraLaunchArgs],
       extensionTestsEnv: {
         A2_SCENARIO: spec.name,
         A2_REPORT_OUT: hostEvidencePath,
@@ -678,6 +786,7 @@ export async function runA2Consumer(options = {}) {
     scratch = createdScratch;
   }
   const workspaceDir = path.join(scratch, WORKSPACE_NAME);
+  const workspaceFile = path.join(workspaceDir, WORKSPACE_FILE_NAME);
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -690,6 +799,11 @@ export async function runA2Consumer(options = {}) {
     },
     setup: {
       tempRootForm: scratch === createdScratch ? "as-created" : "canonical-realpath",
+      workspace: {
+        layout: "multi-root .code-workspace",
+        workspaceFile: WORKSPACE_FILE_NAME,
+        projects: WORKSPACE_PROJECTS.map((project) => project.name),
+      },
     },
     scenarios: [],
     passed: 0,
@@ -701,6 +815,7 @@ export async function runA2Consumer(options = {}) {
     root,
     scratch,
     workspaceDir,
+    workspaceFile,
     blockers: {},
     vscodeExecutablePath: undefined,
     a1Vsix: undefined,
@@ -804,7 +919,7 @@ export async function runA2Consumer(options = {}) {
       context.blockers.a1Vsix = `A1 build missing: ${A1_ENTRY_REL} (run pnpm run build:package-explorer)`;
     }
 
-    // --- Minimal fixture workspace scanned by A1.
+    // --- Multi-root fixture workspace (normal, ready, orphan-Lock) scanned by A1.
     try {
       await createFixtureWorkspace(workspaceDir);
     } catch (error) {
@@ -872,9 +987,14 @@ export async function runA2Consumer(options = {}) {
   } catch {
     homeCanonical = home;
   }
+  const projectRoots = WORKSPACE_PROJECTS.map((project) => path.join(workspaceDir, project.name));
   const replacements = [
     ...context.profileDirs.map((directory) => [directory, "<isolated-profile>"]),
-    [workspaceDir, "<fixture-workspace>"],
+    [projectRoots[0], "<normal-project>"],
+    [projectRoots[1], "<ready-project>"],
+    [projectRoots[2], "<orphan-project>"],
+    [workspaceFile, "<workspace-file>"],
+    [workspaceDir, "<workspace-root>"],
     [scratch, "<temp-root>"],
     [tempRootCanonical, "<temp-root>"],
     [tempRoot, "<temp-root>"],

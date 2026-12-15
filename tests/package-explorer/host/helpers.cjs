@@ -1,11 +1,34 @@
 // Shared helpers for the SKILL Package Explorer Extension Host acceptance
 // suite. These modules run inside the real VS Code Extension Host started by
 // scripts/package-explorer/run-host-acceptance.mjs.
-const assert = require("node:assert/strict");
+const nodeAssert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
+
+// Count every assertion executed inside a scenario so the evidence report can
+// state an exact per-scenario assertion count. Both callable `assert(...)` and
+// method forms (`assert.equal(...)`, ...) are counted.
+let assertionTotal = 0;
+const assert = new Proxy(nodeAssert, {
+  apply(target, thisArg, args) {
+    assertionTotal += 1;
+    return Reflect.apply(target, thisArg, args);
+  },
+  get(target, property, receiver) {
+    const value = Reflect.get(target, property, receiver);
+    if (typeof value !== "function") return value;
+    return (...args) => {
+      assertionTotal += 1;
+      return value.apply(target, args);
+    };
+  },
+});
+
+function getAssertionCount() {
+  return assertionTotal;
+}
 
 const EXTENSION_ID = "odango-chan.skill-package-explorer";
 const SKILLS_VIEW_ID = "skillPackageExplorer.skills";
@@ -102,6 +125,34 @@ function expectErrorCode(value, expectedCode, description) {
   assert.equal(value.code, expectedCode, `${description}: expected code ${expectedCode}`);
 }
 
+/** Assert the promise rejects with the structured `code` and a string message. */
+async function expectRejects(promise, expectedCode, description) {
+  let caught;
+  try {
+    await promise;
+  } catch (error) {
+    caught = error;
+  }
+  assert.notEqual(caught, undefined, `${description}: expected a rejection`);
+  expectErrorCode(caught, expectedCode, description);
+  assert.equal(
+    typeof caught.message,
+    "string",
+    `${description}: the thrown value must expose a string message`,
+  );
+  return caught;
+}
+
+/** Assert an optional public field is absent (not `null`, not `undefined` set explicitly). */
+function assertOmitted(value, key, description) {
+  assert.equal(
+    Object.hasOwn(value, key),
+    false,
+    `${description}: optional field ${key} must be omitted`,
+  );
+  assert.equal(value[key], undefined, `${description}: ${key} must be undefined`);
+}
+
 /**
  * Wait until the published projection of a folder stops changing.
  *
@@ -140,9 +191,12 @@ module.exports = {
   EXTENSION_ID,
   SKILLS_VIEW_ID,
   activateExplorer,
+  assertOmitted,
   assert,
   expectErrorCode,
+  expectRejects,
   fs,
+  getAssertionCount,
   hashTree,
   path,
   vscode,

@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 
 // Real Windows VS Code Extension Host acceptance for the SKILL Package Explorer
-// (A1-AT-01 … A1-AT-09).
+// (A1-AT-01 … A1-AT-09 plus round-2 P1-01…P1-05 / P2-02 coverage).
 //
 // What this script really does:
 //   1. builds nothing implicitly — it requires a TypeScript build first;
 //   2. packages the extension with @vscode/vsce and validates the VSIX;
 //   3. installs that VSIX with the real VS Code CLI into an isolated profile;
-//   4. starts the real Extension Host for four scenarios (read-only, watch,
-//      multi-root, post-uninstall) against real fixture workspaces;
+//   4. starts the real Extension Host for eight scenarios:
+//        read-only, watch, multi-root, config-scope, config-single-workspace,
+//        deleted-project, no-workspace, post-uninstall;
 //   5. verifies the workspace bytes are unchanged where the scenario must be
-//      read-only, and that only the intended files changed in the mutating one;
+//      read-only, and that only the intended file changed in the mutating one;
 //   6. uninstalls the extension through the CLI and verifies nothing is left.
 //
 // CLI: node scripts/package-explorer/run-host-acceptance.mjs [--root <dir>] [--json]
-//        [--keep] [--vscode-path <Code executable>] [--out <json>]
+//        [--keep] [--vscode-path <Code executable>] [--out <json>] [--only <scenarios>]
 // Exit codes: 0 = pass, 1 = failure, 2 = usage/internal error.
 
 import { createHash } from "node:crypto";
@@ -52,7 +53,39 @@ const MULTI_ROOT_FOLDERS = [
   "root-i-invalid-project",
   "root-j-bad-lock",
   "root-l-dependencies-b",
+  "root-m-orphan-lock",
 ];
+
+const SHARED_SKILLS_ROOT = "shared-skills-sentinel";
+const GLOBAL_SKILLS_ROOT = "global-skills-sentinel";
+const SHARED_WORKSPACE_SETTINGS = {
+  "connectionAgent.skillStudio.skillsRoot": SHARED_SKILLS_ROOT,
+  "connectionAgent.skillStudio.dependencies": [
+    {
+      id: "shared-dep",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "shared-upload" },
+    },
+  ],
+  "connectionAgent.skillStudio.dependencyLock": {
+    version: "skillc.lock/v9.8",
+    entries: [],
+  },
+};
+const GLOBAL_USER_SETTINGS = {
+  "connectionAgent.skillStudio.skillsRoot": GLOBAL_SKILLS_ROOT,
+  "connectionAgent.skillStudio.dependencies": [
+    {
+      id: "global-dep",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "global-upload" },
+    },
+  ],
+  "connectionAgent.skillStudio.dependencyLock": {
+    version: "skillc.lock/v9.9",
+    entries: [],
+  },
+};
 
 /** SHA-256 of every file below `root`, keyed by relative POSIX path. */
 function hashTree(root) {
@@ -86,6 +119,20 @@ function diffHashes(before, after) {
     if (!after.has(key)) changed.push(key);
   }
   return changed.sort();
+}
+
+async function writeTextFile(root, relativePath, content) {
+  const absolute = path.join(root, ...relativePath.split("/"));
+  await mkdir(path.dirname(absolute), { recursive: true });
+  await writeFile(absolute, content, "utf8");
+}
+
+async function writeJsonFile(root, relativePath, value) {
+  await writeTextFile(root, relativePath, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function skillDocument(name, description) {
+  return `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
 }
 
 function parseArgs(argv) {
@@ -142,10 +189,9 @@ async function prepareWorkspaces(root, scratch) {
   await mkdir(externalTarget, { recursive: true });
   await writeFile(path.join(externalTarget, "secret.txt"), "outside the workspace\n", "utf8");
 
+  // --- read-only: root-a copy with internal, external and dangling junctions.
   const readOnly = path.join(scratch, "read-only", "project");
   await cp(path.join(fixtures, "root-a-skills-root"), readOnly, { recursive: true });
-  // Real NTFS junctions: one internal, one leaving the workspace, and one
-  // junction pretending to be a Skill directory.
   await symlink(
     path.join(readOnly, "skills", "alpha", "references"),
     path.join(readOnly, "skills", "alpha", "references", "linked-internal"),
@@ -157,6 +203,13 @@ async function prepareWorkspaces(root, scratch) {
     "junction",
   );
   await symlink(externalTarget, path.join(readOnly, "skills", "linked-skill"), "junction");
+  // A dangling junction: lstat sees a link, realpath() cannot verify the target
+  // (ENOENT), so classifyLinkTarget() yields "unverifiable" -> NOT_READABLE.
+  await symlink(
+    path.join(scratch, "external-missing-target"),
+    path.join(readOnly, "skills", "alpha", "references", "linked-unverifiable"),
+    "junction",
+  );
 
   const watch = path.join(scratch, "watch", "project");
   await cp(path.join(fixtures, "root-a-skills-root"), watch, { recursive: true });
@@ -164,6 +217,7 @@ async function prepareWorkspaces(root, scratch) {
   const uninstall = path.join(scratch, "uninstall", "project");
   await cp(path.join(fixtures, "root-a-skills-root"), uninstall, { recursive: true });
 
+  // --- multi-root: 13 fixture folders, shared .code-workspace skillsRoot decoy.
   const multiRoot = path.join(scratch, "multi-root");
   await mkdir(multiRoot, { recursive: true });
   for (const folder of MULTI_ROOT_FOLDERS) {
@@ -173,14 +227,117 @@ async function prepareWorkspaces(root, scratch) {
   await writeFile(
     codeWorkspace,
     `${JSON.stringify(
-      { folders: MULTI_ROOT_FOLDERS.map((folder) => ({ path: folder })), settings: {} },
+      {
+        folders: MULTI_ROOT_FOLDERS.map((folder) => ({ path: folder })),
+        settings: {
+          "connectionAgent.skillStudio.skillsRoot": SHARED_SKILLS_ROOT,
+        },
+      },
       null,
       2,
     )}\n`,
     "utf8",
   );
 
-  return { readOnly, watch, uninstall, multiRoot, codeWorkspace };
+  // --- config-scope (multi): skill-a/skills-a, skill-b/skills-b, no-settings
+  // (default skills) with shared workspace and global user decoys.
+  const configScope = path.join(scratch, "config-scope");
+  await writeJsonFile(configScope, "skill-a/.vscode/settings.json", {
+    "connectionAgent.skillStudio.skillsRoot": "skills-a",
+  });
+  await writeTextFile(
+    configScope,
+    "skill-a/skills-a/alpha/SKILL.md",
+    skillDocument("alpha", "Config-scope Skill in skill-a's skills-a root."),
+  );
+  await writeJsonFile(configScope, "skill-b/.vscode/settings.json", {
+    "connectionAgent.skillStudio.skillsRoot": "skills-b",
+  });
+  await writeTextFile(
+    configScope,
+    "skill-b/skills-b/beta/SKILL.md",
+    skillDocument("beta", "Config-scope Skill in skill-b's skills-b root."),
+  );
+  await writeTextFile(
+    configScope,
+    "no-settings/skills/default/SKILL.md",
+    skillDocument("default", "Config-scope Skill in no-settings' default skills root."),
+  );
+  // Decoys live inside no-settings so a leaking shared/global skillsRoot would
+  // discover them; the fixed extension must use the default `skills` root.
+  await writeTextFile(
+    configScope,
+    `no-settings/${SHARED_SKILLS_ROOT}/shared/SKILL.md`,
+    skillDocument("shared", "Decoy reachable only through the shared .code-workspace skillsRoot."),
+  );
+  await writeTextFile(
+    configScope,
+    `no-settings/${GLOBAL_SKILLS_ROOT}/global/SKILL.md`,
+    skillDocument("global", "Decoy reachable only through the User-global skillsRoot."),
+  );
+  const configScopeWorkspace = path.join(configScope, "config-scope.code-workspace");
+  await writeJsonFile(configScope, "config-scope.code-workspace", {
+    folders: [{ path: "skill-a" }, { path: "skill-b" }, { path: "no-settings" }],
+    settings: SHARED_WORKSPACE_SETTINGS,
+  });
+
+  // --- config-single-workspace: one-folder .code-workspace (shared settings
+  // must be ignored; clearing the folder value falls back to default `skills`).
+  const configSingle = path.join(scratch, "config-single");
+  await writeJsonFile(configSingle, "proj-a/.vscode/settings.json", {
+    "connectionAgent.skillStudio.skillsRoot": "skills-a",
+  });
+  await writeTextFile(
+    configSingle,
+    "proj-a/skills-a/alpha/SKILL.md",
+    skillDocument("alpha", "Config-scope Skill in the one-folder workspace override."),
+  );
+  await writeTextFile(
+    configSingle,
+    "proj-a/skills/default/SKILL.md",
+    skillDocument("default", "Skill in the default skills root of proj-a."),
+  );
+  await writeTextFile(
+    configSingle,
+    `proj-a/${SHARED_SKILLS_ROOT}/shared/SKILL.md`,
+    skillDocument("shared", "Decoy reachable only through the shared .code-workspace skillsRoot."),
+  );
+  await writeTextFile(
+    configSingle,
+    `proj-a/${GLOBAL_SKILLS_ROOT}/global/SKILL.md`,
+    skillDocument("global", "Decoy reachable only through the User-global skillsRoot."),
+  );
+  const configSingleWorkspace = path.join(configSingle, "config-single.code-workspace");
+  await writeJsonFile(configSingle, "config-single.code-workspace", {
+    folders: [{ path: "proj-a" }],
+    settings: SHARED_WORKSPACE_SETTINGS,
+  });
+
+  // --- deleted-project: two-folder workspace; the test deletes `vanishing`.
+  const deleted = path.join(scratch, "deleted-project");
+  const deletedKeep = path.join(deleted, "keep");
+  const deletedVanishing = path.join(deleted, "vanishing");
+  await cp(path.join(fixtures, "root-g-multi-root-a"), deletedKeep, { recursive: true });
+  await cp(path.join(fixtures, "root-g-multi-root-a"), deletedVanishing, { recursive: true });
+  await writeJsonFile(deleted, "deleted-project.code-workspace", {
+    folders: [{ path: "keep" }, { path: "vanishing" }],
+    settings: {},
+  });
+  const deletedWorkspace = path.join(deleted, "deleted-project.code-workspace");
+
+  return {
+    readOnly,
+    watch,
+    uninstall,
+    multiRoot,
+    codeWorkspace,
+    configScope,
+    configScopeWorkspace,
+    configSingle,
+    configSingleWorkspace,
+    deletedKeep,
+    deletedWorkspace,
+  };
 }
 
 function sanitize(value, replacements) {
@@ -194,7 +351,7 @@ function sanitize(value, replacements) {
 
 /**
  * Run the full acceptance.
- * @param {{root?: string, keep?: boolean, vscodePath?: string}} [options]
+ * @param {{root?: string, keep?: boolean, vscodePath?: string, only?: string[], out?: string}} [options]
  */
 export async function runHostAcceptance(options = {}) {
   const root = path.resolve(options.root ?? DEFAULT_ROOT);
@@ -236,6 +393,12 @@ export async function runHostAcceptance(options = {}) {
     vsix: {},
     scenarios: [],
     readOnly: {},
+    watch: {},
+    multiRoot: {},
+    configScope: {},
+    configSingleWorkspace: {},
+    deletedProject: {},
+    noWorkspace: {},
     uninstalled: {},
   };
   const replacements = [
@@ -257,25 +420,35 @@ export async function runHostAcceptance(options = {}) {
     const vscodeExecutablePath = options.vscodePath ?? (await downloadVsCode());
     report.environment.vscodeVersion = VSCODE_VERSION;
 
-    const commonArgs = [
-      `--extensions-dir=${extensionsDir}`,
-      `--user-data-dir=${userDataDir}`,
+    const commonFlags = [
       "--disable-workspace-trust",
       "--skip-welcome",
       "--skip-release-notes",
       "--disable-telemetry",
       "--locale=en",
     ];
+    const argsForProfile = (profileUserDataDir) => [
+      `--extensions-dir=${extensionsDir}`,
+      `--user-data-dir=${profileUserDataDir}`,
+      ...commonFlags,
+    ];
 
-    const before = {
-      readOnly: hashTree(workspaces.readOnly),
-      watch: hashTree(workspaces.watch),
-      multiRoot: hashTree(workspaces.multiRoot),
-      uninstall: hashTree(workspaces.uninstall),
+    // Hash targets: scenario name -> directory whose bytes must be verified.
+    const hashTargets = {
+      readOnly: workspaces.readOnly,
+      watch: workspaces.watch,
+      multiRoot: workspaces.multiRoot,
+      configScope: workspaces.configScope,
+      configSingle: workspaces.configSingle,
+      deletedKeep: workspaces.deletedKeep,
+      uninstall: workspaces.uninstall,
     };
+    const before = Object.fromEntries(
+      Object.entries(hashTargets).map(([key, directory]) => [key, hashTree(directory)]),
+    );
 
     const cli = (args, label) => {
-      const result = runVSCodeCli(vscodeExecutablePath, commonArgs, args, label);
+      const result = runVSCodeCli(vscodeExecutablePath, argsForProfile(userDataDir), args, label);
       return result.stdout;
     };
 
@@ -291,26 +464,42 @@ export async function runHostAcceptance(options = {}) {
     report.installedExtension = `${EXTENSION_ID}@0.1.0`;
 
     const { runTests } = await import("@vscode/test-electron");
-    const runScenario = async (scenario) => {
-      const factsPath = path.join(factsDir, `${scenario.name}.json`);
-      process.env.PACKAGE_EXPLORER_FACTS_OUT = factsPath;
+    const runScenario = async (spec) => {
+      const factsPath = path.join(factsDir, `${spec.name}.json`);
+      const scenarioUserDataDir = path.join(scratch, "profiles", spec.name, "user-data");
+      await mkdir(scenarioUserDataDir, { recursive: true });
+      if (spec.userSettings !== undefined) {
+        await writeJsonFile(scenarioUserDataDir, `User/settings.json`, spec.userSettings);
+      }
       const entry = {
-        name: scenario.name,
-        workspace: scenario.workspaceLabel,
+        name: spec.name,
+        workspace: spec.workspaceLabel,
         command: "node scripts/package-explorer/run-host-acceptance.mjs",
-        test: scenario.testRel,
+        test: spec.testRel,
+        launch: spec.workspacePath === undefined ? "no-workspace" : "<fixture-workspace>",
         result: "FAIL",
+        hashKey: spec.hashKey ?? null,
+        changed: [],
+        workspaceUnchanged: null,
+        assertions: null,
         facts: undefined,
         error: undefined,
       };
+      process.env.PACKAGE_EXPLORER_FACTS_OUT = factsPath;
       try {
         await runTests({
           vscodeExecutablePath,
           extensionDevelopmentPath: path.join(root, HOST_FIXTURE_REL),
-          extensionTestsPath: path.join(root, scenario.testRel),
-          launchArgs: [...commonArgs, scenario.workspacePath],
+          extensionTestsPath: path.join(root, spec.testRel),
+          launchArgs: [
+            ...argsForProfile(scenarioUserDataDir),
+            ...(spec.workspacePath === undefined ? [] : [spec.workspacePath]),
+          ],
+          extensionTestsEnv: {
+            PACKAGE_EXPLORER_FACTS_OUT: factsPath,
+            ...(spec.env ?? {}),
+          },
         });
-        entry.result = "PASS";
       } catch (error) {
         entry.error = sanitize(
           error instanceof Error ? error.message : String(error),
@@ -319,69 +508,148 @@ export async function runHostAcceptance(options = {}) {
       } finally {
         delete process.env.PACKAGE_EXPLORER_FACTS_OUT;
       }
+      if (spec.hashKey !== undefined) {
+        const changed = diffHashes(before[spec.hashKey], hashTree(hashTargets[spec.hashKey]));
+        entry.changed = changed;
+        entry.workspaceUnchanged = changed.length === 0;
+        const allowed = [...(spec.allowedChanges ?? [])].sort();
+        if (JSON.stringify(changed) !== JSON.stringify(allowed)) {
+          const message = `scenario ${spec.name} workspace hash changed: [${changed.join(
+            ", ",
+          )}] (allowed: [${allowed.join(", ")}])`;
+          entry.error = entry.error === undefined ? message : `${entry.error}; ${message}`;
+        }
+      }
       if (existsSync(factsPath)) {
         try {
           entry.facts = JSON.parse(await readFile(factsPath, "utf8"));
+          if (
+            entry.facts !== null &&
+            typeof entry.facts === "object" &&
+            typeof entry.facts.assertions === "number"
+          ) {
+            entry.assertions = entry.facts.assertions;
+          }
         } catch {
           entry.facts = "unreadable-facts-file";
         }
       }
+      if (entry.error === undefined) entry.result = "PASS";
       report.scenarios.push(entry);
       return entry;
     };
 
+    // --- A1-dependent scenarios must run before the CLI uninstall.
     if (scenarioEnabled(options, "read-only")) {
-      await runScenario({
+      const entry = await runScenario({
         name: "read-only",
-        workspaceLabel: "copy of root-a with internal/external junctions",
+        workspaceLabel: "copy of root-a with internal/external/dangling junctions",
         workspacePath: workspaces.readOnly,
         testRel: "tests/package-explorer/host/read-only.cjs",
+        hashKey: "readOnly",
       });
-      const afterReadOnly = hashTree(workspaces.readOnly);
-      const readOnlyDiff = diffHashes(before.readOnly, afterReadOnly);
+      const changed = entry.changed;
       report.readOnly = {
-        files: afterReadOnly.size,
-        changed: readOnlyDiff,
-        unchanged: readOnlyDiff.length === 0,
+        files: hashTree(workspaces.readOnly).size,
+        changed,
+        unchanged: changed.length === 0,
+        result: entry.result,
       };
-      assert(
-        readOnlyDiff.length === 0,
-        `the read-only scenario must not modify the workspace, changed: ${readOnlyDiff.join(", ")}`,
-      );
     }
 
     if (scenarioEnabled(options, "watch")) {
-      await runScenario({
+      const entry = await runScenario({
         name: "watch",
-        workspaceLabel: "mutable copy of root-a",
+        workspaceLabel: "mutable copy of root-a (direct single folder)",
         workspacePath: workspaces.watch,
         testRel: "tests/package-explorer/host/watch.cjs",
+        hashKey: "watch",
+        allowedChanges: ["skills/alpha/references/guide.md"],
+        userSettings: GLOBAL_USER_SETTINGS,
       });
-      const watchDiff = diffHashes(before.watch, hashTree(workspaces.watch));
-      report.watch = { changed: watchDiff };
-      // The watch scenario edits exactly one file and restores everything else.
-      assert(
-        watchDiff.length === 1 && watchDiff[0] === "skills/alpha/references/guide.md",
-        `the watch scenario must only change the file it edits, changed: ${watchDiff.join(", ")}`,
-      );
+      report.watch = {
+        changed: entry.changed,
+        unchanged: entry.changed.length === 0,
+        allowedChanges: ["skills/alpha/references/guide.md"],
+        result: entry.result,
+      };
     }
 
     if (scenarioEnabled(options, "multi-root")) {
-      await runScenario({
+      const entry = await runScenario({
         name: "multi-root",
-        workspaceLabel: "eleven-folder .code-workspace",
+        workspaceLabel: "thirteen-folder .code-workspace",
         workspacePath: workspaces.codeWorkspace,
         testRel: "tests/package-explorer/host/multi-root.cjs",
+        hashKey: "multiRoot",
       });
-      const multiRootDiff = diffHashes(before.multiRoot, hashTree(workspaces.multiRoot));
-      report.multiRoot = { changed: multiRootDiff, unchanged: multiRootDiff.length === 0 };
-      assert(
-        multiRootDiff.length === 0,
-        `the multi-root scenario must not modify the workspace, changed: ${multiRootDiff.join(", ")}`,
-      );
+      report.multiRoot = {
+        changed: entry.changed,
+        unchanged: entry.changed.length === 0,
+        result: entry.result,
+      };
     }
 
-    // Uninstall through the real CLI, then verify the host is clean again.
+    if (scenarioEnabled(options, "config-scope")) {
+      const entry = await runScenario({
+        name: "config-scope",
+        workspaceLabel: "three-folder config-scope .code-workspace (shared + global decoys)",
+        workspacePath: workspaces.configScopeWorkspace,
+        testRel: "tests/package-explorer/host/config-scope.cjs",
+        hashKey: "configScope",
+        userSettings: GLOBAL_USER_SETTINGS,
+        env: { PACKAGE_EXPLORER_CONFIG_MODE: "multi" },
+      });
+      report.configScope = {
+        changed: entry.changed,
+        unchanged: entry.changed.length === 0,
+        result: entry.result,
+      };
+    }
+
+    if (scenarioEnabled(options, "config-single-workspace")) {
+      const entry = await runScenario({
+        name: "config-single-workspace",
+        workspaceLabel: "one-folder .code-workspace (shared + global decoys)",
+        workspacePath: workspaces.configSingleWorkspace,
+        testRel: "tests/package-explorer/host/config-scope.cjs",
+        hashKey: "configSingle",
+        userSettings: GLOBAL_USER_SETTINGS,
+        env: { PACKAGE_EXPLORER_CONFIG_MODE: "single-workspace-file" },
+      });
+      report.configSingleWorkspace = {
+        changed: entry.changed,
+        unchanged: entry.changed.length === 0,
+        result: entry.result,
+      };
+    }
+
+    if (scenarioEnabled(options, "deleted-project")) {
+      const entry = await runScenario({
+        name: "deleted-project",
+        workspaceLabel: "two-folder .code-workspace; `vanishing` physically deleted",
+        workspacePath: workspaces.deletedWorkspace,
+        testRel: "tests/package-explorer/host/deleted-project.cjs",
+        hashKey: "deletedKeep",
+      });
+      report.deletedProject = {
+        changed: entry.changed,
+        unchanged: entry.changed.length === 0,
+        result: entry.result,
+      };
+    }
+
+    if (scenarioEnabled(options, "no-workspace")) {
+      const entry = await runScenario({
+        name: "no-workspace",
+        workspaceLabel: "empty window (no Workspace Folder)",
+        workspacePath: undefined,
+        testRel: "tests/package-explorer/host/no-workspace.cjs",
+      });
+      report.noWorkspace = { result: entry.result };
+    }
+
+    // --- Uninstall through the real CLI, then verify the host is clean again.
     cli(["--uninstall-extension", EXTENSION_ID], "uninstall");
     const listedAfterUninstall = cli(
       ["--list-extensions", "--show-versions"],
@@ -402,18 +670,14 @@ export async function runHostAcceptance(options = {}) {
         workspaceLabel: "copy of root-a",
         workspacePath: workspaces.uninstall,
         testRel: "tests/package-explorer/host/post-uninstall.cjs",
+        hashKey: "uninstall",
       });
-      const uninstallDiff = diffHashes(before.uninstall, hashTree(workspaces.uninstall));
       report.uninstalled = {
         ...report.uninstalled,
-        changed: uninstallDiff,
-        clean: uninstallDiff.length === 0,
+        changed: entry.changed,
+        clean: entry.changed.length === 0,
+        result: entry.result,
       };
-      assert(
-        uninstallDiff.length === 0,
-        `uninstall must not modify the workspace, changed: ${uninstallDiff.join(", ")}`,
-      );
-      assert(entry.result === "PASS", "the post-uninstall host scenario must pass");
     }
 
     const failed = report.scenarios.filter((scenario) => scenario.result !== "PASS");
@@ -432,7 +696,13 @@ export async function runHostAcceptance(options = {}) {
     } else {
       process.env.ELECTRON_RUN_AS_NODE = previousElectronRunAsNode;
     }
-    if (!keep) await rm(scratch, { recursive: true, force: true });
+    if (!keep) {
+      try {
+        await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // Best effort: an Electron watcher may still hold a just-deleted path.
+      }
+    }
   }
 }
 
@@ -448,6 +718,9 @@ async function main() {
     console.log(
       "Usage: node scripts/package-explorer/run-host-acceptance.mjs [--root <dir>] [--json] [--keep] [--only <scenarios>] [--vscode-path <Code executable>] [--out <json>]",
     );
+    console.log(
+      "Scenarios: read-only, watch, multi-root, config-scope, config-single-workspace, deleted-project, no-workspace, post-uninstall",
+    );
     return 0;
   }
   try {
@@ -459,17 +732,32 @@ async function main() {
       console.log(`  vsix sha256: ${report.vsix.sha256}`);
       console.log(`  installed: ${report.installedExtension}`);
       for (const scenario of report.scenarios) {
-        console.log(`  scenario ${scenario.name}: ${scenario.result}`);
+        console.log(
+          `  scenario ${scenario.name}: ${scenario.result}${
+            scenario.assertions === null ? "" : ` (${scenario.assertions} assertions)`
+          }`,
+        );
         if (scenario.error) console.log(`    ${scenario.error.split("\n")[0]}`);
       }
       console.log(`  read-only files unchanged: ${report.readOnly?.unchanged ?? "not-run"}`);
+      console.log(`  watch changed: ${JSON.stringify(report.watch?.changed ?? "not-run")}`);
+      console.log(`  multi-root unchanged: ${report.multiRoot?.unchanged ?? "not-run"}`);
+      console.log(`  config-scope unchanged: ${report.configScope?.unchanged ?? "not-run"}`);
+      console.log(
+        `  config-single-workspace unchanged: ${report.configSingleWorkspace?.unchanged ?? "not-run"}`,
+      );
+      console.log(
+        `  deleted-project keep unchanged: ${report.deletedProject?.unchanged ?? "not-run"}`,
+      );
       console.log(`  uninstall clean: ${report.uninstalled?.clean ?? "not-run"}`);
       console.log(`  evidence: ${report.evidencePath}`);
     }
     return report.ok ? 0 : 1;
   } catch (error) {
     console.error(
-      `package-explorer host acceptance: FAIL\n  ${error instanceof Error ? error.message : String(error)}`,
+      `package-explorer host acceptance: FAIL\n  ${
+        error instanceof Error ? error.message : String(error)
+      }`,
     );
     return 1;
   }

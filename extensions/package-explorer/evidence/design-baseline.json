@@ -1,0 +1,50 @@
+{
+  "recordedAt": "2026-12-15T15:34:00+08:00",
+  "source": "Google Drive (authenticated browser export, format=txt)",
+  "note": "Design originals were read directly from Google Drive for this round and were not modified. Plain-text export was used for exact contract comparison; hashes are over the exported UTF-8 text.",
+  "documents": [
+    {
+      "id": "FD-A-01",
+      "title": "Package Explorer",
+      "version": "0.5",
+      "status": "Draft",
+      "lastUpdatedInDocument": "2026-12-15",
+      "url": "https://docs.google.com/document/d/1Z3G5leZ-LAk9Ueb4sK9VnNiwpDWiURxMGdzYico1Nf4/edit",
+      "exportUrl": "https://docs.google.com/document/d/1Z3G5leZ-LAk9Ueb4sK9VnNiwpDWiURxMGdzYico1Nf4/export?format=txt",
+      "retrievedAt": "2026-12-15T15:33:08+08:00",
+      "bytes": 45247,
+      "sha256": "4BD607DF72F07BB1D6E9E4E824E27C169ECB40FF51FE06E6D53D9A0E285C1C7D",
+      "authoritativeSectionsUsed": [
+        "3.4 D-01..D-06",
+        "3.5 资源树与命令的精确行为",
+        "3.6 Public Extension API v1",
+        "3.7 刷新、并发与失效处理",
+        "3.8 示例输入与预期识别",
+        "3.9 Project Dependencies 只读展示与共享契约",
+        "6 测试与验收"
+      ]
+    },
+    {
+      "id": "FD-A-02",
+      "title": "Skill Python",
+      "version": "0.5",
+      "status": "Draft",
+      "lastUpdatedInDocument": "2026-12-15",
+      "url": "https://docs.google.com/document/d/1w1EsSyXRPUaKWsA3zwZolM41Rpzql_Tlm21cmCd-xB8/edit",
+      "exportUrl": "https://docs.google.com/document/d/1w1EsSyXRPUaKWsA3zwZolM41Rpzql_Tlm21cmCd-xB8/export?format=txt",
+      "retrievedAt": "2026-12-15T15:34:24+08:00",
+      "bytes": 21398,
+      "sha256": "822810C8D3BC1331381DDC1D1A879F37E58FDC044EDE4BDCF8AD6CC5C1786538",
+      "authoritativeSectionsUsed": [
+        "3.3 接口、数据与异常路径 (A1/A2 ExplorerApiV1)",
+        "6.1 T09 FD-A-01 接口"
+      ]
+    }
+  ],
+  "supportingHistoricalContract": {
+    "repository": "odango-chan/dsh-skill-studio",
+    "commit": "2cd4b58",
+    "path": "docs/architecture/dependency-contract.md",
+    "note": "Old Studio skillc.resolver/v0.1 contract referenced by FD-A-01 §3.9 for resolver diagnostic vocabulary. It is a historical source, not the current Next design."
+  }
+}

@@ -120,12 +120,12 @@
         },
         {
           "command": "skillPackageExplorer.reveal",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skill|lib|output)/",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|directory|skill|lib|output)/",
           "group": "navigation@2"
         },
         {
           "command": "skillPackageExplorer.copyRelativePath",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skill|lib|output)/",
+          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|directory|skill|lib|output)/",
           "group": "navigation@3"
         },
         {

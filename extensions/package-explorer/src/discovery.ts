@@ -17,26 +17,30 @@
  *   into; they only surface as diagnostic entries.
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
   classifyLinkTarget,
   EXCLUDED_DIRECTORY_NAMES,
   errorMessage,
+  openControlledRead,
   readPathKind,
   resolvePhysicalRoot,
   toRelativePosix,
   validateConfiguredRoot,
+  verifyControlledDirectory,
   walkControlledPath,
 } from "./paths";
 import type {
-  PackageRootMode,
+  PackageDiscovery,
   PackageStatus,
+  ReadDirectoryFn,
   ResourceKind,
   ResourceScope,
   ScanDiagnostic,
   ScanInput,
+  ScannedIssue,
   ScannedLink,
   ScannedPackage,
   ScannedResource,
@@ -338,27 +342,50 @@ export function classifyResource(
 export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
   const folderPath = path.resolve(input.workspaceFolderPath);
   const folderName = input.workspaceFolderName;
+  const readDirectory = input.readDirectory;
+
+  // Distinguish a deleted Project from an unreadable one before realpath:
+  // `resolvePhysicalRoot` alone cannot tell ENOENT from EACCES.
+  const folderKind = await readPathKind(folderPath);
+  if (folderKind === "missing") {
+    return errorPackage(folderPath, folderName, {
+      code: "NOT_FOUND",
+      message: "Workspace folder no longer exists",
+      path: folderPath,
+    });
+  }
+  if (folderKind !== "directory" && folderKind !== "link") {
+    return errorPackage(folderPath, folderName, {
+      code: "NOT_READABLE",
+      message: "Workspace folder is not a readable directory",
+      path: folderPath,
+    });
+  }
   const folderPhysical = await resolvePhysicalRoot(folderPath);
   if (folderPhysical === undefined) {
-    return emptyPackage(folderPath, folderName, {
-      code: "INVALID_PACKAGE",
+    return errorPackage(folderPath, folderName, {
+      code: "NOT_READABLE",
       message: "Workspace folder is not a readable physical directory",
+      path: folderPath,
     });
   }
 
-  let rootMode: PackageRootMode = "skills-root";
-  let skillsRootPath: string;
+  let rootMode: PackageDiscovery = "configured-root";
   const explicit = input.skillsRoot;
-
   let rootSegments: readonly string[];
   if (explicit !== undefined) {
     const validation = validateConfiguredRoot(explicit);
     if (!validation.ok) {
-      return emptyPackage(folderPath, folderName, {
-        code: "PROJECT_CONFIG_INVALID",
-        message: `connectionAgent.skillStudio.skillsRoot is invalid: ${validation.reason}`,
-        path: explicit,
-      });
+      return errorPackage(
+        folderPath,
+        folderName,
+        {
+          code: "PROJECT_CONFIG_INVALID",
+          message: `connectionAgent.skillStudio.skillsRoot is invalid: ${validation.reason}`,
+          path: explicit,
+        },
+        { physicalRoot: folderPhysical },
+      );
     }
     rootSegments = validation.value.split("/");
   } else {
@@ -371,27 +398,51 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
     allowMissingFinal: true,
   });
   if (rootProbe.kind === "link") {
-    return emptyPackage(folderPath, folderName, {
-      code: "PROJECT_CONFIG_INVALID",
-      message:
-        explicit !== undefined
-          ? "connectionAgent.skillStudio.skillsRoot must not traverse a symbolic link or junction"
-          : "the skillsRoot discovery path must not traverse a symbolic link or junction",
-      path: rootProbe.path,
-    });
+    return errorPackage(
+      folderPath,
+      folderName,
+      {
+        code: "PROJECT_CONFIG_INVALID",
+        message:
+          explicit !== undefined
+            ? "connectionAgent.skillStudio.skillsRoot must not traverse a symbolic link or junction"
+            : "the skillsRoot discovery path must not traverse a symbolic link or junction",
+        path: rootProbe.path,
+      },
+      { physicalRoot: folderPhysical },
+    );
   }
-  if (rootProbe.kind === "invalid" || (explicit !== undefined && rootProbe.kind === "unreadable")) {
-    return emptyPackage(folderPath, folderName, {
-      code: "PROJECT_CONFIG_INVALID",
-      message:
-        explicit !== undefined
-          ? `connectionAgent.skillStudio.skillsRoot is invalid: ${
-              rootProbe.message ?? "invalid path"
-            }`
-          : `the skillsRoot discovery path is invalid: ${rootProbe.message ?? "invalid path"}`,
-      path: rootProbe.path,
-    });
+  if (rootProbe.kind === "invalid") {
+    return errorPackage(
+      folderPath,
+      folderName,
+      {
+        code: "PROJECT_CONFIG_INVALID",
+        message:
+          explicit !== undefined
+            ? `connectionAgent.skillStudio.skillsRoot is invalid: ${
+                rootProbe.message ?? "invalid path"
+              }`
+            : `the skillsRoot discovery path is invalid: ${rootProbe.message ?? "invalid path"}`,
+        path: rootProbe.path,
+      },
+      { physicalRoot: folderPhysical },
+    );
   }
+  if (rootProbe.kind === "unreadable") {
+    return errorPackage(
+      folderPath,
+      folderName,
+      {
+        code: "NOT_READABLE",
+        message: `skillsRoot could not be read: ${rootProbe.message ?? "unreadable path"}`,
+        path: rootProbe.path,
+      },
+      { physicalRoot: folderPhysical, skillsRootPath: candidate },
+    );
+  }
+
+  let skillsRootPath = candidate;
   if (rootProbe.ok && rootProbe.kind === "directory") {
     skillsRootPath = rootProbe.path;
   } else {
@@ -399,13 +450,32 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
     if (standaloneRoot !== undefined) {
       rootMode = "standalone-root";
       skillsRootPath = standaloneRoot;
+    } else if (rootProbe.kind === "missing") {
+      return emptyPackage(folderPath, folderName, {
+        physicalRoot: folderPhysical,
+        rootMode,
+        skillsRootPath: candidate,
+      });
     } else {
-      skillsRootPath = candidate;
+      return errorPackage(
+        folderPath,
+        folderName,
+        {
+          code: "NOT_READABLE",
+          message: `skillsRoot is not a readable directory: ${
+            rootProbe.message ?? "unexpected path kind"
+          }`,
+          path: rootProbe.path,
+        },
+        { physicalRoot: folderPhysical, skillsRootPath: candidate },
+      );
     }
   }
 
   const resources: ScannedResource[] = [];
   const links: ScannedLink[] = [];
+  const issues: ScannedIssue[] = [];
+  const diagnostics: ScanDiagnostic[] = [];
   const skills: ScannedSkill[] = [];
   let projectLibPath: string | null = null;
   let projectOutputPath: string | null = null;
@@ -419,42 +489,59 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
       folderPhysical,
       resources,
       links,
+      issues,
+      includeRootDirectory: false,
+      readDirectory,
     });
     if (skill !== undefined) skills.push(skill);
   } else {
-    const rootKind = await readPathKind(skillsRootPath);
-    if (rootKind !== "directory") {
-      return {
-        workspaceFolderPath: folderPath,
+    const rootScan = await scanSkillsRoot({
+      skillsRootPath,
+      folderPhysical,
+      skills,
+      resources,
+      links,
+      issues,
+      readDirectory,
+    });
+    if (!rootScan.ok) {
+      return errorPackage(folderPath, folderName, rootScan.error, {
         physicalRoot: folderPhysical,
-        workspaceFolderName: folderName,
-        packagePath: folderPath,
-        name: folderName,
-        status: "EMPTY",
         rootMode,
         skillsRootPath,
-        skills: [],
-        resources: [],
-        links: [],
-        projectLibPath: null,
-        projectOutputPath: null,
-        error: null,
-      };
+      });
     }
-    await scanSkillsRoot({ skillsRootPath, folderPhysical, skills, resources, links });
+    if (rootScan.missing) {
+      return emptyPackage(folderPath, folderName, {
+        physicalRoot: folderPhysical,
+        rootMode,
+        skillsRootPath,
+      });
+    }
     projectLibPath = await describeProjectDirectory({
       folderPhysical,
       directoryName: "lib",
       folderPhysicalRoot: folderPhysical,
       links,
+      issues,
     });
     projectOutputPath = await describeProjectDirectory({
       folderPhysical,
       directoryName: "output",
       folderPhysicalRoot: folderPhysical,
       links,
+      issues,
     });
     if (projectLibPath !== null) {
+      resources.push(
+        directoryResource({
+          path: projectLibPath,
+          relativePath: toRelativePosix(folderPhysical, projectLibPath),
+          name: "lib",
+          skillName: null,
+          scope: "lib",
+        }),
+      );
       await walkScope({
         scopeRoot: projectLibPath,
         scope: "lib",
@@ -462,9 +549,20 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
         folderPhysical,
         resources,
         links,
+        issues,
+        readDirectory,
       });
     }
     if (projectOutputPath !== null) {
+      resources.push(
+        directoryResource({
+          path: projectOutputPath,
+          relativePath: toRelativePosix(folderPhysical, projectOutputPath),
+          name: "output",
+          skillName: null,
+          scope: "output",
+        }),
+      );
       await walkScope({
         scopeRoot: projectOutputPath,
         scope: "output",
@@ -472,13 +570,27 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
         folderPhysical,
         resources,
         links,
+        issues,
+        readDirectory,
       });
     }
   }
 
-  let status: PackageStatus = "READY";
-  if (skills.length === 0) status = "EMPTY";
-  else if (skills.some((skill) => skill.status === "INCOMPLETE")) status = "INCOMPLETE";
+  resources.sort((left, right) => compareText(left.relativePath, right.relativePath));
+  links.sort((left, right) => compareText(left.relativePath, right.relativePath));
+  issues.sort((left, right) => compareText(left.relativePath, right.relativePath));
+  diagnostics.push(...issues.map((issue) => issue.error));
+
+  let status: PackageStatus;
+  if (skills.length === 0) {
+    // EMPTY is only for a genuinely readable, empty (or Skill-less) root.
+    status = issues.length > 0 ? "PARTIAL" : "EMPTY";
+  } else {
+    status =
+      issues.length > 0 || skills.some((skill) => skill.status === "INCOMPLETE")
+        ? "PARTIAL"
+        : "READY";
+  }
 
   return {
     workspaceFolderPath: folderPath,
@@ -492,29 +604,71 @@ export async function scanPackage(input: ScanInput): Promise<ScannedPackage> {
     skills,
     resources,
     links,
+    issues,
+    diagnostics,
     projectLibPath,
     projectOutputPath,
     error: null,
   };
 }
 
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function emptyPackage(
   folderPath: string,
   folderName: string,
-  error: ScanDiagnostic,
+  options: {
+    readonly physicalRoot: string;
+    readonly rootMode: PackageDiscovery;
+    readonly skillsRootPath: string | null;
+  },
 ): ScannedPackage {
   return {
     workspaceFolderPath: folderPath,
-    physicalRoot: folderPath,
+    physicalRoot: options.physicalRoot,
+    workspaceFolderName: folderName,
+    packagePath: folderPath,
+    name: folderName,
+    status: "EMPTY",
+    rootMode: options.rootMode,
+    skillsRootPath: options.skillsRootPath,
+    skills: [],
+    resources: [],
+    links: [],
+    issues: [],
+    diagnostics: [],
+    projectLibPath: null,
+    projectOutputPath: null,
+    error: null,
+  };
+}
+
+function errorPackage(
+  folderPath: string,
+  folderName: string,
+  error: ScanDiagnostic,
+  options: {
+    readonly physicalRoot?: string;
+    readonly rootMode?: PackageDiscovery;
+    readonly skillsRootPath?: string | null;
+  } = {},
+): ScannedPackage {
+  return {
+    workspaceFolderPath: folderPath,
+    physicalRoot: options.physicalRoot ?? folderPath,
     workspaceFolderName: folderName,
     packagePath: folderPath,
     name: folderName,
     status: "ERROR",
-    rootMode: "skills-root",
-    skillsRootPath: null,
+    rootMode: options.rootMode ?? "configured-root",
+    skillsRootPath: options.skillsRootPath ?? null,
     skills: [],
     resources: [],
     links: [],
+    issues: [],
+    diagnostics: [error],
     projectLibPath: null,
     projectOutputPath: null,
     error,
@@ -528,11 +682,82 @@ async function detectStandaloneRoot(folderPhysical: string): Promise<string | un
   return kind === "file" ? folderPhysical : undefined;
 }
 
+function directoryResource(options: {
+  readonly path: string;
+  readonly relativePath: string;
+  readonly name: string;
+  readonly skillName: string | null;
+  readonly scope: ResourceScope;
+}): ScannedResource {
+  return {
+    kind: "Other",
+    path: options.path,
+    relativePath: options.relativePath,
+    name: options.name,
+    skillName: options.skillName,
+    scope: options.scope,
+    isDirectory: true,
+  };
+}
+
+function makeIssue(options: {
+  readonly path: string;
+  readonly name: string;
+  readonly scope: ResourceScope;
+  readonly skillName: string | null;
+  readonly folderPhysical: string;
+  readonly error: ScanDiagnostic;
+}): ScannedIssue {
+  return {
+    path: options.path,
+    relativePath: toRelativePosix(options.folderPhysical, options.path),
+    name: options.name,
+    skillName: options.skillName,
+    scope: options.scope,
+    error: options.error,
+  };
+}
+
+type DirectoryReadResult =
+  | { readonly ok: true; readonly names: readonly string[] }
+  | {
+      readonly ok: false;
+      readonly reason: "missing" | "not-directory" | "unreadable";
+      readonly message: string;
+    };
+
+/**
+ * Read one directory and keep the failure reason instead of turning every
+ * error into an empty array. `missing`, `not-directory` and `unreadable` lead to
+ * different states upstream: EMPTY / ERROR / PARTIAL.
+ */
+async function readDirectoryNames(
+  directoryPath: string,
+  readDirectory?: ReadDirectoryFn,
+): Promise<DirectoryReadResult> {
+  try {
+    const entries = readDirectory
+      ? await readDirectory(directoryPath)
+      : await readdir(directoryPath);
+    return { ok: true, names: [...entries].sort(compareText) };
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOENT") {
+      return { ok: false, reason: "missing", message: "the directory does not exist" };
+    }
+    if (code === "ENOTDIR") {
+      return { ok: false, reason: "not-directory", message: "the path is not a directory" };
+    }
+    return { ok: false, reason: "unreadable", message: errorMessage(error) };
+  }
+}
+
 async function describeProjectDirectory(options: {
   folderPhysical: string;
   directoryName: string;
   folderPhysicalRoot: string;
   links: ScannedLink[];
+  issues: ScannedIssue[];
 }): Promise<string | null> {
   const candidate = path.join(options.folderPhysical, options.directoryName);
   const kind = await readPathKind(candidate);
@@ -547,6 +772,21 @@ async function describeProjectDirectory(options: {
         folderPhysical: options.folderPhysicalRoot,
       }),
     );
+  } else if (kind === "unreadable") {
+    options.issues.push(
+      makeIssue({
+        path: candidate,
+        name: options.directoryName,
+        scope: "package-root",
+        skillName: null,
+        folderPhysical: options.folderPhysicalRoot,
+        error: {
+          code: "NOT_READABLE",
+          message: `Project directory "${options.directoryName}" could not be inspected`,
+          path: candidate,
+        },
+      }),
+    );
   }
   return null;
 }
@@ -557,9 +797,35 @@ async function scanSkillsRoot(options: {
   skills: ScannedSkill[];
   resources: ScannedResource[];
   links: ScannedLink[];
-}): Promise<void> {
-  const entries = await listDirectoryNames(options.skillsRootPath);
-  for (const name of entries) {
+  issues: ScannedIssue[];
+  readDirectory?: ReadDirectoryFn;
+}): Promise<
+  | { readonly ok: true; readonly missing: boolean }
+  | { readonly ok: false; readonly error: ScanDiagnostic }
+> {
+  const read = await readDirectoryNames(options.skillsRootPath, options.readDirectory);
+  if (!read.ok) {
+    if (read.reason === "missing") return { ok: true, missing: true };
+    return {
+      ok: false,
+      error: {
+        code: "NOT_READABLE",
+        message: `skillsRoot could not be read: ${read.message}`,
+        path: options.skillsRootPath,
+      },
+    };
+  }
+  if (!(await verifyControlledDirectory(options.skillsRootPath, options.folderPhysical))) {
+    return {
+      ok: false,
+      error: {
+        code: "NOT_READABLE",
+        message: "skillsRoot changed identity or is not a controlled real directory",
+        path: options.skillsRootPath,
+      },
+    };
+  }
+  for (const name of read.names) {
     if (EXCLUDED_DIRECTORY_NAMES.has(name.toLowerCase())) continue;
     const candidate = path.join(options.skillsRootPath, name);
     const kind = await readPathKind(candidate);
@@ -575,6 +841,23 @@ async function scanSkillsRoot(options: {
       );
       continue;
     }
+    if (kind === "unreadable") {
+      options.issues.push(
+        makeIssue({
+          path: candidate,
+          name,
+          scope: "package-root",
+          skillName: null,
+          folderPhysical: options.folderPhysical,
+          error: {
+            code: "NOT_READABLE",
+            message: `Skill candidate "${name}" could not be inspected`,
+            path: candidate,
+          },
+        }),
+      );
+      continue;
+    }
     if (kind !== "directory") continue;
     const skill = await scanSkillDirectory({
       skillDirectory: candidate,
@@ -582,9 +865,13 @@ async function scanSkillsRoot(options: {
       folderPhysical: options.folderPhysical,
       resources: options.resources,
       links: options.links,
+      issues: options.issues,
+      includeRootDirectory: true,
+      readDirectory: options.readDirectory,
     });
-    if (skill !== undefined) options.skills.push(skill);
+    options.skills.push(skill);
   }
+  return { ok: true, missing: false };
 }
 
 async function scanSkillDirectory(options: {
@@ -593,94 +880,118 @@ async function scanSkillDirectory(options: {
   folderPhysical: string;
   resources: ScannedResource[];
   links: ScannedLink[];
-}): Promise<ScannedSkill | undefined> {
-  const entryPath = path.join(options.skillDirectory, SKILL_ENTRY_FILE_NAME);
-  const entryKind = await readPathKind(entryPath);
-
-  let skill: ScannedSkill;
-  if (entryKind === "link") {
-    options.links.push(
-      await makeLink({
-        linkPath: entryPath,
-        name: SKILL_ENTRY_FILE_NAME,
-        scope: "skill",
+  issues: ScannedIssue[];
+  /** Configured-root projects project the Skill directory itself as a resource. */
+  includeRootDirectory: boolean;
+  readDirectory?: ReadDirectoryFn;
+}): Promise<ScannedSkill> {
+  const issuesBefore = options.issues.length;
+  if (options.includeRootDirectory) {
+    options.resources.push(
+      directoryResource({
+        path: options.skillDirectory,
+        relativePath: toRelativePosix(options.folderPhysical, options.skillDirectory),
+        name: options.expectedName,
         skillName: options.expectedName,
-        folderPhysical: options.folderPhysical,
+        scope: "skill",
       }),
     );
-    skill = {
-      name: options.expectedName,
-      path: options.skillDirectory,
-      status: "INCOMPLETE",
-      error: {
-        code: "NOT_READABLE",
-        message: "SKILL.md is a symbolic link or junction and was not read",
-        path: entryPath,
-      },
-    };
+  }
+
+  const entryPath = path.join(options.skillDirectory, SKILL_ENTRY_FILE_NAME);
+  const entryKind = await readPathKind(entryPath);
+  let skill: ScannedSkill;
+
+  if (entryKind === "link") {
+    // The link node itself is emitted by the controlled walk below.
+    skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+      code: "NOT_READABLE",
+      message: "SKILL.md is a symbolic link or junction and was not read",
+      path: entryPath,
+    });
+  } else if (entryKind === "unreadable") {
+    skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+      code: "NOT_READABLE",
+      message: "SKILL.md could not be inspected",
+      path: entryPath,
+    });
   } else if (entryKind !== "file") {
-    skill = {
-      name: options.expectedName,
-      path: options.skillDirectory,
-      status: "INCOMPLETE",
-      error: {
-        code: "INVALID_PACKAGE",
-        message: "SKILL.md is missing or is not a regular file",
-        path: entryPath,
-      },
-    };
+    skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+      code: "INVALID_PACKAGE",
+      message: "SKILL.md is missing or is not a regular file",
+      path: entryPath,
+    });
   } else {
-    let text: string;
-    try {
-      text = await readFile(entryPath, "utf8");
-    } catch (error) {
-      text = "";
-      skill = {
-        name: options.expectedName,
-        path: options.skillDirectory,
-        status: "INCOMPLETE",
-        error: {
-          code: "NOT_READABLE",
-          message: `SKILL.md could not be read: ${errorMessage(error)}`,
+    // P2-03: open and verify the opened physical identity instead of calling
+    // readFile on a path that was only checked with lstat earlier.
+    const opened = await openControlledRead(entryPath);
+    if (!opened.ok) {
+      options.issues.push(
+        makeIssue({
           path: entryPath,
-        },
-      };
-      await walkScope({
-        scopeRoot: options.skillDirectory,
-        scope: "skill",
-        skillName: options.expectedName,
-        folderPhysical: options.folderPhysical,
-        resources: options.resources,
-        links: options.links,
+          name: SKILL_ENTRY_FILE_NAME,
+          scope: "skill",
+          skillName: options.expectedName,
+          folderPhysical: options.folderPhysical,
+          error: {
+            code: "NOT_READABLE",
+            message: `SKILL.md could not be opened as a controlled regular file: ${opened.message}`,
+            path: entryPath,
+          },
+        }),
+      );
+      skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+        code: "NOT_READABLE",
+        message: "SKILL.md could not be read",
+        path: entryPath,
       });
-      return skill;
-    }
-    const parsed = parseSkillFrontmatter(text);
-    if (!parsed.ok) {
-      skill = {
-        name: options.expectedName,
-        path: options.skillDirectory,
-        status: "INCOMPLETE",
-        error: { code: "INVALID_PACKAGE", message: parsed.message, path: entryPath },
-      };
-    } else if (parsed.name !== options.expectedName) {
-      skill = {
-        name: options.expectedName,
-        path: options.skillDirectory,
-        status: "INCOMPLETE",
-        error: {
-          code: "INVALID_PACKAGE",
-          message: `frontmatter name "${parsed.name}" must equal the Skill directory name "${options.expectedName}"`,
-          path: entryPath,
-        },
-      };
     } else {
-      skill = {
-        name: options.expectedName,
-        path: options.skillDirectory,
-        status: "READY",
-        error: null,
-      };
+      try {
+        const text = await opened.handle.readFile("utf8");
+        const parsed = parseSkillFrontmatter(text);
+        if (!parsed.ok) {
+          skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+            code: "INVALID_PACKAGE",
+            message: parsed.message,
+            path: entryPath,
+          });
+        } else if (parsed.name !== options.expectedName) {
+          skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+            code: "INVALID_PACKAGE",
+            message: `frontmatter name "${parsed.name}" must equal the Skill directory name "${options.expectedName}"`,
+            path: entryPath,
+          });
+        } else {
+          skill = {
+            name: options.expectedName,
+            path: options.skillDirectory,
+            status: "READY",
+            error: null,
+          };
+        }
+      } catch (error) {
+        options.issues.push(
+          makeIssue({
+            path: entryPath,
+            name: SKILL_ENTRY_FILE_NAME,
+            scope: "skill",
+            skillName: options.expectedName,
+            folderPhysical: options.folderPhysical,
+            error: {
+              code: "NOT_READABLE",
+              message: `SKILL.md could not be read: ${errorMessage(error)}`,
+              path: entryPath,
+            },
+          }),
+        );
+        skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+          code: "NOT_READABLE",
+          message: "SKILL.md could not be read",
+          path: entryPath,
+        });
+      } finally {
+        await opened.handle.close().catch(() => undefined);
+      }
     }
   }
 
@@ -691,17 +1002,27 @@ async function scanSkillDirectory(options: {
     folderPhysical: options.folderPhysical,
     resources: options.resources,
     links: options.links,
+    issues: options.issues,
+    readDirectory: options.readDirectory,
   });
+
+  // A Skill whose resources could not all be read is not fully verifiable;
+  // the readable projection is kept and the Package becomes PARTIAL.
+  if (options.issues.length > issuesBefore && skill.status === "READY") {
+    const firstIssue = options.issues[issuesBefore];
+    skill = incompleteSkill(options.expectedName, options.skillDirectory, {
+      code: "NOT_READABLE",
+      message: `Skill resources could not be read completely${
+        firstIssue === undefined ? "" : `: ${firstIssue.error.message}`
+      }`,
+      path: firstIssue?.path ?? options.skillDirectory,
+    });
+  }
   return skill;
 }
 
-async function listDirectoryNames(directoryPath: string): Promise<string[]> {
-  try {
-    const entries = await readdir(directoryPath);
-    return [...entries].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-  } catch {
-    return [];
-  }
+function incompleteSkill(name: string, directoryPath: string, error: ScanDiagnostic): ScannedSkill {
+  return { name, path: directoryPath, status: "INCOMPLETE", error };
 }
 
 async function walkScope(options: {
@@ -711,6 +1032,8 @@ async function walkScope(options: {
   folderPhysical: string;
   resources: ScannedResource[];
   links: ScannedLink[];
+  issues: ScannedIssue[];
+  readDirectory?: ReadDirectoryFn;
 }): Promise<void> {
   await walkDirectory(options.scopeRoot, options, 0);
 }
@@ -724,12 +1047,64 @@ async function walkDirectory(
     folderPhysical: string;
     resources: ScannedResource[];
     links: ScannedLink[];
+    issues: ScannedIssue[];
+    readDirectory?: ReadDirectoryFn;
   },
   depth: number,
 ): Promise<void> {
-  if (depth > MAX_WALK_DEPTH) return;
-  const names = await listDirectoryNames(directoryPath);
-  for (const name of names) {
+  if (depth > MAX_WALK_DEPTH) {
+    options.issues.push(
+      makeIssue({
+        path: directoryPath,
+        name: path.basename(directoryPath),
+        scope: options.scope,
+        skillName: options.skillName,
+        folderPhysical: options.folderPhysical,
+        error: {
+          code: "NOT_READABLE",
+          message: `maximum scan depth ${MAX_WALK_DEPTH} exceeded`,
+          path: directoryPath,
+        },
+      }),
+    );
+    return;
+  }
+  const read = await readDirectoryNames(directoryPath, options.readDirectory);
+  if (!read.ok) {
+    options.issues.push(
+      makeIssue({
+        path: directoryPath,
+        name: path.basename(directoryPath),
+        scope: options.scope,
+        skillName: options.skillName,
+        folderPhysical: options.folderPhysical,
+        error: {
+          code: "NOT_READABLE",
+          message: `directory could not be read: ${read.message}`,
+          path: directoryPath,
+        },
+      }),
+    );
+    return;
+  }
+  if (!(await verifyControlledDirectory(directoryPath, options.folderPhysical))) {
+    options.issues.push(
+      makeIssue({
+        path: directoryPath,
+        name: path.basename(directoryPath),
+        scope: options.scope,
+        skillName: options.skillName,
+        folderPhysical: options.folderPhysical,
+        error: {
+          code: "NOT_READABLE",
+          message: "directory changed identity or is not a controlled real directory",
+          path: directoryPath,
+        },
+      }),
+    );
+    return;
+  }
+  for (const name of read.names) {
     const candidate = path.join(directoryPath, name);
     const kind = await readPathKind(candidate);
     if (kind === "link") {
@@ -744,8 +1119,35 @@ async function walkDirectory(
       );
       continue;
     }
+    if (kind === "unreadable") {
+      options.issues.push(
+        makeIssue({
+          path: candidate,
+          name,
+          scope: options.scope,
+          skillName: options.skillName,
+          folderPhysical: options.folderPhysical,
+          error: {
+            code: "NOT_READABLE",
+            message: `path "${name}" could not be inspected`,
+            path: candidate,
+          },
+        }),
+      );
+      continue;
+    }
+    if (kind === "missing") continue;
     if (kind === "directory") {
       if (EXCLUDED_DIRECTORY_NAMES.has(name.toLowerCase())) continue;
+      options.resources.push(
+        directoryResource({
+          path: candidate,
+          relativePath: toRelativePosix(options.folderPhysical, candidate),
+          name,
+          skillName: options.skillName,
+          scope: options.scope,
+        }),
+      );
       await walkDirectory(candidate, options, depth + 1);
       continue;
     }
@@ -763,6 +1165,7 @@ async function walkDirectory(
       name,
       skillName: options.skillName,
       scope: options.scope,
+      isDirectory: false,
     });
   }
 }

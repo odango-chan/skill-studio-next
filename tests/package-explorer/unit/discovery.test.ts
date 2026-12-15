@@ -1,4 +1,5 @@
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,10 @@ import {
   parseSkillFrontmatter,
   scanPackage,
 } from "../../../extensions/package-explorer/src/discovery";
-import type { ScannedPackage } from "../../../extensions/package-explorer/src/types";
+import type {
+  ReadDirectoryFn,
+  ScannedPackage,
+} from "../../../extensions/package-explorer/src/types";
 
 const FIXTURES = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -45,6 +49,41 @@ async function scanFixture(name: string, skillsRoot: string | undefined): Promis
 
 function relativePaths(scanned: ScannedPackage): string[] {
   return scanned.resources.map((resource) => resource.relativePath).sort();
+}
+
+function canonicalPath(value: string): string {
+  return realpathSync.native(value);
+}
+
+/**
+ * Deterministic `readDirectory` seam: fail with EACCES for the chosen paths and
+ * delegate everything else to the real filesystem. This works on Windows and
+ * POSIX without chmod/ACL side effects.
+ */
+function failingReadDirectory(failingPaths: readonly string[]): ReadDirectoryFn {
+  const blocked = new Set(failingPaths.map((entry) => path.resolve(entry)));
+  return async (directoryPath) => {
+    if (blocked.has(path.resolve(directoryPath))) {
+      throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+    }
+    return await readdir(directoryPath);
+  };
+}
+
+/** Create a valid Skill at `<root>/skills/<name>/SKILL.md` (or a custom directory). */
+async function writeSkillDirectory(
+  root: string,
+  name: string,
+  relativeDirectory = `skills/${name}`,
+): Promise<string> {
+  const skillDirectory = path.join(root, ...relativeDirectory.split("/"));
+  await mkdir(skillDirectory, { recursive: true });
+  await writeFile(
+    path.join(skillDirectory, "SKILL.md"),
+    `---\nname: ${name}\ndescription: Discovery diagnostic fixture ${name}.\n---\n`,
+    "utf8",
+  );
+  return skillDirectory;
 }
 
 describe("parseSkillFrontmatter", () => {
@@ -120,7 +159,7 @@ describe("scanPackage · root-a standard skills root", () => {
   it("discovers every Skill with the documented status", async () => {
     const scanned = await scanFixture("root-a-skills-root", "skills");
     expect(scanned.status).toBe("READY");
-    expect(scanned.rootMode).toBe("skills-root");
+    expect(scanned.rootMode).toBe("configured-root");
     expect(scanned.error).toBeNull();
     expect(scanned.skills.map((skill) => [skill.name, skill.status])).toEqual([
       ["alpha", "READY"],
@@ -144,10 +183,85 @@ describe("scanPackage · root-a standard skills root", () => {
     expect(byPath.get("skills/beta/schemas/nested/schema.json")?.kind).toBe("Schema");
     expect(byPath.get("skills/beta/scripts/nested/tool.py")?.kind).toBe("Script");
     expect(byPath.get("lib/project_util.py")?.kind).toBe("Other");
+    expect(byPath.get("lib/project_util.py")?.isDirectory).toBe(false);
     expect(byPath.get("lib/project_util.py")?.skillName).toBeNull();
     expect(byPath.get("lib/generated/thing.proto")?.kind).toBe("Other");
     expect(byPath.get("output/report.json")?.kind).toBe("Other");
+    expect(byPath.get("output/report.json")?.isDirectory).toBe(false);
     expect(byPath.get("output/report.json")?.skillName).toBeNull();
+    // Real directories are resources too and always classify as Other, even
+    // when their name matches a file-classification rule such as references/.
+    expect(byPath.get("skills/alpha/SKILL.md")?.isDirectory).toBe(false);
+    expect(byPath.get("skills/alpha/references/guide.md")?.isDirectory).toBe(false);
+    expect(byPath.get("skills/alpha")?.kind).toBe("Other");
+    expect(byPath.get("skills/alpha")?.isDirectory).toBe(true);
+    expect(byPath.get("skills/alpha")?.skillName).toBe("alpha");
+    expect(byPath.get("skills/alpha")?.scope).toBe("skill");
+    expect(byPath.get("skills/alpha/references")?.kind).toBe("Other");
+    expect(byPath.get("skills/alpha/references")?.isDirectory).toBe(true);
+    expect(byPath.get("skills/beta/references")?.kind).toBe("Other");
+    expect(byPath.get("skills/beta/schemas")?.kind).toBe("Other");
+    expect(byPath.get("skills/beta/scripts")?.kind).toBe("Other");
+    expect(byPath.get("lib")?.kind).toBe("Other");
+    expect(byPath.get("lib")?.isDirectory).toBe(true);
+    expect(byPath.get("lib")?.scope).toBe("lib");
+    expect(byPath.get("lib/generated")?.kind).toBe("Other");
+    expect(byPath.get("output")?.kind).toBe("Other");
+    expect(byPath.get("output")?.isDirectory).toBe(true);
+    expect(byPath.get("output")?.scope).toBe("output");
+  });
+
+  it("projects real directories with Skill, lib and output ownership", async () => {
+    const scanned = await scanFixture("root-a-skills-root", "skills");
+    const directories = new Map(
+      scanned.resources
+        .filter((resource) => resource.isDirectory)
+        .map((resource) => [resource.relativePath, resource]),
+    );
+    expect([...directories.keys()].sort()).toEqual([
+      "lib",
+      "lib/generated",
+      "output",
+      "skills/alpha",
+      "skills/alpha/other",
+      "skills/alpha/references",
+      "skills/alpha/schemas",
+      "skills/alpha/scripts",
+      "skills/alpha/tests",
+      "skills/beta",
+      "skills/beta/references",
+      "skills/beta/references/deep",
+      "skills/beta/schemas",
+      "skills/beta/schemas/nested",
+      "skills/beta/scripts",
+      "skills/beta/scripts/nested",
+      "skills/beta/tests",
+    ]);
+    const fixtureRoot = canonicalPath(path.join(FIXTURES, "root-a-skills-root"));
+    for (const directory of directories.values()) {
+      expect(directory.kind).toBe("Other");
+      expect(directory.isDirectory).toBe(true);
+      expect(directory.path).toBe(path.join(fixtureRoot, ...directory.relativePath.split("/")));
+    }
+    expect(directories.get("skills/alpha")?.skillName).toBe("alpha");
+    expect(directories.get("skills/alpha/other")?.skillName).toBe("alpha");
+    expect(directories.get("skills/alpha/references")?.skillName).toBe("alpha");
+    expect(directories.get("skills/beta")?.skillName).toBe("beta");
+    expect(directories.get("skills/beta/schemas/nested")?.skillName).toBe("beta");
+    expect(directories.get("lib")?.skillName).toBeNull();
+    expect(directories.get("lib")?.scope).toBe("lib");
+    expect(directories.get("lib/generated")?.scope).toBe("lib");
+    expect(directories.get("output")?.skillName).toBeNull();
+    expect(directories.get("output")?.scope).toBe("output");
+    // Excluded directories never become directory resources.
+    for (const excluded of ["node_modules", ".venv", "dist", "build", ".skill-studio"]) {
+      expect(directories.has(`skills/beta/${excluded}`)).toBe(false);
+    }
+    expect(directories.has(".git")).toBe(false);
+    // Every non-directory entry is a file resource.
+    const files = scanned.resources.filter((resource) => !resource.isDirectory);
+    expect(files.length).toBe(16);
+    expect(scanned.resources.length).toBe(33);
   });
 
   it("never enumerates excluded directories", async () => {
@@ -162,23 +276,41 @@ describe("scanPackage · root-a standard skills root", () => {
   it("enumerates exactly the bounded tree", async () => {
     const scanned = await scanFixture("root-a-skills-root", "skills");
     expect(relativePaths(scanned)).toEqual([
+      "lib",
+      "lib/generated",
       "lib/generated/thing.proto",
       "lib/project_util.py",
+      "output",
       "output/report.json",
+      "skills/alpha",
       "skills/alpha/SKILL.md",
+      "skills/alpha/other",
       "skills/alpha/other/deep.proto",
       "skills/alpha/other/notes.txt",
+      "skills/alpha/references",
       "skills/alpha/references/guide.md",
+      "skills/alpha/schemas",
       "skills/alpha/schemas/alpha.schema.json",
+      "skills/alpha/scripts",
       "skills/alpha/scripts/run.py",
+      "skills/alpha/tests",
       "skills/alpha/tests/test_alpha.py",
+      "skills/beta",
       "skills/beta/SKILL.md",
+      "skills/beta/references",
+      "skills/beta/references/deep",
       "skills/beta/references/deep/inner.md",
       "skills/beta/references/notes.proto",
+      "skills/beta/schemas",
+      "skills/beta/schemas/nested",
       "skills/beta/schemas/nested/schema.json",
+      "skills/beta/scripts",
+      "skills/beta/scripts/nested",
       "skills/beta/scripts/nested/tool.py",
+      "skills/beta/tests",
       "skills/beta/tests/test_beta.py",
     ]);
+    expect(scanned.resources.length).toBe(33);
   });
 });
 
@@ -186,9 +318,13 @@ describe("scanPackage · discovery root rules", () => {
   it("returns EMPTY when the configured root does not exist", async () => {
     const scanned = await scanFixture("root-b-missing-root", "skills");
     expect(scanned.status).toBe("EMPTY");
-    expect(scanned.rootMode).toBe("skills-root");
+    expect(scanned.rootMode).toBe("configured-root");
+    expect(scanned.skillsRootPath?.endsWith(path.join("root-b-missing-root", "skills"))).toBe(true);
     expect(scanned.skills).toEqual([]);
     expect(scanned.resources).toEqual([]);
+    expect(scanned.links).toEqual([]);
+    expect(scanned.issues).toEqual([]);
+    expect(scanned.diagnostics).toEqual([]);
     expect(scanned.error).toBeNull();
   });
 
@@ -201,28 +337,58 @@ describe("scanPackage · discovery root rules", () => {
     expect(scanned.projectOutputPath).toBeNull();
     const paths = relativePaths(scanned);
     // The exclusion list of the baseline is fixed (`.git`, `node_modules`,
-    // `.venv`, `dist`, `build`, `.skill-studio`), so `.vscode` stays visible as
-    // an `Other` resource of a standalone Skill instead of being hidden.
+    // `.venv`, `dist`, `build`, `.skill-studio`), so `.vscode` and its settings
+    // file stay visible as `Other` resources of a standalone Skill instead of
+    // being hidden.
     expect(paths).toEqual([
+      ".vscode",
       ".vscode/settings.json",
       "SKILL.md",
+      "lib",
       "lib/inner.py",
+      "output",
       "output/out.json",
+      "references",
       "references/x.md",
+      "schemas",
       "schemas/z.json",
+      "scripts",
       "scripts/y.py",
     ]);
-    expect(scanned.resources.length).toBe(7);
+    expect(scanned.resources.length).toBe(13);
     const kinds = new Map(
       scanned.resources.map((resource) => [resource.relativePath, resource.kind]),
     );
     expect(kinds.get("SKILL.md")).toBe("SkillEntry");
+    expect(kinds.get(".vscode")).toBe("Other");
+    expect(kinds.get("lib")).toBe("Other");
+    expect(kinds.get("output")).toBe("Other");
+    expect(kinds.get("references")).toBe("Other");
     expect(kinds.get("references/x.md")).toBe("Reference");
+    expect(kinds.get("scripts")).toBe("Other");
     expect(kinds.get("scripts/y.py")).toBe("Script");
+    expect(kinds.get("schemas")).toBe("Other");
     expect(kinds.get("schemas/z.json")).toBe("Schema");
-    expect(scanned.resources.every((resource) => resource.skillName === "root-c-standalone")).toBe(
-      true,
-    );
+    const directories = scanned.resources
+      .filter((resource) => resource.isDirectory)
+      .map((resource) => resource.relativePath)
+      .sort();
+    expect(directories).toEqual([".vscode", "lib", "output", "references", "schemas", "scripts"]);
+    const files = scanned.resources.filter((resource) => !resource.isDirectory);
+    expect(files.length).toBe(7);
+    expect(files.some((resource) => resource.relativePath === "SKILL.md")).toBe(true);
+    expect(
+      scanned.resources.every(
+        (resource) => resource.skillName === "root-c-standalone" && resource.scope === "skill",
+      ),
+    ).toBe(true);
+    // The standalone Skill owns lib/output; no duplicate Project-level groups.
+    for (const directory of scanned.resources.filter((resource) => resource.isDirectory)) {
+      expect(directory.kind).toBe("Other");
+    }
+    expect(
+      scanned.resources.find((resource) => resource.relativePath === "SKILL.md")?.isDirectory,
+    ).toBe(false);
   });
 
   it("reports PROJECT_CONFIG_INVALID for an illegal explicit root without falling back", async () => {
@@ -235,7 +401,7 @@ describe("scanPackage · discovery root rules", () => {
 
   it("honours an explicitly configured .agents/skills root only", async () => {
     const scanned = await scanFixture("root-f-agents-skills", ".agents/skills");
-    expect(scanned.rootMode).toBe("skills-root");
+    expect(scanned.rootMode).toBe("configured-root");
     expect(scanned.skills.map((skill) => skill.name)).toEqual(["delta"]);
     expect(relativePaths(scanned).some((entry) => entry.startsWith("skills/ignored-skill"))).toBe(
       false,
@@ -252,7 +418,7 @@ describe("scanPackage · discovery root rules", () => {
 describe("scanPackage · INCOMPLETE shapes", () => {
   it("marks missing, mismatched and unparseable frontmatter as INCOMPLETE", async () => {
     const scanned = await scanFixture("root-e-incomplete", "skills");
-    expect(scanned.status).toBe("INCOMPLETE");
+    expect(scanned.status).toBe("PARTIAL");
     const statuses = new Map(scanned.skills.map((skill) => [skill.name, skill.status]));
     expect(statuses.get("valid-one")).toBe("READY");
     for (const name of [
@@ -285,7 +451,7 @@ describe("scanPackage · multi-root members", () => {
 describe("scanPackage · typed frontmatter fixture", () => {
   it("accepts real string samples and marks typed non-strings INCOMPLETE", async () => {
     const scanned = await scanFixture("root-k-frontmatter-types", "skills");
-    expect(scanned.status).toBe("INCOMPLETE");
+    expect(scanned.status).toBe("PARTIAL");
     const statuses = new Map(scanned.skills.map((skill) => [skill.name, skill.status]));
     expect(statuses.get("good")).toBe("READY");
     expect(statuses.get("folded")).toBe("READY");
@@ -356,6 +522,7 @@ describe("scanPackage · links and junctions are never followed", () => {
     const internalLink = path.join(projectPath, "skills", "alpha", "references", "linked-internal");
     const externalLink = path.join(projectPath, "skills", "beta", "scripts", "linked-external");
     const linkedSkill = path.join(projectPath, "skills", "linked-skill");
+    const danglingLink = path.join(projectPath, "skills", "alpha", "references", "linked-dangling");
     await symlink(
       path.join(projectPath, "skills", "alpha", "references"),
       internalLink,
@@ -363,6 +530,11 @@ describe("scanPackage · links and junctions are never followed", () => {
     );
     await symlink(outside, externalLink, "junction");
     await symlink(outside, linkedSkill, "junction");
+    await symlink(
+      path.join(projectPath, "skills", "alpha", "references", "does-not-exist"),
+      danglingLink,
+      "junction",
+    );
 
     const scanned = await scanPackage({
       workspaceFolderPath: projectPath,
@@ -380,5 +552,149 @@ describe("scanPackage · links and junctions are never followed", () => {
     expect(linkCodes.get("linked-internal")).toBe("NOT_READABLE");
     expect(linkCodes.get("linked-external")).toBe("OUTSIDE_WORKSPACE");
     expect(linkCodes.get("linked-skill")).toBe("OUTSIDE_WORKSPACE");
+    expect(linkCodes.get("linked-dangling")).toBe("NOT_READABLE");
+    expect(scanned.status).toBe("READY");
+  });
+});
+
+describe("scanPackage · unreadable directory diagnostics", () => {
+  it("returns EMPTY for a truly empty configured root", async () => {
+    const workspace = await temporaryDirectory("pkgx-empty-root-");
+    const projectPath = path.join(workspace, "project");
+    await mkdir(path.join(projectPath, "skills"), { recursive: true });
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "skills",
+    });
+
+    expect(scanned.status).toBe("EMPTY");
+    expect(scanned.rootMode).toBe("configured-root");
+    expect(scanned.skillsRootPath?.endsWith(path.join("project", "skills"))).toBe(true);
+    expect(scanned.error).toBeNull();
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.resources).toEqual([]);
+    expect(scanned.links).toEqual([]);
+    expect(scanned.issues).toEqual([]);
+    expect(scanned.diagnostics).toEqual([]);
+  });
+
+  it("uses standalone-root when the default root is missing and the folder holds SKILL.md", async () => {
+    const workspace = await temporaryDirectory("pkgx-standalone-missing-");
+    const projectPath = path.join(workspace, "project");
+    await mkdir(projectPath, { recursive: true });
+    await writeFile(
+      path.join(projectPath, "SKILL.md"),
+      "---\nname: project\ndescription: Default root is absent; the folder itself is the Skill.\n---\n",
+      "utf8",
+    );
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: undefined,
+    });
+
+    expect(scanned.rootMode).toBe("standalone-root");
+    expect(scanned.status).toBe("READY");
+    expect(scanned.skills.map((skill) => [skill.name, skill.status])).toEqual([
+      ["project", "READY"],
+    ]);
+    expect(scanned.skillsRootPath).toBe(canonicalPath(projectPath));
+    expect(relativePaths(scanned)).toEqual(["SKILL.md"]);
+  });
+
+  it("returns ERROR/NOT_READABLE with a distinct message when the configured root is not a directory", async () => {
+    const workspace = await temporaryDirectory("pkgx-root-is-file-");
+    const projectPath = path.join(workspace, "project");
+    await mkdir(projectPath, { recursive: true });
+    await writeFile(path.join(projectPath, "skills"), "not a directory\n", "utf8");
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "skills",
+    });
+
+    expect(scanned.status).toBe("ERROR");
+    expect(scanned.error?.code).toBe("NOT_READABLE");
+    expect(scanned.error?.message).toContain("not a readable directory");
+    expect(scanned.error?.message).toContain("expected a directory");
+    expect(scanned.error?.message).not.toContain("could not be read");
+    expect(scanned.skillsRootPath?.endsWith(path.join("project", "skills"))).toBe(true);
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.resources).toEqual([]);
+  });
+
+  it("returns ERROR/NOT_READABLE when the configured root cannot be listed", async () => {
+    const workspace = await temporaryDirectory("pkgx-root-unreadable-");
+    const projectPath = path.join(workspace, "project");
+    await writeSkillDirectory(projectPath, "alpha");
+    const physicalProject = canonicalPath(projectPath);
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "skills",
+      readDirectory: failingReadDirectory([path.join(physicalProject, "skills")]),
+    });
+
+    expect(scanned.status).toBe("ERROR");
+    expect(scanned.error?.code).toBe("NOT_READABLE");
+    expect(scanned.error?.message).toContain("skillsRoot could not be read");
+    expect(scanned.error?.message).toContain("EACCES");
+    expect(scanned.error?.message).not.toContain("not a readable directory");
+    expect(scanned.skillsRootPath).toBe(path.join(physicalProject, "skills"));
+    expect(scanned.skills).toEqual([]);
+    expect(scanned.resources).toEqual([]);
+  });
+
+  it("keeps readable resources and reports PARTIAL when a nested directory cannot be listed", async () => {
+    const workspace = await temporaryDirectory("pkgx-nested-unreadable-");
+    const projectPath = path.join(workspace, "project");
+    const skillDirectory = await writeSkillDirectory(projectPath, "alpha");
+    await mkdir(path.join(skillDirectory, "references"), { recursive: true });
+    await writeFile(path.join(skillDirectory, "references", "guide.md"), "# guide\n", "utf8");
+    await mkdir(path.join(skillDirectory, "scripts"), { recursive: true });
+    await writeFile(path.join(skillDirectory, "scripts", "run.py"), 'print("alpha")\n', "utf8");
+    const physicalProject = canonicalPath(projectPath);
+    const unreadableDirectory = path.join(physicalProject, "skills", "alpha", "references");
+
+    const scanned = await scanPackage({
+      workspaceFolderPath: projectPath,
+      workspaceFolderName: "project",
+      skillsRoot: "skills",
+      readDirectory: failingReadDirectory([unreadableDirectory]),
+    });
+
+    expect(scanned.status).toBe("PARTIAL");
+    expect(scanned.error).toBeNull();
+    expect(scanned.skills).toHaveLength(1);
+    const alpha = scanned.skills[0];
+    expect(alpha?.status).toBe("INCOMPLETE");
+    expect(alpha?.error?.code).toBe("NOT_READABLE");
+    expect(alpha?.error?.message).toContain("Skill resources could not be read completely");
+    expect(alpha?.error?.path).toBe(unreadableDirectory);
+
+    // Readable resources survive; the unreadable directory is itself listed
+    // (as a directory resource) but none of its children can be enumerated.
+    const resourcePaths = relativePaths(scanned);
+    expect(resourcePaths).toContain("skills/alpha");
+    expect(resourcePaths).toContain("skills/alpha/SKILL.md");
+    expect(resourcePaths).toContain("skills/alpha/references");
+    expect(resourcePaths).not.toContain("skills/alpha/references/guide.md");
+    expect(resourcePaths).toContain("skills/alpha/scripts");
+    expect(resourcePaths).toContain("skills/alpha/scripts/run.py");
+
+    expect(scanned.issues).toHaveLength(1);
+    expect(scanned.issues[0]?.relativePath).toBe("skills/alpha/references");
+    expect(scanned.issues[0]?.name).toBe("references");
+    expect(scanned.issues[0]?.skillName).toBe("alpha");
+    expect(scanned.issues[0]?.scope).toBe("skill");
+    expect(scanned.issues[0]?.error.code).toBe("NOT_READABLE");
+    expect(scanned.issues[0]?.error.message).toContain("directory could not be read");
+    expect(scanned.diagnostics).toHaveLength(1);
+    expect(scanned.diagnostics[0]?.code).toBe("NOT_READABLE");
   });
 });

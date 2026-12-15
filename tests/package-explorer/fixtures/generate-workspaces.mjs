@@ -24,8 +24,14 @@ const CORRUPT_SNAPSHOT_DIGEST =
   "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e";
 const BLOCKED_SNAPSHOT_DIGEST =
   "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da";
+// `orphan.json` (the two bytes `{}`) hashed with the `skillc/snapshot/v1`
+// framing. Keeping the store complete lets root-m prove that the orphan Lock
+// entry alone makes the project invalid.
 const ORPHAN_SNAPSHOT_DIGEST =
-  "sha256:0b71c9fe15ec4c905a8d2207076a14ad0a8e56d51cc0e9e07161b7f30aedb1e4";
+  "sha256:6c28901c03fe3616d685cfc7256b8e1a9eae0e16a08d5e1c9676caf1ae3fbe11";
+
+const EMPTY_OBJECT_SHA256 =
+  "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
 
 const SHA_A = "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0";
 const SHA_C = "sha256:7cb541e84f226754a46c21c79f131fa2898354e1242456e6fd1c162bce319553";
@@ -73,7 +79,7 @@ function dependencySettings() {
             kind: "schema-bundle",
             source: { type: "upload", upload: "blocked-demo" },
             snapshotDigest: BLOCKED_SNAPSHOT_DIGEST,
-            files: [{ path: "blocked.json", size: 2, sha256: "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a" }],
+            files: [{ path: "blocked.json", size: 2, sha256: EMPTY_OBJECT_SHA256 }],
           },
           {
             id: "corrupt-demo",
@@ -84,13 +90,6 @@ function dependencySettings() {
               { path: "schemas/a.json", size: 17, sha256: SHA_A },
               { path: "schemas/c.json", size: 18, sha256: SHA_C },
             ],
-          },
-          {
-            id: "orphan-demo",
-            kind: "tool-catalog",
-            source: { type: "upload", upload: "orphan-demo" },
-            snapshotDigest: ORPHAN_SNAPSHOT_DIGEST,
-            files: [{ path: "orphan.json", size: 2, sha256: "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a" }],
           },
         ],
       },
@@ -124,6 +123,29 @@ function badLockVersionSettings() {
       "connectionAgent.skillStudio.skillsRoot": "skills",
       "connectionAgent.skillStudio.dependencies": [],
       "connectionAgent.skillStudio.dependencyLock": { version: "skillc.lock/v9.9", entries: [] },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+function orphanLockSettings() {
+  return `${JSON.stringify(
+    {
+      "connectionAgent.skillStudio.skillsRoot": "skills",
+      "connectionAgent.skillStudio.dependencies": [],
+      "connectionAgent.skillStudio.dependencyLock": {
+        version: "skillc.lock/v0.1",
+        entries: [
+          {
+            id: "orphan-demo",
+            kind: "tool-catalog",
+            source: { type: "upload", upload: "orphan-demo" },
+            snapshotDigest: ORPHAN_SNAPSHOT_DIGEST,
+            files: [{ path: "orphan.json", size: 2, sha256: EMPTY_OBJECT_SHA256 }],
+          },
+        ],
+      },
     },
     null,
     2,
@@ -280,7 +302,7 @@ export const FIXTURE_FILES = new Map([
     )}\n`,
   ],
 
-  // ---- root-h: the four dependency states in one project.
+  // ---- root-h: READY, BLOCKED and CORRUPT in one valid project.
   ["root-h-dependencies/.vscode/settings.json", dependencySettings()],
   [
     "root-h-dependencies/skills/dep-demo/SKILL.md",
@@ -422,6 +444,28 @@ export const FIXTURE_FILES = new Map([
   [
     `root-l-dependencies-b/.skill-studio/dependencies/${GOLDEN_SNAPSHOT_DIGEST.slice(7)}/schemas/z.json`,
     BYTES_Z,
+  ],
+
+  // ---- root-m: an orphan Lock entry is a Project-level configuration failure.
+  ["root-m-orphan-lock/.vscode/settings.json", orphanLockSettings()],
+  [
+    "root-m-orphan-lock/skills/orphan-demo/SKILL.md",
+    skillDocument(
+      "orphan-demo",
+      "A Skill in a project whose dependency Lock holds an orphan entry.",
+    ),
+  ],
+  // The orphan snapshot is complete and valid on its own; the missing
+  // declaration alone makes the project invalid.
+  [
+    `root-m-orphan-lock/.skill-studio/dependencies/${ORPHAN_SNAPSHOT_DIGEST.slice(7)}/manifest.json`,
+    snapshotManifest(ORPHAN_SNAPSHOT_DIGEST, [
+      { path: "orphan.json", size: 2, sha256: EMPTY_OBJECT_SHA256 },
+    ]),
+  ],
+  [
+    `root-m-orphan-lock/.skill-studio/dependencies/${ORPHAN_SNAPSHOT_DIGEST.slice(7)}/orphan.json`,
+    "{}",
   ],
 ]);
 

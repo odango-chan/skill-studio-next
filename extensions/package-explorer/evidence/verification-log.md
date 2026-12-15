@@ -4,6 +4,24 @@ This file records the checks that were actually executed for this branch, with
 the real command, environment and result. Nothing here is a projection or an
 expected value: a check that was not executed is written as `NOT_RUN`.
 
+> **Round 2 corrective remediation (2026-12-15).** This file is the preserved
+> round-1 evidence record and is kept for traceability. The authoritative
+> round-2 evidence is in
+> [`round2-verification-log.md`](./round2-verification-log.md); the PR #10 body
+> summarizes it. Round-1 statements below that are superseded by the round-2
+> design-contract remediation include: Package status `INCOMPLETE` (now
+> `PARTIAL`), discovery `skills-root` (now `configured-root`), nullable public
+> fields (now optional/omitted), files-only `ResourceInfo` (`isDirectory`
+> always false; now real directories are included), links resolving to
+> `undefined` (now `NOT_READABLE` / `OUTSIDE_WORKSPACE` per target), orphan
+> Lock as a fictional `INVALID_PROJECT` dependency entry (now Project-level
+> `PROJECT_CONFIG_INVALID`), the single-root 4-dependency A2 fixture (now a
+> 3-project `.code-workspace` with READY/BLOCKED/CORRUPT/single
+> INVALID_PROJECT and an orphan-Lock Project), and the statement that the
+> FD-A-01/FD-A-02 originals were unavailable (the 0.5 originals were read from
+> Google Drive for round 2; see `design-baseline.json`). Design documents were
+> not modified.
+
 ## Environment
 
 | Fact | Value |

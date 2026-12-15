@@ -13,8 +13,9 @@
  * This module has no `vscode` dependency so it is unit testable directly.
  */
 
-import { realpathSync } from "node:fs";
-import { lstat } from "node:fs/promises";
+import { constants as fsConstants, realpathSync } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import path from "node:path";
 
 /** Directory names that are never enumerated, compared case-insensitively. */
@@ -94,6 +95,11 @@ export function isPathInside(basePath: string, candidatePath: string): boolean {
   if (path.isAbsolute(relative)) return false;
   const firstSegment = relative.split(path.sep)[0];
   return firstSegment !== "..";
+}
+
+/** Path equality after `path.resolve` (Windows path semantics are case-insensitive). */
+export function samePath(left: string, right: string): boolean {
+  return toRelativePosix(path.resolve(left), path.resolve(right)) === "";
 }
 
 /**
@@ -318,4 +324,107 @@ export async function classifyLinkTarget(
   const resolved = canonicalPath(linkPath);
   if (resolved === undefined) return "unverifiable";
   return isPathInside(rootPhysicalPath, resolved) ? "internal" : "outside";
+}
+
+/** Result of opening one controlled regular file. */
+export type ControlledOpenResult =
+  | { readonly ok: true; readonly handle: FileHandle }
+  | {
+      readonly ok: false;
+      readonly reason: "missing" | "unreadable" | "link";
+      readonly message: string;
+    };
+
+/**
+ * Open a regular file without following a final-component link where the
+ * platform supports it, then re-verify the opened path against its controlled
+ * physical identity.
+ *
+ * Guarantee boundary (P2-03): the component walk before this call, plus the
+ * `fstat`/`lstat`/`realpath` checks after `open`, reject a link that is present
+ * when those checks run. On Windows Node has no `O_NOFOLLOW` (the constant is
+ * undefined) and `fs.open` follows a reparse point, so a hostile replacement
+ * that is swapped in and back out strictly between `open()` and the post-open
+ * checks cannot be made atomic by this runtime alone. The residual risk is
+ * recorded in the evidence log; the code does not claim full TOCTOU removal.
+ */
+export async function openControlledRead(filePath: string): Promise<ControlledOpenResult> {
+  const noFollow = fsConstants.O_NOFOLLOW as number | undefined;
+  const flags =
+    process.platform === "win32" ? fsConstants.O_RDONLY : fsConstants.O_RDONLY | (noFollow ?? 0);
+  let handle: FileHandle;
+  try {
+    handle = await open(filePath, flags);
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOENT") {
+      return { ok: false, reason: "missing", message: "the file is missing" };
+    }
+    if (code === "ELOOP") {
+      return {
+        ok: false,
+        reason: "link",
+        message: "the final path component is a symbolic link and was not opened",
+      };
+    }
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: `the file could not be opened: ${errorMessage(error)}`,
+    };
+  }
+
+  const close = async (): Promise<void> => {
+    await handle.close().catch(() => undefined);
+  };
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile()) {
+      await close();
+      return { ok: false, reason: "unreadable", message: "the path is not a regular file" };
+    }
+    const linkStats = await lstat(filePath);
+    if (linkStats.isSymbolicLink()) {
+      await close();
+      return {
+        ok: false,
+        reason: "link",
+        message: "the path became a symbolic link or junction before it could be verified",
+      };
+    }
+    const canonical = canonicalPath(filePath);
+    if (canonical === undefined || !samePath(canonical, filePath)) {
+      await close();
+      return {
+        ok: false,
+        reason: "link",
+        message: "the opened path is not the expected controlled physical file",
+      };
+    }
+    return { ok: true, handle };
+  } catch (error) {
+    await close();
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: `the file could not be verified: ${errorMessage(error)}`,
+    };
+  }
+}
+
+/**
+ * Re-verify a directory after listing it: it must still be a real non-link
+ * directory whose canonical path equals the controlled physical path and stays
+ * inside the workspace root. This narrows the readdir/lstat race; it cannot
+ * make an in-place swap atomic on Windows (see `openControlledRead`).
+ */
+export async function verifyControlledDirectory(
+  directoryPath: string,
+  rootPhysicalPath: string,
+): Promise<boolean> {
+  const kind = await readPathKind(directoryPath);
+  if (kind !== "directory") return false;
+  const canonical = canonicalPath(directoryPath);
+  if (canonical === undefined) return false;
+  return isPathInside(rootPhysicalPath, canonical) && samePath(canonical, directoryPath);
 }

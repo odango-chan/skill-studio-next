@@ -6,27 +6,21 @@
  * at, so a stale node is detected instead of acting on a vanished file.
  */
 
+import path from "node:path";
 import * as vscode from "vscode";
 
+import { toRelativePosix } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
-import type { DependencyStatus, ResourceKind, ScannedLink, ScannedResource } from "./types";
+import type {
+  DependencyStatus,
+  ResourceKind,
+  ScannedIssue,
+  ScannedLink,
+  ScannedResource,
+} from "./types";
 
-/** Grouping of a Skill's resources, in display order. */
+/** Legacy grouping key retained for persisted/old payload compatibility. */
 export type ResourceGroupKey = "references" | "scripts" | "schemas" | "other";
-
-const RESOURCE_GROUP_ORDER: readonly ResourceGroupKey[] = [
-  "references",
-  "scripts",
-  "schemas",
-  "other",
-];
-
-const RESOURCE_GROUP_LABELS: Readonly<Record<ResourceGroupKey, string>> = {
-  references: "references",
-  scripts: "scripts",
-  schemas: "schemas",
-  other: "Other",
-};
 
 /** Identity-only tree payload. */
 export type ExplorerNodePayload =
@@ -55,6 +49,7 @@ export type ExplorerNodePayload =
       readonly folderKey: string;
       readonly generation: number;
       readonly relativePath: string;
+      readonly isDirectory: boolean;
     }
   | {
       readonly type: "link";
@@ -106,7 +101,8 @@ function truncate(value: string, limit = 160): string {
   return value.length <= limit ? value : `${value.slice(0, limit - 1)}…`;
 }
 
-function resourceIcon(kind: ResourceKind): vscode.ThemeIcon {
+function resourceIcon(kind: ResourceKind, isDirectory: boolean): vscode.ThemeIcon {
+  if (isDirectory) return new vscode.ThemeIcon("folder");
   switch (kind) {
     case "SkillEntry":
       return new vscode.ThemeIcon("markdown");
@@ -137,28 +133,14 @@ function dependencyStatusIcon(status: DependencyStatus): vscode.ThemeIcon {
   }
 }
 
-function groupOf(kind: ResourceKind): ResourceGroupKey | undefined {
-  switch (kind) {
-    case "Reference":
-      return "references";
-    case "Script":
-      return "scripts";
-    case "Schema":
-      return "schemas";
-    case "Other":
-      return "other";
-    default:
-      return undefined;
-  }
-}
-
 function packageStatusDescription(snapshot: FolderSnapshot): string {
   const { package: scanned } = snapshot;
   if (scanned.status === "ERROR") return "ERROR";
   if (scanned.status === "EMPTY") return "no Skills";
   const incomplete = scanned.skills.filter((skill) => skill.status === "INCOMPLETE").length;
   const suffix = incomplete > 0 ? `, ${incomplete} incomplete` : "";
-  return `${scanned.skills.length} Skill${scanned.skills.length === 1 ? "" : "s"}${suffix}`;
+  const base = `${scanned.skills.length} Skill${scanned.skills.length === 1 ? "" : "s"}${suffix}`;
+  return scanned.status === "PARTIAL" ? `PARTIAL, ${base}` : base;
 }
 
 /** Build the `TreeItem` of one Project root, shared by both views. */
@@ -190,9 +172,22 @@ function createPackageItem(
         ? "- Status: scanning…"
         : `- Status: ${snapshot.package.status} (${packageStatusDescription(snapshot)})`,
       snapshot === undefined ? "" : `- Root mode: ${snapshot.package.rootMode}`,
+      view === "dependencies" && snapshot !== undefined
+        ? `- Dependencies: ${snapshot.dependencies.status}`
+        : "",
     ].join("\n"),
   );
-  if (snapshot !== undefined) item.description = packageStatusDescription(snapshot);
+  if (snapshot !== undefined) {
+    const dependencyProjectInvalid = view === "dependencies" && snapshot.dependencies.configInvalid;
+    if (dependencyProjectInvalid) {
+      // FD-A-01 §3.9: a Project-level dependency configuration failure is shown
+      // at the Project root; no fictional alias is created.
+      item.description = "INVALID_PROJECT";
+      item.iconPath = new vscode.ThemeIcon("warning", new vscode.ThemeColor("errorForeground"));
+    } else {
+      item.description = packageStatusDescription(snapshot);
+    }
+  }
   return item;
 }
 
@@ -244,19 +239,23 @@ function createResourceItem(
   generation: number,
   resource: ScannedResource,
 ): ExplorerItem {
-  const collapsible = vscode.TreeItemCollapsibleState.None;
+  const collapsible = resource.isDirectory
+    ? vscode.TreeItemCollapsibleState.Collapsed
+    : vscode.TreeItemCollapsibleState.None;
   const item = new ExplorerItem(resource.name, collapsible, {
     type: "resource",
     folderKey,
     generation,
     relativePath: resource.relativePath,
+    isDirectory: resource.isDirectory,
   });
   item.id = `resource:${folderKey}:${resource.relativePath}`;
-  item.contextValue =
-    resource.kind === "SkillEntry"
+  item.contextValue = resource.isDirectory
+    ? "skillPackageExplorer.directory"
+    : resource.kind === "SkillEntry"
       ? "skillPackageExplorer.skillEntry"
       : "skillPackageExplorer.resource";
-  item.iconPath = resourceIcon(resource.kind);
+  item.iconPath = resourceIcon(resource.kind, resource.isDirectory);
   item.resourceUri = vscode.Uri.file(resource.path);
   item.description = resource.relativePath;
   item.tooltip = new vscode.MarkdownString(
@@ -264,11 +263,49 @@ function createResourceItem(
       `**${resource.name}**`,
       "",
       `- Kind: ${resource.kind}`,
+      `- Type: ${resource.isDirectory ? "directory" : "file"}`,
       `- Path: \`${resource.relativePath}\``,
       `- Skill: ${resource.skillName ?? "(project level)"}`,
     ].join("\n"),
   );
   return item;
+}
+
+function parentRelativePath(relativePath: string): string {
+  const parent = path.posix.dirname(relativePath);
+  return parent === "." ? "" : parent;
+}
+
+/**
+ * Directory that owns a link/issue node. Links and issues attach to the
+ * closest rendered directory resource; the Skill root itself and the
+ * `skillsRoot` container are rendered by the parent view node.
+ */
+function attachedDirectory(
+  relativePath: string,
+  skillRootRelative: string,
+  directoryPaths: ReadonlySet<string>,
+): string | undefined {
+  const parent = parentRelativePath(relativePath);
+  if (parent === "" || parent === skillRootRelative) return undefined;
+  return directoryPaths.has(parent) ? parent : undefined;
+}
+
+function directoryPathsOf(snapshot: FolderSnapshot): ReadonlySet<string> {
+  return new Set(
+    snapshot.package.resources
+      .filter((resource) => resource.isDirectory)
+      .map((resource) => resource.relativePath),
+  );
+}
+
+function createIssueItem(folderKey: string, generation: number, issue: ScannedIssue): ExplorerItem {
+  return createStatusItem(
+    folderKey,
+    generation,
+    `${issue.error.code}: ${issue.error.message} (${issue.relativePath})`,
+    "warning",
+  );
 }
 
 /** Skills view: Project → Skill → SKILL.md / references / scripts / schemas / Other. */
@@ -305,25 +342,12 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
         return this.packageChildren(snapshot);
       case "skill":
         return this.skillChildren(snapshot, payload.skillName);
-      case "group": {
-        const resources = snapshot.package.resources.filter(
-          (resource) => resource.scope === payload.scope,
+      case "resource": {
+        const resource = snapshot.package.resources.find(
+          (candidate) => candidate.relativePath === payload.relativePath && candidate.isDirectory,
         );
-        const links = snapshot.package.links.filter((link) => link.scope === payload.scope);
-        return [
-          ...resources.map((resource) =>
-            createResourceItem(payload.folderKey, snapshot.generation, resource),
-          ),
-          ...links.map((link) => createLinkItem(payload.folderKey, snapshot.generation, link)),
-        ];
+        return resource === undefined ? [] : this.directoryChildren(snapshot, resource);
       }
-      case "resourceGroup":
-        return snapshot.package.resources
-          .filter(
-            (resource) =>
-              resource.skillName === payload.skillName && groupOf(resource.kind) === payload.group,
-          )
-          .map((resource) => createResourceItem(payload.folderKey, snapshot.generation, resource));
       default:
         return [];
     }
@@ -334,41 +358,23 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
     const generation = snapshot.generation;
     const items: ExplorerItem[] = [];
     for (const skill of snapshot.package.skills) {
-      const item = new ExplorerItem(skill.name, vscode.TreeItemCollapsibleState.Collapsed, {
-        type: "skill",
-        folderKey,
-        generation,
-        skillName: skill.name,
-      });
-      item.id = `skill:${folderKey}:${skill.name}`;
-      item.contextValue = "skillPackageExplorer.skill";
-      item.iconPath =
-        skill.status === "INCOMPLETE"
-          ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("problemsWarningIcon.foreground"))
-          : new vscode.ThemeIcon("mortar-board");
-      if (skill.status === "INCOMPLETE") item.description = "INCOMPLETE";
-      item.tooltip = new vscode.MarkdownString(
-        [
-          `**Skill** \`${skill.name}\``,
-          "",
-          `- Status: ${skill.status}`,
-          skill.error === null ? "" : `- ${skill.error.code}: ${skill.error.message}`,
-        ].join("\n"),
-      );
-      items.push(item);
+      items.push(this.skillItem(folderKey, generation, skill));
     }
-    if (snapshot.package.projectLibPath !== null) {
-      items.push(
-        this.projectGroupItem(folderKey, generation, "lib", snapshot.package.projectLibPath),
-      );
-    }
-    if (snapshot.package.projectOutputPath !== null) {
-      items.push(
-        this.projectGroupItem(folderKey, generation, "output", snapshot.package.projectOutputPath),
-      );
+    const directoryPaths = directoryPathsOf(snapshot);
+    for (const resource of snapshot.package.resources) {
+      if (resource.skillName !== null || !resource.isDirectory) continue;
+      if (parentRelativePath(resource.relativePath) !== "") continue;
+      items.push(createResourceItem(folderKey, generation, resource));
     }
     for (const link of snapshot.package.links) {
-      if (link.scope === "package-root") items.push(createLinkItem(folderKey, generation, link));
+      if (link.skillName !== null) continue;
+      if (attachedDirectory(link.relativePath, "", directoryPaths) !== undefined) continue;
+      items.push(createLinkItem(folderKey, generation, link));
+    }
+    for (const issue of snapshot.package.issues) {
+      if (issue.skillName !== null) continue;
+      if (attachedDirectory(issue.relativePath, "", directoryPaths) !== undefined) continue;
+      items.push(createIssueItem(folderKey, generation, issue));
     }
     if (snapshot.package.error !== null) {
       items.push(
@@ -388,23 +394,32 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
     return items;
   }
 
-  private projectGroupItem(
+  private skillItem(
     folderKey: string,
     generation: number,
-    scope: "lib" | "output",
-    absolutePath: string,
+    skill: FolderSnapshot["package"]["skills"][number],
   ): ExplorerItem {
-    const item = new ExplorerItem(scope, vscode.TreeItemCollapsibleState.Collapsed, {
-      type: "group",
+    const item = new ExplorerItem(skill.name, vscode.TreeItemCollapsibleState.Collapsed, {
+      type: "skill",
       folderKey,
       generation,
-      scope,
+      skillName: skill.name,
     });
-    item.id = `${scope}:${folderKey}`;
-    item.contextValue = `skillPackageExplorer.${scope}`;
-    item.iconPath = new vscode.ThemeIcon("folder-library");
-    item.description = vscode.workspace.asRelativePath(absolutePath);
-    item.tooltip = new vscode.MarkdownString(`**Project ${scope}**\n\n\`${absolutePath}\``);
+    item.id = `skill:${folderKey}:${skill.name}`;
+    item.contextValue = "skillPackageExplorer.skill";
+    item.iconPath =
+      skill.status === "INCOMPLETE"
+        ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("problemsWarningIcon.foreground"))
+        : new vscode.ThemeIcon("mortar-board");
+    if (skill.status === "INCOMPLETE") item.description = "INCOMPLETE";
+    item.tooltip = new vscode.MarkdownString(
+      [
+        `**Skill** \`${skill.name}\``,
+        "",
+        `- Status: ${skill.status}`,
+        skill.error === null ? "" : `- ${skill.error.code}: ${skill.error.message}`,
+      ].join("\n"),
+    );
     return item;
   }
 
@@ -413,29 +428,38 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
     const generation = snapshot.generation;
     const skill = snapshot.package.skills.find((candidate) => candidate.name === skillName);
     if (skill === undefined) return [];
-    const items: ExplorerItem[] = [];
+    const skillRootRelative = toRelativePosix(snapshot.package.physicalRoot, skill.path);
+    const directoryPaths = directoryPathsOf(snapshot);
     const resources = snapshot.package.resources.filter(
-      (resource) => resource.skillName === skillName,
+      (resource) => resource.skillName === skillName && resource.relativePath !== skillRootRelative,
     );
-    for (const entry of resources.filter((resource) => resource.kind === "SkillEntry")) {
-      items.push(createResourceItem(folderKey, generation, entry));
-    }
-    for (const group of RESOURCE_GROUP_ORDER) {
-      const count = resources.filter((resource) => groupOf(resource.kind) === group).length;
-      if (count === 0) continue;
-      const item = new ExplorerItem(
-        RESOURCE_GROUP_LABELS[group],
-        vscode.TreeItemCollapsibleState.Collapsed,
-        { type: "resourceGroup", folderKey, generation, skillName, group },
-      );
-      item.id = `group:${folderKey}:${skillName}:${group}`;
-      item.contextValue = "skillPackageExplorer.resourceGroup";
-      item.iconPath = new vscode.ThemeIcon("folder");
-      item.description = String(count);
-      items.push(item);
-    }
+    const direct = resources
+      .filter((resource) => parentRelativePath(resource.relativePath) === skillRootRelative)
+      .sort((left, right) => {
+        if (left.kind === "SkillEntry" && right.kind !== "SkillEntry") return -1;
+        if (right.kind === "SkillEntry" && left.kind !== "SkillEntry") return 1;
+        return left.relativePath < right.relativePath
+          ? -1
+          : left.relativePath > right.relativePath
+            ? 1
+            : 0;
+      });
+    const items: ExplorerItem[] = direct.map((resource) =>
+      createResourceItem(folderKey, generation, resource),
+    );
     for (const link of snapshot.package.links) {
-      if (link.skillName === skillName) items.push(createLinkItem(folderKey, generation, link));
+      if (link.skillName !== skillName) continue;
+      if (attachedDirectory(link.relativePath, skillRootRelative, directoryPaths) !== undefined) {
+        continue;
+      }
+      items.push(createLinkItem(folderKey, generation, link));
+    }
+    for (const issue of snapshot.package.issues) {
+      if (issue.skillName !== skillName) continue;
+      if (attachedDirectory(issue.relativePath, skillRootRelative, directoryPaths) !== undefined) {
+        continue;
+      }
+      items.push(createIssueItem(folderKey, generation, issue));
     }
     if (skill.error !== null) {
       items.push(
@@ -446,6 +470,36 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
           skill.status === "INCOMPLETE" ? "warning" : "info",
         ),
       );
+    }
+    return items;
+  }
+
+  private directoryChildren(snapshot: FolderSnapshot, directory: ScannedResource): ExplorerItem[] {
+    const folderKey = snapshot.key;
+    const generation = snapshot.generation;
+    const resources = snapshot.package.resources
+      .filter(
+        (resource) =>
+          resource.relativePath !== directory.relativePath &&
+          parentRelativePath(resource.relativePath) === directory.relativePath,
+      )
+      .sort((left, right) =>
+        left.relativePath < right.relativePath
+          ? -1
+          : left.relativePath > right.relativePath
+            ? 1
+            : 0,
+      );
+    const items: ExplorerItem[] = resources.map((resource) =>
+      createResourceItem(folderKey, generation, resource),
+    );
+    for (const link of snapshot.package.links) {
+      if (parentRelativePath(link.relativePath) !== directory.relativePath) continue;
+      items.push(createLinkItem(folderKey, generation, link));
+    }
+    for (const issue of snapshot.package.issues) {
+      if (parentRelativePath(issue.relativePath) !== directory.relativePath) continue;
+      items.push(createIssueItem(folderKey, generation, issue));
     }
     return items;
   }
@@ -502,7 +556,7 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
         statusItem.id = `dependencyStatus:${snapshot.key}:${payload.alias}`;
         statusItem.contextValue = "skillPackageExplorer.dependencyStatus";
         statusItem.iconPath = dependencyStatusIcon(dependency.status);
-        statusItem.description = dependency.diagnostic?.code ?? dependency.kind ?? "";
+        statusItem.description = dependency.diagnostic?.code ?? dependency.kind;
         statusItem.tooltip = new vscode.MarkdownString(
           [
             `**${payload.alias}** — ${dependency.status}`,
@@ -545,6 +599,22 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
   private packageChildren(snapshot: FolderSnapshot): ExplorerItem[] {
     const folderKey = snapshot.key;
     const generation = snapshot.generation;
+    // A Project-level configuration failure (orphan Lock, duplicate ids, bad
+    // lock version/shape) is shown at the Project root. A single dependency
+    // may still be INVALID_PROJECT while the rest of the list stays visible.
+    if (snapshot.dependencies.configInvalid) {
+      const diagnostic = snapshot.dependencies.diagnostics[0];
+      return [
+        createStatusItem(
+          folderKey,
+          generation,
+          diagnostic === undefined
+            ? "PROJECT_CONFIG_INVALID: dependency configuration is invalid"
+            : `${diagnostic.code}: ${diagnostic.message}`,
+          "error",
+        ),
+      ];
+    }
     const dependencies = snapshot.dependencies.dependencies;
     if (dependencies.length === 0) {
       return [
@@ -567,13 +637,13 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
       item.id = `dependency:${folderKey}:${dependency.alias}`;
       item.contextValue = "skillPackageExplorer.dependency";
       item.iconPath = dependencyStatusIcon(dependency.status);
-      item.description = dependency.kind ?? "";
+      item.description = dependency.kind;
       item.tooltip = new vscode.MarkdownString(
         [
           `**Dependency** \`${dependency.alias}\``,
           "",
           `- Status: ${dependency.status}`,
-          `- Kind: ${dependency.kind ?? "(invalid)"}`,
+          `- Kind: ${dependency.kind}`,
           dependency.snapshotDigest === null ? "" : `- Digest: \`${dependency.snapshotDigest}\``,
         ].join("\n"),
       );

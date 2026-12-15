@@ -11,6 +11,7 @@
 
 import * as vscode from "vscode";
 
+import { selectFolderScopedValue, workspaceValueIsFolderSetting } from "./config-scope";
 import { readDependencies } from "./dependencies";
 import { scanPackage } from "./discovery";
 import { errorMessage, validateConfiguredRoot } from "./paths";
@@ -23,8 +24,10 @@ import { FolderScanCoordinator } from "./scan-coordinator";
 import type {
   DependencyReadInput,
   ExplorerChange,
+  ScanDiagnostic,
   ScanInput,
   ScannedDependencyReport,
+  ScannedPackage,
 } from "./types";
 import { CONFIG_NAMESPACE, DEFAULT_SKILLS_ROOT, LOCK_VERSION } from "./types";
 
@@ -53,46 +56,36 @@ function watcherRootFor(configuration: FolderConfiguration): string {
   return validated.ok ? validated.value : DEFAULT_SKILLS_ROOT;
 }
 
+function directSingleFolder(): boolean {
+  return workspaceValueIsFolderSetting(
+    vscode.workspace.workspaceFile,
+    vscode.workspace.workspaceFolders?.length ?? 0,
+  );
+}
+
 /**
- * Read a Project-owned setting from the workspace-folder scope only.
+ * Read a Project-owned setting from the Folder scope only.
  *
- * `.vscode/settings.json` in a single-folder workspace is exposed by VS Code as
- * the workspace value, so a one-folder window may use it. In a multi-root
- * workspace a workspace value is shared by every Project and must never become
- * a Dependency declaration of another Project; only the folder-scoped value is
- * accepted. User-global values are never inherited.
+ * `workspaceFolderValue` is the per-Folder `.vscode/settings.json` value in a
+ * multi-root / `.code-workspace` window. For a single folder opened directly,
+ * VS Code exposes that Folder's `.vscode/settings.json` as `workspaceValue`,
+ * so that one case may use it. `globalValue` is deliberately never read.
  */
-function readProjectSetting<T>(
+function readFolderScopedSetting<T>(
   configuration: vscode.WorkspaceConfiguration,
   key: string,
-  workspaceFolderCount: number,
 ): T | undefined {
-  const inspected = configuration.inspect<T>(key);
-  if (inspected === undefined) return undefined;
-  if (inspected.workspaceFolderValue !== undefined) return inspected.workspaceFolderValue;
-  if (workspaceFolderCount <= 1) return inspected.workspaceValue;
-  return undefined;
+  return selectFolderScopedValue<T>(configuration.inspect<T>(key), directSingleFolder());
 }
 
 /** Read this Project's Studio configuration. */
 export function readFolderConfiguration(folder: vscode.WorkspaceFolder): FolderConfiguration {
   const configuration = vscode.workspace.getConfiguration(CONFIG_NAMESPACE, folder.uri);
-  const inspected = configuration.inspect<string>("skillsRoot");
-  const explicit =
-    inspected?.workspaceFolderValue ?? inspected?.workspaceValue ?? inspected?.globalValue;
-  const skillsRoot = typeof explicit === "string" ? explicit : undefined;
-  const workspaceFolderCount = vscode.workspace.workspaceFolders?.length ?? 0;
-  const dependenciesValue = readProjectSetting<unknown>(
-    configuration,
-    "dependencies",
-    workspaceFolderCount,
-  );
+  const skillsRootValue = readFolderScopedSetting<string>(configuration, "skillsRoot");
+  const skillsRoot = typeof skillsRootValue === "string" ? skillsRootValue : undefined;
+  const dependenciesValue = readFolderScopedSetting<unknown>(configuration, "dependencies");
   const dependencies = dependenciesValue === undefined ? [] : dependenciesValue;
-  const lockValue = readProjectSetting<unknown>(
-    configuration,
-    "dependencyLock",
-    workspaceFolderCount,
-  );
+  const lockValue = readFolderScopedSetting<unknown>(configuration, "dependencyLock");
   const dependencyLock =
     lockValue === undefined
       ? {
@@ -101,6 +94,23 @@ export function readFolderConfiguration(folder: vscode.WorkspaceFolder): FolderC
         }
       : lockValue;
   return { skillsRoot, dependencies, dependencyLock };
+}
+
+/**
+ * PARTIAL is a Package state, not a Skill state. A readable Package is PARTIAL
+ * when Skills are incomplete, resources are unreadable (handled by discovery),
+ * or the dependency projection is missing/corrupt/invalid.
+ */
+function withDependencyStatus(
+  scanned: ScannedPackage,
+  dependencies: ScannedDependencyReport,
+): ScannedPackage {
+  if (scanned.status === "ERROR") return scanned;
+  if (!dependencies.configInvalid && dependencies.status === "READY") return scanned;
+  if (scanned.status === "READY" || scanned.status === "EMPTY") {
+    return { ...scanned, status: "PARTIAL" };
+  }
+  return scanned;
 }
 
 /** Stable fingerprint of the configuration values that drive one scan. */
@@ -147,6 +157,18 @@ export class PackageExplorerService implements vscode.Disposable {
         for (const folder of this.listFolders()) {
           const affected = fullKeys.some((key) => event.affectsConfiguration(key, folder.uri));
           if (!affected) continue;
+          // Ignore events that do not change this Project's Folder-scoped
+          // values (for example a User-global setting or a shared
+          // `.code-workspace` value that is deliberately not inherited).
+          // A real Folder change still bumps generation and rebuilds Watchers.
+          const nextConfiguration = readFolderConfiguration(folder);
+          const snapshot = this.getSnapshot(folder.uri.toString());
+          if (
+            snapshot !== undefined &&
+            snapshot.configFingerprint === configurationFingerprint(nextConfiguration)
+          ) {
+            continue;
+          }
           // Rebuild watchers first so configuration changes release old roots
           // immediately; the coordinator then bumps the generation and starts
           // the immediate rescan for this Project only.
@@ -245,8 +267,12 @@ export class PackageExplorerService implements vscode.Disposable {
         } satisfies ScanInput),
         this.readDependenciesSafe(folder, configuration),
       ]);
-      return { package: scannedPackage, dependencies };
+      return { package: withDependencyStatus(scannedPackage, dependencies), dependencies };
     } catch (error) {
+      const diagnostic: ScanDiagnostic = {
+        code: "INVALID_PACKAGE",
+        message: `Package scan failed: ${errorMessage(error)}`,
+      };
       return {
         package: {
           workspaceFolderPath: folder.uri.fsPath,
@@ -255,17 +281,16 @@ export class PackageExplorerService implements vscode.Disposable {
           packagePath: folder.uri.fsPath,
           name: folder.name,
           status: "ERROR",
-          rootMode: "skills-root",
+          rootMode: "configured-root",
           skillsRootPath: null,
           skills: [],
           resources: [],
           links: [],
+          issues: [],
+          diagnostics: [diagnostic],
           projectLibPath: null,
           projectOutputPath: null,
-          error: {
-            code: "INVALID_PACKAGE",
-            message: `Package scan failed: ${errorMessage(error)}`,
-          },
+          error: diagnostic,
         },
         dependencies: this.emptyDependencyReport(folder),
       };

@@ -64,8 +64,17 @@ export type ExplorerErrorCode =
   | "LOCKED_SNAPSHOT_CORRUPT";
 
 /**
- * Dependency diagnostics reuse the old Studio resolver vocabulary so the
+ * Dependency diagnostics use the old Studio resolver vocabulary so the
  * existing contract stays comparable. They are never used as API error codes.
+ *
+ * OWNER_DECISION_REQUIRED: FD-A-01 §3.6 declares
+ * `DependencyInfo.diagnosticCode?: ExplorerErrorCode`, while §3.9 keeps the
+ * `skillc.resolver/v0.1` resolver diagnostics (`DEPENDENCY_UNLOCKED`,
+ * `GIT_REVISION_NOT_PINNED`, `LOCK_SOURCE_MISMATCH`, `ORPHAN_LOCK`, ...).
+ * This round keeps the existing resolver type instead of inventing a third
+ * type or silently changing the FD. The conflict is reported for Owner
+ * decision in the round-2 report; the public field remains optional and is
+ * omitted when no diagnostic applies.
  */
 export type DependencyDiagnosticCode =
   | "DEPENDENCY_UNLOCKED"
@@ -78,11 +87,17 @@ export type DependencyDiagnosticCode =
   | "DEPENDENCY_LOCK_INVALID"
   | "PROJECT_CONFIG_INVALID";
 
-/** Package level state shown by the Skills view. */
-export type PackageStatus = "READY" | "EMPTY" | "INCOMPLETE" | "ERROR";
+/**
+ * Package level state shown by the Skills view (FD-A-01 §3.6).
+ *
+ * `INCOMPLETE` is a Skill state and never a Package state; a Package with
+ * incomplete Skills, unreadable resources or partial dependency failures is
+ * `PARTIAL`.
+ */
+export type PackageStatus = "READY" | "EMPTY" | "PARTIAL" | "ERROR";
 
 /** How the package root was determined for a workspace folder. */
-export type PackageRootMode = "skills-root" | "standalone-root";
+export type PackageDiscovery = "configured-root" | "standalone-root";
 
 /** Declared dependency kinds of `skillc.project/v0.1`. */
 export type DependencyKind = "tool-catalog" | "schema-bundle" | "interface-package";
@@ -97,27 +112,19 @@ export type SkillStatus = "READY" | "INCOMPLETE";
 export interface ExplorerErrorShape {
   readonly code: ExplorerErrorCode;
   readonly message: string;
-  readonly uri?: string;
-  readonly detail?: string;
+  readonly uri?: Uri;
 }
 
 /** Structured error thrown by `ExplorerApiV1` methods. */
 export class ExplorerError extends Error implements ExplorerErrorShape {
   readonly code: ExplorerErrorCode;
-  readonly uri?: string;
-  readonly detail?: string;
+  readonly uri?: Uri;
 
-  constructor(
-    code: ExplorerErrorCode,
-    message: string,
-    options: { uri?: string; detail?: string; cause?: unknown } = {},
-  ) {
+  constructor(code: ExplorerErrorCode, message: string, uri?: Uri) {
     super(message);
     this.name = "ExplorerError";
     this.code = code;
-    if (options.uri !== undefined) this.uri = options.uri;
-    if (options.detail !== undefined) this.detail = options.detail;
-    if (options.cause !== undefined) (this as { cause?: unknown }).cause = options.cause;
+    if (uri !== undefined) this.uri = uri;
   }
 
   toJSON(): ExplorerErrorShape {
@@ -125,7 +132,6 @@ export class ExplorerError extends Error implements ExplorerErrorShape {
       code: this.code,
       message: this.message,
       ...(this.uri === undefined ? {} : { uri: this.uri }),
-      ...(this.detail === undefined ? {} : { detail: this.detail }),
     };
   }
 }
@@ -148,12 +154,12 @@ export function isExplorerErrorValue(value: unknown): value is ExplorerErrorShap
 export interface PackageInfo {
   readonly packageUri: Uri;
   readonly workspaceUri: Uri;
-  readonly skillsRootUri: Uri | null;
+  readonly skillsRootUri?: Uri;
   readonly displayName: string;
-  readonly discovery: PackageRootMode;
+  readonly discovery: PackageDiscovery;
   readonly status: PackageStatus;
-  readonly diagnosticCode: ExplorerErrorCode | null;
-  readonly diagnosticMessage: string | null;
+  readonly diagnosticCode?: ExplorerErrorCode;
+  readonly diagnosticMessage?: string;
 }
 
 /** FD-A-01 §3.6 public Resource projection. */
@@ -170,13 +176,18 @@ export interface ResourceInfo {
 export interface DependencyInfo {
   readonly projectUri: Uri;
   readonly alias: string;
-  readonly kind: DependencyKind | null;
-  readonly source: Readonly<Record<string, unknown>> | null;
-  readonly snapshotDigest: string | null;
-  readonly snapshotUri: Uri | null;
+  readonly kind: string;
+  /**
+   * Source type / identity digest. The raw declared source object is never
+   * exposed through API v1; it stays internal for exact lock/declaration
+   * comparison.
+   */
+  readonly source: string;
+  readonly snapshotDigest?: string;
+  readonly snapshotUri?: Uri;
   readonly status: DependencyStatus;
-  readonly diagnosticCode: DependencyDiagnosticCode | null;
-  readonly diagnosticMessage: string | null;
+  readonly diagnosticCode?: DependencyDiagnosticCode;
+  readonly diagnosticMessage?: string;
 }
 
 /** FD-A-01 §3.6 change notification, one per Project update or removal. */
@@ -188,9 +199,9 @@ export interface ExplorerChange {
 /** Versioned read-only API exported by this extension. */
 export interface ExplorerApiV1 {
   readonly apiVersion: typeof API_VERSION;
-  listPackages(workspaceUri?: Uri): Promise<PackageInfo[]>;
-  listResources(packageUri: Uri): Promise<ResourceInfo[]>;
-  getDependencies(projectUri: Uri): Promise<DependencyInfo[]>;
+  listPackages(workspaceUri?: Uri): Promise<readonly PackageInfo[]>;
+  listResources(packageUri: Uri): Promise<readonly ResourceInfo[]>;
+  getDependencies(projectUri: Uri): Promise<readonly DependencyInfo[]>;
   resolveResource(uri: Uri): Promise<ResourceInfo | undefined>;
   onDidChange: Event<ExplorerChange>;
   refresh(): Promise<void>;
@@ -216,6 +227,7 @@ export interface ScannedResource {
   readonly name: string;
   readonly skillName: string | null;
   readonly scope: ResourceScope;
+  readonly isDirectory: boolean;
 }
 
 /** A symbolic link or junction that was never followed. */
@@ -239,6 +251,19 @@ export interface ScannedSkill {
   readonly error: ScanDiagnostic | null;
 }
 
+/**
+ * A real, non-link path that could not be read while scanning. A partial
+ * scan keeps the readable projection and records one issue per failed path.
+ */
+export interface ScannedIssue {
+  readonly path: string;
+  readonly relativePath: string;
+  readonly name: string;
+  readonly skillName: string | null;
+  readonly scope: ResourceScope;
+  readonly error: ScanDiagnostic;
+}
+
 /** Result of scanning one workspace folder. */
 export interface ScannedPackage {
   readonly workspaceFolderPath: string;
@@ -253,11 +278,15 @@ export interface ScannedPackage {
   readonly packagePath: string;
   readonly name: string;
   readonly status: PackageStatus;
-  readonly rootMode: PackageRootMode;
+  readonly rootMode: PackageDiscovery;
   readonly skillsRootPath: string | null;
   readonly skills: readonly ScannedSkill[];
   readonly resources: readonly ScannedResource[];
   readonly links: readonly ScannedLink[];
+  /** Readable-projection issues; non-empty only for PARTIAL scans. */
+  readonly issues: readonly ScannedIssue[];
+  /** Additional diagnostics for a PARTIAL (non-fatal) package state. */
+  readonly diagnostics: readonly ScanDiagnostic[];
   readonly projectLibPath: string | null;
   readonly projectOutputPath: string | null;
   readonly error: ScanDiagnostic | null;
@@ -269,7 +298,16 @@ export interface ScanInput {
   readonly workspaceFolderName: string;
   /** Explicit `skillsRoot` value, or `undefined` when the default applies. */
   readonly skillsRoot: string | undefined;
+  /**
+   * Optional directory-listing seam. Production always uses `fs.readdir`;
+   * tests inject an EACCES/EPERM failure here to cover unreadable directories
+   * deterministically on Windows and Linux without ACL/chmod side effects.
+   */
+  readonly readDirectory?: ReadDirectoryFn;
 }
+
+/** Directory-listing function used by the discovery scan. */
+export type ReadDirectoryFn = (directoryPath: string) => Promise<readonly string[]>;
 
 /** A dependency snapshot file as listed by the lock entry. */
 export interface ScannedDependencyFile {
@@ -281,7 +319,7 @@ export interface ScannedDependencyFile {
 /** Internal dependency projection. */
 export interface ScannedDependency {
   readonly alias: string;
-  readonly kind: DependencyKind | null;
+  readonly kind: DependencyKind;
   readonly source: Readonly<Record<string, unknown>> | null;
   readonly status: DependencyStatus;
   readonly snapshotDigest: string | null;

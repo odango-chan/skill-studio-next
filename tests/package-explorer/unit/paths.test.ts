@@ -8,9 +8,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   classifyLinkTarget,
   isPathInside,
+  openControlledRead,
   readPathKind,
   resolvePhysicalRoot,
+  samePath,
   validateConfiguredRoot,
+  verifyControlledDirectory,
   walkControlledPath,
 } from "../../../extensions/package-explorer/src/paths";
 
@@ -200,5 +203,49 @@ describe("walkControlledPath", () => {
         kind: "invalid",
       });
     }
+  });
+});
+
+describe("controlled open and directory identity (P2-03)", () => {
+  it("opens a regular file and refuses a directory or a missing path", async () => {
+    // Production passes canonical physical roots (folderPhysical / snapshot
+    // store paths); match that so the identity check stays platform-stable.
+    const root = realpathSync.native(await temporaryDirectory("pkgx-open-"));
+    const file = path.join(root, "file.txt");
+    const directory = path.join(root, "dir");
+    await mkdir(directory, { recursive: true });
+    await writeFile(file, "content\n", "utf8");
+
+    const opened = await openControlledRead(file);
+    expect(opened.ok).toBe(true);
+    if (opened.ok) {
+      expect(await opened.handle.readFile("utf8")).toBe("content\n");
+      await opened.handle.close();
+    }
+    expect(await openControlledRead(directory)).toMatchObject({
+      ok: false,
+      reason: "unreadable",
+    });
+    expect(await openControlledRead(path.join(root, "absent"))).toMatchObject({
+      ok: false,
+      reason: "missing",
+    });
+  });
+
+  it("refuses a file reached through a junction and verifies real directories", async () => {
+    const root = realpathSync.native(await temporaryDirectory("pkgx-verify-"));
+    await mkdir(path.join(root, "real"), { recursive: true });
+    await writeFile(path.join(root, "real", "file.txt"), "x\n", "utf8");
+    const link = path.join(root, "alias");
+    await symlink(path.join(root, "real"), link, "junction");
+
+    expect(await verifyControlledDirectory(path.join(root, "real"), root)).toBe(true);
+    expect(await verifyControlledDirectory(link, root)).toBe(false);
+    expect(await verifyControlledDirectory(path.join(root, "real", "file.txt"), root)).toBe(false);
+    expect(samePath(root, `${root}${path.sep}`)).toBe(true);
+
+    const opened = await openControlledRead(path.join(link, "file.txt"));
+    expect(opened.ok).toBe(false);
+    if (!opened.ok) expect(opened.reason).toBe("link");
   });
 });

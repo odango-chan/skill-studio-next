@@ -10,6 +10,7 @@
 import path from "node:path";
 import * as vscode from "vscode";
 
+import { summarizeDependencySource } from "./api";
 import { toRelativePosix, walkControlledPath } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
 import type { ExplorerNodePayload } from "./tree";
@@ -180,6 +181,10 @@ export function registerExplorerCommands(
     vscode.commands.registerCommand(COMMAND_IDS.open, async (argument?: unknown) => {
       const target = await resolveResourcePayload(argument);
       if (target === undefined) return;
+      if (target.resource.isDirectory) {
+        warn("a directory can be expanded, revealed or copied, but not opened as a file.");
+        return;
+      }
       if (!(await assertControlledResourceFile(target.snapshot, target.resource.relativePath)))
         return;
       try {
@@ -317,7 +322,8 @@ export function registerExplorerCommands(
       channel.appendLine("=== Package Explorer · Dependency inspection ===");
       channel.appendLine(`project: ${snapshot.folder.name}`);
       channel.appendLine(`alias: ${dependency.alias}`);
-      channel.appendLine(`kind: ${dependency.kind ?? "(invalid)"}`);
+      channel.appendLine(`kind: ${dependency.kind}`);
+      channel.appendLine(`source: ${summarizeDependencySource(dependency.source)}`);
       channel.appendLine(`status: ${dependency.status}`);
       channel.appendLine(`snapshot digest: ${dependency.snapshotDigest ?? "(none)"}`);
       channel.appendLine(`resolved revision: ${dependency.resolvedRevision ?? "(none)"}`);
@@ -333,9 +339,7 @@ export function registerExplorerCommands(
       for (const file of dependency.files) {
         channel.appendLine(`  ${file.path} · ${file.size} B · ${file.sha256}`);
       }
-      channel.appendLine(
-        "source: declaration source details are intentionally not read into the projection",
-      );
+      channel.appendLine("policy: the raw declaration source object is never exposed");
       channel.appendLine("read-only: no snapshot, lock or configuration value was written");
       channel.appendLine("");
       channel.show(true);
@@ -385,7 +389,11 @@ async function resolveRevealUri(
         warn("this resource is no longer part of the Package. Refresh the view and try again.");
         return undefined;
       }
-      if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) return undefined;
+      if (resource.isDirectory) {
+        if (!(await assertControlledDirectory(snapshot, resource.path))) return undefined;
+      } else if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) {
+        return undefined;
+      }
       return vscode.Uri.file(resource.path);
     }
     case "skill": {
@@ -436,7 +444,11 @@ async function resolveRelativePath(
         warn("this resource is no longer part of the Package. Refresh the view and try again.");
         return undefined;
       }
-      if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) return undefined;
+      if (resource.isDirectory) {
+        if (!(await assertControlledDirectory(snapshot, resource.path))) return undefined;
+      } else if (!(await assertControlledResourceFile(snapshot, resource.relativePath))) {
+        return undefined;
+      }
       // Always relative to the owning workspace folder (canonical root).
       return resource.relativePath;
     }

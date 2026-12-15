@@ -86,22 +86,6 @@
             "sha256": "sha256:7cb541e84f226754a46c21c79f131fa2898354e1242456e6fd1c162bce319553"
           }
         ]
-      },
-      {
-        "id": "orphan-demo",
-        "kind": "tool-catalog",
-        "source": {
-          "type": "upload",
-          "upload": "orphan-demo"
-        },
-        "snapshotDigest": "sha256:0b71c9fe15ec4c905a8d2207076a14ad0a8e56d51cc0e9e07161b7f30aedb1e4",
-        "files": [
-          {
-            "path": "orphan.json",
-            "size": 2,
-            "sha256": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
-          }
-        ]
       }
     ]
   }

@@ -1,6 +1,6 @@
 // Real Extension Host acceptance after uninstalling the A1 VSIX: activation,
 // views and commands must be gone and the workspace must be untouched.
-const { EXTENSION_ID, assert, fs, path, vscode } = require("./helpers.cjs");
+const { EXTENSION_ID, assert, fs, getAssertionCount, path, vscode } = require("./helpers.cjs");
 
 exports.run = async function run() {
   const facts = {};
@@ -48,6 +48,7 @@ exports.run = async function run() {
   facts.workspaceFileCount = walk(folder.uri.fsPath).length;
   assert.ok(facts.workspaceFileCount > 0, "the fixture workspace must still contain its files");
 
+  facts.assertions = getAssertionCount();
   const out = process.env.PACKAGE_EXPLORER_FACTS_OUT;
   if (out) {
     fs.writeFileSync(out, `${JSON.stringify(facts, null, 2)}\n`, "utf8");
