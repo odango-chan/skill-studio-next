@@ -673,11 +673,7 @@ exports.run = async function run() {
     const rootLIndex = folders.findIndex((folder) => folder.name === "root-l-dependencies-b");
     assert.ok(rootLIndex >= 0, "root-l must be present before the removal check");
     const changed = vscode.workspace.updateWorkspaceFolders(rootLIndex, 1);
-    assert.notEqual(
-      changed,
-      false,
-      "the test host must allow removing the root-l workspace folder",
-    );
+    assert.equal(changed, true, "the test host must allow removing the root-l workspace folder");
     facts.removeWorkspaceFolderReturn = changed === undefined ? "undefined" : changed;
     await waitFor(
       () =>
@@ -725,7 +721,7 @@ exports.run = async function run() {
       false,
     );
     const reAdded = vscode.workspace.updateWorkspaceFolders(rootLIndex, 0, rootLFolder);
-    assert.notEqual(reAdded, false, "the test host must allow re-adding root-l");
+    assert.equal(reAdded, true, "the test host must allow re-adding root-l");
     facts.reAddWorkspaceFolderReturn = reAdded === undefined ? "undefined" : reAdded;
     await waitFor(
       () =>

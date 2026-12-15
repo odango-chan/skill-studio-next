@@ -285,15 +285,17 @@ round keeps the current resolver type and marks this item
 | 3 | Package Explorer unit suite | `pnpm exec vitest run tests/package-explorer` | PASS — 6 files / 125 tests (dependencies 37, discovery 27, paths 28, api 9, config-scope 18, scan-coordinator 6) |
 | 4 | Fixture consistency | `node tests/package-explorer/fixtures/generate-workspaces.mjs --check` | PASS — 80 files identical |
 | 5 | VSIX packaging | `pnpm run test:package-explorer-package` | PASS — 19 entries, 54,176 bytes; no `src/`, tests, evidence or `node_modules` |
-| 6 | Real Windows A1 Extension Host | `pnpm run test:package-explorer-host` | PASS — **8/8 scenarios, 1,481 assertions**, exit 0; VS Code 1.150.0; VSIX 19 entries / 54,176 bytes; generated 2026-12-15T09:41:29Z |
+| 6 | Real Windows A1 Extension Host | `pnpm run test:package-explorer-host` | PASS — **8/8 scenarios, 1,481 assertions**, exit 0; VS Code 1.150.0; VSIX 19 entries / 54,176 bytes / sha256 `7b56ea18…`; generated 2026-12-15T09:55:33Z |
 | 7 | Real Windows A2 consumer | `pnpm run test:package-explorer-a2` | PASS — 4/4 scenarios (normal 21, no-a1 5, a1-disabled 5, api-version-mismatch 6), exit 0; generated 2026-12-15T09:38:26Z |
 | 8 | Governance checks | `pnpm run check:governance` | BLOCKED locally only on `P3-11` (Windows symlink privilege, EPERM); 59 pass / 1 fail / 3 skipped; the report-only CI governance run is **PASS** (see note) |
 | 9 | GitHub Actions — Ubuntu | Foundation / ubuntu-latest | **PASS** (37s) — run `49511802854`, job `152428207879` |
 | 10 | GitHub Actions — Windows | Foundation / windows-latest | **PASS** (3m4s) — run `49511802854`, job `152428207149`; includes Package Explorer host and A2 acceptance steps |
 
 The CI results above are for remediation commit `8995f47414ca78d1d35ebbf777be76863c2ef114`
-(run `49511802854`). The evidence commit is a docs-only commit on the same
-branch; GitHub Actions re-runs the same workflow on the final PR head.
+(run `49511802854`). A follow-up commit restored the original strict
+`updateWorkspaceFolders(...) === true` host assertions (both observed true);
+the same GitHub Actions workflow re-runs on the final PR head and its checks
+are recorded on PR #10.
 
 ### Host scenario detail (real VS Code 1.150.0, isolated profile, A1 VSIX only)
 
@@ -307,6 +309,14 @@ branch; GitHub Actions re-runs the same workflow on the final PR head.
 | `deleted-project` | PASS | 60 | in-session `rmSync` deletion method; `hostKeptMissingFolderOpen:true`; vanishing Project ERROR + `NOT_FOUND` on listResources/getDependencies/resolveResource; keep Project READY and usable; workspace unchanged |
 | `no-workspace` | PASS | 50 | activation works without Folder; `listPackages()` → `[]`; explicit-URI calls → `NO_WORKSPACE`; non-file scheme → `UNSUPPORTED_SCHEME`; refresh no-op |
 | `post-uninstall` | PASS | 11 | uninstall clean; extension no longer listed |
+
+Test integrity: the original host assertions for
+`updateWorkspaceFolders(...) === true` (remove and re-add) were restored after
+both returns were observed as `true`; the rewritten host/A2 expectations only
+change where the corrected design contract requires it (directories, optional
+fields, link errors, orphan Lock, 13-folder multi-root and the 3-project A2
+workspace) and add assertions rather than deleting coverage. The round-1
+evidence files were preserved (see [`verification-log.md`](./verification-log.md)).
 
 ## 10. NOT_RUN
 
