@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-15T20:05:00+08:00",
+  "source": "Google Drive (authenticated browser export, format=txt)",
+  "note": "The two current design originals were re-exported from Google Drive for round 3 and were not modified. Plain-text export was used for exact contract comparison; hashes are over the exported UTF-8 text. FD-A-01 §3.6 is the A1 Public API type baseline; FD-A-02 v0.6 §3.3 / T09 is the A2 consumer contract supplement.",
+  "documents": [
+    {
+      "id": "FD-A-01",
+      "title": "Package Explorer",
+      "version": "0.5",
+      "status": "Draft",
+      "revisionStatus": "Draft｜复核建议 READY_WITH_FOLLOW_UPS",
+      "lastUpdatedInDocument": "2026-12-15",
+      "modifiedAt": "2026-12-15",
+      "url": "https://docs.google.com/document/d/1Z3G5leZ-LAk9Ueb4sK9VnNiwpDWiURxMGdzYico1Nf4/edit",
+      "exportUrl": "https://docs.google.com/document/d/1Z3G5leZ-LAk9Ueb4sK9VnNiwpDWiURxMGdzYico1Nf4/export?format=txt",
+      "retrievedAt": "2026-12-15T19:56:00+08:00",
+      "bytes": 45247,
+      "sha256": "4BD607DF72F07BB1D6E9E4E824E27C169ECB40FF51FE06E6D53D9A0E285C1C7D",
+      "authoritativeSectionsUsed": [
+        "3.4 D-01｜发现边界与优先级（本地 file: Workspace Folder 边界）",
+        "3.5 资源树与命令的精确行为（状态展示与导航）",
+        "3.6 Public Extension API v1（A1 Public API 类型基线）",
+        "3.9 Project Dependencies 只读展示与共享契约（Dependency 诊断码核对）"
+      ]
+    },
+    {
+      "id": "FD-A-02",
+      "title": "Skill Python",
+      "version": "0.6",
+      "status": "Draft",
+      "revisionStatus": "Draft｜READY_WITH_FOLLOW_UPS；Owner 确认待定",
+      "lastUpdatedInDocument": "2026-12-15",
+      "modifiedAt": "2026-12-15",
+      "url": "https://docs.google.com/document/d/1w1EsSyXRPUaKWsA3zwZolM41Rpzql_Tlm21cmCd-xB8/edit",
+      "exportUrl": "https://docs.google.com/document/d/1w1EsSyXRPUaKWsA3zwZolM41Rpzql_Tlm21cmCd-xB8/export?format=txt",
+      "retrievedAt": "2026-12-15T19:55:48+08:00",
+      "bytes": 41644,
+      "sha256": "50A8B9217C239FA7DD3BFDAB8F8F59DD9F8582D3D538117B66DACABAA28B5D53",
+      "authoritativeSectionsUsed": [
+        "3.3 接口、数据与异常路径（A1/A2 ExplorerApiV1 消费契约补充）",
+        "6.1 可验证的验收条件 / T09 ExplorerApiV1 消费闭环"
+      ]
+    }
+  ],
+  "supportingHistoricalContract": {
+    "repository": "odango-chan/dsh-skill-studio",
+    "commit": "2cd4b58",
+    "path": "docs/architecture/dependency-contract.md",
+    "note": "Old Studio skillc.resolver/v0.1 contract referenced by FD-A-01 §3.9 for resolver diagnostic vocabulary. It is a historical source, not the current Next design."
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "version": "skillc.snapshot-store/v0.1",
+  "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+  "files": [
+    {
+      "path": "schemas/a.json",
+      "size": 17,
+      "sha256": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0"
+    },
+    {
+      "path": "schemas/z.json",
+      "size": 17,
+      "sha256": "sha256:00404e686415370f1711c4d7acfa2905444d3cf23cef2e10c47d445ebe690f96"
+    }
+  ]
+}

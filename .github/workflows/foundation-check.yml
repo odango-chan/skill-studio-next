@@ -16,11 +16,16 @@ on:
       - "dsh/plugins/**"
       - "packages/**"
       - "scripts/foundation/**"
+      - "scripts/package-explorer/**"
       - "scripts/theme-vscode/**"
       - "scripts/theme-plugin/**"
       - "tests/foundation/**"
+      - "tests/package-explorer/**"
       - "tests/theme-vscode/**"
       - "tests/fixtures/vscode-extension/**"
+      - "tests/fixtures/package-explorer-host/**"
+      - "tests/fixtures/package-explorer-a2-consumer/**"
+      - "tests/fixtures/package-explorer-api-v2-stub/**"
       - "tests/fixtures/theme-vscode-host/**"
       - "tests/fixtures/theme-vscode-driver/**"
       - "tests/fixtures/theme-vscode-demo/**"
@@ -62,6 +67,14 @@ jobs:
       - name: Real VS Code theme install/uninstall acceptance (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:theme-host
+      - name: Package Explorer VSIX packaging checks
+        run: pnpm run test:package-explorer-package
+      - name: Real VS Code Package Explorer host acceptance (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm run test:package-explorer-host
+      - name: Real VS Code A2 consumer acceptance (Windows)
+        if: runner.os == 'Windows'
+        run: pnpm run test:package-explorer-a2
       - name: VS Code cache must not pollute checkout (Windows)
         if: runner.os == 'Windows'
         run: node -e "if (require('node:fs').existsSync('.vscode-test')) process.exit(1)"

@@ -1,0 +1,25 @@
+{
+  "connectionAgent.skillStudio.skillsRoot": "skills",
+  "connectionAgent.skillStudio.dependencies": [
+    {
+      "id": "dup-demo",
+      "kind": "schema-bundle",
+      "source": {
+        "type": "upload",
+        "upload": "dup-demo"
+      }
+    },
+    {
+      "id": "dup-demo",
+      "kind": "tool-catalog",
+      "source": {
+        "type": "upload",
+        "upload": "dup-demo-2"
+      }
+    }
+  ],
+  "connectionAgent.skillStudio.dependencyLock": {
+    "version": "skillc.lock/v0.1",
+    "entries": []
+  }
+}
