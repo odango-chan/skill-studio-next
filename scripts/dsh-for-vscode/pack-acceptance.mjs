@@ -30,6 +30,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const execFileP = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -201,10 +202,46 @@ const evidence = {
   schema: 1,
   slice: "FD-C-01 / S5",
   at: new Date().toISOString(),
+  packScope:
+    "A (odango-chan.skill-studio-theme) + C (odango-chan.skill-studio-dsh); the independent B plugins are installed and managed by C inside its controlled DSH profile, not by this pack.",
   environment: {
     platform: `${process.platform}-${process.arch}`,
     node: process.version,
   },
+  // External dependencies deliberately NOT delivered by this stage's Pack. Recorded
+  // here so no unimplemented capability can be read as PASS.
+  externalDependencies: [
+    {
+      name: "Package Explorer",
+      status: "NOT_IMPLEMENTED",
+      detail:
+        "extensions/package-explorer is a reserved placeholder; it is not part of the A+C Pack and was not implemented in this PR.",
+    },
+    {
+      name: "Skill Python",
+      status: "NOT_IMPLEMENTED",
+      detail:
+        "extensions/skill-python is a reserved placeholder; the Python authoring runtime is out of scope for FD-C-01.",
+    },
+    {
+      name: "ca-mode complete business",
+      status: "PENDING_POC",
+      detail:
+        "ca-mode is a reserved placeholder package and is never installed; the C-side editor bridge and shell forwarding are implemented and tested, but the real DSH client hook does not exist yet.",
+    },
+    {
+      name: "dsh-theme live theme/font sync interface",
+      status: "BLOCKED",
+      detail:
+        "dsh-theme is a standalone bundle with no managed-mode config or client protocol; C must not ship a companion, so editor->DSH theme/font sync has no interface yet.",
+    },
+    {
+      name: "Marketplace publish and Gallery install verification",
+      status: "NOT_RUN",
+      detail:
+        "A and C are unpublished; the three local VSIX files were installed explicitly. Gallery resolution is not verified.",
+    },
+  ],
   steps: results,
 };
 
@@ -376,6 +413,7 @@ try {
 } finally {
   if (launched?.pid) await killProcessTree(launched.pid);
   await rm(isolated, { recursive: true, force: true });
+  Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-pack" }));
   evidence.summary = {
     total: results.length,
     passed,

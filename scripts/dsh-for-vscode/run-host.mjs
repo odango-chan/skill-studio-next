@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionDevelopmentPath = path.join(root, "extensions", "dsh-for-vscode");
@@ -60,6 +61,9 @@ try {
   };
   for (const [key, value] of Object.entries(c3)) process.env[key] = value;
   process.env.SSN_REPO_ROOT = root;
+  process.env.SSN_EVIDENCE_META = JSON.stringify(
+    collectEvidenceMeta({ command: "pnpm run test:extension-host" }),
+  );
 
   const vscodeExecutablePath = await downloadAndUnzipVSCode({ version: "1.150.0", cachePath });
   await runTests({

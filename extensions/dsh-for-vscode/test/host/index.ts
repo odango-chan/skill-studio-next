@@ -1068,11 +1068,31 @@ export async function run(): Promise<void> {
   }));
   const failedCount = results.filter((entry) => entry.status === "FAIL").length;
   const finalDiagnostics = await hooks.diagnostics().catch(() => null);
+  interface EvidenceProvenance {
+    command?: string | null;
+    recordedAt?: string | null;
+    source?: { commit?: string; branch?: string } | null;
+    worktree?: unknown;
+    artifacts?: unknown;
+  }
+  let provenance: EvidenceProvenance = {};
+  try {
+    provenance = process.env.SSN_EVIDENCE_META
+      ? (JSON.parse(process.env.SSN_EVIDENCE_META) as EvidenceProvenance)
+      : {};
+  } catch {
+    provenance = {};
+  }
   const evidence = {
-    schema: 3,
+    schema: 4,
     slice: "FD-C-01 / C2 + C3 (C side)",
     layer: "real VS Code Desktop Extension Host + real DSH Web host + loopback adapter",
     at: new Date().toISOString(),
+    command: provenance.command ?? "pnpm run test:extension-host",
+    recordedAt: provenance.recordedAt ?? null,
+    source: provenance.source ?? null,
+    worktree: provenance.worktree ?? null,
+    artifacts: provenance.artifacts ?? [],
     environment: {
       vscode: vscode.version,
       platform: `${process.platform}-${process.arch}`,
@@ -1080,6 +1100,7 @@ export async function run(): Promise<void> {
       extensionPath: "<extension>",
       dshVersion: finalDiagnostics?.instance.dshVersion ?? null,
       dshSupportedSeries: "0.2.2",
+      pinnedLauncher: (process.env.SSN_DSH_LAUNCHER ?? "") !== "",
     },
     summary: {
       total: results.length,

@@ -33,6 +33,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
@@ -41,6 +42,7 @@ const evidencePath = path.join(extensionPath, "evidence", "gui-chat.json");
 const vscodeCachePath = path.join(os.tmpdir(), "skill-studio-next-vscode-cache");
 const vscodeVersion = "1.150.0";
 const tempPrefix = "ssn-c2-gui-";
+const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
 
 const replyToken = "FD-C-01-C2-GUI-OK";
 const toolToken = "FD-C-01-TOOL-OK";
@@ -1157,7 +1159,6 @@ async function runAcceptance() {
     fs.mkdirSync(state.workspace, { recursive: true });
     // Optional pinned DSH launcher (verified baseline series) for this isolated
     // VS Code profile; otherwise the extension resolves the installed DSH.
-    const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
     if (pinnedLauncher !== "") {
       const settingsDirectory = path.join(state.userDataDir, "User");
       fs.mkdirSync(settingsDirectory, { recursive: true });
@@ -1505,7 +1506,10 @@ function buildEvidence(extraStep = null) {
       browser: state.browserFacts ? state.browserFacts.browser : null,
       electron: state.browserFacts ? state.browserFacts.userAgent : null,
       build: "dist built by `pnpm run build:extension` before this run",
+      dshVersion: state.instanceRecord?.dshVersion ?? null,
+      pinnedLauncher: pinnedLauncher !== "",
     },
+    ...collectEvidenceMeta({ command: "pnpm run test:extension-gui" }),
     summary: {
       total: stepEntries.length,
       ...counts,

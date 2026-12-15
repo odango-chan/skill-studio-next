@@ -33,6 +33,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -288,6 +289,7 @@ const evidence = {
     node: process.version,
     dshVersion: null,
     launcher: launcher?.label ?? "NOT_FOUND",
+    pinnedLauncher: pinnedLauncher !== "",
   },
   controlledProfile: PROFILE,
   pluginDefinitions: definitions.map((definition) => ({
@@ -616,6 +618,7 @@ try {
     caMode: "PENDING_POC",
   };
   evidence.result = evidence.summary.status;
+  Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-plugins" }));
 
   const evidenceDirectory = path.join(extensionPath, "evidence");
   fs.mkdirSync(evidenceDirectory, { recursive: true });

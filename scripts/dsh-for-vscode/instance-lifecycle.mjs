@@ -29,6 +29,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -323,6 +324,8 @@ try {
     pinnedLauncher !== ""
       ? { command: pinnedLauncher, args: [], label: "env-pinned" }
       : findLauncher({ platform: process.platform, env: process.env });
+  evidence.environment.launcher = launcher?.label ?? "NOT_FOUND";
+  evidence.environment.pinnedLauncher = pinnedLauncher !== "";
   await step("C1.01 resolve the installed DSH launcher", async () => {
     assert(launcher, "no DSH launcher was found");
     return { label: launcher.label, command: path.basename(launcher.command) };
@@ -330,6 +333,7 @@ try {
 
   await step("C1.02 probe the installed DSH version and CLI compatibility", async () => {
     const probed = await detectDshVersion(launcher);
+    evidence.environment.dshVersion = probed;
     assert(probed === "0.2.2-rc.5", `expected 0.2.2-rc.5, got ${probed}`);
     const compat = dshCompatibility(probed, { source: "probe" });
     assert(compat.ok, `compatibility refused: ${compat.reason}`);
@@ -744,6 +748,7 @@ try {
     failed,
     status: failed === 0 ? "PASS" : "FAIL",
   };
+  Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-lifecycle" }));
   evidence.steps = results.map((entry) => ({
     ...entry,
     ...(entry.detail !== undefined ? { detail: redactDeep(entry.detail) } : {}),
