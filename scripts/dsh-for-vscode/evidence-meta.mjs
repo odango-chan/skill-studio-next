@@ -24,9 +24,10 @@ const EVIDENCE_PREFIX = "extensions/dsh-for-vscode/evidence/";
 /** Default build artifacts covered by the hash manifest. */
 export const DEFAULT_ARTIFACTS = ["extensions/dsh-for-vscode/dist"];
 
-function git(args) {
+function git(args, options = {}) {
   try {
-    return execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trim();
+    const output = execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" });
+    return options.trim === false ? output : output.trim();
   } catch {
     return "";
   }
@@ -63,10 +64,19 @@ function artifactEntry(absolute) {
 export function collectEvidenceMeta(options = {}) {
   const commit = git(["rev-parse", "HEAD"]);
   const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
-  const status = git(["status", "--porcelain"]);
-  const allDirty = status === "" ? [] : status.split(/\r?\n/u).filter(Boolean);
+  // Keep the leading status space: porcelain lines are `XY PATH` and stripping it
+  // would shift the path by one character (making the evidence filter miss).
+  const status = git(["status", "--porcelain"], { trim: false });
+  const allDirty =
+    status === ""
+      ? []
+      : status
+          .split(/\r?\n/u)
+          .map((line) => line.replace(/\s+$/u, ""))
+          .filter(Boolean);
   const dirtySource = allDirty.filter((line) => {
-    const file = line.slice(3).replace(/^"|"$/gu, "");
+    const raw = line.slice(3);
+    const file = (raw.startsWith('"') ? raw.slice(1, -1) : raw).replaceAll("\\\\", "/");
     return !file.startsWith(EVIDENCE_PREFIX);
   });
   const artifacts = [];
