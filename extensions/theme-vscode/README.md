@@ -44,7 +44,8 @@ one native Color Theme and one static Markdown Preview stylesheet only.
 - Light theme only. No dark theme is declared because the legacy SKILL Studio
   theme shipped exactly one validated color theme; a second palette has not been
   designed or validated.
-- No font family or font size changes.
+- No font family or global body font-size/line-height overrides. Inline code
+  sizing remains relative to the user's configured Markdown Preview font size.
 - No CSS overrides of the VS Code Workbench or Editor. Markdown Preview CSS is
   scoped to the built-in Preview webview through the official contribution point.
 - No file icon theme, no DSH theme, no cross-host theme synchronization, and no

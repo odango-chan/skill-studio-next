@@ -33,6 +33,7 @@ const EXTENSION_ID = "odango-chan.skill-studio-theme";
 const EXTENSION_VERSION = "0.1.0";
 const THEME_LABEL = "SKILL Studio Light";
 const THEME_REL = "themes/skill-studio-light-color-theme.json";
+const PREVIEW_STYLE_REL = "styles/markdown-preview.css";
 const HOST_FIXTURE = "tests/fixtures/theme-vscode-host";
 const HOST_TEST = "tests/theme-vscode/host-test/index.cjs";
 const POST_UNINSTALL_TEST = "tests/theme-vscode/host-test/post-uninstall.cjs";
@@ -229,6 +230,24 @@ export async function verifyVsixInstall(options = {}) {
       installedManifest.contributes.themes[0].label === THEME_LABEL,
       "installed theme label changed",
     );
+    const installedPreviewStyles = installedManifest.contributes?.["markdown.previewStyles"] ?? [];
+    assert(
+      installedPreviewStyles.length === 1 &&
+        installedPreviewStyles[0] === "./styles/markdown-preview.css",
+      "installed manifest lost the native Markdown Preview stylesheet contribution",
+    );
+    const installedPreviewStylePath = path.join(installedDir, PREVIEW_STYLE_REL);
+    assert(
+      existsSync(installedPreviewStylePath),
+      "installed VSIX is missing Markdown Preview CSS",
+    );
+    const installedPreviewCss = await readFile(installedPreviewStylePath, "utf8");
+    assert(
+      installedPreviewCss.includes("--vscode-textLink-foreground") &&
+        installedPreviewCss.includes("--vscode-textCodeBlock-background"),
+      "installed Markdown Preview CSS must consume active host theme tokens",
+    );
+    facts.installedPreviewStyleBytes = Buffer.byteLength(installedPreviewCss);
     const installedTheme = JSON.parse(await readFile(path.join(installedDir, THEME_REL), "utf8"));
     assert(installedTheme.name === THEME_LABEL, "installed theme JSON name changed");
     assert(installedTheme.type === "light", "installed theme JSON type changed");
@@ -296,6 +315,7 @@ export async function verifyVsixInstall(options = {}) {
         installedExtensions: facts.installedExtensions,
         installedThemeColorCount: facts.installedThemeColorCount,
         installedThemeTokenRuleCount: facts.installedThemeTokenRuleCount,
+        installedPreviewStyleBytes: facts.installedPreviewStyleBytes,
         extensionHost: facts.extensionHost,
         uninstalled: facts.uninstalled,
         installedDirectoryCleanup: facts.installedDirectoryCleanup,
@@ -341,6 +361,7 @@ async function main() {
       console.log(`  vsix: ${report.facts.vsix} (${report.facts.vsixBytes} bytes)`);
       console.log(`  installed list: ${EXTENSION_ID}@${EXTENSION_VERSION}`);
       console.log(`  installed theme: ${report.facts.installedThemeColorCount} colors`);
+      console.log(`  installed Markdown Preview CSS: ${report.facts.installedPreviewStyleBytes} bytes`);
       console.log(`  extension host: ${report.facts.extensionHost}`);
       console.log(`  extension host after uninstall: ${report.facts.extensionHostAfterUninstall}`);
       console.log(`  uninstalled: ${report.facts.uninstalled}`);
