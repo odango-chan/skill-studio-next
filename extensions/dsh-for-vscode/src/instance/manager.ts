@@ -4706,8 +4706,7 @@ export class DshInstanceManager {
   private hasInFlightLaunchAttempt(record: InstanceRecord | null): boolean {
     return Boolean(
       record &&
-        (record.state === INSTANCE_STATE.STARTING ||
-          record.state === INSTANCE_STATE.STOPPING) &&
+        (record.state === INSTANCE_STATE.STARTING || record.state === INSTANCE_STATE.STOPPING) &&
         this.hasLaunchDecision(record.instanceId),
     );
   }
