@@ -66,7 +66,10 @@ exports.run = async function run() {
   assert.deepEqual(previewStyles, [PREVIEW_STYLE_PATH]);
 
   const previewStyleFile = path.join(extension.extensionPath, PREVIEW_STYLE_PATH);
-  assert.ok(fs.existsSync(previewStyleFile), "the installed VSIX must contain its Preview stylesheet");
+  assert.ok(
+    fs.existsSync(previewStyleFile),
+    "the installed VSIX must contain its Preview stylesheet",
+  );
   const previewCss = fs.readFileSync(previewStyleFile, "utf8");
   for (const token of [
     "--vscode-editor-background",

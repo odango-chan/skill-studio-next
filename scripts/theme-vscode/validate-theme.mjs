@@ -301,9 +301,7 @@ function safeThemePath(extensionDir, themePath, errors, label) {
 
 function safePreviewStylePath(extensionDir, stylePath, errors) {
   if (typeof stylePath !== "string" || stylePath.trim() === "") {
-    errors.push(
-      finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"),
-    );
+    errors.push(finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"));
     return undefined;
   }
   if (!stylePath.startsWith("./")) {
@@ -330,11 +328,7 @@ function safePreviewStylePath(extensionDir, stylePath, errors) {
   const relative = path.relative(extensionDir, resolved);
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
     errors.push(
-      finding(
-        "THM-022",
-        "package.json",
-        "Markdown Preview stylesheet path escapes the extension",
-      ),
+      finding("THM-022", "package.json", "Markdown Preview stylesheet path escapes the extension"),
     );
     return undefined;
   }
