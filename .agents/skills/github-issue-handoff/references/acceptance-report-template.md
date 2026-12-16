@@ -26,7 +26,7 @@ Commit：
 
 | Finding / Task ID | Root cause or goal | Changed paths | Implementation | Status |
 | --- | --- | --- | --- | --- |
-| <ID> | <evidence-based cause> | <paths> | <what changed> | IMPLEMENTED / BLOCKED |
+| <ID> | <evidence-based cause> | <Changed paths> | <what changed> | IMPLEMENTED / BLOCKED |
 
 确认事实与假设必须分开报告。若某项在实施前已修复，提供对应代码和测试证据，不要重复计算为本轮变更。
 
@@ -34,9 +34,9 @@ Commit：
 
 | Command / Workflow | Environment | Exit / Conclusion | Evidence | Head binding |
 | --- | --- | --- | --- | --- |
-| <actual command> | <OS/tool versions> | <exit code / result> | <log/artifact> | <full SHA> |
+| <actual command> | <OS/tool versions> | <Exit code / conclusion> | <log/artifact> | <full SHA> |
 
-每条命令必须是实际执行的命令。未执行写 NOT_RUN 并说明原因。CI 必须核对 run 对应的 commit SHA，不能只看绿色徽章。
+每条命令必须是实际执行的命令，记录完整命令与 exit code。未执行写 NOT_RUN 并说明原因。CI 必须核对 run 对应的 commit SHA，不能只看绿色徽章。
 
 ## D. Acceptance Matrix
 
@@ -52,7 +52,7 @@ Commit：
 - NOT_RUN：没有执行；
 - PENDING_REVIEW：等待非作者复核或 Owner 决策。
 
-## E. 剩余风险与未验证项
+## E. Residual risks and unverified items / 剩余风险与未验证项
 
 - Confirmed residual risks:
 - Hypotheses:
