@@ -2,7 +2,7 @@
   "name": "skill-studio-theme",
   "displayName": "SKILL Studio Theme",
   "description": "Standalone SKILL Studio Light color theme for VS Code: green-brand workbench surfaces plus YAML/Python/JSON/Markdown syntax and semantic highlighting.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "odango-chan",
   "private": true,
   "license": "UNLICENSED",

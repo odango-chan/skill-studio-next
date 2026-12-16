@@ -133,9 +133,39 @@ table:not(.frontmatter) {
   margin: 1.2em 0 1.5em;
   border: 1px solid var(--vscode-panel-border);
   border-radius: 8px;
+  background-color: var(--vscode-editor-background);
+}
+
+/*
+ * Keep the outer table as the horizontal-scroll container, but give its row
+ * groups one shared, explicit grid width. A block-level <table> otherwise
+ * leaves the anonymous inner table at max-content width: short two-column
+ * tables get a full-width border with a narrow grid inside it.
+ *
+ * The header and body are separate table formatting contexts, so use the
+ * same fixed column algorithm and first-column ratio to keep them aligned.
+ */
+table:not(.frontmatter) > thead,
+table:not(.frontmatter) > tbody,
+table:not(.frontmatter) > tfoot {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  background-color: var(--vscode-editor-background);
+}
+
+table:not(.frontmatter) > thead th:first-child,
+table:not(.frontmatter) > tbody td:first-child,
+table:not(.frontmatter) > tfoot td:first-child {
+  width: 16%;
+}
+
+/* Eight or more columns retain a readable width and scroll inside the table. */
+table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > thead th,
+table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > tbody td,
+table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > tfoot td {
+  width: 112px;
 }
 
 table:not(.frontmatter) th,

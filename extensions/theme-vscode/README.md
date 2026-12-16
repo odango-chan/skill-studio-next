@@ -21,14 +21,16 @@ plugin, a language extension, or any other SKILL Studio extension.
 - **Native Markdown Preview styling** through the official
   `markdown.previewStyles` contribution. The bundled static
   `styles/markdown-preview.css` uses the active VS Code `--vscode-*` theme
-  tokens for layout, accent-colored H1/H2 headings, links, quotes, full-width
-  tables and code blocks; the built-in Markdown Renderer and its interactions
-  remain unchanged.
+  tokens for layout, accent-colored H1/H2 headings, links, quotes and code
+  blocks. Tables with up to seven columns fill the available width with aligned
+  header/body grids; tables with eight or more columns keep readable column
+  widths and scroll within their own container. The built-in Markdown Renderer
+  and its interactions remain unchanged.
 
 ## Install / select / remove
 
 ```sh
-code --install-extension skill-studio-theme-0.1.1.vsix
+code --install-extension skill-studio-theme-0.1.2.vsix
 ```
 
 Then run **Preferences: Color Theme** and select **SKILL Studio Light**.

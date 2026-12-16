@@ -30,7 +30,7 @@ import { DEFAULT_ROOT, packageThemeExtension } from "./package-theme.mjs";
 const VSCODE_VERSION = "1.150.0";
 const VSCODE_CACHE = path.join(os.tmpdir(), "skill-studio-next-vscode-cache");
 const EXTENSION_ID = "odango-chan.skill-studio-theme";
-const EXTENSION_VERSION = "0.1.1";
+const EXTENSION_VERSION = "0.1.2";
 const THEME_LABEL = "SKILL Studio Light";
 const THEME_REL = "themes/skill-studio-light-color-theme.json";
 const PREVIEW_STYLE_REL = "styles/markdown-preview.css";

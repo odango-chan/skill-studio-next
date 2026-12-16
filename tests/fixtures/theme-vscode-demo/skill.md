@@ -26,6 +26,15 @@ copy controls and the user's Markdown font settings alone.
 | Postcondition | verdict | 4000 |
 | Escaped pipe | `A \| B` | 50000 |
 
+## Two-column glossary layout
+
+| Term | Explanation |
+| --- | --- |
+| NAS | 5G non-access stratum signalling between UE and AMF |
+| EPD | Extended protocol discriminator |
+| SHT | Security header type |
+| payload_id | Correlates a request and its PTI |
+
 ## Wide table and long content
 
 | Field | Purpose | Example value | Notes |
@@ -33,6 +42,12 @@ copy controls and the user's Markdown font settings alone.
 | schemaReference | Demonstrates a long identifier and a naturally wide column | `urn:skill-studio:schemas:procedure:2026:revision:00000000000000000001` | This cell intentionally contains enough text to exercise wrapping without forcing the whole Preview page to scroll horizontally. |
 | operationDescription | Verifies the second column can contain explanatory prose | A deterministic operation with preconditions, an explicit action and an observable postcondition | Wide tables should scroll horizontally inside the table only. |
 | evidenceReference | Checks that links and inline code coexist inside table cells | [VS Code Markdown extension guide](https://code.visualstudio.com/api/extension-guides/markdown-extension) | The table should continue to grow vertically as rows are added. |
+
+## Eight-column local-scroll layout
+
+| Field | Type | Scope | Status | Owner | Source | Updated | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| schema | ProtoBuf | NAS | Active | Codec | Registry | Today | Long tables scroll inside their own frame. |
 
 ## Code and lists
 

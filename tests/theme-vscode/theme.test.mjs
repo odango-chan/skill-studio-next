@@ -87,7 +87,7 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   assert.deepEqual(codes(report), []);
   assert.equal(report.facts.extensionId, EXPECTED_EXTENSION_ID);
-  assert.equal(report.facts.version, "0.1.1");
+  assert.equal(report.facts.version, "0.1.2");
   assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
   assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
   assert.deepEqual(report.facts.previewStylePaths, [EXPECTED_PREVIEW_STYLE_PATH]);
@@ -119,6 +119,15 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
   assert.match(tableRule, /max-width:\s*100%/);
   assert.match(tableRule, /overflow-x:\s*auto/);
   assert.doesNotMatch(tableRule, /width:\s*max-content/);
+  const rowGroupRule = css.match(
+    /table:not\(\.frontmatter\)\s*>\s*thead,\s*table:not\(\.frontmatter\)\s*>\s*tbody,\s*table:not\(\.frontmatter\)\s*>\s*tfoot\s*\{([^}]*)\}/,
+  )?.[1] ?? "";
+  assert.match(rowGroupRule, /display:\s*table/);
+  assert.match(rowGroupRule, /width:\s*100%/);
+  assert.match(rowGroupRule, /table-layout:\s*fixed/);
+  assert.match(css, /table:not\(\.frontmatter\)\s*>\s*thead th:first-child,[\s\S]*?width:\s*16%/);
+  assert.match(css, /table:not\(\.frontmatter\):has\(>\s*thead\s*>\s*tr\s*>\s*th:nth-child\(8\)\)/);
+  assert.match(css, /width:\s*112px/);
   assert.doesNotMatch(css, /#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i);
   assert.doesNotMatch(css, /@import\b|url\s*\(|@font-face\b|!important\b/i);
   assert.doesNotMatch(css, /(?:^|})\s*body\s*\{[^}]*\b(?:font-family|font-size|line-height)\s*:/i);
