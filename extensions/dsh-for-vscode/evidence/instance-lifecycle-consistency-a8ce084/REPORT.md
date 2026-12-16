@@ -8,7 +8,8 @@
 - Base: `main` @ `10bcabb67a4caa2d7d8163e0ed8e08cc414b0711`
 - 整改前 Head（已重新核对远端）: `1455a1e8ad4a38e8ae155e75a4c4ffd0277ccc6f`
 - 代码/测试/跨进程脚本提交: `a8ce084f594b9412533529a19f8e84867131de2a`
-- 本报告所在证据提交: 见 PR #9 最新 Head（证据只追加，不改代码提交）
+- 证据提交: `1c318a92e19ed326c6cbb869becfbea713816b22`
+- PR #9 最终 Head（含本报告 CI 回填）: 见远端 PR #9；代码/证据提交不变
 - Diff: 17 files changed, 2783 insertions(+), 117 deletions(-)
 
 变更范围：
@@ -148,6 +149,13 @@
 | `pnpm run test:extension-concurrency` | **9/9 PASS**（真实 `win32-mutex`、真实 `.cmd` wrapper + node Service、真实 probes/taskkill） | 6 PASS / 3 NOT_RUN（Windows-only real path） | `instance-concurrency.json`；`instance-concurrency.log`；`linux-check.log` |
 | `pnpm run check` | **PASS**（exit 0；411 tests、lint、build、concurrency 9/9、smoke、theme checks） | **PASS**（exit 0；lease fallback 2/2 通过；real Windows path NOT_RUN） | `check.log`；`linux-check.log` |
 
+GitHub Actions（Head `1c318a9`，即代码 `a8ce084` + 证据）：
+
+- `TypeScript Foundation (candidate)` pull_request run [49714109764](https://github.com/odango-chan/skill-studio-next/actions/runs/49714109764) — `windows-latest` **success**、`ubuntu-latest` **success**。
+- `governance-check` pull_request run [49714109688](https://github.com/odango-chan/skill-studio-next/actions/runs/49714109688) — **success**。
+- `governance-check` push run [49714105526](https://github.com/odango-chan/skill-studio-next/actions/runs/49714105526) — **success**。
+- 本报告 CI 回填提交只改证据/说明，不改代码；该提交本身的 CI 结果见 PR #9 最新 Head。
+
 关键跨进程证据（`instance-concurrency.json`，`source.commit=a8ce084`，`worktree.dirty=false`）：
 
 - CONC.07：两个真实 Worker 同时 Start，最终仅 1 个真实 OS 子进程、1 条 Registry 记录；第三个 Worker 停止 Launcher/Service 后无记录、两个 PID 均消失。
@@ -159,4 +167,4 @@
 - 真实 DSH GUI / 真实 VS Code 安装路径本轮 **NOT_RUN**；跨进程证据是确定性测试夹具，不能冒充真实 DSH GUI 验收。
 - Linux 的真实 Start/Stop `.cmd` 路径 **NOT_RUN**（Windows-only fixture）；Linux 只验证 lease fallback 的续期/过期/长操作与全套单测。
 - 既有 `RV-05` PID 回收 TOCTOU 残余风险仍按既有口径记录，本轮未引入内核句柄 / Job Object 证明。
-- GitHub Actions Windows/Linux 运行结果在推送后回填 PR #9；本报告不提前宣称 CI PASS。
+- GitHub Actions Windows/Linux 运行结果见上方与 PR #9 最新 Head。

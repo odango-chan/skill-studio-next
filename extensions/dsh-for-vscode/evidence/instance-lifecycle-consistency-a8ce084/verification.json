@@ -8,6 +8,7 @@
   "baseMain": "10bcabb67a4caa2d7d8163e0ed8e08cc414b0711",
   "beforeHead": "1455a1e8ad4a38e8ae155e75a4c4ffd0277ccc6f",
   "codeCommit": "a8ce084f594b9412533529a19f8e84867131de2a",
+  "evidenceCommit": "1c318a92e19ed326c6cbb869becfbea713816b22",
   "dshBaseline": "0.2.2-rc.5",
   "commands": {
     "windows": [
@@ -77,6 +78,22 @@
     "Real DSH GUI / real VS Code installed path (test:extension-host/test:extension-gui not run this round)",
     "Linux real .cmd/named-mutex Start/Stop path (Windows-only fixture); Linux lease fallback was run"
   ],
+  "githubActions": {
+    "head": "1c318a92e19ed326c6cbb869becfbea713816b22",
+    "foundation": {
+      "run": 49714109764,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49714109764",
+      "windows": "success",
+      "ubuntu": "success"
+    },
+    "governance": {
+      "pullRequestRun": 49714109688,
+      "pullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49714109688",
+      "pushRun": 49714105526,
+      "pushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49714105526",
+      "conclusion": "success"
+    }
+  },
   "residualRisks": [
     "RV-05 PID reuse between identity re-probe and kill remains a theoretical TOCTOU window; no kernel handle/Job Object proof was added."
   ]
