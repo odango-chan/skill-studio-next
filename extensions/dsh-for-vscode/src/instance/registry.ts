@@ -274,14 +274,6 @@ export class InstanceRegistry {
   /** Write one record atomically enough for a crash not to leave valid JSON garbage. */
   save(record: InstanceRecord): InstanceRecord {
     this.ensure();
-    const validation = validateInstanceRecord(record, {
-      expectedInstanceId: record.instanceId,
-    });
-    if (!validation.ok) {
-      throw new Error(
-        `refusing to write invalid instance record ${record.instanceId}: ${validation.error.reason}`,
-      );
-    }
     const file = this.fileFor(record.instanceId);
     // A write may replace a VALID record (normal read-merge-save), but it must
     // never silently overwrite an unreadable/corrupt one. That file can be the

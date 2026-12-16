@@ -316,9 +316,6 @@ export function validateInstanceRecord(
     if (!isNonEmptyString(record.authority)) {
       return fail("authority", "state-requires-authority");
     }
-    if (record.service === undefined || record.service === null) {
-      return fail("service", "state-requires-service-identity");
-    }
   }
 
   return { ok: true, record: record as unknown as InstanceRecord };
