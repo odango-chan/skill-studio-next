@@ -640,13 +640,19 @@ describe("Issue #11 lifecycle consistency (SLC-01..SLC-13)", () => {
       windowId: "window-a",
       windowProcessId: 1111,
     });
-    const newRecord = makeRecord({
+    const newRecordBase = makeRecord({
       instanceId: "new-exit",
       workspaceKey: "no-workspace",
       windowId: "window-a",
       windowProcessId: 1111,
       pid: 5555,
     });
+    // The nested service identity mirrors the top-level one; keep the fixture
+    // consistent after overriding the process id.
+    const newRecord: InstanceRecord = {
+      ...newRecordBase,
+      service: newRecordBase.service ? { ...newRecordBase.service, pid: 5555 } : null,
+    };
     const entered = deferred();
     const release = deferred();
     const manager = new DshInstanceManager({

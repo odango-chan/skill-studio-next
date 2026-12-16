@@ -90,6 +90,15 @@ export interface ClaimOptions {
    * commit steps instead of relying on timing.
    */
   leaseHooks?: LeaseTestHooks;
+  /**
+   * Extra protection for the non-Windows lease backend: a lease whose recorded
+   * holder process is still alive (PID liveness, plus the process start token when
+   * available) is never taken over merely because its expiry passed. The launch
+   * guard and per-window lifecycle lock enable this so a live but stalled Extension
+   * Host cannot have its launch/spawn coordination stolen by another process. The
+   * ordinary per-instance claim keeps the historical expiry-recovery behaviour.
+   */
+  protectLiveHolder?: boolean;
 }
 
 export interface LeaseTestHooks {
@@ -378,19 +387,90 @@ function readLeaseClaim(
   return readLeaseFile(path.join(directory, leaseFileName(instanceId)));
 }
 
-function readLeaseFile(file: string): { claimId: string; leaseUntil: number } | null {
+interface LeaseDocument {
+  claimId: string;
+  leaseUntil: number;
+  pid?: number;
+  pidStart?: string | null;
+}
+
+function readLeaseFile(file: string): LeaseDocument | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as {
       claimId?: unknown;
       leaseUntil?: unknown;
+      pid?: unknown;
+      pidStart?: unknown;
     };
     if (!parsed || typeof parsed.claimId !== "string") return null;
     const leaseUntil = Number(parsed.leaseUntil);
     if (!Number.isFinite(leaseUntil)) return null;
-    return { claimId: parsed.claimId, leaseUntil };
+    return {
+      claimId: parsed.claimId,
+      leaseUntil,
+      ...(typeof parsed.pid === "number" && Number.isInteger(parsed.pid) && parsed.pid > 0
+        ? { pid: parsed.pid }
+        : {}),
+      ...(typeof parsed.pidStart === "string" && parsed.pidStart !== ""
+        ? { pidStart: parsed.pidStart }
+        : {}),
+    };
   } catch {
     return null;
   }
+}
+
+/**
+ * A stable per-process start token used to distinguish a live holder from a
+ * recycled PID. Only the non-Windows lease backend uses this; on Linux it is the
+ * `/proc/<pid>/stat` start time. A missing token falls back to plain liveness.
+ */
+function processStartToken(pid: number): string | null {
+  try {
+    const text = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const closing = text.lastIndexOf(")");
+    if (closing < 0) return null;
+    // Field 3 (state) follows the comm; starttime is field 22.
+    const rest = text
+      .slice(closing + 2)
+      .trim()
+      .split(/\s+/u);
+    const starttime = rest[19];
+    return typeof starttime === "string" && starttime !== "" ? starttime : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Three-state process liveness (true alive, false definitely absent, null unknown). */
+function processAlive(pid: number): boolean | null {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
+    return null;
+  }
+}
+
+/**
+ * Whether an expired lease still names a demonstrably live holder process.
+ *
+ * A start token that does not match the live process means the PID was recycled,
+ * so the old holder is gone and normal expiry recovery may proceed. Without a
+ * token, a live PID is treated as a live holder (the conservative choice). When
+ * the token cannot be read, takeover is refused rather than guessing.
+ */
+function liveHolderBlocksTakeover(document: LeaseDocument): boolean {
+  if (typeof document.pid !== "number" || document.pid <= 0) return false;
+  const alive = processAlive(document.pid);
+  if (alive !== true) return false;
+  if (!document.pidStart) return true;
+  const currentStart = processStartToken(document.pid);
+  if (currentStart === null) return true;
+  return currentStart === document.pidStart;
 }
 
 const LEASE_TEXT_BYTES = 4096;
@@ -430,6 +510,7 @@ function leaseContent(input: {
     kind: input.kind,
     claimId: input.claimId,
     pid: process.pid,
+    pidStart: processStartToken(process.pid),
     leaseUntil: input.leaseUntil,
     createdAt: input.createdAt,
     renewedAt: at,
@@ -455,6 +536,7 @@ async function tryTakeoverLease(input: {
   newClaimId: string;
   hooks?: LeaseTestHooks;
   log?: LogSink;
+  protectLiveHolder?: boolean;
 }): Promise<boolean> {
   const { canonical, instanceId, newOwnerFile, newClaimId } = input;
   const log = input.log ?? (() => {});
@@ -512,6 +594,26 @@ async function tryTakeoverLease(input: {
       instanceId,
       previousClaim: moved.claimId,
       remainingMs: effective.leaseUntil - now,
+    });
+    return false;
+  }
+  if (input.protectLiveHolder && effective && liveHolderBlocksTakeover(effective)) {
+    // The lease is expired but its holder process is still alive. For the launch
+    // guard and per-window lifecycle lock this is an explicit extra barrier: a live
+    // (possibly stalled) coordinator is never displaced merely by elapsed time.
+    // Restore the still-current lease and make the contender wait; only a provably
+    // gone or recycled holder permits the historical expired-lease takeover.
+    const source = ownerLatest && movedOwnerFile ? movedOwnerFile : quarantine;
+    try {
+      fs.linkSync(source, canonical);
+    } catch {
+      // canonical is already restored/claimed by someone else
+    }
+    removeFileQuietly(quarantine);
+    log("instance.claim.lease-takeover-live-holder", {
+      instanceId,
+      previousClaim: effective.claimId,
+      holderPid: effective.pid ?? null,
     });
     return false;
   }
@@ -722,6 +824,7 @@ async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimRes
           newClaimId: claimId,
           hooks,
           log,
+          protectLiveHolder: options.protectLiveHolder === true,
         });
         if (!taken) {
           removeFileQuietly(ownerFile);

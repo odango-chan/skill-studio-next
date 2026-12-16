@@ -397,6 +397,20 @@ export interface StartHostOptions {
    * throw so no child is created after the stop was requested.
    */
   beforeSpawn?: () => Promise<void> | void;
+  /**
+   * Called exactly once when the OS confirms the child was created. The manager
+   * uses this to capture and persist the launcher identity immediately (before it
+   * waits for the launch URL / service readiness), so a crash or a lost lifecycle
+   * claim cannot leave an OS child that no coordinator can identify.
+   */
+  onLaunchedChild?: (info: { pid: number | null }) => void;
+  /**
+   * Fencing predicate for the internal failure-cleanup `stop()` that `start()`
+   * runs when the launch line is never printed. A manager whose lifecycle fence
+   * is gone must not have the launcher killed through this cleanup path; the
+   * retained context stays reachable for the current lifecycle owner instead.
+   */
+  assertClaim?: () => boolean | Promise<boolean>;
 }
 
 /**
@@ -618,7 +632,7 @@ export class DshHostProcess {
           // Never ignore the stop result. A failed start must either prove the
           // wrapper/service gone or retain the context so a later stop can finish
           // and no second instance can be started.
-          void this.stop().then(
+          void this.stop({ assertClaim: options.assertClaim }).then(
             (stopResult) => {
               if (!stopResult.stopped && stopResult.neverStarted !== true) {
                 this.log("dshHost.start.cleanup-unconfirmed", {
@@ -672,6 +686,15 @@ export class DshHostProcess {
       child.on("spawn", () => {
         this.spawnResult = "spawned";
         this.log("dshHost.spawned", { pid: child.pid ?? null });
+        if (typeof options.onLaunchedChild === "function") {
+          try {
+            options.onLaunchedChild({ pid: child.pid ?? null });
+          } catch (error) {
+            // The manager owns the handoff; a callback failure must not make the
+            // launcher lose its spawn event. The manager observes its own error.
+            this.log("dshHost.spawned.handoff-callback-failed", { error: String(error) });
+          }
+        }
       });
       child.on("error", (error: Error) => {
         if (this.spawnError === null) this.spawnError = error;

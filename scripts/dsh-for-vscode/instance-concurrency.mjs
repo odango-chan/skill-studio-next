@@ -838,6 +838,94 @@ async function scenarioLifecycleClaimFenceLoss() {
   };
 }
 
+/**
+ * RR3-F1: real cross-process race between an unfinished Launch Attempt (worker A,
+ * paused after OS spawn and before launcher-identity persistence, launch guard
+ * held, lifecycle claim revoked) and a new Manager's Stop (worker B).
+ */
+async function scenarioLaunchAttemptRace() {
+  const base = tempDirectory();
+  const storage = path.join(base, "storage");
+  const gates = path.join(base, "gates");
+  fs.mkdirSync(gates, { recursive: true });
+  const a = spawnWorker(
+    workerTask({
+      mode: "launch-handoff-a",
+      role: "a",
+      storage,
+      gatesDir: gates,
+      outFile: path.join(gates, "a.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "a-launcher-gate"));
+  const holding = JSON.parse(fs.readFileSync(path.join(gates, "a-holding"), "utf8"));
+  if (holding.backend === "win32-mutex") {
+    if (!Number.isInteger(holding.pid) || holding.pid <= 0) {
+      throw new Error("worker A did not expose its mutex helper pid");
+    }
+    execFileSync("taskkill", ["/pid", String(holding.pid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+      timeout: 10_000,
+    });
+  } else {
+    if (typeof holding.file !== "string" || holding.file === "") {
+      throw new Error("worker A did not expose its lease path");
+    }
+    fs.rmSync(holding.file, { force: true });
+  }
+
+  const b = spawnWorker(
+    workerTask({
+      mode: "launch-handoff-b",
+      role: "b",
+      storage,
+      gatesDir: gates,
+      outFile: path.join(gates, "b.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "b-guard-entered"));
+  const registry = new InstanceRegistry({
+    directory: path.join(storage, "dsh-instances"),
+  });
+  const beforeRelease = registry.scan().records[0];
+  assert(
+    beforeRelease && beforeRelease.state === "starting",
+    `unexpected pre-handoff state ${String(beforeRelease?.state)}`,
+  );
+  assert(
+    beforeRelease.launcherPid === null || beforeRelease.launcherPid === undefined,
+    "Manager B acquired the launch guard before Manager A's launcher handoff",
+  );
+  fs.writeFileSync(path.join(gates, "a-release-handoff"), "1", "utf8");
+  const [aResult, bResult] = await Promise.all([a.done, b.done]);
+
+  const killLog = fs.existsSync(path.join(gates, "kill.log"))
+    ? fs.readFileSync(path.join(gates, "kill.log"), "utf8").trim().split(/\r?\n/u).filter(Boolean)
+    : [];
+  assert(
+    aResult.errorName === "LifecycleClaimLostError",
+    `stale Manager A was not fenced (${String(aResult.errorName)}: ${String(aResult.errorMessage)})`,
+  );
+  assert(aResult.handoff?.saved === true, "Manager A did not complete the identity handoff");
+  assert(
+    bResult.result?.exitConfirmed === true,
+    `Manager B did not confirm the stop (${JSON.stringify(bResult.result)})`,
+  );
+  assert(bResult.spawnCalls === 0, "Manager B spawned a second instance");
+  assert(killLog.length === 1, `expected exactly one verified kill, saw ${killLog.length}`);
+  assert(registry.scan().records.length === 0, "the stopped launch attempt left a record");
+  return {
+    claimBackend: process.platform === "win32" ? "win32-mutex" : "lease",
+    aError: aResult.errorName,
+    aHandoffSaved: aResult.handoff?.saved === true,
+    bStopConfirmed: bResult.result?.exitConfirmed === true,
+    bSpawnCalls: bResult.spawnCalls,
+    killCount: killLog.length,
+    finalState: "no-record",
+  };
+}
+
 async function settleRealWorkers(tasks, childLog) {
   for (const task of tasks) {
     if (task.child.exitCode === null) {
@@ -1101,6 +1189,72 @@ async function scenarioRealBeforeRunningStop() {
   }
 }
 
+async function scenarioRealLaunchHandoffRace() {
+  const base = tempDirectory();
+  const fixture = createRealFixture(base);
+  const tasks = [];
+  const markers = (name) => path.join(fixture.gates, name);
+  try {
+    const a = spawnWorker(
+      realTask(fixture, {
+        role: "a",
+        mode: "real-launch-handoff-a",
+        windowProcessId: 1111,
+        outFile: path.join(fixture.gates, "a.result.json"),
+      }),
+    );
+    tasks.push(a);
+    await waitForWorkerMarker(a, "a-launcher-gate", "Manager A real launch handoff gate");
+    await waitForRegistryState(fixture.storage, "STARTING at the real launch handoff", (records) =>
+      records.some((entry) => entry.state === "starting"),
+    );
+    const b = spawnWorker(
+      realStopTask(fixture, {
+        role: "b",
+        mode: "real-guard-stop-b",
+        outFile: path.join(fixture.gates, "b.result.json"),
+      }),
+    );
+    tasks.push(b);
+    await waitForWorkerMarker(b, "b-guard-entered", "Manager B real stop guard wait");
+    const registry = new InstanceRegistry({
+      directory: path.join(fixture.storage, "dsh-instances"),
+    });
+    const beforeRelease = registry.scan().records[0];
+    assert(
+      beforeRelease && beforeRelease.state === "starting",
+      `unexpected real pre-handoff state ${String(beforeRelease?.state)}`,
+    );
+    assert(
+      beforeRelease.launcherPid === null || beforeRelease.launcherPid === undefined,
+      "real Manager B acquired the launch guard before Manager A's handoff",
+    );
+    fs.writeFileSync(markers("a-release-handoff"), "1", "utf8");
+    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    const pids = childLogPids(fixture.childLog);
+    assert(
+      String(aResult.errorMessage ?? "").includes("cancelled"),
+      `unexpected real handoff-race start outcome: ${String(aResult.errorMessage)}`,
+    );
+    assert(aResult.spawnCalls === 1, `Manager A spawned ${aResult.spawnCalls} children`);
+    assert(bResult.spawnCalls === 0, "Manager B spawned a second instance");
+    assert(pids.length >= 1, "the real launch did not create a tested child");
+    assert(registry.scan().records.length === 0, "the real handoff race left a record");
+    for (const pid of pids) await waitForPidGone(pid);
+    return {
+      aError: aResult.errorMessage,
+      aSpawnCalls: aResult.spawnCalls,
+      bStopCompleted: bResult.result !== null,
+      childLogCount: pids.length,
+      finalState: "no-record",
+    };
+  } finally {
+    fs.writeFileSync(markers("a-release-handoff"), "1", "utf8");
+    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+    await settleRealWorkers(tasks, fixture.childLog);
+  }
+}
+
 const evidence = {
   schema: 1,
   slice: "FD-C-01 / IR-07 concurrency",
@@ -1138,6 +1292,10 @@ try {
     "CONC.10 a cross-process Manager that lost the lifecycle claim cannot persist, stop or clean after a newer epoch",
     scenarioLifecycleClaimFenceLoss,
   );
+  await step(
+    "CONC.11 a cross-process Stop waits for an unfinished Launch Attempt's identity handoff instead of bypassing it",
+    scenarioLaunchAttemptRace,
+  );
   if (process.platform === "win32") {
     await step(
       "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
@@ -1151,6 +1309,10 @@ try {
       "CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service",
       scenarioRealBeforeRunningStop,
     );
+    await step(
+      "CONC.12 a real cross-process Stop waits for an unfinished real Launch Attempt",
+      scenarioRealLaunchHandoffRace,
+    );
   } else {
     await notRunStep(
       "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
@@ -1163,6 +1325,10 @@ try {
     await notRunStep(
       "CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service",
       "requires the Windows real lifecycle path; lease fallback is covered by claim.test",
+    );
+    await notRunStep(
+      "CONC.12 a real cross-process Stop waits for an unfinished real Launch Attempt",
+      "requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; the lease/claim coordination is covered by CONC.11",
     );
   }
 } finally {

@@ -19,7 +19,7 @@ const dist = path.join(config.extensionPath, "dist", "src", "instance");
 const testHelpers = require(path.join(config.extensionPath, "dist", "test", "unit", "helpers.js"));
 const { DshInstanceManager } = require(path.join(dist, "manager.js"));
 const { releaseInstanceClaim } = require(path.join(dist, "claim.js"));
-const { silentLog, MemorySecrets, matchingFacts, makeRecord } = testHelpers;
+const { silentLog, MemorySecrets, matchingFacts, makeRecord, FakeChildProcess } = testHelpers;
 
 const marker = (name) => path.join(config.gatesDir, name);
 
@@ -654,6 +654,239 @@ async function lifecycleFenceLossRoleB() {
   });
 }
 
+/**
+ * RR3-F1 real cross-process launch-attempt race.
+ *
+ * Worker A is paused inside the launcher-identity handoff (OS child already
+ * created, launch guard held, lifecycle claim about to be revoked by the parent).
+ * Worker B is a second OS process whose Stop must wait on the launch guard instead
+ * of bypassing the unfinished Launch Attempt. The parent revokes A's lifecycle
+ * claim and, once B has reached the guard wait, releases A's handoff.
+ */
+async function launchHandoffRaceRoleA() {
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: "window-a",
+      windowProcessId: 1111,
+      spawnProcess: () => {
+        const child = new FakeChildProcess(5001);
+        setImmediate(() => child.emitLaunch(55551));
+        return child;
+      },
+      probeProcess: async (pid) => {
+        if (pid !== 5001) return null;
+        const record = manager.registry.scan().records[0];
+        const directory = record?.instanceDirectory ?? "";
+        return {
+          pid,
+          creationTime: "CT-5001",
+          executablePath: "/fake/dsh",
+          commandLine: `dsh --profile skillstudio --patch ${directory}/credentials.patch.yml`,
+        };
+      },
+      probeListener: async () => null,
+      killProcess: async () => ({ ok: true, exitCode: 0 }),
+      findProcessesByDirectory: async () => [],
+    }),
+  );
+  const lifecycleId = manager.lifecycleSlotId();
+  let exposed = false;
+  const originalAcquire = manager.acquireClaim.bind(manager);
+  manager.acquireClaim = async (...args) => {
+    const result = await originalAcquire(...args);
+    if (!exposed && result.ok && result.claim && args[0] === lifecycleId) {
+      exposed = true;
+      fs.writeFileSync(
+        marker("a-holding"),
+        `${JSON.stringify({
+          backend: result.claim.backend,
+          pid: result.claim.child?.pid ?? null,
+          file: result.claim.file ?? null,
+        })}\n`,
+        "utf8",
+      );
+    }
+    return result;
+  };
+  const originalHandoff = manager.persistLaunchIdentityHandoff.bind(manager);
+  let gated = false;
+  manager.persistLaunchIdentityHandoff = async (input) => {
+    if (!gated && input?.event === "instance.start.launcher-handoff-failed") {
+      gated = true;
+      fs.writeFileSync(marker("a-launcher-gate"), "1", "utf8");
+      await waitForFile(marker("a-release-handoff"));
+      const result = await originalHandoff(input);
+      fs.writeFileSync(
+        marker("a-handoff-complete"),
+        `${JSON.stringify({ saved: result.saved, reason: result.reason ?? null })}\n`,
+        "utf8",
+      );
+      return result;
+    }
+    return await originalHandoff(input);
+  };
+  let error = null;
+  let host = null;
+  try {
+    host = await manager.ensureInstance();
+  } catch (caught) {
+    error = caught;
+  }
+  let handoff = null;
+  try {
+    handoff = JSON.parse(fs.readFileSync(marker("a-handoff-complete"), "utf8"));
+  } catch {
+    handoff = null;
+  }
+  writeResult({
+    ok: true,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    host,
+    handoff,
+    spawnCalls: realSpawnCalls,
+  });
+}
+
+async function launchHandoffRaceRoleB() {
+  const alivePids = new Set([5001, 7777]);
+  let killPid = null;
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: "window-a",
+      windowProcessId: 2222,
+      probeProcess: async (pid) => {
+        if (!alivePids.has(pid)) return null;
+        const record = manager.registry.scan().records[0];
+        const directory = record?.instanceDirectory ?? "";
+        return {
+          pid,
+          creationTime: `CT-${pid}`,
+          executablePath: "/fake/dsh",
+          commandLine: `dsh --profile skillstudio --patch ${directory}/credentials.patch.yml`,
+        };
+      },
+      probeListener: async () => null,
+      killProcess: async (pid) => {
+        killPid = pid;
+        alivePids.delete(pid);
+        fs.appendFileSync(marker("kill.log"), `${pid}\n`, "utf8");
+        return { ok: true, exitCode: 0 };
+      },
+      findProcessesByDirectory: async () => {
+        const record = manager.registry.scan().records[0];
+        if (!record?.instanceDirectory) return [];
+        return [
+          {
+            pid: 7777,
+            creationTime: "CT-7777",
+            executablePath: "/fake/dsh",
+            commandLine: `dsh --profile skillstudio --patch ${record.instanceDirectory}/credentials.patch.yml`,
+          },
+        ];
+      },
+    }),
+  );
+  let guardSignaled = false;
+  const originalGuard = manager.acquireLaunchGuard.bind(manager);
+  manager.acquireLaunchGuard = async (instanceId, waitMs) => {
+    if (!guardSignaled) {
+      guardSignaled = true;
+      fs.writeFileSync(marker("b-guard-entered"), "1", "utf8");
+    }
+    const result = await originalGuard(instanceId, waitMs);
+    if (result.ok) fs.writeFileSync(marker("b-guard-acquired"), "1", "utf8");
+    return result;
+  };
+  fs.writeFileSync(marker("b-stop-entered"), "1", "utf8");
+  let result = null;
+  let error = null;
+  try {
+    result = await manager.stop("stop-command");
+  } catch (caught) {
+    error = caught;
+  }
+  writeResult({
+    ok: true,
+    result,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    killPid,
+    spawnCalls,
+    recordFiles: manager.registry.scan().records.map((entry) => ({
+      instanceId: entry.instanceId,
+      state: entry.state,
+    })),
+  });
+}
+
+async function realLaunchHandoffRoleA() {
+  const manager = new DshInstanceManager(realManagerOptions({ windowProcessId: 1111 }));
+  const originalHandoff = manager.persistLaunchIdentityHandoff.bind(manager);
+  let gated = false;
+  manager.persistLaunchIdentityHandoff = async (input) => {
+    if (!gated && input?.event === "instance.start.launcher-handoff-failed") {
+      gated = true;
+      fs.writeFileSync(marker("a-launcher-gate"), "1", "utf8");
+      await waitForFile(marker("a-release-handoff"));
+      const result = await originalHandoff(input);
+      fs.writeFileSync(
+        marker("a-handoff-complete"),
+        `${JSON.stringify({ saved: result.saved })}\n`,
+        "utf8",
+      );
+      return result;
+    }
+    return await originalHandoff(input);
+  };
+  let error = null;
+  let host = null;
+  try {
+    host = await manager.ensureInstance();
+  } catch (caught) {
+    error = caught;
+  }
+  writeResult({
+    ok: true,
+    role: config.role,
+    host,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    spawnCalls: realSpawnCalls,
+    stillOwns: manager.ownsHost && manager.record?.state === "running",
+    record: pickRecord(manager.record),
+  });
+}
+
+async function realGuardStopRoleB() {
+  const manager = new DshInstanceManager(realManagerOptions({ windowProcessId: 3333 }));
+  let guardSignaled = false;
+  const originalGuard = manager.acquireLaunchGuard.bind(manager);
+  manager.acquireLaunchGuard = async (instanceId, waitMs) => {
+    if (!guardSignaled) {
+      guardSignaled = true;
+      fs.writeFileSync(marker("b-guard-entered"), "1", "utf8");
+    }
+    return await originalGuard(instanceId, waitMs);
+  };
+  fs.writeFileSync(marker(`${config.role}-stop-entered`), "1", "utf8");
+  let error = null;
+  let result = null;
+  try {
+    result = await manager.stop("stop-command");
+  } catch (caught) {
+    error = caught;
+  }
+  fs.writeFileSync(marker(`${config.role}-stop-finished`), "1", "utf8");
+  writeResult({
+    ok: true,
+    result,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    spawnCalls,
+  });
+}
+
 try {
   switch (config.mode) {
     case "stale-merge":
@@ -683,6 +916,18 @@ try {
       break;
     case "lifecycle-fence-b":
       await lifecycleFenceLossRoleB();
+      break;
+    case "launch-handoff-a":
+      await launchHandoffRaceRoleA();
+      break;
+    case "launch-handoff-b":
+      await launchHandoffRaceRoleB();
+      break;
+    case "real-launch-handoff-a":
+      await realLaunchHandoffRoleA();
+      break;
+    case "real-guard-stop-b":
+      await realGuardStopRoleB();
       break;
     default:
       throw new Error(`unknown concurrency scenario: ${String(config.mode)}`);

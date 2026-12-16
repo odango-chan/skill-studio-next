@@ -270,6 +270,14 @@ export interface InstanceRecord {
    */
   launchRequestedAt?: string | null;
   /**
+   * Unique identifier of one Start attempt. It is created with the STARTING
+   * intent, copied into the durable launch-decision and cancel markers, and never
+   * reused. A late identity handoff is only allowed while the record still names
+   * this exact attempt (and the same lifecycle epoch); a newer coordinator's
+   * attempt can therefore never be overwritten with the old attempt's facts.
+   */
+  launchAttemptId?: string | null;
+  /**
    * Monotonic per-window lifecycle fencing token. Every lifecycle operation
    * stamps the marker it acquired; a write carrying a token older than the
    * record's token is stale and must not overwrite a newer coordinator.

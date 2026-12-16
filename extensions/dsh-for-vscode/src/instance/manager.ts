@@ -22,7 +22,7 @@
  */
 
 import type { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -52,6 +52,8 @@ import type {
   InstanceRecordPatch,
   LogSink,
   Platform,
+  ProbeFailed,
+  ProcessFacts,
   RedeemedHost,
   RedeemLaunchToken,
   SecretStore,
@@ -65,6 +67,7 @@ import {
   MANAGED_PROFILE_TEMPLATE,
   OWNER_ENV,
   OWNER_ID,
+  PROCESS_IDENTITY,
   RECORD_SCHEMA,
 } from "./contracts.js";
 import type { ProcessProbeFn } from "./identity.js";
@@ -79,6 +82,7 @@ import {
   janitorDecision,
   launchSecretKey,
   missingServiceIdentity,
+  probeRecordIdentity,
   recordedService,
   resolveStopTarget as resolveStopTargetIdentity,
   serviceRecordFields,
@@ -96,9 +100,11 @@ import {
 } from "./launcher.js";
 import type { ListenerProbeFn, ProbeOptions } from "./probes.js";
 import {
+  commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
   probeProcessAlive,
+  probeProcessesMentioningPath,
   probeWindowsListener,
   probeWindowsProcess,
 } from "./probes.js";
@@ -109,6 +115,11 @@ import { InstanceRegistry } from "./registry.js";
 
 function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
+}
+
+/** Unique identifier for one Start attempt (persisted with the intent). */
+function createLaunchAttemptId(): string {
+  return randomBytes(8).toString("hex");
 }
 
 /** Outcome of a claim-protected registry read-merge-save. */
@@ -136,6 +147,8 @@ interface ClaimedRecordUpdate {
     | "record-missing"
     | "record-corrupt"
     | "record-unreadable"
+    | "epoch-mismatch"
+    | "attempt-mismatch"
     | "save-failed";
   error?: string;
 }
@@ -165,6 +178,97 @@ function withCleanupPending(record: InstanceRecord, reason: string, at: string):
       reason,
     },
   } as InstanceRecord;
+}
+
+/**
+ * Process-identity fields a late launch handoff may supplement on the record of
+ * the same launch attempt. Lifecycle/ownership fields (state, owner, window,
+ * lifecycleEpoch, launchAttemptId, heartbeat/stop/cleanup markers) are
+ * deliberately absent: a fence-lost manager may only add real process facts,
+ * never a lifecycle transition or another coordinator's state.
+ */
+const IDENTITY_ONLY_FIELDS = [
+  "pid",
+  "processCreationTime",
+  "executablePath",
+  "serviceCommandLine",
+  "instanceDirectory",
+  "port",
+  "authority",
+  "launcherPid",
+  "launcherCreationTime",
+  "launcherExecutablePath",
+  "launcherCommandLine",
+  "launcher",
+] as const;
+
+function usableIdentityValue(field: string, value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (typeof value === "number") {
+    if (field === "port" || field === "pid" || field === "launcherPid") {
+      return Number.isInteger(value) && value > 0;
+    }
+    return Number.isFinite(value);
+  }
+  return false;
+}
+
+/** Fill only missing (or newer confirmed) process-identity facts on a record. */
+function applyIdentityOnlyPatch(
+  fresh: InstanceRecord,
+  patch: Partial<InstanceRecord>,
+): InstanceRecord {
+  const next: InstanceRecord = { ...fresh };
+  const target = next as Record<string, unknown>;
+  const source = patch as Record<string, unknown>;
+  for (const field of IDENTITY_ONLY_FIELDS) {
+    if (!usableIdentityValue(field, source[field])) continue;
+    target[field] = source[field];
+  }
+  const patchService = patch.service;
+  if (patchService && typeof patchService === "object") {
+    const mergedService = {
+      ...(fresh.service && typeof fresh.service === "object" ? fresh.service : {}),
+    } as Record<string, unknown>;
+    for (const field of [
+      "pid",
+      "creationTime",
+      "executablePath",
+      "commandLine",
+      "port",
+      "authority",
+    ] as const) {
+      if (usableIdentityValue(field, (patchService as unknown as Record<string, unknown>)[field])) {
+        mergedService[field] = (patchService as unknown as Record<string, unknown>)[field];
+      }
+    }
+    if (
+      typeof mergedService.pid === "number" &&
+      String(mergedService.authority ?? "") !== "" &&
+      typeof mergedService.port === "number"
+    ) {
+      next.service = mergedService as unknown as NonNullable<InstanceRecord["service"]>;
+    }
+  }
+  return next;
+}
+
+interface LaunchIdentityHandoffResult {
+  saved: boolean;
+  record: InstanceRecord | null;
+  reason?:
+    | "saved"
+    | "claim-blocked"
+    | "claim-lost"
+    | "record-missing"
+    | "record-corrupt"
+    | "record-unreadable"
+    | "attempt-changed"
+    | "epoch-changed"
+    | "record-retired"
+    | "save-failed";
+  error?: string;
 }
 
 /** Error code for "an instance exists but could not be verified" (never a duplicate start). */
@@ -221,6 +325,12 @@ export interface InstanceManagerOptions {
   probeDshVersion?: (launcher: LauncherCandidate) => Promise<string | null>;
   spawnProcess?: typeof spawn;
   probeProcess?: ProcessProbeFn;
+  /**
+   * Crash-window recovery probe: live processes whose command line embeds the
+   * instance's unique directory. Tests inject a deterministic fake; the default
+   * enumerates the OS process table.
+   */
+  findProcessesByDirectory?: (directory: string) => Promise<ProcessFacts[] | ProbeFailed>;
   probeListener?: ListenerProbeFn;
   /** Tri-state liveness probe for a recorded owning-window PID (tests inject). */
   probeAlive?: (pid: number) => Promise<boolean | null>;
@@ -326,6 +436,9 @@ export class DshInstanceManager {
   private readonly probeProcess: ProcessProbeFn;
   private readonly probeListener: ListenerProbeFn;
   private readonly probeAlive: (pid: number) => Promise<boolean | null>;
+  private readonly findProcessesByDirectory: (
+    directory: string,
+  ) => Promise<ProcessFacts[] | ProbeFailed>;
 
   record: InstanceRecord | null = null;
   hostInfo: ManagerHostInfo | null = null;
@@ -355,6 +468,9 @@ export class DshInstanceManager {
     this.probeListener = options.probeListener ?? probeWindowsListener;
     this.probeAlive =
       options.probeAlive ?? ((pid) => probeProcessAlive(pid, { platform: this.platform }));
+    this.findProcessesByDirectory =
+      options.findProcessesByDirectory ??
+      ((directory) => probeProcessesMentioningPath(directory, { platform: this.platform }));
     this.registry = new InstanceRegistry({
       directory: path.join(options.globalStoragePath, "dsh-instances"),
       log: this.logSink,
@@ -632,6 +748,7 @@ export class DshInstanceManager {
     }
 
     const instanceId = createInstanceId();
+    const attemptId = createLaunchAttemptId();
     const layout = this.instanceLayout(instanceId);
     // DSH creates a fresh profile with `mkdtemp` under `<DSH_HOME>/profiles`; that
     // parent must exist, otherwise a first-ever instance dies with ENOENT before
@@ -745,6 +862,7 @@ export class DshInstanceManager {
       extensionVersion: this.options.extensionVersion,
       dshVersion: this.dshVersion,
       launchRequestedAt: null,
+      launchAttemptId: attemptId,
       lifecycleEpoch: fence.epoch,
     } as InstanceRecord;
 
@@ -766,6 +884,8 @@ export class DshInstanceManager {
       });
     };
     let cancelledError: Error | null = null;
+    let launched: Awaited<ReturnType<DshHostProcess["start"]>> | null = null;
+    let launchAuthority = "";
     try {
       const intent = await this.saveStartIntent(record, "instance.start.intent-save-failed", {
         claim: initialClaim.claim,
@@ -792,7 +912,7 @@ export class DshInstanceManager {
           dshVersion: this.dshVersion,
           heartbeatAt: new Date(this.now()).toISOString(),
         };
-        if (await this.startShouldAbort(instanceId, fence)) {
+        if (await this.startShouldAbort(instanceId, fence, attemptId)) {
           cancelledError = this.startCancelledError(instanceId);
         }
       }
@@ -809,7 +929,7 @@ export class DshInstanceManager {
       }
       // Re-check cancellation after every potentially long initialization phase.
       this.assertLifecycleFence(fence, "start:after-ensure-profile");
-      if (!cancelledError && (await this.startShouldAbort(instanceId, fence))) {
+      if (!cancelledError && (await this.startShouldAbort(instanceId, fence, attemptId))) {
         cancelledError = this.startCancelledError(instanceId);
       }
       if (!cancelledError && profileExists) {
@@ -826,7 +946,7 @@ export class DshInstanceManager {
         });
       }
       this.assertLifecycleFence(fence, "start:after-ensure-default-plugins");
-      if (!cancelledError && (await this.startShouldAbort(instanceId, fence))) {
+      if (!cancelledError && (await this.startShouldAbort(instanceId, fence, attemptId))) {
         cancelledError = this.startCancelledError(instanceId);
       }
       if (!cancelledError) {
@@ -845,33 +965,273 @@ export class DshInstanceManager {
         };
       }
       if (!cancelledError) {
-        // Final cancellation decision is serialised with a pre-spawn Stop through
-        // the short launch guard. The per-instance claim is still held here, so the
-        // launch decision and the state check are one critical section.
-        const guard = await this.acquireLaunchGuard(instanceId, this.lifecycleClaimWaitMs());
-        if (!guard.ok) {
-          throw new Error(
-            `the DSH launch guard could not be acquired (${guard.reason}); refusing to start`,
-          );
-        }
+        // The durable launch decision is written under the short launch guard.
+        // The guard is then re-acquired in the beforeSpawn checkpoint and held
+        // across the actual OS spawn and the immediate launcher-identity handoff,
+        // so Stop (which uses the same guard) can neither bypass nor race the
+        // decision→spawn window. Once the minimal identity handoff is persisted
+        // the guard is released; the remaining service-identity handoff is
+        // identity-only and fenced by the attempt/epoch conditions.
+        let guard: InstanceClaim | null = null;
+        const releaseGuard = async (): Promise<void> => {
+          const claim = guard;
+          guard = null;
+          if (claim) {
+            await releaseInstanceClaim(claim, {
+              log: (event, data) => this.log(event, data),
+            });
+          }
+        };
+        let launchFailure: Error | null = null;
+        let spawned = false;
+        let spawnHandoff: Promise<void> | null = null;
         try {
           this.assertLifecycleFence(fence, "start:launch-guard");
-          if (await this.startShouldAbort(instanceId, fence)) {
+          if (await this.startShouldAbort(instanceId, fence, attemptId)) {
             cancelledError = this.startCancelledError(instanceId);
           } else {
-            if (!this.writeLaunchDecision(instanceId)) {
+            if (
+              !this.writeLaunchDecision(instanceId, {
+                attemptId,
+                lifecycleEpoch: fence.epoch,
+                instanceDirectory: layout.directory,
+                ownerMarker: this.launchedHost.ownerMarker,
+                launcher: launcher.label,
+              })
+            ) {
               throw new Error("the DSH launch decision could not be persisted; refusing to spawn");
             }
             record = {
               ...record,
               launchRequestedAt: new Date(this.now()).toISOString(),
+              launchAttemptId: attemptId,
               heartbeatAt: new Date(this.now()).toISOString(),
             };
+            this.log("instance.starting", { instanceId, cwd, cwdSource });
+            try {
+              launched = await this.launchedHost.start({
+                launcher,
+                args: record.args ?? initialArgs,
+                timeoutMs,
+                dshHome: layout.home,
+                instanceId,
+                instanceDirectory: layout.directory,
+                // The managed instance runs in the bound active root, or in the
+                // managed neutral directory when the workspace is unbound.
+                cwd,
+                // The launcher's own failure cleanup must not kill after the
+                // lifecycle fence was lost; the identity handoff below keeps the
+                // child recoverable for the current owner.
+                assertClaim: () => this.lifecycleFenceHeld(fence),
+                onLaunchedChild: (info) => {
+                  spawned = true;
+                  // Capture and persist the launcher identity immediately after
+                  // the OS child exists - before waiting for the launch URL - so a
+                  // crash/reload during boot can still identify the child.
+                  spawnHandoff = this.captureLauncherIdentityHandoff({
+                    record,
+                    instanceId,
+                    attemptId,
+                    lifecycleEpoch: fence.epoch,
+                    pid: info.pid,
+                    launcher,
+                    event: "instance.start.launcher-handoff-failed",
+                  })
+                    .then((outcome) => {
+                      record = outcome.record;
+                      if (!outcome.saved) {
+                        launchFailure ??= new Error(
+                          `the DSH launcher identity could not be persisted under the per-instance coordination claim (${outcome.error ?? outcome.reason ?? "unknown"})`,
+                        );
+                      }
+                    })
+                    .catch((error: unknown) => {
+                      launchFailure ??= asError(error);
+                    })
+                    // Minimal identity handoff is complete: a Stop may now take
+                    // the guard and coordinate with the still-held lifecycle claim.
+                    .finally(async () => {
+                      await releaseGuard();
+                    });
+                },
+                beforeSpawn: async () => {
+                  // Final checkpoint immediately before the OS child is created.
+                  // The guard acquired here is held across spawnProcess() and the
+                  // launcher-identity handoff, and released by onLaunchedChild.
+                  const acquired = await this.acquireLaunchGuard(
+                    instanceId,
+                    this.lifecycleClaimWaitMs(),
+                  );
+                  if (!acquired.ok) {
+                    throw new Error(
+                      `the DSH launch guard could not be acquired (${acquired.reason}); refusing to spawn`,
+                    );
+                  }
+                  guard = acquired.claim;
+                  try {
+                    this.assertLifecycleFence(fence, "start:before-spawn");
+                    if (await this.startShouldAbort(instanceId, fence, attemptId)) {
+                      throw this.startCancelledError(instanceId);
+                    }
+                  } catch (error) {
+                    await releaseGuard();
+                    throw error;
+                  }
+                },
+              });
+            } catch (error) {
+              launchFailure ??= asError(error);
+            }
+            if (spawnHandoff) await spawnHandoff;
+            if (!launchFailure && !spawned) {
+              launchFailure = new Error("the DSH launcher did not report a created OS child");
+            }
+            if (launched) {
+              const authority = `127.0.0.1:${launched.port}`;
+              launchAuthority = authority;
+              let wrapperIdentity: ProcessFacts | null = null;
+              // Capture the launch authority/wrapper facts even when an earlier
+              // persistence failed, so the in-memory recovery identity is complete.
+              try {
+                const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
+                  includeCommandLine: true,
+                }).catch(() => null);
+                wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
+                const launchPatch: Partial<InstanceRecord> = {
+                  launcherPid: launched.pid,
+                  launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
+                  launcherExecutablePath: wrapperIdentity
+                    ? wrapperIdentity.executablePath
+                    : launcher.command,
+                  launcherCommandLine: wrapperIdentity?.commandLine ?? null,
+                  launcher: launched.launcher,
+                  port: launched.port,
+                  authority,
+                };
+                record = applyIdentityOnlyPatch(record, launchPatch);
+                const authorityHandoff = await this.persistLaunchIdentityHandoff({
+                  instanceId,
+                  attemptId,
+                  lifecycleEpoch: fence.epoch,
+                  identity: launchPatch,
+                  event: "instance.start.authority-handoff-failed",
+                });
+                if (!authorityHandoff.saved) {
+                  launchFailure ??= new Error(
+                    `the DSH launch authority could not be persisted under the per-instance coordination claim (${authorityHandoff.error ?? authorityHandoff.reason ?? "unknown"})`,
+                  );
+                } else {
+                  record = authorityHandoff.record ?? record;
+                }
+              } catch (error) {
+                launchFailure ??= asError(error);
+              }
+              if (!launchFailure) {
+                try {
+                  // The `ChildProcess` handle is the launcher wrapper (`cmd.exe` →
+                  // `dsh.cmd`) on Windows, not the Electron/Node process that
+                  // actually serves DSH. Record the **listening socket owner**
+                  // instead: that is the service. The wrapper PID is kept only as
+                  // cleanup metadata.
+                  let service: {
+                    pid: number;
+                    creationTime: string;
+                    executablePath: string;
+                    commandLine?: string;
+                  } | null = null;
+                  if (this.platform === "win32") {
+                    const authorityFacts = await inspectAuthority(
+                      { port: launched.port, instanceDirectory: layout.directory },
+                      { probeListener: this.probeListener, platform: this.platform },
+                    );
+                    if (authorityFacts.status !== "match" || !authorityFacts.process) {
+                      throw new Error(
+                        `The DSH launch URL was printed, but the service process could not be identified ` +
+                          `(${authorityFacts.status}). Refusing to record an unverifiable instance.`,
+                      );
+                    }
+                    service = authorityFacts.process;
+                  } else {
+                    const info = await this.probeProcess(launched.pid ?? 0, {
+                      includeCommandLine: true,
+                    });
+                    service = info && !isProbeFailed(info) ? info : null;
+                  }
+                  const serviceFields = service
+                    ? serviceRecordFields(service, {
+                        port: launched.port,
+                        authority,
+                        instanceDirectory: layout.directory,
+                      })
+                    : {
+                        schema: RECORD_SCHEMA,
+                        pid: launched.pid ?? 0,
+                        processCreationTime: null,
+                        executablePath: launcher.command,
+                        service: null,
+                      };
+                  // Never continue a start whose identity cannot authorise a later
+                  // verified stop: an incomplete identity is UNKNOWN, not "verified
+                  // with fewer checks".
+                  const missing = missingServiceIdentity({
+                    ...serviceFields,
+                    schema: RECORD_SCHEMA,
+                  } as InstanceRecord);
+                  if (missing) {
+                    throw new Error(
+                      `The DSH service identity is incomplete (missing ${missing}); refusing to record an instance whose stop could not be identity-verified.`,
+                    );
+                  }
+                  const servicePatch: Partial<InstanceRecord> = {
+                    ...(serviceFields as Partial<InstanceRecord>),
+                    launcherPid: launched.pid,
+                    launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
+                    launcherExecutablePath: wrapperIdentity
+                      ? wrapperIdentity.executablePath
+                      : launcher.command,
+                    launcherCommandLine: wrapperIdentity?.commandLine ?? null,
+                    launcher: launched.launcher,
+                    authority,
+                    port: launched.port,
+                  };
+                  record = applyIdentityOnlyPatch(record, servicePatch);
+                  const serviceHandoff = await this.persistLaunchIdentityHandoff({
+                    instanceId,
+                    attemptId,
+                    lifecycleEpoch: fence.epoch,
+                    identity: servicePatch,
+                    event: "instance.start.service-handoff-failed",
+                  });
+                  if (!serviceHandoff.saved) {
+                    throw new Error(
+                      `the DSH service identity could not be persisted under the per-instance coordination claim (${serviceHandoff.error ?? serviceHandoff.reason ?? "unknown"})`,
+                    );
+                  }
+                  record = serviceHandoff.record ?? record;
+                } catch (error) {
+                  launchFailure ??= asError(error);
+                }
+              }
+            }
           }
+        } catch (error) {
+          launchFailure ??= asError(error);
         } finally {
-          await releaseInstanceClaim(guard.claim, {
-            log: (event, data) => this.log(event, data),
-          });
+          await releaseGuard();
+        }
+        if (launchFailure) {
+          if (
+            !(launchFailure instanceof LifecycleClaimLostError) &&
+            this.lifecycleFenceHeld(fence)
+          ) {
+            // Still the current lifecycle owner: the unified failure cleanup may
+            // stop the verified child it created. The outer catch routes here.
+            throw launchFailure;
+          }
+          throw new LifecycleClaimLostError(
+            `The DSH launch attempt was interrupted after its identity handoff (${launchFailure.message}); ` +
+              "refusing further lifecycle transitions on a stale fence.",
+          );
         }
       }
     } catch (error) {
@@ -885,199 +1245,17 @@ export class DshInstanceManager {
     if (cancelledError) {
       return await this.cleanupFailedStart(instanceId, record, cancelledError, fence);
     }
-
-    this.log("instance.starting", { instanceId, cwd, cwdSource });
-    let launched: Awaited<ReturnType<DshHostProcess["start"]>>;
-    try {
-      launched = await this.launchedHost.start({
-        launcher,
-        args: record.args ?? initialArgs,
-        timeoutMs,
-        dshHome: layout.home,
+    if (!launched) {
+      return await this.cleanupFailedStart(
         instanceId,
-        instanceDirectory: layout.directory,
-        // The managed instance runs in the bound active root, or in the managed
-        // neutral directory when the workspace is unbound.
-        cwd,
-        beforeSpawn: async () => {
-          // Final checkpoint immediately before the OS child is created.
-          this.assertLifecycleFence(fence, "start:before-spawn");
-          if (await this.startShouldAbort(instanceId, fence)) {
-            throw this.startCancelledError(instanceId);
-          }
-        },
-      });
-    } catch (error) {
-      if (error instanceof LifecycleClaimLostError) throw error;
-      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
+        record,
+        new Error("the DSH launch attempt did not produce a launcher"),
+        fence,
+      );
     }
+    const authority = launchAuthority;
     this.assertLifecycleFence(fence, "start:after-spawn");
-    if (await this.startShouldAbort(instanceId, fence)) {
-      return await this.cleanupFailedStart(
-        instanceId,
-        record,
-        this.startCancelledError(instanceId),
-        fence,
-      );
-    }
-    // Record the launch authority + wrapper facts as soon as they exist. Even if
-    // the service identity probe below fails, a reload can find a listener for
-    // this unique instance directory and finish the cleanup without guessing.
-    const authority = `127.0.0.1:${launched.port}`;
-    const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
-      includeCommandLine: true,
-    }).catch(() => null);
-    this.assertLifecycleFence(fence, "start:after-wrapper-probe");
-    const wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
-    record = {
-      ...record,
-      launcherPid: launched.pid,
-      launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
-      launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
-      launcherCommandLine: wrapperIdentity?.commandLine ?? null,
-      launcher: launched.launcher,
-      port: launched.port,
-      authority,
-    };
-    const wrapperSave = await this.persistReconciledRecord(
-      record,
-      "instance.start.wrapper-save-failed",
-      { allowedStates: [INSTANCE_STATE.STARTING], lifecycleFence: fence },
-    );
-    record = wrapperSave.record;
-    if (!wrapperSave.saved) {
-      return await this.cleanupFailedStart(
-        instanceId,
-        record,
-        new Error(
-          `the DSH launcher identity could not be persisted under the per-instance coordination claim (${wrapperSave.error ?? wrapperSave.reason ?? "unknown"})`,
-        ),
-        fence,
-      );
-    }
-
-    // The `ChildProcess` handle is the launcher wrapper (`cmd.exe` → `dsh.cmd`) on
-    // Windows, not the Electron/Node process that actually serves DSH. Record the
-    // **listening socket owner** instead: that is the service. The wrapper PID is
-    // kept only as cleanup metadata. Without this, a wrapper that disappears while
-    // the server keeps serving makes a live instance look "process-gone", and the
-    // next activation starts a second DSH instance while the first becomes an
-    // orphan.
-    let service: {
-      pid: number;
-      creationTime: string;
-      executablePath: string;
-      commandLine?: string;
-    } | null = null;
-    try {
-      if (this.platform === "win32") {
-        const authorityFacts = await inspectAuthority(
-          { port: launched.port, instanceDirectory: layout.directory },
-          { probeListener: this.probeListener, platform: this.platform },
-        );
-        this.assertLifecycleFence(fence, "start:after-authority-probe");
-        if (authorityFacts.status !== "match" || !authorityFacts.process) {
-          throw new Error(
-            `The DSH launch URL was printed, but the service process could not be identified ` +
-              `(${authorityFacts.status}). Refusing to record an unverifiable instance.`,
-          );
-        }
-        service = authorityFacts.process;
-      } else {
-        const info = await this.probeProcess(launched.pid ?? 0, { includeCommandLine: true });
-        this.assertLifecycleFence(fence, "start:after-service-probe");
-        service = info && !isProbeFailed(info) ? info : null;
-      }
-      const serviceFields = service
-        ? serviceRecordFields(service, {
-            port: launched.port,
-            authority,
-            instanceDirectory: layout.directory,
-          })
-        : {
-            schema: RECORD_SCHEMA,
-            pid: launched.pid ?? 0,
-            processCreationTime: null,
-            executablePath: launcher.command,
-            service: null,
-          };
-      if (this.platform === "win32") {
-        // Never continue a start whose identity cannot authorise a later verified
-        // stop: an incomplete identity is UNKNOWN, not "verified with fewer checks".
-        const missing = missingServiceIdentity({
-          ...serviceFields,
-          schema: RECORD_SCHEMA,
-        } as InstanceRecord);
-        if (missing) {
-          throw new Error(
-            `The DSH service identity is incomplete (missing ${missing}); refusing to record an instance whose stop could not be identity-verified.`,
-          );
-        }
-      }
-      record = {
-        ...record,
-        ...(serviceFields as InstanceRecord),
-        schema: RECORD_SCHEMA,
-        instanceId,
-        owner: OWNER_ID,
-        ownerMarker: this.launchedHost.ownerMarker,
-        windowId: this.options.windowId,
-        windowProcessId: this.options.windowProcessId ?? process.pid,
-        workspaceKey: this.workspaceKeyValue,
-        workspaceFolders: [...this.options.workspaceFolders],
-        workspaceCwd: cwd,
-        workspaceCwdSource: cwdSource,
-        launcherPid: launched.pid,
-        launcherCreationTime: wrapperIdentity ? wrapperIdentity.creationTime : null,
-        launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
-        launcherCommandLine: wrapperIdentity?.commandLine ?? null,
-        launcher: launched.launcher,
-        commandFingerprint: commandFingerprint({
-          launcher: launcher.command,
-          args: record.args ?? initialArgs,
-        }),
-        args: record.args ?? initialArgs,
-        dshHome: layout.home,
-        instanceDirectory: layout.directory,
-        profile: MANAGED_PROFILE,
-        fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
-        patchPaths,
-        authority,
-        port: launched.port,
-        startedAt,
-        heartbeatAt: new Date(this.now()).toISOString(),
-        state: INSTANCE_STATE.STARTING,
-        extensionVersion: this.options.extensionVersion,
-        dshVersion: this.dshVersion,
-        launchRequestedAt: record.launchRequestedAt,
-        lifecycleEpoch: fence.epoch,
-      } as InstanceRecord;
-    } catch (error) {
-      if (error instanceof LifecycleClaimLostError) throw error;
-      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
-    }
-    // Persist the full service identity while the start is still incomplete: a
-    // reload can then prove the service gone (or kill only this verified
-    // identity) instead of leaking an unreachable process. This read-merge-save
-    // runs under the per-instance claim and refuses to overwrite a lifecycle
-    // state another coordinator already changed.
-    const serviceSave = await this.persistReconciledRecord(
-      record,
-      "instance.start.service-save-failed",
-      { allowedStates: [INSTANCE_STATE.STARTING], lifecycleFence: fence },
-    );
-    record = serviceSave.record;
-    if (!serviceSave.saved) {
-      return await this.cleanupFailedStart(
-        instanceId,
-        record,
-        new Error(
-          `the DSH service identity could not be persisted under the per-instance coordination claim (${serviceSave.error ?? serviceSave.reason ?? "unknown"})`,
-        ),
-        fence,
-      );
-    }
-    if (await this.startShouldAbort(instanceId, fence)) {
+    if (await this.startShouldAbort(instanceId, fence, attemptId)) {
       return await this.cleanupFailedStart(
         instanceId,
         record,
@@ -1184,6 +1362,7 @@ export class DshInstanceManager {
       recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
         intent: "cleanup",
         lifecycleFence: fence,
+        launchGuardCoordinated: true,
       });
     } catch (error) {
       this.log("instance.start-failure.record-stop-failed", {
@@ -1375,6 +1554,146 @@ export class DshInstanceManager {
   }
 
   /**
+   * Persist process-identity facts for one Start attempt, even after the manager's
+   * lifecycle fence was lost.
+   *
+   * This is the restricted identity handoff: it acquires the per-instance claim,
+   * re-reads the fresh record, and writes only identity fields while the record
+   * still describes the same attempt, owner and original lifecycle epoch and has
+   * not been retired. It never changes state, owner, window, lifecycleEpoch,
+   * launchAttemptId or heartbeat/cleanup markers, never recreates a missing
+   * record, and never touches a corrupt record. It is deliberately separate from
+   * the fenced lifecycle persistence used for state transitions.
+   */
+  private async persistLaunchIdentityHandoff(input: {
+    instanceId: string;
+    attemptId: string;
+    lifecycleEpoch: number;
+    identity: Partial<InstanceRecord>;
+    event: string;
+  }): Promise<LaunchIdentityHandoffResult> {
+    const { instanceId, attemptId, lifecycleEpoch } = input;
+    const acquired = await this.acquireClaim(instanceId, this.lifecycleClaimWaitMs());
+    if (!acquired.ok) {
+      this.log(input.event, { instanceId, error: `claim-${acquired.reason}` });
+      return { saved: false, record: null, reason: "claim-blocked", error: acquired.reason };
+    }
+    try {
+      const read = this.registry.read(instanceId);
+      if (read.status === "corrupt" || read.status === "unreadable") {
+        this.log(input.event, {
+          instanceId,
+          error: read.status === "corrupt" ? "record-corrupt" : "record-unreadable",
+          record: read.corruption.file,
+          reason: read.corruption.reason,
+        });
+        return {
+          saved: false,
+          record: null,
+          reason: read.status === "corrupt" ? "record-corrupt" : "record-unreadable",
+        };
+      }
+      if (read.status === "missing") {
+        this.log(input.event, { instanceId, error: "record-missing" });
+        return { saved: false, record: null, reason: "record-missing" };
+      }
+      const fresh = read.record;
+      if (
+        fresh.instanceId !== instanceId ||
+        fresh.owner !== OWNER_ID ||
+        typeof fresh.launchAttemptId !== "string" ||
+        fresh.launchAttemptId !== attemptId
+      ) {
+        this.log(input.event, { instanceId, error: "attempt-changed" });
+        return { saved: false, record: null, reason: "attempt-changed" };
+      }
+      if (fresh.lifecycleEpoch !== lifecycleEpoch) {
+        this.log(input.event, {
+          instanceId,
+          error: "epoch-changed",
+          recordEpoch: fresh.lifecycleEpoch ?? null,
+          attemptEpoch: lifecycleEpoch,
+        });
+        return { saved: false, record: null, reason: "epoch-changed" };
+      }
+      if (
+        fresh.state !== INSTANCE_STATE.STARTING &&
+        fresh.state !== INSTANCE_STATE.STOPPING &&
+        fresh.state !== INSTANCE_STATE.CLEANUP_PENDING
+      ) {
+        this.log(input.event, {
+          instanceId,
+          error: "record-retired",
+          state: fresh.state,
+        });
+        return { saved: false, record: null, reason: "record-retired" };
+      }
+      const next = applyIdentityOnlyPatch(fresh, input.identity);
+      if (!claimHeld(acquired.claim)) {
+        this.log(input.event, { instanceId, error: "claim-lost" });
+        return { saved: false, record: null, reason: "claim-lost" };
+      }
+      if (JSON.stringify(next) !== JSON.stringify(fresh)) {
+        this.registry.save(next);
+      }
+      this.log(input.event, { instanceId, saved: true, attemptId });
+      return { saved: true, record: this.registry.get(instanceId) ?? next, reason: "saved" };
+    } catch (error) {
+      this.log(input.event, { instanceId, error: String(error) });
+      return { saved: false, record: null, reason: "save-failed", error: String(error) };
+    } finally {
+      await releaseInstanceClaim(acquired.claim, {
+        log: (releaseEvent, data) => this.log(releaseEvent, data),
+      });
+    }
+  }
+
+  /**
+   * Capture the launcher's OS identity right after the child is created and hand
+   * it to the Registry with the restricted identity-only write. The returned
+   * record always carries the captured facts in memory so the failure-cleanup
+   * path can still act on the child it created even when the Registry write
+   * failed.
+   */
+  private async captureLauncherIdentityHandoff(input: {
+    record: InstanceRecord;
+    instanceId: string;
+    attemptId: string;
+    lifecycleEpoch: number;
+    pid: number | null;
+    launcher: LauncherCandidate;
+    event: string;
+  }): Promise<{ record: InstanceRecord; saved: boolean; reason?: string; error?: string }> {
+    const pid = input.pid;
+    let facts: Awaited<ReturnType<typeof this.probeProcess>> | null = null;
+    if (typeof pid === "number" && pid > 0) {
+      facts = await this.probeProcess(pid, { includeCommandLine: true }).catch(() => null);
+    }
+    const identity = facts !== null && !isProbeFailed(facts) ? facts : null;
+    const patch: Partial<InstanceRecord> = {
+      launcherPid: typeof pid === "number" && pid > 0 ? pid : null,
+      launcherCreationTime: identity ? identity.creationTime : null,
+      launcherExecutablePath: identity ? identity.executablePath : input.launcher.command,
+      launcherCommandLine: identity?.commandLine ?? null,
+      launcher: input.launcher.label,
+    };
+    const memoryRecord = applyIdentityOnlyPatch(input.record, patch);
+    const handoff = await this.persistLaunchIdentityHandoff({
+      instanceId: input.instanceId,
+      attemptId: input.attemptId,
+      lifecycleEpoch: input.lifecycleEpoch,
+      identity: patch,
+      event: input.event,
+    });
+    return {
+      record: handoff.saved && handoff.record ? handoff.record : memoryRecord,
+      saved: handoff.saved,
+      reason: handoff.reason,
+      error: handoff.error,
+    };
+  }
+
+  /**
    * Merge the newest in-memory identity into the persisted record without
    * regressing a newer coordinator's lifecycle state.
    *
@@ -1563,9 +1882,22 @@ export class DshInstanceManager {
     instanceId: string,
     event: string,
     update: (fresh: InstanceRecord) => InstanceRecord | null,
-    waitMs?: number,
+    options:
+      | number
+      | {
+          waitMs?: number;
+          /**
+           * The lifecycle epoch the caller captured before this async callback
+           * began. The fresh record under the claim must still carry it; otherwise a
+           * newer coordinator owns the record and the stale callback must not write.
+           */
+          expectedLifecycleEpoch?: number;
+          /** The launch attempt the callback belongs to, when one is known. */
+          expectedAttemptId?: string | null;
+        } = {},
   ): Promise<ClaimedRecordUpdate> {
-    const acquired = await this.acquireClaim(instanceId, waitMs);
+    const optionsObject = typeof options === "number" ? { waitMs: options } : options;
+    const acquired = await this.acquireClaim(instanceId, optionsObject.waitMs);
     if (!acquired.ok) {
       this.log(event, { instanceId, error: `claim-${acquired.reason}` });
       return {
@@ -1595,6 +1927,30 @@ export class DshInstanceManager {
         return { record: null, saved: false, reason: "record-missing" };
       }
       const fresh = read.record;
+      if (
+        optionsObject.expectedLifecycleEpoch !== undefined &&
+        fresh.lifecycleEpoch !== optionsObject.expectedLifecycleEpoch
+      ) {
+        this.log(event, {
+          instanceId,
+          error: "epoch-mismatch",
+          expected: optionsObject.expectedLifecycleEpoch,
+          actual: fresh.lifecycleEpoch ?? null,
+        });
+        return { record: fresh, saved: false, reason: "epoch-mismatch" };
+      }
+      if (
+        optionsObject.expectedAttemptId !== undefined &&
+        (fresh.launchAttemptId ?? null) !== (optionsObject.expectedAttemptId ?? null)
+      ) {
+        this.log(event, {
+          instanceId,
+          error: "attempt-mismatch",
+          expected: optionsObject.expectedAttemptId ?? null,
+          actual: fresh.launchAttemptId ?? null,
+        });
+        return { record: fresh, saved: false, reason: "attempt-mismatch" };
+      }
       const next = update(fresh);
       if (!next) return { record: fresh, saved: false };
       if (!claimHeld(acquired.claim)) {
@@ -1876,7 +2232,32 @@ export class DshInstanceManager {
     // Adoption and the detached reaper share one per-instance claim. Adoption is
     // only reported after the service was verified AND `running` was persisted while
     // the claim was held.
+    // First join any unfinished Launch Attempt of this instance (wait for its
+    // spawn/identity handoff) before reading/updating the record. The guard is
+    // released once the per-instance claim is held, so the later (possibly long)
+    // verification never blocks a Stop cancellation signal.
+    let restoreLaunchGuard: InstanceClaim | null = null;
+    if (this.hasInFlightLaunchAttempt(chosen)) {
+      const launchGuard = await this.acquireLaunchGuard(
+        chosen.instanceId,
+        this.lifecycleClaimWaitMs(),
+      );
+      this.assertLifecycleFence(fence, "restore:launch-guard");
+      if (!launchGuard.ok) {
+        throw new InstanceUnverifiedError(
+          `The Launch Attempt of this DSH instance could not be joined (${launchGuard.reason}); ` +
+            "refusing to adopt or start a second instance.",
+        );
+      }
+      restoreLaunchGuard = launchGuard.claim;
+    }
     const acquired = await this.acquireClaim(chosen.instanceId);
+    if (restoreLaunchGuard) {
+      await releaseInstanceClaim(restoreLaunchGuard, {
+        log: (event, data) => this.log(event, data),
+      });
+      restoreLaunchGuard = null;
+    }
     if (!acquired.ok) {
       this.log("instance.restore.claim-blocked", {
         instanceId: chosen.instanceId,
@@ -2231,7 +2612,12 @@ export class DshInstanceManager {
               fresh.record.windowId === this.options.windowId &&
               this.isPreLaunchIntent(fresh.record)
             ) {
-              preLaunch = this.writeCancelRequest(record.instanceId, reason);
+              preLaunch = this.writeCancelRequest(
+                record.instanceId,
+                reason,
+                fresh.record.launchAttemptId,
+                fresh.record.lifecycleEpoch,
+              );
               if (preLaunch) {
                 result.preLaunchIds.push(record.instanceId);
                 this.log("instance.stop.cancel-request", {
@@ -2421,90 +2807,121 @@ export class DshInstanceManager {
       //    exit skips the launcher stop entirely (no uncoordinated destructive
       //    action). A successful kill request is not exit proof.
       let stop: StopResult | null = null;
-      let liveChildStop: HostStopResult;
-      if (startedRecord === null) {
-        // Launcher-only path (no persisted record: startup-failure cleanup, or the
-        // host had no record). Preserved: the launcher child is the only cleanup
-        // context. `stopped` already means wrapper exited AND no listener serves the
-        // launch authority, i.e. the exit is confirmed.
-        this.assertLifecycleFence(fence, "stop:launcher-only");
-        liveChildStop = await this.launchedHost.stop({
-          assertClaim: () => this.lifecycleFenceHeld(fence),
-        });
-      } else {
-        const reconciled = await this.persistReconciledRecord(
-          startedRecord,
-          "instance.stop.identity-save-failed",
-          { lifecycleFence: fence },
-        );
-        this.assertLifecycleFence(fence, "stop:reconcile");
-        if (reconciled.saved) this.record = reconciled.record;
-        const target = reconciled.record;
-        const acquired = await this.acquireClaim(target.instanceId);
-        if (!acquired.ok) {
-          this.log("instance.stop.claim-blocked", {
-            instanceId: target.instanceId,
-            intent: "command",
-            reason: acquired.reason,
-          });
-          stop = this.stopLeaveResult(target, target.instanceId, `claim-${acquired.reason}`);
-          liveChildStop = this.skippedLauncherStop("skipped-unverified");
-          this.log("instance.stop.child-skipped", {
-            instanceId: target.instanceId,
-            action: stop.action,
-            reason: stop.reason,
-          });
-        } else {
-          try {
-            stop = await this.stopRecord(target, reason, {
-              heldClaim: acquired.claim,
-              lifecycleFence: fence,
-            });
+      let liveChildStop: HostStopResult = this.skippedLauncherStop("stop-not-attempted");
+      // Coordinate with an unfinished Launch Attempt: Stop must not bypass a
+      // start that is still spawning or handing off its process identity. The
+      // launch guard is acquired before the per-instance claim (same lock order as
+      // the start path) and held until the stop decision has consumed whichever
+      // identity that attempt managed to hand off.
+      let launchGuardClaim: InstanceClaim | null = null;
+      try {
+        if (startedRecord !== null && this.hasInFlightLaunchAttempt(startedRecord)) {
+          const launchGuard = await this.acquireLaunchGuard(
+            startedRecord.instanceId,
+            this.lifecycleClaimWaitMs(),
+          );
+          if (!launchGuard.ok) {
+            stop = this.stopLeaveResult(
+              startedRecord,
+              startedRecord.instanceId,
+              `launch-guard-${launchGuard.reason}`,
+            );
             liveChildStop = this.skippedLauncherStop("skipped-unverified");
-            // Only a proven service exit authorises touching the launcher wrapper.
-            // The claim must still be held: if it was lost mid-stop, another
-            // coordinator may own this instance and the wrapper is not ours to kill.
-            if (stop.exitConfirmed === true && claimHeld(acquired.claim)) {
-              this.assertLifecycleFence(fence, "stop:launcher-fence");
-              // Re-read ownership under the same held claim as defense in depth:
-              // the launcher wrapper is only cleaned for the instance this window
-              // already stopped. Its own instance id must match the record when a
-              // launcher context exists; PID/creation-time identity is still checked
-              // by DshHostProcess.stop().
-              const freshRead = this.registry.read(target.instanceId);
-              // A corrupt/unreadable record is not proof that the owner changed;
-              // fail closed and skip the launcher kill.
-              const sameOwner =
-                freshRead.status === "missing" ||
-                (freshRead.status === "ok" &&
-                  freshRead.record.instanceId === target.instanceId &&
-                  freshRead.record.owner === OWNER_ID &&
-                  freshRead.record.windowId === this.options.windowId);
-              const launcherMatches = this.launchedHost.instanceId === target.instanceId;
-              if (sameOwner && launcherMatches && claimHeld(acquired.claim)) {
-                this.assertLifecycleFence(fence, "stop:launcher-stop");
-                liveChildStop = await this.launchedHost.stop({
-                  assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeld(fence),
-                });
+          } else {
+            launchGuardClaim = launchGuard.claim;
+          }
+        }
+        if (startedRecord === null) {
+          // Launcher-only path (no persisted record: startup-failure cleanup, or
+          // the host had no record). Preserved: the launcher child is the only
+          // cleanup context. `stopped` already means wrapper exited AND no listener
+          // serves the launch authority, i.e. the exit is confirmed.
+          this.assertLifecycleFence(fence, "stop:launcher-only");
+          liveChildStop = await this.launchedHost.stop({
+            assertClaim: () => this.lifecycleFenceHeld(fence),
+          });
+        } else if (stop === null) {
+          const reconciled = await this.persistReconciledRecord(
+            startedRecord,
+            "instance.stop.identity-save-failed",
+            { lifecycleFence: fence },
+          );
+          this.assertLifecycleFence(fence, "stop:reconcile");
+          if (reconciled.saved) this.record = reconciled.record;
+          const target = reconciled.record;
+          const acquired = await this.acquireClaim(target.instanceId);
+          if (!acquired.ok) {
+            this.log("instance.stop.claim-blocked", {
+              instanceId: target.instanceId,
+              intent: "command",
+              reason: acquired.reason,
+            });
+            stop = this.stopLeaveResult(target, target.instanceId, `claim-${acquired.reason}`);
+            liveChildStop = this.skippedLauncherStop("skipped-unverified");
+            this.log("instance.stop.child-skipped", {
+              instanceId: target.instanceId,
+              action: stop.action,
+              reason: stop.reason,
+            });
+          } else {
+            try {
+              stop = await this.stopRecord(target, reason, {
+                heldClaim: acquired.claim,
+                lifecycleFence: fence,
+              });
+              liveChildStop = this.skippedLauncherStop("skipped-unverified");
+              // Only a proven service exit authorises touching the launcher
+              // wrapper. The claim must still be held: if it was lost mid-stop,
+              // another coordinator may own this instance and the wrapper is not
+              // ours to kill.
+              if (stop.exitConfirmed === true && claimHeld(acquired.claim)) {
+                this.assertLifecycleFence(fence, "stop:launcher-fence");
+                // Re-read ownership under the same held claim as defense in
+                // depth: the launcher wrapper is only cleaned for the instance
+                // this window already stopped. Its own instance id must match the
+                // record when a launcher context exists; PID/creation-time
+                // identity is still checked by DshHostProcess.stop().
+                const freshRead = this.registry.read(target.instanceId);
+                // A corrupt/unreadable record is not proof that the owner changed;
+                // fail closed and skip the launcher kill.
+                const sameOwner =
+                  freshRead.status === "missing" ||
+                  (freshRead.status === "ok" &&
+                    freshRead.record.instanceId === target.instanceId &&
+                    freshRead.record.owner === OWNER_ID &&
+                    freshRead.record.windowId === this.options.windowId);
+                const launcherMatches = this.launchedHost.instanceId === target.instanceId;
+                if (sameOwner && launcherMatches && claimHeld(acquired.claim)) {
+                  this.assertLifecycleFence(fence, "stop:launcher-stop");
+                  liveChildStop = await this.launchedHost.stop({
+                    assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeld(fence),
+                  });
+                } else {
+                  this.log("instance.stop.child-skipped", {
+                    instanceId: target.instanceId,
+                    action: stop.action,
+                    reason: sameOwner ? "launcher-instance-mismatch" : "record-owner-changed",
+                  });
+                }
               } else {
                 this.log("instance.stop.child-skipped", {
                   instanceId: target.instanceId,
                   action: stop.action,
-                  reason: sameOwner ? "launcher-instance-mismatch" : "record-owner-changed",
+                  reason: stop.exitConfirmed === true ? "claim-lost" : stop.reason,
                 });
               }
-            } else {
-              this.log("instance.stop.child-skipped", {
-                instanceId: target.instanceId,
-                action: stop.action,
-                reason: stop.exitConfirmed === true ? "claim-lost" : stop.reason,
+            } finally {
+              await releaseInstanceClaim(acquired.claim, {
+                log: (event, data) => this.log(event, data),
               });
             }
-          } finally {
-            await releaseInstanceClaim(acquired.claim, {
-              log: (event, data) => this.log(event, data),
-            });
           }
+        }
+      } finally {
+        if (launchGuardClaim) {
+          await releaseInstanceClaim(launchGuardClaim, {
+            log: (event, data) => this.log(event, data),
+          });
         }
       }
       // `exitConfirmed` is the ONLY success signal and the Manager checks it
@@ -2693,6 +3110,12 @@ export class DshInstanceManager {
       /** Already-held claim when this stop runs inside an outer critical section. */
       heldClaim?: InstanceClaim;
       lifecycleFence?: LifecycleFence;
+      /**
+       * The caller is the launch attempt's own cleanup and can no longer spawn,
+       * so it already owns the launch-attempt coordination critical section even
+       * without holding the launch guard.
+       */
+      launchGuardCoordinated?: boolean;
     } = {},
   ): Promise<StopResult> {
     const intent =
@@ -2711,196 +3134,368 @@ export class DshInstanceManager {
     if (!instanceId) return leave("no-record");
     const fence = options.lifecycleFence;
     this.assertLifecycleFence(fence, "stop-record:begin");
-    const acquired = await this.acquireClaim(instanceId, options.claimWaitMs, options.heldClaim);
-    if (!acquired.ok) {
-      this.log("instance.stop.claim-blocked", { instanceId, intent, reason: acquired.reason });
-      return leave(`claim-${acquired.reason}`);
-    }
-    try {
-      this.assertLifecycleFence(fence, "stop-record:claim");
-      if (!claimHeld(acquired.claim)) {
-        this.log("instance.stop.claim-lost", { instanceId, intent });
-        return leave("claim-lost");
-      }
-      // Authoritative fresh read under the claim: the caller's snapshot may be stale
-      // (adoption may have persisted `running` while this stop waited).
-      const freshRead = this.registry.read(instanceId);
-      if (freshRead.status === "corrupt" || freshRead.status === "unreadable") {
-        this.log("instance.stop.record-untrusted", {
+    // When this stop owns the per-instance claim itself, first take the launch
+    // guard of an unfinished Launch Attempt (same lock order as the start path).
+    // A heldClaim caller (stopHeld / restore recovery) already coordinated with
+    // the guard before acquiring its claim.
+    let launchGuardClaim: InstanceClaim | null = null;
+    if (
+      !options.heldClaim &&
+      !options.launchGuardCoordinated &&
+      this.hasInFlightLaunchAttempt(record)
+    ) {
+      const launchGuard = await this.acquireLaunchGuard(instanceId, this.lifecycleClaimWaitMs());
+      this.assertLifecycleFence(fence, "stop-record:launch-guard");
+      if (!launchGuard.ok) {
+        this.log("instance.stop.launch-guard-blocked", {
           instanceId,
           intent,
-          record: freshRead.corruption.file,
-          reason: freshRead.corruption.reason,
+          reason: launchGuard.reason,
         });
-        return leave(freshRead.status === "corrupt" ? "record-corrupt" : "record-unreadable");
+        return leave(`launch-guard-${launchGuard.reason}`);
       }
-      if (freshRead.status === "missing") {
-        this.log("instance.stop.record-gone", { instanceId, intent });
-        // Only a path that proved the service gone removes a record; forget the
-        // token that belonged to it now that no identity is left.
-        try {
-          this.assertLifecycleFence(fence, "stop-record:forget-missing-secret");
-          await this.forgetLaunchUrl(instanceId);
-        } catch (error) {
-          this.log("instance.stop.secret-cleanup-failed", {
-            instanceId,
-            error: String(error),
-          });
-          return leave("secret-cleanup-failed");
-        }
-        return leave("record-gone");
+      launchGuardClaim = launchGuard.claim;
+    }
+    try {
+      const acquired = await this.acquireClaim(instanceId, options.claimWaitMs, options.heldClaim);
+      if (!acquired.ok) {
+        this.log("instance.stop.claim-blocked", { instanceId, intent, reason: acquired.reason });
+        return leave(`claim-${acquired.reason}`);
       }
-      const fresh = freshRead.record;
-      if (intent === "janitor") {
-        const decision = janitorDecision(fresh, {
-          windowId: this.options.windowId,
-          windowAlive: options.windowAlive,
-          now: this.now(),
-        });
-        if (decision !== "stop") {
-          this.log("instance.stop.state-changed", {
-            instanceId,
-            state: fresh.state,
-            heartbeatAt: fresh.heartbeatAt,
-            windowAlive: options.windowAlive ?? null,
-          });
-          return leave("state-changed");
-        }
-      }
-      const target = await this.resolveStopTarget(fresh);
-      this.assertLifecycleFence(fence, "stop-record:resolve-target");
-      if (target.blocked) {
-        const result: StopResult = {
-          instanceId,
-          pid: fresh.pid ?? null,
-          action: "leave",
-          status: "unknown",
-          reason: target.blocked,
-          killed: false,
-          cleaned: false,
-          exitConfirmed: false,
-          killExitCode: null,
-        };
-        this.log("instance.stop.blocked", { intent, ...result });
-        return result;
-      }
-      if (target.cleanupOnly && target.record) {
-        let cleaned = true;
+      try {
+        this.assertLifecycleFence(fence, "stop-record:claim");
         if (!claimHeld(acquired.claim)) {
-          cleaned = false;
           this.log("instance.stop.claim-lost", { instanceId, intent });
-        } else {
+          return leave("claim-lost");
+        }
+        // Authoritative fresh read under the claim: the caller's snapshot may be stale
+        // (adoption may have persisted `running` while this stop waited).
+        const freshRead = this.registry.read(instanceId);
+        if (freshRead.status === "corrupt" || freshRead.status === "unreadable") {
+          this.log("instance.stop.record-untrusted", {
+            instanceId,
+            intent,
+            record: freshRead.corruption.file,
+            reason: freshRead.corruption.reason,
+          });
+          return leave(freshRead.status === "corrupt" ? "record-corrupt" : "record-unreadable");
+        }
+        if (freshRead.status === "missing") {
+          this.log("instance.stop.record-gone", { instanceId, intent });
+          // Only a path that proved the service gone removes a record; forget the
+          // token that belonged to it now that no identity is left.
           try {
-            this.assertLifecycleFence(fence, "stop-record:cleanup-secret");
-            await this.forgetLaunchUrl(target.record.instanceId);
+            this.assertLifecycleFence(fence, "stop-record:forget-missing-secret");
+            await this.forgetLaunchUrl(instanceId);
+          } catch (error) {
+            this.log("instance.stop.secret-cleanup-failed", {
+              instanceId,
+              error: String(error),
+            });
+            return leave("secret-cleanup-failed");
+          }
+          return leave("record-gone");
+        }
+        const fresh = freshRead.record;
+        if (intent === "janitor") {
+          const decision = janitorDecision(fresh, {
+            windowId: this.options.windowId,
+            windowAlive: options.windowAlive,
+            now: this.now(),
+          });
+          if (decision !== "stop") {
+            this.log("instance.stop.state-changed", {
+              instanceId,
+              state: fresh.state,
+              heartbeatAt: fresh.heartbeatAt,
+              windowAlive: options.windowAlive ?? null,
+            });
+            return leave("state-changed");
+          }
+        }
+        let target = await this.resolveStopTarget(fresh);
+        if (target.blocked && missingServiceIdentity(fresh)) {
+          // An unfinished launch may have created an OS child whose identity did not
+          // reach the record yet. Recover it from live OS facts (authority listener /
+          // POSIX launcher identity / unique instance-directory process scan) before
+          // concluding the stop must leave. The recovered identity is still verified
+          // by the normal stop policy before any kill.
+          const recovered = await this.recoverLaunchAttemptTarget(fresh);
+          this.assertLifecycleFence(fence, "stop-record:recover-launch-identity");
+          if (recovered.record) {
+            const resolved = await this.resolveStopTarget(recovered.record);
+            target = resolved.blocked ? { blocked: resolved.blocked } : resolved;
+          } else if (recovered.blocked) {
+            target = { blocked: recovered.blocked };
+          }
+        }
+        this.assertLifecycleFence(fence, "stop-record:resolve-target");
+        if (target.blocked) {
+          const result: StopResult = {
+            instanceId,
+            pid: fresh.pid ?? null,
+            action: "leave",
+            status: "unknown",
+            reason: target.blocked,
+            killed: false,
+            cleaned: false,
+            exitConfirmed: false,
+            killExitCode: null,
+          };
+          this.log("instance.stop.blocked", { intent, ...result });
+          return result;
+        }
+        if (target.cleanupOnly && target.record) {
+          let cleaned = true;
+          if (!claimHeld(acquired.claim)) {
+            cleaned = false;
+            this.log("instance.stop.claim-lost", { instanceId, intent });
+          } else {
+            try {
+              this.assertLifecycleFence(fence, "stop-record:cleanup-secret");
+              await this.forgetLaunchUrl(target.record.instanceId);
+              if (!claimHeld(acquired.claim)) {
+                throw new Error("the per-instance coordination claim was lost");
+              }
+              this.assertLifecycleFence(fence, "stop-record:cleanup-record");
+              this.removeRecordChecked(target.record.instanceId);
+              this.removeCancelRequest(target.record.instanceId);
+            } catch (error) {
+              cleaned = false;
+              this.log("instance.stop.metadata-cleanup-failed", {
+                instanceId: target.record.instanceId,
+                error: String(error),
+              });
+            }
+          }
+          const result: StopResult = {
+            instanceId: target.record.instanceId,
+            pid: target.record.pid ?? null,
+            action: "cleanup",
+            status: "gone",
+            reason: "process-gone",
+            killed: false,
+            cleaned,
+            exitConfirmed: true,
+            killExitCode: null,
+          };
+          if (!cleaned) {
+            await this.markCleanupPendingBestEffort(
+              target.record.instanceId,
+              "metadata-cleanup-failed",
+              target.record,
+              // The cleanup-only path already holds the per-instance claim. Passing
+              // it explicitly re-enters that critical section instead of waiting on
+              // the same Windows mutex/lease until it deadlocks or times out.
+              acquired.claim,
+              fence,
+            );
+          }
+          this.log("instance.stop.cleanup-only", {
+            ...(result as unknown as Record<string, unknown>),
+          });
+          return result;
+        }
+        const stopRecordTarget = target.record ?? fresh;
+        const result = await stopVerified(stopRecordTarget, {
+          probeProcess: this.probeProcess,
+          platform: this.platform,
+          killTree: (pid) => {
+            this.assertLifecycleFence(fence, "stop-record:kill");
+            return this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid);
+          },
+          removeRecord: (entry) => {
+            this.assertLifecycleFence(fence, "stop-record:remove-record");
             if (!claimHeld(acquired.claim)) {
               throw new Error("the per-instance coordination claim was lost");
             }
-            this.assertLifecycleFence(fence, "stop-record:cleanup-record");
-            this.removeRecordChecked(target.record.instanceId);
-            this.removeCancelRequest(target.record.instanceId);
-          } catch (error) {
-            cleaned = false;
-            this.log("instance.stop.metadata-cleanup-failed", {
-              instanceId: target.record.instanceId,
-              error: String(error),
+            this.removeRecordChecked(entry.instanceId);
+          },
+          forgetSecret: (id) => {
+            this.assertLifecycleFence(fence, "stop-record:forget-secret");
+            if (!claimHeld(acquired.claim)) {
+              throw new Error("the per-instance coordination claim was lost");
+            }
+            return this.forgetLaunchUrl(id);
+          },
+          markStale: (entry, decision) => {
+            // Fencing: never persist a coordinator update after the claim was lost.
+            if (!claimHeld(acquired.claim)) return undefined;
+            if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
+            return this.registry.touch(entry.instanceId, {
+              state: INSTANCE_STATE.STALE,
+              staleReason: decision.reason,
+              staleAt: new Date(this.now()).toISOString(),
+              ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
             });
-          }
-        }
-        const result: StopResult = {
-          instanceId: target.record.instanceId,
-          pid: target.record.pid ?? null,
-          action: "cleanup",
-          status: "gone",
-          reason: "process-gone",
-          killed: false,
-          cleaned,
-          exitConfirmed: true,
-          killExitCode: null,
-        };
-        if (!cleaned) {
-          await this.markCleanupPendingBestEffort(
-            target.record.instanceId,
-            "metadata-cleanup-failed",
-            target.record,
-            // The cleanup-only path already holds the per-instance claim. Passing
-            // it explicitly re-enters that critical section instead of waiting on
-            // the same Windows mutex/lease until it deadlocks or times out.
-            acquired.claim,
-            fence,
-          );
-        }
-        this.log("instance.stop.cleanup-only", {
-          ...(result as unknown as Record<string, unknown>),
+          },
+          // UNKNOWN is never GONE: persist cleanup-pending and keep the identity and
+          // the launch token so a later verified stop or adoption can still recover.
+          markCleanupPending: (entry, decision) => {
+            if (!claimHeld(acquired.claim)) return undefined;
+            if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
+            return this.registry.touch(entry.instanceId, {
+              state: INSTANCE_STATE.CLEANUP_PENDING,
+              cleanupReason: decision.reason,
+              cleanupAt: new Date(this.now()).toISOString(),
+              lastStopAttempt: {
+                at: new Date(this.now()).toISOString(),
+                action: decision.action,
+                status: decision.status,
+                reason: decision.reason,
+              },
+              ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
+            });
+          },
+          // Fencing: a stop may only proceed while this host still owns the claim.
+          assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeldOrNoFence(fence),
+          goneTimeoutMs: this.options.stopGoneTimeoutMs,
+          gonePollMs: this.options.stopGonePollMs,
+          log: (event, data) => this.log(event, data),
+        });
+        this.log("instance.reap", {
+          intent,
+          targetPid: stopRecordTarget.pid ?? null,
+          ...result,
         });
         return result;
+      } finally {
+        await releaseInstanceClaim(acquired.claim, {
+          log: (event, data) => this.log(event, data),
+        });
       }
-      const stopRecordTarget = target.record ?? fresh;
-      const result = await stopVerified(stopRecordTarget, {
-        probeProcess: this.probeProcess,
-        platform: this.platform,
-        killTree: (pid) => {
-          this.assertLifecycleFence(fence, "stop-record:kill");
-          return this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid);
-        },
-        removeRecord: (entry) => {
-          this.assertLifecycleFence(fence, "stop-record:remove-record");
-          if (!claimHeld(acquired.claim)) {
-            throw new Error("the per-instance coordination claim was lost");
-          }
-          this.removeRecordChecked(entry.instanceId);
-        },
-        forgetSecret: (id) => {
-          this.assertLifecycleFence(fence, "stop-record:forget-secret");
-          if (!claimHeld(acquired.claim)) {
-            throw new Error("the per-instance coordination claim was lost");
-          }
-          return this.forgetLaunchUrl(id);
-        },
-        markStale: (entry, decision) => {
-          // Fencing: never persist a coordinator update after the claim was lost.
-          if (!claimHeld(acquired.claim)) return undefined;
-          if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
-          return this.registry.touch(entry.instanceId, {
-            state: INSTANCE_STATE.STALE,
-            staleReason: decision.reason,
-            staleAt: new Date(this.now()).toISOString(),
-            ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
-          });
-        },
-        // UNKNOWN is never GONE: persist cleanup-pending and keep the identity and
-        // the launch token so a later verified stop or adoption can still recover.
-        markCleanupPending: (entry, decision) => {
-          if (!claimHeld(acquired.claim)) return undefined;
-          if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
-          return this.registry.touch(entry.instanceId, {
-            state: INSTANCE_STATE.CLEANUP_PENDING,
-            cleanupReason: decision.reason,
-            cleanupAt: new Date(this.now()).toISOString(),
-            lastStopAttempt: {
-              at: new Date(this.now()).toISOString(),
-              action: decision.action,
-              status: decision.status,
-              reason: decision.reason,
-            },
-            ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
-          });
-        },
-        // Fencing: a stop may only proceed while this host still owns the claim.
-        assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeldOrNoFence(fence),
-        goneTimeoutMs: this.options.stopGoneTimeoutMs,
-        gonePollMs: this.options.stopGonePollMs,
-        log: (event, data) => this.log(event, data),
-      });
-      this.log("instance.reap", {
-        intent,
-        targetPid: stopRecordTarget.pid ?? null,
-        ...result,
-      });
-      return result;
     } finally {
-      await releaseInstanceClaim(acquired.claim, { log: (event, data) => this.log(event, data) });
+      if (launchGuardClaim) {
+        await releaseInstanceClaim(launchGuardClaim, {
+          log: (event, data) => this.log(event, data),
+        });
+      }
     }
+  }
+
+  /**
+   * Recover the service identity of a launch attempt from live OS facts when the
+   * persisted record still has no complete identity but a durable launch decision
+   * proves an OS child may exist.
+   *
+   * Recovery order:
+   *  1. a known launch authority: a listener whose command line embeds this
+   *     instance's unique directory is the service;
+   *  2. a directory process scan: every candidate is re-probed and identity-checked
+   *     before use; an ambiguous or unreadable scan fails closed.
+   *
+   * The recovered record is used only as a stop target. Nothing is killed on the
+   * strength of the scan alone: the normal verified-stop policy re-probes the
+   * resulting identity before any destructive step.
+   */
+  private async recoverLaunchAttemptTarget(
+    record: InstanceRecord,
+  ): Promise<{ record?: InstanceRecord; blocked?: string }> {
+    if (!this.hasLaunchDecision(record.instanceId)) {
+      return { blocked: "record-identity-incomplete" };
+    }
+    const instanceDirectory =
+      typeof record.instanceDirectory === "string" && record.instanceDirectory !== ""
+        ? record.instanceDirectory
+        : null;
+    if (!instanceDirectory) return { blocked: "record-identity-incomplete:instanceDirectory" };
+
+    if (Number(record.port) > 0) {
+      const authority = await inspectAuthority(record, {
+        probeListener: this.probeListener,
+        platform: this.platform,
+      });
+      if (authority.status === "unknown") return { blocked: "listener-unknown" };
+      if (authority.status === "foreign") return { blocked: "authority-foreign" };
+      if (authority.status === "match" && authority.process) {
+        return {
+          record: {
+            ...record,
+            ...serviceRecordFields(authority.process, {
+              port: record.port,
+              authority: record.authority ?? `127.0.0.1:${record.port}`,
+              instanceDirectory,
+            }),
+          } as InstanceRecord,
+        };
+      }
+    }
+
+    let candidates: ProcessFacts[] | ProbeFailed;
+    try {
+      candidates = await this.findProcessesByDirectory(instanceDirectory);
+    } catch {
+      return { blocked: "launch-identity-probe-failed" };
+    }
+    if (isProbeFailed(candidates)) return { blocked: "launch-identity-probe-failed" };
+    const verified: ProcessFacts[] = [];
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate.pid !== "number" || candidate.pid <= 0) continue;
+      if (
+        typeof candidate.commandLine !== "string" ||
+        candidate.commandLine === "" ||
+        !commandLineMentionsPath(candidate.commandLine, instanceDirectory)
+      ) {
+        continue;
+      }
+      const identity = await probeRecordIdentity(
+        {
+          schema: RECORD_SCHEMA,
+          pid: candidate.pid,
+          processCreationTime: candidate.creationTime,
+          executablePath: candidate.executablePath,
+          serviceCommandLine: candidate.commandLine,
+          instanceDirectory,
+        } as InstanceRecord,
+        {
+          probeProcess: this.probeProcess,
+          platform: this.platform,
+          requireFullIdentity: true,
+        },
+      );
+      if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
+        // A failed re-probe is UNKNOWN, not evidence that the candidate is gone.
+        return { blocked: "launch-identity-probe-failed" };
+      }
+      if (identity.status === PROCESS_IDENTITY.VERIFIED) {
+        verified.push({
+          pid: candidate.pid,
+          creationTime: candidate.creationTime,
+          executablePath: candidate.executablePath,
+          commandLine: candidate.commandLine,
+        });
+      }
+    }
+    // On Windows the launcher is the cmd.exe wrapper, not the service: exclude the
+    // wrapper PID so the verified service is the kill target. On POSIX the spawned
+    // launcher *is* the service, so its PID is the right candidate.
+    let serviceCandidates =
+      this.platform === "win32"
+        ? verified.filter((candidate) => candidate.pid !== Number(record.launcherPid ?? 0))
+        : verified;
+    if (serviceCandidates.length > 1 && this.platform === "win32") {
+      const nonWrapper = serviceCandidates.filter(
+        (candidate) => !/^(?:cmd|powershell)\.exe$/iu.test(path.basename(candidate.executablePath)),
+      );
+      if (nonWrapper.length > 0) serviceCandidates = nonWrapper;
+    }
+    if (serviceCandidates.length === 0) {
+      return { blocked: "launch-identity-unresolved" };
+    }
+    if (serviceCandidates.length > 1) {
+      return { blocked: "launch-identity-ambiguous" };
+    }
+    const service = serviceCandidates[0] as ProcessFacts;
+    return {
+      record: {
+        ...record,
+        pid: service.pid,
+        processCreationTime: service.creationTime,
+        executablePath: service.executablePath,
+        serviceCommandLine: service.commandLine ?? null,
+        service: null,
+      } as InstanceRecord,
+    };
   }
 
   /** Pick the process a stop may act on, or refuse. */
@@ -3204,6 +3799,10 @@ export class DshInstanceManager {
     const instanceId = record.instanceId;
     const windowProcessId = this.options.windowProcessId ?? process.pid;
     const at = new Date(this.now()).toISOString();
+    const expectedLifecycleEpoch =
+      typeof record.lifecycleEpoch === "number" ? record.lifecycleEpoch : undefined;
+    const expectedAttemptId =
+      typeof record.launchAttemptId === "string" ? record.launchAttemptId : undefined;
     const updated = await this.updateRecordUnderClaim(
       instanceId,
       "instance.heartbeat.record-update-failed",
@@ -3213,7 +3812,11 @@ export class DshInstanceManager {
         if (fresh.windowProcessId !== windowProcessId) return null;
         return { ...fresh, heartbeatAt: at } as InstanceRecord;
       },
-      1_000,
+      {
+        waitMs: 1_000,
+        ...(expectedLifecycleEpoch !== undefined ? { expectedLifecycleEpoch } : {}),
+        ...(expectedAttemptId !== undefined ? { expectedAttemptId } : {}),
+      },
     );
     if (updated.saved && updated.record && this.record?.instanceId === instanceId) {
       this.record = updated.record;
@@ -3279,6 +3882,10 @@ export class DshInstanceManager {
     this.ownsHost = false;
     this.lastError = `DSH instance exited (${signal ?? code})`;
     if (recordAtExit) {
+      const expectedLifecycleEpoch =
+        typeof recordAtExit.lifecycleEpoch === "number" ? recordAtExit.lifecycleEpoch : undefined;
+      const expectedAttemptId =
+        typeof recordAtExit.launchAttemptId === "string" ? recordAtExit.launchAttemptId : undefined;
       await this.updateRecordUnderClaim(
         recordAtExit.instanceId,
         "instance.exit.record-update-failed",
@@ -3301,6 +3908,10 @@ export class DshInstanceManager {
             exitSignal: signal ?? null,
             heartbeatAt: new Date(this.now()).toISOString(),
           } as InstanceRecord;
+        },
+        {
+          ...(expectedLifecycleEpoch !== undefined ? { expectedLifecycleEpoch } : {}),
+          ...(expectedAttemptId !== undefined ? { expectedAttemptId } : {}),
         },
       );
     }
@@ -3637,7 +4248,9 @@ export class DshInstanceManager {
     waitMs?: number,
     nestedIn?: InstanceClaim,
   ): Promise<Awaited<ReturnType<typeof acquireInstanceClaim>>> {
-    return this.acquireClaim(this.lifecycleSlotId(), waitMs, nestedIn);
+    return this.acquireClaim(this.lifecycleSlotId(), waitMs, nestedIn, {
+      protectLiveHolder: true,
+    });
   }
 
   /** Path of the durable per-window lifecycle fencing token. */
@@ -3828,9 +4441,13 @@ export class DshInstanceManager {
    * intent vanished). Corrupt/unreadable records fail closed instead of being
    * mistaken for "no stop requested".
    */
-  private async startShouldAbort(instanceId: string, fence?: LifecycleFence): Promise<boolean> {
+  private async startShouldAbort(
+    instanceId: string,
+    fence?: LifecycleFence,
+    attemptId?: string | null,
+  ): Promise<boolean> {
     this.assertLifecycleFence(fence, "start:cancel-check");
-    if (this.hasCancelRequest(instanceId)) return true;
+    if (this.hasCancelRequest(instanceId, attemptId)) return true;
     const read = this.registry.read(instanceId);
     if (read.status === "missing") return true;
     if (read.status === "corrupt" || read.status === "unreadable") {
@@ -3848,6 +4465,15 @@ export class DshInstanceManager {
       record.windowProcessId !== windowProcessId ||
       record.ownerMarker !== this.launchedHost.ownerMarker
     ) {
+      return true;
+    }
+    if (
+      typeof attemptId === "string" &&
+      attemptId !== "" &&
+      (typeof record.launchAttemptId !== "string" || record.launchAttemptId !== attemptId)
+    ) {
+      // A record which no longer belongs to this exact launch attempt must not
+      // authorize this attempt to continue (or be overwritten by it).
       return true;
     }
     if (record.state === INSTANCE_STATE.STOPPING) return true;
@@ -3877,6 +4503,7 @@ export class DshInstanceManager {
     instanceId: string,
     waitMs?: number,
     nestedIn?: InstanceClaim,
+    claimOptions: { protectLiveHolder?: boolean } = {},
   ): Promise<Awaited<ReturnType<typeof acquireInstanceClaim>>> {
     return acquireInstanceClaim({
       directory: this.registry.directory,
@@ -3886,6 +4513,7 @@ export class DshInstanceManager {
         this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
       log: (event, data) => this.log(event, data),
       ...(nestedIn ? { nestedIn } : {}),
+      ...(claimOptions.protectLiveHolder ? { protectLiveHolder: true } : {}),
     });
   }
 
@@ -3894,12 +4522,23 @@ export class DshInstanceManager {
     return path.join(this.registry.directory, `${instanceId}.cancel`);
   }
 
-  private hasCancelRequest(instanceId: string): boolean {
+  private hasCancelRequest(instanceId: string, attemptId?: string | null): boolean {
     try {
       const raw = fs.readFileSync(this.cancelMarkerFile(instanceId), "utf8");
       try {
-        const parsed = JSON.parse(raw) as { instanceId?: unknown };
-        return typeof parsed.instanceId !== "string" || parsed.instanceId === instanceId;
+        const parsed = JSON.parse(raw) as { instanceId?: unknown; attemptId?: unknown };
+        if (typeof parsed.instanceId === "string" && parsed.instanceId !== instanceId) return false;
+        if (
+          typeof attemptId === "string" &&
+          attemptId !== "" &&
+          typeof parsed.attemptId === "string" &&
+          parsed.attemptId !== attemptId
+        ) {
+          // A marker that names a different attempt is not this attempt's cancel
+          // intent; the attempt id is unique per start.
+          return false;
+        }
+        return true;
       } catch {
         // A corrupt cancellation marker is fail-closed: the attempt is cancelled.
         return true;
@@ -3909,7 +4548,12 @@ export class DshInstanceManager {
     }
   }
 
-  private writeCancelRequest(instanceId: string, reason: string): boolean {
+  private writeCancelRequest(
+    instanceId: string,
+    reason: string,
+    attemptId?: string | null,
+    lifecycleEpoch?: number,
+  ): boolean {
     try {
       fs.mkdirSync(this.registry.directory, { recursive: true });
       const file = this.cancelMarkerFile(instanceId);
@@ -3918,6 +4562,8 @@ export class DshInstanceManager {
         temporary,
         `${JSON.stringify({
           instanceId,
+          ...(typeof attemptId === "string" && attemptId !== "" ? { attemptId } : {}),
+          ...(typeof lifecycleEpoch === "number" ? { lifecycleEpoch } : {}),
           reason,
           requestedAt: new Date(this.now()).toISOString(),
         })}\n`,
@@ -3958,7 +4604,16 @@ export class DshInstanceManager {
     }
   }
 
-  private writeLaunchDecision(instanceId: string): boolean {
+  private writeLaunchDecision(
+    instanceId: string,
+    attempt: {
+      attemptId: string;
+      lifecycleEpoch: number;
+      instanceDirectory?: string | null;
+      ownerMarker?: string | null;
+      launcher?: string | null;
+    } | null = null,
+  ): boolean {
     try {
       fs.mkdirSync(this.registry.directory, { recursive: true });
       const file = this.launchDecisionFile(instanceId);
@@ -3967,6 +4622,15 @@ export class DshInstanceManager {
         temporary,
         `${JSON.stringify({
           instanceId,
+          ...(attempt
+            ? {
+                attemptId: attempt.attemptId,
+                lifecycleEpoch: attempt.lifecycleEpoch,
+                instanceDirectory: attempt.instanceDirectory ?? null,
+                ownerMarker: attempt.ownerMarker ?? null,
+                launcher: attempt.launcher ?? null,
+              }
+            : {}),
           requestedAt: new Date(this.now()).toISOString(),
         })}\n`,
         "utf8",
@@ -4008,6 +4672,9 @@ export class DshInstanceManager {
       helperScript:
         this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
       log: (event, data) => this.log(event, data),
+      // Protect the decision → OS spawn → identity handoff critical section from
+      // a lease takeover while its holder is still alive.
+      protectLiveHolder: true,
     });
   }
 
@@ -4028,6 +4695,20 @@ export class DshInstanceManager {
         !(Number(record.port) > 0) &&
         (record.launcherPid === undefined || record.launcherPid === null) &&
         !record.service,
+    );
+  }
+
+  /**
+   * A record whose launch attempt may still be spawning or handing off process
+   * identity. Only these states need Stop/restore to join the launch guard; a
+   * RUNNING/DORMANT record's start has already committed its identity.
+   */
+  private hasInFlightLaunchAttempt(record: InstanceRecord | null): boolean {
+    return Boolean(
+      record &&
+        (record.state === INSTANCE_STATE.STARTING ||
+          record.state === INSTANCE_STATE.STOPPING) &&
+        this.hasLaunchDecision(record.instanceId),
     );
   }
 
@@ -4193,6 +4874,10 @@ export class DshInstanceManager {
     if (!record) return null;
     const instanceId = record.instanceId;
     const windowProcessId = this.options.windowProcessId ?? process.pid;
+    const expectedLifecycleEpoch =
+      typeof record.lifecycleEpoch === "number" ? record.lifecycleEpoch : undefined;
+    const expectedAttemptId =
+      typeof record.launchAttemptId === "string" ? record.launchAttemptId : undefined;
     const updated = await this.updateRecordUnderClaim(
       instanceId,
       "instance.touch-record.failed",
@@ -4205,6 +4890,10 @@ export class DshInstanceManager {
           ...patch,
           heartbeatAt: new Date(this.now()).toISOString(),
         } as InstanceRecord;
+      },
+      {
+        ...(expectedLifecycleEpoch !== undefined ? { expectedLifecycleEpoch } : {}),
+        ...(expectedAttemptId !== undefined ? { expectedAttemptId } : {}),
       },
     );
     if (updated.saved && updated.record) {

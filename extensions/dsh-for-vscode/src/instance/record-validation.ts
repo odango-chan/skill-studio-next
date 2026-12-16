@@ -11,7 +11,7 @@
  */
 
 import type { InstanceRecord } from "./contracts.js";
-import { INSTANCE_STATE, OWNER_VALUE, RECORD_SCHEMA } from "./contracts.js";
+import { INSTANCE_STATE, OWNER_ID, OWNER_VALUE, RECORD_SCHEMA } from "./contracts.js";
 
 export interface InstanceRecordValidationError {
   /** Stable machine-readable reason, never file contents. */
@@ -39,6 +39,16 @@ const OWNER_MARKER_PATTERN = new RegExp(
   `^${OWNER_VALUE.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}:[0-9]+:[a-z0-9]+$`,
   "u",
 );
+/**
+ * The owner marker's first segment identifies this extension's managed-instance
+ * owner. The registry directory is the extension's private global storage, so a
+ * record whose `owner` and `ownerMarker` do not belong to the same owner is not a
+ * valid managed record (it is never treated as a foreign record to silently
+ * ignore and replace with a fresh instance).
+ */
+const OWNER_MARKERS: Readonly<Record<string, string>> = Object.freeze({
+  [OWNER_ID]: OWNER_VALUE,
+});
 const AUTHORITY_PATTERN = /^(?:127\.0\.0\.1|\[::1\]):(\d{1,5})$/u;
 const TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
@@ -140,8 +150,18 @@ export function validateInstanceRecord(
     return fail("instanceId", `record-instance-id-mismatch:${record.instanceId}`);
   }
   if (!isNonEmptyString(record.owner)) return fail("owner", "owner-invalid");
+  if (record.owner !== OWNER_ID) {
+    // This registry is this extension's exclusive storage. A structurally valid
+    // record with another owner is rejected explicitly instead of being treated as
+    // an ordinary managed record or silently ignored/replaced.
+    return fail("owner", `owner-mismatch:${record.owner}`);
+  }
   if (typeof record.ownerMarker !== "string" || !OWNER_MARKER_PATTERN.test(record.ownerMarker)) {
     return fail("ownerMarker", "owner-marker-invalid");
+  }
+  const markerOwner = record.ownerMarker.slice(0, record.ownerMarker.indexOf(":"));
+  if (OWNER_MARKERS[record.owner] !== markerOwner) {
+    return fail("ownerMarker", "owner-marker-owner-mismatch");
   }
   if (!isNonEmptyString(record.windowId)) return fail("windowId", "window-id-invalid");
   if (!isPositiveInteger(record.windowProcessId)) {
@@ -231,6 +251,9 @@ export function validateInstanceRecord(
   if (!isOptionalString(record.launcherCommandLine)) {
     return fail("launcherCommandLine", "launcher-command-line-invalid");
   }
+  if (!isOptionalNonEmptyString(record.launchAttemptId)) {
+    return fail("launchAttemptId", "launch-attempt-id-invalid");
+  }
 
   const optionalTimestamps: Array<[string, unknown]> = [
     ["cleanupAt", record.cleanupAt],
@@ -295,6 +318,28 @@ export function validateInstanceRecord(
     }
     if (Number(AUTHORITY_PATTERN.exec(service.authority)?.[1]) !== service.port) {
       return fail("service.authority", "service-authority-port-mismatch");
+    }
+    // `serviceRecordFields()` mirrors the service (socket owner) identity into the
+    // top-level fields. The validator must cross-check that mirror instead of
+    // trusting either copy: a record that describes two different processes is
+    // corrupt and must not authorize a kill.
+    if (service.pid !== record.pid) {
+      return fail("service.pid", "service-pid-mismatch");
+    }
+    if ((service.creationTime ?? null) !== (record.processCreationTime ?? null)) {
+      return fail("service.creationTime", "service-creation-time-mismatch");
+    }
+    if ((service.executablePath ?? null) !== (record.executablePath ?? null)) {
+      return fail("service.executablePath", "service-executable-path-mismatch");
+    }
+    if ((service.commandLine ?? null) !== (record.serviceCommandLine ?? null)) {
+      return fail("service.commandLine", "service-command-line-mismatch");
+    }
+    if (service.port !== record.port) {
+      return fail("service.port", "service-port-mismatch");
+    }
+    if (service.authority !== record.authority) {
+      return fail("service.authority", "service-authority-mismatch");
     }
   }
 

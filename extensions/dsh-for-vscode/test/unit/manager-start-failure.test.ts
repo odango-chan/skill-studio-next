@@ -73,6 +73,8 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     isTrusted: () => true,
     getAutoStartCommand: () => "",
     probeDshVersion: async () => "0.2.2-rc.5",
+    probeListener: async () => null,
+    findProcessesByDirectory: async () => [],
     claimHelperScript: path.join(extensionPath, "resources", "claim-instance.ps1"),
     stopGoneTimeoutMs: 20,
     stopGonePollMs: 5,
@@ -167,7 +169,8 @@ function createHarness(init: HarnessInit = {}) {
     probeProcess: customProbe
       ? (pid, probeOptions) => customProbe(pid, state, probeOptions)
       : defaultProbe,
-    probeListener: init.probeListener,
+    probeListener: init.probeListener ?? (async () => null),
+    findProcessesByDirectory: async () => [],
     killProcess: customKill ? (pid) => customKill(pid, state) : defaultKill,
     redeemLaunchToken:
       init.redeem ??

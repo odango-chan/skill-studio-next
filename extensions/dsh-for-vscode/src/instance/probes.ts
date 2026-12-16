@@ -9,10 +9,12 @@
  */
 
 import { execFile as nodeExecFile } from "node:child_process";
+import fs from "node:fs";
 import type {
   ListenerFacts,
   ListenerProbeAnswer,
   Platform,
+  ProcessFacts,
   ProcessProbeAnswer,
 } from "./contracts.js";
 import { PROBE_FAILED } from "./contracts.js";
@@ -41,6 +43,99 @@ export interface ProbeOptions {
 
 export interface CommandLineProbeOptions extends ProbeOptions {
   includeCommandLine?: boolean;
+}
+
+/**
+ * Find live processes whose command line embeds one exact filesystem directory.
+ *
+ * This is the crash-window recovery probe for a Start that created an OS child
+ * but died before the launcher/service identity reached the Registry. The unique
+ * instance directory (embedded in the DSH `--patch` paths / DSH_HOME) is the
+ * ownership fact; every returned process still has to be re-probed and verified
+ * before any kill. A probe failure is returned as `PROBE_FAILED`, distinct from an
+ * empty successful scan.
+ */
+export async function probeProcessesMentioningPath(
+  directory: string,
+  options: ProbeOptions = {},
+): Promise<ProcessFacts[] | typeof PROBE_FAILED> {
+  if (typeof directory !== "string" || directory.trim() === "") return [];
+  const platform = options.platform ?? process.platform;
+  if (platform === "win32") {
+    const escapedDirectory = String(directory).replaceAll("'", "''");
+    const script =
+      PS_UTF8_STDOUT +
+      "$ErrorActionPreference='Stop'; " +
+      `$dir='${escapedDirectory}'; ` +
+      "Get-CimInstance Win32_Process | " +
+      "Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dir,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | " +
+      "ForEach-Object { Write-Output ([string]$_.ProcessId+'||'+$_.CreationDate.ToUniversalTime().ToString('o')+'||'+$_.ExecutablePath+'||'+$_.CommandLine) }";
+    const output = await runPowerShell(script, options, 4 * 1024 * 1024);
+    if (output.error) return PROBE_FAILED;
+    const facts: ProcessFacts[] = [];
+    for (const line of output.stdout.split(/\r?\n/u)) {
+      if (line.trim() === "") continue;
+      const parts = line.split("||");
+      const pid = Number.parseInt(parts[0] ?? "", 10);
+      const creationTime = parts[1];
+      const executablePath = parts[2];
+      if (
+        !Number.isInteger(pid) ||
+        pid <= 0 ||
+        creationTime === undefined ||
+        executablePath === undefined
+      ) {
+        return PROBE_FAILED;
+      }
+      facts.push({
+        pid,
+        creationTime,
+        executablePath,
+        commandLine: parts.slice(3).join("||"),
+      });
+    }
+    return facts;
+  }
+  try {
+    const wanted = normalizePathText(directory);
+    const entries = fs.readdirSync("/proc");
+    const facts: ProcessFacts[] = [];
+    for (const entry of entries) {
+      if (!/^\d+$/u.test(entry)) continue;
+      const pid = Number.parseInt(entry, 10);
+      if (!Number.isInteger(pid) || pid <= 0) continue;
+      try {
+        const raw = fs.readFileSync(`/proc/${pid}/cmdline`);
+        const commandLine = raw.toString("utf8").split("\u0000").join(" ").trim();
+        if (commandLine === "") continue;
+        if (!normalizePathText(commandLine).includes(wanted)) continue;
+        const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
+        const closing = stat.lastIndexOf(")");
+        if (closing < 0) continue;
+        const rest = stat
+          .slice(closing + 2)
+          .trim()
+          .split(/\s+/u);
+        const starttime = rest[19];
+        if (!starttime) continue;
+        let executablePath = "";
+        try {
+          executablePath = fs.readlinkSync(`/proc/${pid}/exe`);
+        } catch {
+          executablePath = "";
+        }
+        facts.push({
+          pid,
+          creationTime: `proc-start:${starttime}`,
+          executablePath,
+          commandLine,
+        });
+      } catch {}
+    }
+    return facts;
+  } catch {
+    return PROBE_FAILED;
+  }
 }
 
 /**
