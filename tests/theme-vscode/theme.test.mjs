@@ -120,7 +120,10 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
   assert.match(h3Rule, /border-left:\s*2px solid var\(--vscode-focusBorder/);
   const tableHeaderRule =
     css.match(/table:not\(\.frontmatter\)\s+thead th\s*\{([^}]*)\}/)?.[1] ?? "";
-  assert.match(tableHeaderRule, /background-color:\s*var\(--vscode-sideBarSectionHeader-background/);
+  assert.match(
+    tableHeaderRule,
+    /background-color:\s*var\(--vscode-sideBarSectionHeader-background/,
+  );
   assert.match(tableHeaderRule, /background-color:\s*color-mix\(/);
   assert.match(tableHeaderRule, /--vscode-textLink-foreground/);
   assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
@@ -136,18 +139,24 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
     "--vscode-gitDecoration-deletedResourceForeground",
   ];
   for (const token of previewSyntaxTokens) {
-    assert.ok(css.includes(token), "Preview syntax mapping must consume " + token);
+    assert.ok(css.includes(token), `Preview syntax mapping must consume ${token}`);
   }
-  for (const scope of [".hljs-keyword", ".hljs-string", ".hljs-number", ".hljs-type", ".hljs-comment", ".hljs-attr"]) {
-    assert.ok(css.includes(scope), "Preview syntax mapping must cover " + scope);
+  for (const scope of [
+    ".hljs-keyword",
+    ".hljs-string",
+    ".hljs-number",
+    ".hljs-type",
+    ".hljs-comment",
+    ".hljs-attr",
+  ]) {
+    assert.ok(css.includes(scope), `Preview syntax mapping must cover ${scope}`);
   }
   const previewFixture = readFileSync(
     path.join(REPO_ROOT, "tests/fixtures/theme-vscode-demo/skill.md"),
     "utf8",
   );
-  const fence = String.fromCharCode(96).repeat(3);
-  assert.ok(previewFixture.includes(fence + "yaml"));
-  assert.ok(previewFixture.includes(fence + "python"));
+  assert.ok(previewFixture.includes("```yaml"));
+  assert.ok(previewFixture.includes("```python"));
   const tableRule = css.match(/table:not\(\.frontmatter\)\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.match(tableRule, /width:\s*100%/);
   assert.match(tableRule, /max-width:\s*100%/);
