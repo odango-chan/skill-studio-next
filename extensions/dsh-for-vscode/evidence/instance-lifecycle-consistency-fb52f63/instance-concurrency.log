@@ -1,0 +1,20 @@
+﻿
+> skill-studio-next@0.0.0 test:extension-concurrency <repo>
+> pnpm run build:extension && node scripts/dsh-for-vscode/instance-concurrency.mjs
+
+
+> skill-studio-next@0.0.0 build:extension <repo>
+> node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json
+
+[prepare-b-plugins] dsh-theme: 9 files -> extensions/dsh-for-vscode/resources/b-plugins/dsh-theme
+PASS  CONC.01 Manager B's update survives Manager A's waiting stale merge
+PASS  CONC.02 Manager A does not recreate a record deleted under the claim
+PASS  CONC.03 a claim-blocked Manager performs no save and no second start
+PASS  CONC.04 two Managers racing stopRecord issue exactly one kill
+PASS  CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing
+PASS  CONC.06 two Managers racing Manager.stop issue exactly one kill
+PASS  CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it
+PASS  CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning
+PASS  CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service
+
+IR-07 cross-process concurrency: 9 passed, 0 failed

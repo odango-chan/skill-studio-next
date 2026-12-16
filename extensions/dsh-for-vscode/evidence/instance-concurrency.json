@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "slice": "FD-C-01 / IR-07 concurrency",
-  "at": "2026-12-16T03:39:48.345Z",
+  "at": "2026-12-16T04:12:50.258Z",
   "environment": {
     "platform": "win32-x64",
     "node": "v24.18.0",
@@ -17,9 +17,9 @@
     "status": "PASS"
   },
   "command": "pnpm run test:extension-concurrency",
-  "recordedAt": "2026-12-16T03:40:30.972Z",
+  "recordedAt": "2026-12-16T04:13:33.163Z",
   "source": {
-    "commit": "a8ce084f594b9412533529a19f8e84867131de2a",
+    "commit": "fb52f6348499ed536452231b48e0ff7c8b0e6391",
     "branch": "feat/fd-c-01-dsh-vscode"
   },
   "worktree": {
@@ -91,8 +91,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "76653635efdbf1a5e002f5140e784aa3dd504e6a7f60ead6815ef17a71bc4cae",
-      "bytes": 149549
+      "sha256": "655f1e5f6995c14d6b2e1442e89f91f909dbbbda9d6fe40b67c7e68304417e13",
+      "bytes": 149912
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
@@ -279,10 +279,10 @@
     {
       "name": "CONC.01 Manager B's update survives Manager A's waiting stale merge",
       "status": "PASS",
-      "ms": 1144,
+      "ms": 1179,
       "detail": {
         "claimBackend": "win32-mutex",
-        "aBlockedMs": 551,
+        "aBlockedMs": 559,
         "bKilled": true,
         "finalState": "cleanup-pending",
         "finalLauncherPid": 7777,
@@ -292,9 +292,9 @@
     {
       "name": "CONC.02 Manager A does not recreate a record deleted under the claim",
       "status": "PASS",
-      "ms": 1041,
+      "ms": 1056,
       "detail": {
-        "aBlockedMs": 433,
+        "aBlockedMs": 425,
         "bCleaned": true,
         "recordRecreated": false
       }
@@ -302,7 +302,7 @@
     {
       "name": "CONC.03 a claim-blocked Manager performs no save and no second start",
       "status": "PASS",
-      "ms": 6124,
+      "ms": 5996,
       "detail": {
         "errorName": "InstanceUnverifiedError",
         "saveCalls": 0,
@@ -315,7 +315,7 @@
     {
       "name": "CONC.04 two Managers racing stopRecord issue exactly one kill",
       "status": "PASS",
-      "ms": 2028,
+      "ms": 2200,
       "detail": {
         "iterations": 3,
         "killsPerIteration": [
@@ -328,7 +328,7 @@
     {
       "name": "CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing",
       "status": "PASS",
-      "ms": 2332,
+      "ms": 2485,
       "detail": {
         "bAdopt": "adopted",
         "cAdopt": "none",
@@ -351,7 +351,7 @@
     {
       "name": "CONC.06 two Managers racing Manager.stop issue exactly one kill",
       "status": "PASS",
-      "ms": 4420,
+      "ms": 4337,
       "detail": {
         "iterations": 2,
         "killsPerIteration": [
@@ -363,16 +363,16 @@
     {
       "name": "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
       "status": "PASS",
-      "ms": 12391,
+      "ms": 12258,
       "detail": {
         "claimBackend": "win32-mutex",
         "workerSpawnCounts": {
-          "a": 0,
-          "b": 1
+          "a": 1,
+          "b": 0
         },
         "childLogCount": 1,
-        "servicePid": 18108,
-        "launcherPid": 37412,
+        "servicePid": 31436,
+        "launcherPid": 4944,
         "finalState": "no-record",
         "stopResult": {
           "exitConfirmed": true,
@@ -384,9 +384,9 @@
     {
       "name": "CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning",
       "status": "PASS",
-      "ms": 2651,
+      "ms": 2748,
       "detail": {
-        "aError": "the DSH start for 846ac9bbd10a98dac574d067 was cancelled because a Stop was requested before it committed",
+        "aError": "the DSH start for f8da7718177fd777682ebbe7 was cancelled because a Stop was requested before it committed",
         "aSpawnCalls": 0,
         "bReason": "never-started",
         "childLogCount": 0,
@@ -396,13 +396,13 @@
     {
       "name": "CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service",
       "status": "PASS",
-      "ms": 10313,
+      "ms": 10485,
       "detail": {
         "aSpawnCalls": 1,
         "aError": "the RUNNING state could not be committed under the per-instance coordination claim (state-changed)",
         "bReason": "never-started",
-        "servicePid": 35900,
-        "launcherPid": 34792,
+        "servicePid": 14680,
+        "launcherPid": 9812,
         "childLogCount": 1,
         "finalState": "no-record"
       }
