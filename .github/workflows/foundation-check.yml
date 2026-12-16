@@ -56,6 +56,14 @@ jobs:
         run: pnpm run check:theme-plugin-evidence
       - name: Theme extension VSIX packaging checks
         run: pnpm run test:theme-package
+      - name: Upload SKILL Studio Theme VSIX for manual acceptance
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-studio-theme-vsix
+          path: artifacts/theme-vscode/skill-studio-theme-0.1.0.vsix
+          if-no-files-found: error
+          retention-days: 7
       - name: Real VS Code Extension Host smoke (Windows)
         if: runner.os == 'Windows'
         run: pnpm run test:host
