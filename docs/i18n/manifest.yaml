@@ -74,3 +74,8 @@ pairs:
     zh: docs/governance/pilot-handover.md
     en: docs/governance/pilot-handover.en.md
     status: complete
+  - doc_id: SKILL-GITHUB-ISSUE-HANDOFF
+    kind: skill
+    zh: .agents/skills/github-issue-handoff/SKILL.md
+    en: .agents/skills/github-issue-handoff/SKILL.en.md
+    status: complete
