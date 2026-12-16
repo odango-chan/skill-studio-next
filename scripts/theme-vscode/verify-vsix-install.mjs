@@ -237,10 +237,7 @@ export async function verifyVsixInstall(options = {}) {
       "installed manifest lost the native Markdown Preview stylesheet contribution",
     );
     const installedPreviewStylePath = path.join(installedDir, PREVIEW_STYLE_REL);
-    assert(
-      existsSync(installedPreviewStylePath),
-      "installed VSIX is missing Markdown Preview CSS",
-    );
+    assert(existsSync(installedPreviewStylePath), "installed VSIX is missing Markdown Preview CSS");
     const installedPreviewCss = await readFile(installedPreviewStylePath, "utf8");
     assert(
       installedPreviewCss.includes("--vscode-textLink-foreground") &&
@@ -361,7 +358,9 @@ async function main() {
       console.log(`  vsix: ${report.facts.vsix} (${report.facts.vsixBytes} bytes)`);
       console.log(`  installed list: ${EXTENSION_ID}@${EXTENSION_VERSION}`);
       console.log(`  installed theme: ${report.facts.installedThemeColorCount} colors`);
-      console.log(`  installed Markdown Preview CSS: ${report.facts.installedPreviewStyleBytes} bytes`);
+      console.log(
+        `  installed Markdown Preview CSS: ${report.facts.installedPreviewStyleBytes} bytes`,
+      );
       console.log(`  extension host: ${report.facts.extensionHost}`);
       console.log(`  extension host after uninstall: ${report.facts.extensionHostAfterUninstall}`);
       console.log(`  uninstalled: ${report.facts.uninstalled}`);
