@@ -328,3 +328,49 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 需要重点确认浅绿色表头是否足够克制、Python/YAML 代码块的关键语法角色是否清楚、Dark 与 High Contrast 下对比是否充分，以及用户 `markdown.styles` 覆盖仍然生效。
 - TH-10 保持 `PARTIAL`，不能以 CSS 静态断言、CI 或本地布局复现代替真实窗口验收。
 - 本轮未合并、未转 Ready、未打 Tag、未发布。
+
+## 12. 第四轮 Markdown Preview 自适应列宽试验（PR #14 · VSIX 0.1.4）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-16 |
+| 分支 | `feat/theme-vscode-markdown-preview-20261216` |
+| 验证 Head | `4903a65cf6bc230f128dee3982349a03ea7d8a9c` |
+| PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
+| 候选版本 | `0.1.4` |
+| 验证状态 | Windows / Ubuntu CI、23 项主题单测、VSIX 打包、Windows VS Code 1.150.0 真实 Host、安装/主题切换/卸载及 Governance 全部 PASS；TH-10 等待用户真实窗口视觉复验 |
+
+### 设计与实现
+
+- 移除按列数设置的首列 16% 与 8 列以上每列 112px 固定宽度规则。
+- 表格改用 CSS Grid；`thead`、`tbody`、`tfoot` 与各 `tr` 使用 Subgrid，共享同一列轨道，保证表头与正文对齐。
+- 首列按内容宽度收缩，最大 28ch；三列及以上时第二列也按内容宽度收缩，最大 36ch；其余列弹性分配，最小 104px；单元格最小 84px。
+- 两列表格的第二列填充剩余空间；单列情况填满可用宽度；超宽表格仅在自身容器内横向滚动，不引起 Preview 页面级横向溢出。
+- 保留原生 Markdown Renderer、表格语义、GFM 左/中/右对齐、主题 Token、用户 Preview 字体设置与 `markdown.styles` 覆盖优先级；未增加运行时依赖或新的色板。
+- 主题单测与 Host 静态检查覆盖 Grid/Subgrid、软宽度上限、2/3/4/8 列样例和局部滚动规则。
+
+### 独立 Chromium 144 布局复现
+
+在与 VS Code Markdown Preview 相同的原生 HTML 表格结构中验证：
+
+- 800px 窗口：两列表格列宽约 133px / 593px；三列表格约 112px / 91px / 523px；四列表格约 156px / 280px / 145px / 145px。
+- 八列表格列宽为 84px、84px 及六列各 104px；内部内容宽度约 792px，大于可视宽度约 726px，横向滚动局限于表格。
+- 420px 窄窗口：两列表格约 133px / 213px；四列和八列表格仅在自身容器内滚动，页面 body 的 scrollWidth 约 380px，小于 420px 视口宽度。
+- 逐列对比确认表头与正文的 X 坐标及宽度一致；Chromium accessibility snapshot 仍暴露 table / rowgroup / row / columnheader / cell 语义。
+
+以上是独立浏览器布局复现，不替代用户在实际 VS Code 窗口中的最终视觉验收。
+
+### CI 与真实 Host 验证（2026-12-16）
+
+- TypeScript Foundation candidate：[run 49775307417](https://github.com/odango-chan/skill-studio-next/actions/runs/49775307417)；Windows 与 Ubuntu jobs 全部 PASS，包括 strict typecheck、23 项主题单测、Biome、VS Code test build、重复检查、Theme Plugin freshness/package/evidence redaction、VSIX packaging。
+- Governance：[run 49775307429](https://github.com/odango-chan/skill-studio-next/actions/runs/49775307429) PASS。
+- VSIX：`skill-studio-theme-0.1.4.vsix`，7 entries / 10125 bytes；SHA-256 `6982fceea1c6f1f87387fe3dfee449d29e0ea993411c61438679e4f0031ec448`；内含 Markdown Preview CSS 12395 bytes。
+- Windows VS Code 1.150.0 真实 Host：安装列表 `odango-chan.skill-studio-theme@0.1.4`；141 个主题颜色、16 条 TextMate token 规则；Preview CSS 12395 bytes；Extension Host PASS；安装/主题切换/卸载 PASS；卸载后 Extension Host PASS，`uninstalled=true`。
+- GitHub Actions 验收包：[artifact 16986862897](https://github.com/odango-chan/skill-studio-next/actions/runs/49775307417)，保留至 2026-12-23；ZIP 大小 9794 bytes，内含 0.1.4 VSIX。
+
+### 验证边界
+
+- 0.1.4 的工程、包和真实 Host 安装/卸载检查通过，但这不等于表格列宽观感已被用户验收。
+- 请在实际 VS Code Preview 中检查两列/三列/四列/八列样例、不同窗口宽度、表头/正文对齐、GFM 对齐、局部横向滚动和页面无横向溢出。
+- 仍需确认 Light / Dark / High Contrast 下的整体观感，以及用户 `markdown.styles`、Preview 字体设置、代码复制和链接导航无回归。
+- **TH-10 保持 `PARTIAL`**；本轮未合并、未转 Ready、未打 Tag、未发布。
