@@ -244,3 +244,52 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 **TH-10 仍为 `PARTIAL`。** CI 和静态回归断言证明 CSS 规则与包内资源正确，但不证明最终像素布局。仍需用户在真实窗口验收 H1/H2 颜色、表格右侧空白是否消失，以及 Light / Dark / High Contrast、用户字体设置、`markdown.styles` 覆盖、表格滚动和代码复制 / 链接导航。未取得这些视觉证据前不得标记 TH-10 PASS。
 
 本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。
+
+## 10. 第二轮用户视觉验收整改（PR #14 · VSIX 0.1.2）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-16 |
+| 分支 | `feat/theme-vscode-markdown-preview-20261216` |
+| 代码 Head | `2fe42aa31b8d819500db678513f68bf18f2ab947` |
+| 格式修正 Head | `7df1f3bdb47457d2dfc80715ccde05aaa3561030` |
+| PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
+| Windows + Ubuntu CI | [TypeScript Foundation run](https://github.com/odango-chan/skill-studio-next/actions/runs/49758560055) PASS |
+| Governance | [governance-check](https://github.com/odango-chan/skill-studio-next/actions/runs/49758560139) PASS |
+| 用户反馈 | 用户截图确认 H1/H2 已显示绿色；两列表格的外层边框铺满版心，但内部表格网格仍收缩在左侧，右侧留白。 |
+
+### 根因
+
+0.1.1 将外层 `table` 设置为 `display: block; width: 100%; overflow-x: auto`，外层滚动容器因此铺满版心；但浏览器为其内部 `thead/tbody` 生成的匿名表格网格仍按 max-content 宽度收缩。列数较少的两列表格不会自动扩展到容器宽度，所以只把外层设为 100% 不足以解决问题。
+
+### 0.1.2 修正
+
+- 外层 `table` 继续作为宽表格的局部横向滚动容器。
+- `thead`、`tbody`、`tfoot` 显式设为同宽的 `display: table; width: 100%; table-layout: fixed` 表格网格，避免匿名网格按内容宽度收缩。
+- 表头和正文使用同一列宽算法，首列统一为 16%，确保表头与每行正文严格对齐；GFM 的单元格文本左/中/右对齐属性继续生效。
+- 8 列及以上的表格，每列设置 112px 内容宽度；外层容器负责横向滚动，不把滚动扩散到整个 Preview 页面。
+- 在内置 Markdown Preview fixture 中新增两列术语表和八列宽表格，覆盖本轮用户截图对应场景及局部滚动场景。
+- 在主题单测和真实 Host 检查中增加 row-group 网格、首列比例和宽表格规则断言。
+
+### 独立布局复现
+
+使用本地 Chromium 144，以与 VS Code Preview 相同的 HTML 表格结构和候选 CSS 做布局检查：
+
+- 两列表格：外层宽度约 891.7px，表头与正文网格均约 889.7px；第一列约 170px，第二列约 719px。
+- 三列表格：表头与正文网格均约 889.7px；三列分别约 170px、360px、360px。
+- 九列表格：内部网格约 1260px；外层可视宽度约 890px，`scrollWidth` 大于 `clientWidth`，横向滚动局限于表格容器。
+
+以上是浏览器布局复现，不替代用户在实际 VS Code 窗口中的最终视觉验收。
+
+### 实际验证
+
+- Windows + Ubuntu CI：strict typecheck、23 项主题单测、Biome、VS Code test build、重复检查、Theme Plugin artifact freshness / package / evidence redaction、VSIX 打包全部 PASS。
+- `node --test tests/theme-vscode/*.test.mjs`：23 pass / 0 fail。
+- VSIX：`skill-studio-theme-0.1.2.vsix`，7 entries / 9009 bytes；内含 `styles/markdown-preview.css`（5535 bytes）。
+- VS Code 1.150.0 Windows 真实 Host：扩展 `odango-chan.skill-studio-theme@0.1.2` 被发现；141 个主题颜色；Preview CSS 5535 bytes；Extension Host PASS；卸载后 Extension Host PASS。
+- 真实安装、主题切换、卸载验收：PASS；卸载后扩展列表确认移除。
+- 本地 VSIX SHA-256：`beee4d1030723984409758bcafeb8d964c43ff2cf48642ce3a080234f94f106d`。
+
+**TH-10 仍为 `PARTIAL`。** 用户已确认 0.1.1 的标题绿色正确，但本轮表格网格修正尚待用户在真实 VS Code Preview 中验收。仍需补充 Light / Dark / High Contrast 对照、用户 `markdown.styles` 覆盖、Preview 字体设置、GFM 对齐、宽表格局部滚动、代码复制和链接导航的视觉证据。不得仅凭 CI、VSIX 或本地 Chromium 复现将 TH-10 标记为完整 PASS。
+
+本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。
