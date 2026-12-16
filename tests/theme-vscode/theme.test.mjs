@@ -159,12 +159,18 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
   assert.ok(previewFixture.includes("```python"));
   const tableRule = css.match(/table:not\(\.frontmatter\)\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.match(tableRule, /display:\s*grid/);
-  assert.match(tableRule, /grid-template-columns:\s*minmax\(84px,\s*max-content\)\s+minmax\(104px,\s*1fr\)/);
+  assert.match(
+    tableRule,
+    /grid-template-columns:\s*minmax\(84px,\s*max-content\)\s+minmax\(104px,\s*1fr\)/,
+  );
   assert.match(tableRule, /width:\s*100%/);
   assert.match(tableRule, /overflow-x:\s*auto/);
   assert.match(css, /grid-template-columns:\s*subgrid/);
   assert.match(css, /grid-column:\s*1\s*\/\s*-1/);
-  assert.match(css, /repeat\(calc\(var\(--md-table-column-count\)\s*-\s*2\),\s*minmax\(104px,\s*1fr\)\)/);
+  assert.match(
+    css,
+    /repeat\(calc\(var\(--md-table-column-count\)\s*-\s*2\),\s*minmax\(104px,\s*1fr\)\)/,
+  );
   assert.match(css, /--md-table-column-count:\s*8/);
   assert.match(css, /max-width:\s*28ch/);
   assert.match(css, /max-width:\s*36ch/);
