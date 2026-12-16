@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "issue": 11,
+  "title": "Instance Lifecycle Consistency Closure",
+  "repository": "odango-chan/skill-studio-next",
+  "pr": 9,
+  "branch": "feat/fd-c-01-dsh-vscode",
+  "baseMain": "10bcabb67a4caa2d7d8163e0ed8e08cc414b0711",
+  "beforeHead": "1455a1e8ad4a38e8ae155e75a4c4ffd0277ccc6f",
+  "codeCommit": "a8ce084f594b9412533529a19f8e84867131de2a",
+  "dshBaseline": "0.2.2-rc.5",
+  "commands": {
+    "windows": [
+      {
+        "command": "pnpm run typecheck",
+        "status": "PASS",
+        "log": "typecheck.log"
+      },
+      {
+        "command": "pnpm run test",
+        "status": "PASS",
+        "tests": "411 passed, 2 skipped, 28 files",
+        "log": "test.log"
+      },
+      {
+        "command": "pnpm run test:extension-lifecycle",
+        "status": "PASS",
+        "steps": "15 passed, 0 failed",
+        "evidence": "instance-lifecycle.json",
+        "log": "instance-lifecycle.log"
+      },
+      {
+        "command": "pnpm run test:extension-concurrency",
+        "status": "PASS",
+        "steps": "9 passed, 0 failed",
+        "claimBackend": "win32-mutex",
+        "evidence": "instance-concurrency.json",
+        "log": "instance-concurrency.log"
+      },
+      {
+        "command": "pnpm run check",
+        "status": "PASS",
+        "log": "check.log"
+      }
+    ],
+    "linux": [
+      {
+        "command": "pnpm run test",
+        "status": "PASS",
+        "tests": "411 passed, 2 skipped, 28 files (Windows mutex tests skipped)",
+        "log": "linux-test.log"
+      },
+      {
+        "command": "pnpm run check",
+        "status": "PASS",
+        "leaseFallback": "2 lease tests passed; real Windows Start/Stop path NOT_RUN",
+        "log": "linux-check.log"
+      }
+    ]
+  },
+  "slc": {
+    "SLC-01": "PASS",
+    "SLC-02": "PASS",
+    "SLC-03": "PASS",
+    "SLC-04": "PASS",
+    "SLC-05": "PASS",
+    "SLC-06": "PASS",
+    "SLC-07": "PASS",
+    "SLC-08": "PASS",
+    "SLC-09": "PASS",
+    "SLC-10": "PASS",
+    "SLC-11": "PASS",
+    "SLC-12": "PASS",
+    "SLC-13": "PASS"
+  },
+  "notRun": [
+    "Real DSH GUI / real VS Code installed path (test:extension-host/test:extension-gui not run this round)",
+    "Linux real .cmd/named-mutex Start/Stop path (Windows-only fixture); Linux lease fallback was run"
+  ],
+  "residualRisks": [
+    "RV-05 PID reuse between identity re-probe and kill remains a theoretical TOCTOU window; no kernel handle/Job Object proof was added."
+  ]
+}

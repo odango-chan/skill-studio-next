@@ -1,0 +1,270 @@
+﻿
+> skill-studio-next@0.0.0 check <repo>
+> pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:extension && node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence && pnpm run build:smoke && pnpm run check:theme && pnpm run check:theme-plugin && pnpm run check:theme-plugin-package && pnpm run check:theme-plugin-evidence
+
+
+> skill-studio-next@0.0.0 typecheck <repo>
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/dsh-for-vscode/tsconfig.json
+
+
+> skill-studio-next@0.0.0 test <repo>
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m<repo>[39m
+
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/registry.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/artifacts.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 164[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/bundled-plugin-path.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 118[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/identity.test.ts [2m([22m[2m46 tests[22m[2m)[22m[32m 216[2mms[22m[39m
+ [32m鉁?[39m tests/foundation/layout.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 181[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/contract.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 146[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-stop-semantics.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 189[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/client.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 73[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-stop-claim.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts [2m([22m[2m34 tests[22m[2m)[22m[33m 423[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/editor-bridge.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 201[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/shell.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 68[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/dsh-auth.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 267[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 249[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/local-adapter.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 1288[2mms[22m[39m
+   [32m鉁?[39m startLocalAdapter loopback binding [2m(3)[22m
+     [33m[2m鉁?[22m[39m reuses a free preferred port and falls back after the grace period when held[33m 344[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 576[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 849[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/instance-lifecycle-consistency.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 964[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 655[2mms[22m[39m
+   [32m鉁?[39m IR-07-F01 claim-protected lifecycle coordination [2m(11)[22m
+     [33m[2m鉁?[22m[39m F04: two independent same-process lifecycle operations serialize on the real claim[33m 309[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/claim.test.ts [2m([22m[2m11 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m[33m 2158[2mms[22m[39m
+   [32m鉁?[39m claim serialization (real backend) [2m(6)[22m
+     [33m[2m鉁?[22m[39m serializes two independent async tasks instead of sharing one reentrant claim[33m 307[2mms[22m[39m
+   [32m鉁?[39m non-Windows lease fallback [2m(2)[22m
+     [33m[2m鉁?[22m[39m renews a lease so a long operation outliving the original lease stays exclusive[33m 1810[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/record-merge.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/config-overlay.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/workspace-binding.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/bridge-protocol.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/launcher.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/stop-outcome.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/chat-view-lifecycle.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 5207[2mms[22m[39m
+   [32m鉁?[39m DshHostProcess stop verifies the DSH service (RV-04) [2m(8)[22m
+     [33m[2m鉁?[22m[39m keeps the context when taskkill fails and the wrapper never exits, then succeeds on retry[33m 767[2mms[22m[39m
+   [32m鉁?[39m DshHostProcess spawn lifecycle (IR-06) [2m(7)[22m
+     [33m[2m鉁?[22m[39m keeps the context and never kills when the spawn outcome cannot be determined[33m 4007[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m      Tests [22m [1m[32m411 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (413)[39m
+[2m   Start at [22m 11:53:40
+[2m   Duration [22m 10.63s[2m (import 38%, transform 30%, tests 27%, worker 5%)[22m
+
+[2m    Isolate [22m [33m28 workers spawned[39m[2m 路 ~3.51s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~1.17s faster with [22m[33misolate: false[39m[2m 鈥?reuses workers across files instead of one per file[22m
+
+
+> skill-studio-next@0.0.0 lint <repo>
+> biome check .
+
+Checked 106 files in 447ms. No fixes applied.
+
+> skill-studio-next@0.0.0 build:extension <repo>
+> node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json
+
+[prepare-b-plugins] dsh-theme: 9 files -> extensions/dsh-for-vscode/resources/b-plugins/dsh-theme
+PASS  CONC.01 Manager B's update survives Manager A's waiting stale merge
+PASS  CONC.02 Manager A does not recreate a record deleted under the claim
+PASS  CONC.03 a claim-blocked Manager performs no save and no second start
+PASS  CONC.04 two Managers racing stopRecord issue exactly one kill
+PASS  CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing
+PASS  CONC.06 two Managers racing Manager.stop issue exactly one kill
+NOT_RUN  CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it (requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+
+IR-07 cross-process concurrency: 6 passed, 0 failed
+
+> skill-studio-next@0.0.0 build:smoke <repo>
+> tsc -p tests/fixtures/vscode-extension/tsconfig.json
+
+
+> skill-studio-next@0.0.0 check:theme <repo>
+> node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs
+
+TAP version 13
+# Subtest: delivers one standalone, code-free VS Code theme
+ok 1 - delivers one standalone, code-free VS Code theme
+  ---
+  duration_ms: 53.863949
+  type: 'test'
+  ...
+# Subtest: keeps every validated legacy color and adds only documented preview tokens
+ok 2 - keeps every validated legacy color and adds only documented preview tokens
+  ---
+  duration_ms: 52.624606
+  type: 'test'
+  ...
+# Subtest: fails when the manifest references a missing theme JSON
+ok 3 - fails when the manifest references a missing theme JSON
+  ---
+  duration_ms: 150.507541
+  type: 'test'
+  ...
+# Subtest: fails when a theme path tries to escape the extension
+ok 4 - fails when a theme path tries to escape the extension
+  ---
+  duration_ms: 73.713395
+  type: 'test'
+  ...
+# Subtest: fails when the theme label or uiTheme drifts
+ok 5 - fails when the theme label or uiTheme drifts
+  ---
+  duration_ms: 63.927432
+  type: 'test'
+  ...
+# Subtest: fails when the theme contribution is removed
+ok 6 - fails when the theme contribution is removed
+  ---
+  duration_ms: 68.123404
+  type: 'test'
+  ...
+# Subtest: fails when an activation entry or runtime dependency is added
+ok 7 - fails when an activation entry or runtime dependency is added
+  ---
+  duration_ms: 62.59367
+  type: 'test'
+  ...
+# Subtest: fails when the manifest is not valid JSON
+ok 8 - fails when the manifest is not valid JSON
+  ---
+  duration_ms: 64.393746
+  type: 'test'
+  ...
+# Subtest: fails when the theme JSON is not valid JSON
+ok 9 - fails when the theme JSON is not valid JSON
+  ---
+  duration_ms: 81.506302
+  type: 'test'
+  ...
+# Subtest: fails when a color value is not a valid hex color
+ok 10 - fails when a color value is not a valid hex color
+  ---
+  duration_ms: 75.740525
+  type: 'test'
+  ...
+# Subtest: fails when a validated legacy color is dropped or changed
+ok 11 - fails when a validated legacy color is dropped or changed
+  ---
+  duration_ms: 89.125903
+  type: 'test'
+  ...
+# Subtest: fails when an undocumented color token is added
+ok 12 - fails when an undocumented color token is added
+  ---
+  duration_ms: 76.660453
+  type: 'test'
+  ...
+# Subtest: fails when a syntax token rule or semantic color is changed
+ok 13 - fails when a syntax token rule or semantic color is changed
+  ---
+  duration_ms: 75.476001
+  type: 'test'
+  ...
+# Subtest: fails when a syntax token rule uses an invalid foreground
+ok 14 - fails when a syntax token rule uses an invalid foreground
+  ---
+  duration_ms: 79.33416
+  type: 'test'
+  ...
+# Subtest: fails when the theme is not marked as a light theme with semantic highlighting
+ok 15 - fails when the theme is not marked as a light theme with semantic highlighting
+  ---
+  duration_ms: 84.713591
+  type: 'test'
+  ...
+# Subtest: fails when the theme references a network resource
+ok 16 - fails when the theme references a network resource
+  ---
+  duration_ms: 88.462787
+  type: 'test'
+  ...
+# Subtest: fails when the VSIX packaging hygiene files are missing
+ok 17 - fails when the VSIX packaging hygiene files are missing
+  ---
+  duration_ms: 77.043324
+  type: 'test'
+  ...
+# Subtest: fails when the legacy provenance fixture is missing
+ok 18 - fails when the legacy provenance fixture is missing
+  ---
+  duration_ms: 85.317043
+  type: 'test'
+  ...
+# Subtest: fails when the legacy provenance fixture drifts
+ok 19 - fails when the legacy provenance fixture drifts
+  ---
+  duration_ms: 82.623569
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1830.836929
+
+> skill-studio-next@0.0.0 check:theme-plugin <repo>
+> node scripts/theme-plugin/build-theme-plugin.mjs --check
+
+theme plugin artifacts are up to date
+
+> skill-studio-next@0.0.0 check:theme-plugin-package <repo>
+> pnpm --filter @skill-studio-next/dsh-theme run build --check
+
+
+> @skill-studio-next/dsh-theme@0.1.0 build <repo>/dsh/plugins/dsh-theme
+> node ../../../scripts/theme-plugin/build-theme-plugin.mjs --check
+
+theme plugin artifacts are up to date
+
+> skill-studio-next@0.0.0 check:theme-plugin-evidence <repo>
+> node scripts/theme-plugin/evidence-redaction.mjs --check && node --test scripts/theme-plugin/evidence-redaction.test.mjs
+
+evidence redaction: OK (3 files, placeholders intact, no local paths)
+TAP version 13
+# Subtest: redacts every local path used by the host acceptance run
+ok 1 - redacts every local path used by the host acceptance run
+  ---
+  duration_ms: 6.692002
+  type: 'test'
+  ...
+# Subtest: falls back to placeholders for unregistered user-profile paths
+ok 2 - falls back to placeholders for unregistered user-profile paths
+  ---
+  duration_ms: 0.578817
+  type: 'test'
+  ...
+# Subtest: negative check catches an unredacted local path
+ok 3 - negative check catches an unredacted local path
+  ---
+  duration_ms: 0.717235
+  type: 'test'
+  ...
+# Subtest: negative check catches a leaked user profile and access token
+ok 4 - negative check catches a leaked user profile and access token
+  ---
+  duration_ms: 0.3822
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 273.577086

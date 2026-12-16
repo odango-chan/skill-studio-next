@@ -1,0 +1,130 @@
+﻿
+> skill-studio-next@0.0.0 test <repo>
+> vitest run
+
+
+ RUN  v5.1.2 <repo>
+
+ ✓ extensions/dsh-for-vscode/test/unit/bridge-protocol.test.ts (30 tests) 28ms
+ ✓ extensions/dsh-for-vscode/test/unit/config-overlay.test.ts (14 tests) 101ms
+ ✓ extensions/dsh-for-vscode/test/unit/identity.test.ts (46 tests) 99ms
+ ✓ extensions/dsh-for-vscode/test/unit/dsh-auth.test.ts (6 tests) 129ms
+ ✓ extensions/dsh-for-vscode/test/unit/workspace-binding.test.ts (31 tests) 23ms
+ ✓ dsh/plugins/dsh-theme/test/artifacts.test.ts (7 tests) 34ms
+ ✓ dsh/plugins/dsh-theme/test/contract.test.ts (14 tests) 60ms
+ ✓ extensions/dsh-for-vscode/test/unit/bundled-plugin-path.test.ts (10 tests) 227ms
+ ✓ extensions/dsh-for-vscode/test/unit/stop-outcome.test.ts (9 tests) 11ms
+ ✓ extensions/dsh-for-vscode/test/unit/shell.test.ts (18 tests) 23ms
+ ✓ extensions/dsh-for-vscode/test/unit/launcher.test.ts (20 tests) 24ms
+ ✓ extensions/dsh-for-vscode/test/unit/record-merge.test.ts (9 tests) 16ms
+ ✓ extensions/dsh-for-vscode/test/unit/registry.test.ts (9 tests) 415ms
+ ✓ extensions/dsh-for-vscode/test/unit/editor-bridge.test.ts (23 tests) 519ms
+ ✓ extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts (34 tests) 726ms
+ ✓ dsh/plugins/dsh-theme/test/client.test.ts (5 tests) 21ms
+ ✓ tests/foundation/layout.test.ts (7 tests) 18ms
+ ✓ extensions/dsh-for-vscode/test/unit/chat-view-lifecycle.test.ts (1 test) 8ms
+ ✓ extensions/dsh-for-vscode/test/unit/local-adapter.test.ts (16 tests) 1671ms
+   ✓ startLocalAdapter loopback binding (3)
+     ✓ binds only 127.0.0.1 on an OS-assigned port and exposes the entry contract 1168ms
+ ✓ extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts (20 tests) 5174ms
+   ✓ DshHostProcess stop verifies the DSH service (RV-04) (8)
+     ✓ keeps the context when taskkill fails and the wrapper never exits, then succeeds on retry 781ms
+   ✓ DshHostProcess spawn lifecycle (IR-06) (7)
+     ✓ keeps the context and never kills when the spawn outcome cannot be determined 4008ms
+ ✓ extensions/dsh-for-vscode/test/unit/claim.test.ts (11 tests | 2 skipped) 12997ms
+   ✓ claim serialization (real backend) (6)
+     ✓ allows an explicit nested acquisition and only releases on the outermost release 1258ms
+     ✓ serializes two independent async tasks instead of sharing one reentrant claim 1664ms
+     ✓ releases the outermost claim after an inner exception and a later task can acquire 1630ms
+     ✓ releases the claim when the outer critical section throws 1778ms
+     ✓ does not serialize unrelated instance ids 1826ms
+   ✓ Windows named-mutex claim (2)
+     ✓ acquires, reports held, and releases a real kernel mutex 923ms
+     ✓ refuses a busy claim instead of stealing it 3881ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts (6 tests) 17328ms
+   ✓ IR-04 manager workspace root handling (6)
+     ✓ refuses to start when the bound active root was deleted (never a neutral fallback) 1238ms
+     ✓ refuses to start when the bound active root is actually a plain file 783ms
+     ✓ refuses to start when the bound active root is inaccessible (network path) 909ms
+     ✓ keeps the managed-neutral cwd for a genuinely UNBOUND workspace 4494ms
+     ✓ starts in a valid bound active root and reports the valid state 4701ms
+     ✓ starts in the newly selected valid root after the previous root became invalid 5200ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts (11 tests) 20157ms
+   ✓ IR-07-F01 claim-protected lifecycle coordination (11)
+     ✓ Test A: Manager A's stale merge does not overwrite Manager B's CLEANUP_PENDING update 1987ms
+     ✓ Test B: Manager A does not recreate a record Manager B already cleaned up 2515ms
+     ✓ Test D: normal competing updates keep lifecycle, ownership and the newest identity 5648ms
+     ✓ F03: a waiting window revalidates ownership under the claim and does not steal B's instance 3662ms
+     ✓ F03: UNKNOWN owning-window liveness keeps the stale record and never adopts it 788ms
+     ✓ F03: the same window's own record is still restorable after an Extension Host reload 1618ms
+     ✓ F03: a record deleted while this window waits for the claim is not restored 2323ms
+     ✓ F04: two independent same-process lifecycle operations serialize on the real claim 1571ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager-stop-semantics.test.ts (6 tests) 23214ms
+   ✓ IR-02 Manager stop decision table (6)
+     ✓ cleaned=false, exitConfirmed=false: never reports stopped and keeps the context 3655ms
+     ✓ cleaned=true, exitConfirmed=false: cleaned does NOT substitute for exit proof 3415ms
+     ✓ cleaned=false, exitConfirmed=true: process exited but metadata cleanup stays pending 4676ms
+     ✓ cleaned=true, exitConfirmed=true: complete stop and metadata cleanup 4325ms
+     ✓ refuses restart when cleaned=true but exitConfirmed=false (IR-02) 3242ms
+     ✓ refuses restart while metadata cleanup is pending after a proven exit (IR-02) 3898ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager-stop-claim.test.ts (7 tests) 25827ms
+   ✓ IR-07-F05 Manager.stop claim lifecycle (7)
+     ✓ does not treat a successful kill request as exit proof and skips the launcher stop 3836ms
+     ✓ stops the launcher child under the same held claim after the service is proven gone 4335ms
+     ✓ skips the launcher stop when another coordinator acquires the claim after stopRecord 10368ms
+     ✓ skips the launcher stop when the launcher context belongs to a different instance 3937ms
+     ✓ keeps the launcher-only cleanup for a failed start with no persisted record 714ms
+     ✓ keeps the record and launcher context when the service exit is not proven 2581ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager.test.ts (17 tests) 50173ms
+   ✓ DshInstanceManager (17)
+     ✓ starts one isolated instance and records a complete identity 4713ms
+     ✓ adopts this window's own record instead of starting a second instance 1771ms
+     ✓ refuses to start a duplicate when a live instance cannot be verified 1864ms
+     ✓ stops only a verified identity and forgets the record and token afterwards 6355ms
+     ✓ leaves the process and its identity intact when the identity cannot be proven 790ms
+     ✓ public stop retries after a refused stop and keeps the record for the retry 6454ms
+     ✓ never stops the launcher child when the record identity cannot be verified 5855ms
+     ✓ restart refuses to start a second instance when the old one was not proven stopped 2234ms
+     ✓ runs the managed DSH in the bound active root and records the real cwd 2707ms
+     ✓ uses a managed neutral DSH cwd for an unbound multi-root window (never root[0] or home) 2880ms
+     ✓ marks the record dormant and spawns the detached reaper on shutdown 1704ms
+     ✓ forgets the record without stopping the process when stopOnExit is disabled 1625ms
+     ✓ keeps the record, token and host info when taskkill succeeds but the service stays alive (RV-01) 2230ms
+     ✓ retains the record and token when the exit probe is unreadable after a successful kill (RV-01) 2304ms
+     ✓ completes cleanup on a later stop once the service is proven gone (RV-01) 4408ms
+     ✓ refuses to restart while the stop is unconfirmed and never starts a second instance (RV-01) 2273ms
+ ✓ extensions/dsh-for-vscode/test/unit/instance-lifecycle-consistency.test.ts (12 tests) 52200ms
+   ✓ Issue #11 lifecycle consistency (SLC-01..SLC-13) (12)
+     ✓ SLC-01: concurrent Start on one Manager creates exactly one instance 4686ms
+     ✓ SLC-02: Stop after STARTING but before Spawn prevents this Start from spawning 5421ms
+     ✓ SLC-03: Stop after Spawn but before RUNNING stops the spawned child 5573ms
+     ✓ SLC-04: Stop during the RUNNING commit can never be overwritten back to RUNNING 7179ms
+     ✓ SLC-05: Restart and Start racing produce one serialized lifecycle, never a duplicate 8339ms
+     ✓ F2: concurrent Restart calls coalesce onto one new instance 7801ms
+     ✓ SLC-06: concurrent Stops perform one destructive stop and never double-kill 5609ms
+     ✓ SLC-07: an old Host Dispose cannot overwrite a new Host's Adopt 1710ms
+     ✓ SLC-08: a STARTING record surviving Extension Host Reload is recovered or retained UNVERIFIED, never duplicated 1115ms
+     ✓ SLC-09: cleanup-only Claim re-entry writes CLEANUP_PENDING without waiting for itself 612ms
+     ✓ SLC-11: a corrupt record for this window fails closed; an unrelated one does not block starting 4143ms
+ ✓ extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts (14 tests) 66983ms
+   ✓ IR-01 startup failure cleanup (14)
+     ✓ cleans up a launch-token redemption failure and only then allows a second start 11438ms
+     ✓ treats a SecretStorage write failure as a start failure and cleans the STARTING record 5953ms
+     ✓ stops the service when the final RUNNING registry save fails 6308ms
+     ✓ retains the context when the service identity probe fails and refuses a duplicate start 5371ms
+     ✓ keeps the context when the wrapper exits but the service still exists (no second start) 5515ms
+     ✓ refuses ensureInstance after an unconfirmed stop of a recorded instance 3897ms
+     ✓ recovers an unfinished cleanup after an Extension Host reload before allowing a new start 1036ms
+     ✓ never kills an unknown identity and refuses a duplicate start 5093ms
+     ✓ cleans a never-started spawn and allows a later ensureInstance to start 5578ms
+     ✓ persists the latest launch authority with CLEANUP_PENDING when the authority save fails (IR-07 test A) 3821ms
+     ✓ keeps the newest identity in memory when every Registry write fails (IR-07 test C) 3579ms
+     ✓ recovers the persisted launch authority through the listener and service identity after a reload (IR-07 test B) 5391ms
+     ✓ refuses to commit RUNNING over a competing CLEANUP_PENDING transition (IR-07 start) 3202ms
+     ✓ keeps the launcher context and kills nothing when the claim is lost during startup cleanup (IR-07 fencing) 798ms
+
+ Test Files  28 passed (28)
+      Tests  411 passed | 2 skipped (413)
+   Start at  11:38:31
+   Duration  67.65s (tests 98%, import 1%)
+
