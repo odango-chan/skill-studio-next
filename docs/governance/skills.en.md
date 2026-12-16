@@ -4,7 +4,7 @@
 
 ## 1. Purpose and Loading Model
 
-This document registers the six Git Skills of the Stage 0 pilot and defines maturity and loading boundaries.
+This document registers the current seven Git Skills (the six Stage 0 pilot skills plus the cross-agent handoff Skill added on 2026-12-16) and defines maturity and loading boundaries.
 
 - Skills are **triggered by task**; never preload all Skills, References or Notes.
 - Only the root `AGENTS.md` is always-on; the matched `SKILL.md` is read after routing.
@@ -23,6 +23,7 @@ This document registers the six Git Skills of the Stage 0 pilot and defines matu
 | `bilingual-docs` | complete | Formal Git docs added or modified | Bilingual pair, Section IDs, manifest, separated structural/semantic report |
 | `code-review` | skeleton | Small-scope diff review | Base/Head/diff record, independence limits (not production-ready) |
 | `pr-description` | skeleton | Draft a PR description | Real diff/test-driven five-section description (not production-ready) |
+| `github-issue-handoff` | complete | Handoff complex cross-agent implementation work | Self-contained Issue contract, short start prompt, interruption recovery and evidence report |
 
 <!-- section-id: SEC-003 -->
 
@@ -45,7 +46,7 @@ Each skill directory must contain:
 
 ## 4. Minimum Capability of a Complete Skill
 
-The four complete skills must carry real input, process, output, failure handling and verification contracts:
+The five complete skills must carry real input, process, output, failure handling and verification contracts:
 
 - Inputs and preconditions are explicit and checkable (real base/HEAD, write scope, authorization boundary).
 - The process is executable, not slogans.
@@ -75,4 +76,4 @@ The four complete skills must carry real input, process, output, failure handlin
 | V4 | Cross-host differences | DSH vs Codex loading/behavior difference records |
 | V5 | Real-task drill | G0.10 task breakdown, independent review and evidence check |
 
-V1/V2 passing does not imply V3/V4 passed; layered evidence lives in `docs/governance/verification.md`.
+V1/V2 passing does not imply V3/V4 passed; layered evidence lives in `docs/governance/verification.md`. The new `github-issue-handoff` Skill completes V1/V2 in this delivery; real DSH/Codex/Gemini behavior and cross-host drills remain NOT_RUN.
