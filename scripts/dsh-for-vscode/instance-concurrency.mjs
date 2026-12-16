@@ -20,12 +20,19 @@
  *     be refused without killing, spawning or changing ownership.
  *  6. Two Managers race `Manager.stop`; the real claim must serialise the record
  *     stop + coordinated launcher step so exactly one kill is issued.
+ *  7. Two real extension-host workers concurrently Start the same window; the
+ *     real window claim must leave exactly one OS child and one Registry record,
+ *     then a third worker must stop the real wrapper/service cleanly.
+ *  8. A real Stop during a persisted STARTING record (before Spawn) must cancel
+ *     the old Start so no OS child is ever created.
+ *  9. A real Stop before the RUNNING commit must stop the already-spawned real
+ *     Launcher and Service, leave no record, and prove both PIDs gone.
  *
  * Evidence: extensions/dsh-for-vscode/evidence/instance-concurrency.json, copied
  * into the round-specific evidence directory.
  */
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -45,6 +52,7 @@ const workerScript = path.join(
 const dist = path.join(extensionPath, "dist");
 
 const { InstanceRegistry } = require(path.join(dist, "src", "instance", "registry.js"));
+const { probeWindowsProcess } = require(path.join(dist, "src", "instance", "probes.js"));
 const { makeRecord } = require(path.join(dist, "test", "unit", "helpers.js"));
 
 const NOW = Date.parse("2026-12-15T12:00:00.000Z");
@@ -81,6 +89,11 @@ function redactDeep(value) {
 }
 
 async function step(name, fn) {
+  const only = (process.env.SSN_CONCURRENCY_ONLY ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (only.length > 0 && !only.some((code) => name.startsWith(code))) return null;
   const startedAt = Date.now();
   try {
     const detail = await fn();
@@ -167,7 +180,7 @@ function spawnWorker(task, timeoutMs = 120_000) {
       resolve(result);
     });
   });
-  return { child, done };
+  return { child, done, gatesDir: task.gatesDir, role: task.role };
 }
 
 function seedRecord(storage, record) {
@@ -212,6 +225,132 @@ function workerTask(overrides) {
     claimWaitMs: 15_000,
     ...overrides,
   };
+}
+
+async function notRunStep(name, reason) {
+  results.push({ name, status: "NOT_RUN", ms: 0, detail: { reason } });
+  console.log(`NOT_RUN  ${name} (${reason})`);
+}
+
+function createRealFixture(base) {
+  const storage = path.join(base, "storage");
+  const gates = path.join(base, "gates");
+  const secretsDir = path.join(base, "secrets");
+  const home = path.join(base, "home");
+  fs.mkdirSync(gates, { recursive: true });
+  fs.mkdirSync(secretsDir, { recursive: true });
+  fs.mkdirSync(path.join(home, ".dsh"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".dsh", ".credentials.yaml"), "apiKey: fixture\n", "utf8");
+  return {
+    storage,
+    gates,
+    secretsDir,
+    home,
+    launcher: path.join(root, "scripts", "dsh-for-vscode", "fixtures", "slc-launcher.cmd"),
+    childLog: path.join(base, "children.log"),
+  };
+}
+
+function realTask(fixture, overrides) {
+  return workerTask({
+    mode: "real-start",
+    // Real lifecycle timestamps must use the wall clock; the seed-only scenarios
+    // above pin NOW for deterministic stale-heartbeat tests.
+    now: null,
+    storage: fixture.storage,
+    gatesDir: fixture.gates,
+    secretsDir: fixture.secretsDir,
+    home: fixture.home,
+    launcher: fixture.launcher,
+    childLog: fixture.childLog,
+    windowId: "slc-window",
+    ...overrides,
+  });
+}
+
+function realStopTask(fixture, overrides) {
+  return workerTask({
+    mode: "real-stop",
+    now: null,
+    storage: fixture.storage,
+    gatesDir: fixture.gates,
+    secretsDir: fixture.secretsDir,
+    home: fixture.home,
+    launcher: fixture.launcher,
+    childLog: fixture.childLog,
+    windowId: "slc-window",
+    windowProcessId: 3333,
+    ...overrides,
+  });
+}
+
+async function waitForRegistryState(storage, description, predicate, timeoutMs = 30_000) {
+  const registry = new InstanceRegistry({ directory: path.join(storage, "dsh-instances") });
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (predicate(registry.scan().records)) return;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for registry ${description}`);
+    await delay(25);
+  }
+}
+
+async function waitForPidGone(pid, timeoutMs = 15_000) {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const facts = await probeWindowsProcess(pid, { platform: "win32" });
+    if (facts === null) return;
+    if (Date.now() > deadline) throw new Error(`process ${pid} did not exit`);
+    await delay(100);
+  }
+}
+
+async function waitForWorkerMarker(task, markerName, description) {
+  const file = path.join(task.gatesDir, markerName);
+  await Promise.race([
+    waitMarker(file),
+    task.done.then(
+      () => {
+        throw new Error(`${description}: worker exited before writing ${markerName}`);
+      },
+      (error) => {
+        throw error;
+      },
+    ),
+  ]);
+}
+
+function childLogPids(logFile) {
+  if (!fs.existsSync(logFile)) return [];
+  return fs
+    .readFileSync(logFile, "utf8")
+    .split(/\r?\n/u)
+    .map((line) => Number.parseInt(line.trim(), 10))
+    .filter((pid) => Number.isInteger(pid) && pid > 0);
+}
+
+function killLoggedChildren(logFile) {
+  if (!fs.existsSync(logFile)) return;
+  const pids = fs
+    .readFileSync(logFile, "utf8")
+    .split(/\r?\n/u)
+    .map((line) => Number.parseInt(line.trim(), 10))
+    .filter((pid) => Number.isInteger(pid) && pid > 0);
+  for (const pid of pids) {
+    try {
+      if (process.platform === "win32") {
+        execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"], {
+          windowsHide: true,
+          stdio: "ignore",
+          timeout: 10_000,
+        });
+      } else {
+        process.kill(pid, "SIGKILL");
+      }
+    } catch {
+      // already gone
+    }
+  }
 }
 
 async function scenarioMergeUnderClaim() {
@@ -614,6 +753,227 @@ async function scenarioManagerStopRace() {
   return { iterations, killsPerIteration };
 }
 
+async function settleRealWorkers(tasks, childLog) {
+  for (const task of tasks) {
+    if (task.child.exitCode === null) {
+      await Promise.race([
+        task.done.then(
+          () => undefined,
+          () => undefined,
+        ),
+        delay(2_000),
+      ]);
+    }
+  }
+  for (const task of tasks) {
+    if (task.child.exitCode === null) {
+      try {
+        task.child.kill();
+      } catch {
+        // already gone
+      }
+    }
+  }
+  await Promise.allSettled(tasks.map((task) => task.done));
+  killLoggedChildren(childLog);
+}
+
+async function scenarioRealConcurrentStart() {
+  const base = tempDirectory();
+  const fixture = createRealFixture(base);
+  const tasks = [];
+  const markers = (name) => path.join(fixture.gates, name);
+  try {
+    const a = spawnWorker(
+      realTask(fixture, {
+        role: "a",
+        gate: "none",
+        holdAfterStart: true,
+        windowProcessId: 1111,
+        outFile: path.join(fixture.gates, "a.result.json"),
+      }),
+    );
+    const b = spawnWorker(
+      realTask(fixture, {
+        role: "b",
+        gate: "none",
+        holdAfterStart: true,
+        windowProcessId: 2222,
+        outFile: path.join(fixture.gates, "b.result.json"),
+      }),
+    );
+    tasks.push(a, b);
+    await waitForWorkerMarker(a, "a-running", "Manager A real start");
+    await waitForWorkerMarker(b, "b-running", "Manager B real start/adopt");
+
+    const registry = new InstanceRegistry({
+      directory: path.join(fixture.storage, "dsh-instances"),
+    });
+    const records = registry.scan().records;
+    const pids = childLogPids(fixture.childLog);
+    assert(records.length === 1, `expected one Registry record, saw ${records.length}`);
+    assert(records[0].state === "running", `Registry state was ${records[0].state}`);
+    assert(pids.length === 1, `expected one spawned child, saw ${pids.length}`);
+    const record = records[0];
+    const servicePid = record.service?.pid ?? record.pid;
+    const launcherPid = record.launcherPid ?? null;
+
+    const c = spawnWorker(
+      realStopTask(fixture, {
+        role: "c",
+        outFile: path.join(fixture.gates, "c.result.json"),
+      }),
+    );
+    tasks.push(c);
+    const cResult = await c.done;
+    assert(
+      cResult.result?.exitConfirmed === true,
+      `real Stop did not confirm exit (${JSON.stringify(cResult.result)})`,
+    );
+    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+    fs.writeFileSync(markers("b-finish"), "1", "utf8");
+    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
+    assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
+    assert(registry.scan().records.length === 0, "real Stop left a managed Registry record");
+    await waitForPidGone(servicePid);
+    await waitForPidGone(launcherPid);
+    return {
+      claimBackend: process.platform === "win32" ? "win32-mutex" : "lease",
+      workerSpawnCounts: { a: aResult.spawnCalls, b: bResult.spawnCalls },
+      childLogCount: pids.length,
+      servicePid,
+      launcherPid,
+      finalState: "no-record",
+      stopResult: {
+        exitConfirmed: cResult.result.exitConfirmed,
+        cleaned: cResult.result.cleaned,
+        action: cResult.result.action,
+      },
+    };
+  } finally {
+    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+    fs.writeFileSync(markers("b-finish"), "1", "utf8");
+    await settleRealWorkers(tasks, fixture.childLog);
+  }
+}
+
+async function scenarioRealPreSpawnStop() {
+  const base = tempDirectory();
+  const fixture = createRealFixture(base);
+  const tasks = [];
+  const markers = (name) => path.join(fixture.gates, name);
+  try {
+    const a = spawnWorker(
+      realTask(fixture, {
+        role: "a",
+        gate: "before-spawn",
+        windowProcessId: 1111,
+        outFile: path.join(fixture.gates, "a.result.json"),
+      }),
+    );
+    tasks.push(a);
+    await waitForWorkerMarker(a, "a-ready", "Manager A pre-spawn gate");
+    const b = spawnWorker(
+      realStopTask(fixture, {
+        role: "b",
+        outFile: path.join(fixture.gates, "b.result.json"),
+      }),
+    );
+    tasks.push(b);
+    await waitForRegistryState(fixture.storage, "STOPPING during pre-spawn", (records) =>
+      records.some((entry) => entry.state === "stopping"),
+    );
+    fs.writeFileSync(markers("a-release"), "1", "utf8");
+    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    const pids = childLogPids(fixture.childLog);
+    assert(aResult.spawnCalls === 0, `pre-spawn Stop still spawned (${aResult.spawnCalls})`);
+    assert(
+      String(aResult.errorMessage ?? "").includes("cancelled"),
+      `unexpected pre-spawn start outcome: ${String(aResult.errorMessage)}`,
+    );
+    assert(pids.length === 0, `pre-spawn Stop created children: ${pids.join(",")}`);
+    assert(
+      new InstanceRegistry({ directory: path.join(fixture.storage, "dsh-instances") }).scan()
+        .records.length === 0,
+      "pre-spawn Stop left a Registry record",
+    );
+    return {
+      aError: aResult.errorMessage,
+      aSpawnCalls: aResult.spawnCalls,
+      bReason: bResult.result?.reason ?? null,
+      bSpawnCalls: bResult.spawnCalls,
+      childLogCount: pids.length,
+      finalState: "no-record",
+    };
+  } finally {
+    fs.writeFileSync(markers("a-release"), "1", "utf8");
+    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+    await settleRealWorkers(tasks, fixture.childLog);
+  }
+}
+
+async function scenarioRealBeforeRunningStop() {
+  const base = tempDirectory();
+  const fixture = createRealFixture(base);
+  const tasks = [];
+  const markers = (name) => path.join(fixture.gates, name);
+  try {
+    const a = spawnWorker(
+      realTask(fixture, {
+        role: "a",
+        gate: "before-running",
+        windowProcessId: 1111,
+        outFile: path.join(fixture.gates, "a.result.json"),
+      }),
+    );
+    tasks.push(a);
+    await waitForWorkerMarker(a, "a-ready", "Manager A RUNNING-commit gate");
+    const b = spawnWorker(
+      realStopTask(fixture, {
+        role: "b",
+        outFile: path.join(fixture.gates, "b.result.json"),
+      }),
+    );
+    tasks.push(b);
+    await waitForRegistryState(fixture.storage, "STOPPING before RUNNING commit", (records) =>
+      records.some((entry) => entry.state === "stopping"),
+    );
+    fs.writeFileSync(markers("a-release"), "1", "utf8");
+    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    const pids = childLogPids(fixture.childLog);
+    const snapshot = aResult.snapshot ?? {};
+    const servicePid = snapshot.servicePid ?? snapshot.pid;
+    const launcherPid = snapshot.launcherPid;
+    assert(aResult.spawnCalls === 1, `expected one spawn, saw ${aResult.spawnCalls}`);
+    assert(
+      String(aResult.errorMessage ?? "").includes("RUNNING state could not be committed"),
+      `unexpected RUNNING-commit outcome: ${String(aResult.errorMessage)}`,
+    );
+    assert(pids.length === 1, `expected one spawned child, saw ${pids.length}`);
+    assert(
+      new InstanceRegistry({ directory: path.join(fixture.storage, "dsh-instances") }).scan()
+        .records.length === 0,
+      "before-RUNNING Stop left a Registry record",
+    );
+    await waitForPidGone(servicePid);
+    await waitForPidGone(launcherPid);
+    return {
+      aSpawnCalls: aResult.spawnCalls,
+      aError: aResult.errorMessage,
+      bReason: bResult.result?.reason ?? null,
+      servicePid,
+      launcherPid,
+      childLogCount: pids.length,
+      finalState: "no-record",
+    };
+  } finally {
+    fs.writeFileSync(markers("a-release"), "1", "utf8");
+    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+    await settleRealWorkers(tasks, fixture.childLog);
+  }
+}
+
 const evidence = {
   schema: 1,
   slice: "FD-C-01 / IR-07 concurrency",
@@ -647,9 +1007,40 @@ try {
     "CONC.06 two Managers racing Manager.stop issue exactly one kill",
     scenarioManagerStopRace,
   );
+  if (process.platform === "win32") {
+    await step(
+      "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
+      scenarioRealConcurrentStart,
+    );
+    await step(
+      "CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning",
+      scenarioRealPreSpawnStop,
+    );
+    await step(
+      "CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service",
+      scenarioRealBeforeRunningStop,
+    );
+  } else {
+    await notRunStep(
+      "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
+      "requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; lease fallback is covered by claim.test",
+    );
+    await notRunStep(
+      "CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning",
+      "requires the Windows real lifecycle path; lease fallback is covered by claim.test",
+    );
+    await notRunStep(
+      "CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service",
+      "requires the Windows real lifecycle path; lease fallback is covered by claim.test",
+    );
+  }
 } finally {
   for (const directory of tempDirectories.splice(0)) {
-    fs.rmSync(directory, { recursive: true, force: true });
+    if (process.env.SSN_KEEP_CONCURRENCY === "1") {
+      console.log(`kept  ${directory}`);
+    } else {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   }
   if (writeEvidence) {
     evidence.summary = summarizeEvidenceStatuses(results.map((entry) => entry.status));

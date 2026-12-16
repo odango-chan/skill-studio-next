@@ -89,6 +89,32 @@ export interface IdentityDecision {
   process?: ProcessFacts;
 }
 
+/**
+ * Whether the probe proves the *recorded* process is gone.
+ *
+ * Only two cases are proof:
+ *  - GONE: the PID no longer exists; or
+ *  - MISMATCH with reason `creation-time-mismatch`: the PID now belongs to a
+ *    different process (the OS recycled it), so the process this record describes
+ *    no longer exists at that PID.
+ *
+ * An executable/command-line mismatch means the live process is not provably the
+ * one we started, **not** that the original one has exited. It could be a corrupt
+ * record, a path-format issue, or the service running under a changed command
+ * line; cleaning its identity or tombstone would lose recovery material. UNKNOWN
+ * is never proof. Keeping this predicate in one place keeps cleanup, voting and
+ * stop paths from drifting back to "all MISMATCH means gone".
+ */
+export function identityProvesProcessGone(identity: {
+  status: ProcessIdentityStatus;
+  reason?: string;
+}): boolean {
+  return (
+    identity.status === PROCESS_IDENTITY.GONE ||
+    (identity.status === PROCESS_IDENTITY.MISMATCH && identity.reason === "creation-time-mismatch")
+  );
+}
+
 /** Token used to name a launch-token SecretStorage entry. */
 export function launchSecretKey(instanceId: string): string {
   return `skillStudio.dshInstance.${instanceId}.launchToken`;
@@ -500,6 +526,7 @@ export async function stopVerified(
     if (record) {
       if (
         decision.status === PROCESS_IDENTITY.MISMATCH &&
+        decision.reason === "creation-time-mismatch" &&
         typeof resolved.markStale === "function"
       ) {
         try {
@@ -508,7 +535,16 @@ export async function stopVerified(
           log("instance.stop.mark-stale-failed", { error: String(error) });
         }
       }
-      if (decision.status === PROCESS_IDENTITY.UNKNOWN) await markCleanupPending(decision.reason);
+      // An executable/command-line mismatch is not a recycled PID and not a
+      // process-exit proof. Keep the record recoverable instead of retiring it as
+      // STALE; UNKNOWN already had the same fail-closed treatment.
+      if (
+        decision.status === PROCESS_IDENTITY.UNKNOWN ||
+        (decision.status === PROCESS_IDENTITY.MISMATCH &&
+          decision.reason !== "creation-time-mismatch")
+      ) {
+        await markCleanupPending(decision.reason);
+      }
     }
     log("instance.stop.refused", {
       instanceId: result.instanceId,
@@ -655,10 +691,7 @@ export async function resolveStopTarget(
     // unreadable command-line/executable field does not prove the recorded service
     // disappeared, so it must never authorise cleanup while the service could be
     // alive: that would delete a live instance's identity and launch token.
-    const provenGone =
-      identity.status === PROCESS_IDENTITY.GONE ||
-      (identity.status === PROCESS_IDENTITY.MISMATCH &&
-        identity.reason === "creation-time-mismatch");
+    const provenGone = identityProvesProcessGone(identity);
     if (provenGone) return { record, cleanupOnly: true };
     return { blocked: "authority-foreign" };
   }
@@ -699,7 +732,7 @@ export async function cleanupStoppedRecord(
     ...options,
     requireFullIdentity: requiresFullIdentity(record),
   });
-  if (identity.status === PROCESS_IDENTITY.GONE || identity.status === PROCESS_IDENTITY.MISMATCH) {
+  if (identityProvesProcessGone(identity)) {
     try {
       // Forget the token first: if it fails, the tombstone (and identity) must stay
       // so a later activation can retry. Removing the record first would leave an
@@ -838,11 +871,7 @@ export async function verifyInstance(
     // service died" case: the caller may clean the record and start a new instance.
     // If the listener is still ours (or its state is unknown), the failure says
     // nothing and must stay fail-closed.
-    if (
-      (identity.status === PROCESS_IDENTITY.GONE ||
-        identity.status === PROCESS_IDENTITY.MISMATCH) &&
-      authorityDead
-    ) {
+    if (identityProvesProcessGone(identity) && authorityDead) {
       return { ok: false, state: "gone", reason: "process-gone", process: identity.process };
     }
     const message = redeemError instanceof Error ? redeemError.message : String(redeemError);
@@ -858,11 +887,7 @@ export async function verifyInstance(
     // is dead: a transient HTTP/protocol problem is the caller's to distinguish, and
     // even a real rejection means "cannot authenticate", not "kill the live
     // session". Only a proven-gone process with no live listener may be cleaned up.
-    if (
-      (identity.status === PROCESS_IDENTITY.GONE ||
-        identity.status === PROCESS_IDENTITY.MISMATCH) &&
-      authorityDead
-    ) {
+    if (identityProvesProcessGone(identity) && authorityDead) {
       return { ok: false, state: "gone", reason: "process-gone", process: identity.process };
     }
     return {

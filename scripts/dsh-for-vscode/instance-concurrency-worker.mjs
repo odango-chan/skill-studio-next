@@ -8,6 +8,7 @@
  * in-process re-entrant simulation.
  */
 
+import { spawn as spawnNode } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -40,7 +41,11 @@ function pickRecord(record) {
     cleanupAt: record.cleanupAt ?? null,
     lastStopAttempt: record.lastStopAttempt ?? null,
     launcherPid: record.launcherPid ?? null,
+    launcherCreationTime: record.launcherCreationTime ?? null,
     launcherCommandLine: record.launcherCommandLine ?? null,
+    pid: record.pid ?? null,
+    processCreationTime: record.processCreationTime ?? null,
+    servicePid: record.service?.pid ?? null,
     port: record.port,
     authority: record.authority,
     windowId: record.windowId,
@@ -53,7 +58,39 @@ function writeResult(payload) {
   fs.writeFileSync(config.outFile, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
 }
 
+/**
+ * File-backed SecretStorage shared by the real cross-process workers.
+ *
+ * This is a test-fixture SecretStorage, not production storage: it lets the
+ * second Extension Host read the launch token written by the first so the real
+ * adoption path (token -> authority -> running) can be exercised across OS
+ * processes. Secret files stay only in the scenario's temporary directory.
+ */
+class FileSecrets {
+  constructor(directory) {
+    this.directory = directory;
+  }
+  fileFor(key) {
+    return path.join(this.directory, `${Buffer.from(key, "utf8").toString("hex")}.secret`);
+  }
+  async get(key) {
+    try {
+      return fs.readFileSync(this.fileFor(key), "utf8");
+    } catch {
+      return undefined;
+    }
+  }
+  async store(key, value) {
+    fs.mkdirSync(this.directory, { recursive: true });
+    fs.writeFileSync(this.fileFor(key), value, "utf8");
+  }
+  async delete(key) {
+    fs.rmSync(this.fileFor(key), { force: true });
+  }
+}
+
 let spawnCalls = 0;
+let realSpawnCalls = 0;
 
 function managerOptions(overrides = {}) {
   return {
@@ -86,6 +123,69 @@ function managerOptions(overrides = {}) {
     pluginDefinitions: [],
     ...overrides,
   };
+}
+
+/**
+ * Options for the real Start/Stop path.
+ *
+ * Unlike the seed-only scenarios this does NOT fake spawn, process probes, the
+ * listener probe or the kill: on Windows it uses the real `.cmd` wrapper, real
+ * node service, real Get-CimInstance/Get-NetTCPConnection probes, real
+ * `taskkill /T /F` and the real Windows named mutex. On non-Windows the parent
+ * reports this path NOT_RUN; the lease fallback is covered separately.
+ */
+function realManagerOptions(overrides = {}) {
+  const base = managerOptions({
+    platform: process.platform,
+    now: () => config.now ?? Date.now(),
+    windowId: config.windowId ?? "slc-window",
+    windowProcessId: config.windowProcessId ?? 1111,
+    secretStore: new FileSecrets(config.secretsDir),
+    env: {
+      ...process.env,
+      DSH_HOME: "",
+      SSN_SLC_CHILD_LOG: config.childLog,
+    },
+    home: config.home,
+    getStopOnExit: () => true,
+    isTrusted: () => true,
+    getAutoStartCommand: () => "",
+    getAutoStartTimeoutMs: () => 30_000,
+    findLauncher: () => ({
+      command: config.launcher,
+      args: config.launcherArgs ?? [],
+      label: "slc-fixture",
+    }),
+    probeDshVersion: async () => "0.2.2-rc.5",
+    probeProcess: undefined,
+    probeListener: undefined,
+    killProcess: undefined,
+    spawnProcess: (...args) => {
+      realSpawnCalls += 1;
+      return spawnNode(...args);
+    },
+    redeemLaunchToken: async (_launchUrl, authority) => ({
+      authority,
+      port: Number(authority.split(":")[1]),
+      cookie: "dsh-auth=1",
+    }),
+    pluginDefinitions: [],
+    log: (event, data) => {
+      try {
+        fs.appendFileSync(
+          path.join(config.gatesDir, `${config.role}.log`),
+          `${JSON.stringify({ at: Date.now(), event, data })}\n`,
+          "utf8",
+        );
+      } catch {
+        // logging must never affect the lifecycle under test
+      }
+    },
+    claimWaitMs: 20_000,
+    stopGoneTimeoutMs: 10_000,
+    stopGonePollMs: 100,
+  });
+  return { ...base, ...overrides };
 }
 
 async function staleMergeRole() {
@@ -352,6 +452,85 @@ async function managerStopRaceRole() {
   });
 }
 
+async function realStartRole() {
+  const manager = new DshInstanceManager(realManagerOptions());
+  let snapshot = null;
+  let error = null;
+  let host = null;
+
+  const originalStart = manager.launchedHost.start.bind(manager.launchedHost);
+  manager.launchedHost.start = async (options) => {
+    if (config.gate === "before-spawn") {
+      const record = manager.registry
+        .scan()
+        .records.find((entry) => entry.windowId === manager.options.windowId);
+      snapshot = pickRecord(record);
+      fs.writeFileSync(marker("a-ready"), "1", "utf8");
+      await waitForFile(marker("a-release"));
+    }
+    return await originalStart(options);
+  };
+
+  if (config.gate === "before-running") {
+    const originalPersist = manager.persistReconciledRecord.bind(manager);
+    manager.persistReconciledRecord = async (record, event, options = {}) => {
+      if (options?.transition?.to === "running") {
+        snapshot = pickRecord(record);
+        fs.writeFileSync(marker("a-ready"), "1", "utf8");
+        await waitForFile(marker("a-release"));
+      }
+      return await originalPersist(record, event, options);
+    };
+  }
+
+  try {
+    host = await manager.ensureInstance();
+    snapshot = pickRecord(manager.record);
+  } catch (caught) {
+    error = caught;
+  }
+
+  if (!error && config.holdAfterStart === true) {
+    fs.writeFileSync(marker(`${config.role}-running`), "1", "utf8");
+    await waitForFile(marker(`${config.role}-finish`));
+  }
+
+  writeResult({
+    ok: true,
+    role: config.role,
+    host,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    spawnCalls: realSpawnCalls,
+    stillOwns: manager.ownsHost && manager.record?.state === "running",
+    record: pickRecord(manager.record),
+    snapshot,
+  });
+}
+
+async function realStopRole() {
+  const manager = new DshInstanceManager(realManagerOptions());
+  let error = null;
+  let result = null;
+  fs.writeFileSync(marker(`${config.role}-stop-entered`), "1", "utf8");
+  try {
+    result = await manager.stop("stop-command");
+  } catch (caught) {
+    error = caught;
+  }
+  fs.writeFileSync(marker(`${config.role}-stop-finished`), "1", "utf8");
+  writeResult({
+    ok: true,
+    result,
+    errorName: error?.name ?? null,
+    errorMessage: error?.message ?? null,
+    record: pickRecord(manager.record),
+    recordFiles: manager.registry
+      .scan()
+      .records.map((entry) => ({ instanceId: entry.instanceId, state: entry.state })),
+  });
+}
+
 try {
   switch (config.mode) {
     case "stale-merge":
@@ -370,6 +549,12 @@ try {
     case "manager-stop-race":
       await managerStopRaceRole();
       break;
+    case "real-start":
+      await realStartRole();
+      break;
+    case "real-stop":
+      await realStopRole();
+      break;
     default:
       throw new Error(`unknown concurrency scenario: ${String(config.mode)}`);
   }
@@ -381,3 +566,9 @@ try {
   });
   process.exitCode = 1;
 }
+
+// The real-start worker deliberately leaves the DSH test service alive for the
+// next process to adopt/stop, but the worker itself must exit: Node would
+// otherwise wait forever on the child's stdio pipes and the manager heartbeat.
+// Exiting does not terminate the OS child; the subsequent Stop worker does.
+process.exit(process.exitCode ?? 0);

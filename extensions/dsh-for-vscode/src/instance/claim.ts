@@ -40,7 +40,9 @@
  *
  * The detached reaper only exists on Windows. On other platforms this module uses a
  * bounded lease file so a reload cannot run two adoptions concurrently; it is a
- * fallback, not the authoritative primitive.
+ * fallback, not the authoritative primitive. While a lease is held its expiry is
+ * renewed (and can be refreshed explicitly) so a lifecycle operation can outlive
+ * the nominal 120 s lease; a lost/expired lease fences `claimHeld` off.
  */
 
 import type { ChildProcess } from "node:child_process";
@@ -96,6 +98,10 @@ export interface InstanceClaim {
   child?: ChildProcess;
   held: boolean;
   acquiredAfterMs?: number;
+  /** Lease backend: current expiry and renewal timer (never used by the mutex). */
+  leaseMs?: number;
+  leaseUntil?: number;
+  renewTimer?: NodeJS.Timeout;
 }
 
 export type AcquireClaimResult =
@@ -317,6 +323,63 @@ function readLeaseClaim(
   }
 }
 
+/** Rewrite the lease only while this exact claim id still owns the file. */
+function renewLeaseClaim(claim: InstanceClaim, log: LogSink = () => {}): boolean {
+  if (claim?.backend !== "lease" || claim?.held !== true) return false;
+  const file = claim.file;
+  if (!file) return false;
+  const leaseMs = Number.isFinite(claim.leaseMs) ? (claim.leaseMs as number) : DEFAULT_LEASE_MS;
+  try {
+    const current = readLeaseClaim(claim.directory, claim.instanceId);
+    if (!current || current.claimId !== claim.claimId) {
+      claim.held = false;
+      log("instance.claim.lease-lost", { instanceId: claim.instanceId, claimId: claim.claimId });
+      return false;
+    }
+    const leaseUntil = Date.now() + leaseMs;
+    const temp = `${file}.${process.pid}.renew`;
+    fs.writeFileSync(
+      temp,
+      `${JSON.stringify({
+        instanceId: claim.instanceId,
+        kind: claim.kind,
+        claimId: claim.claimId,
+        pid: process.pid,
+        leaseUntil,
+        createdAt: new Date().toISOString(),
+        renewedAt: new Date().toISOString(),
+      })}\n`,
+      "utf8",
+    );
+    // The claim file stays the single lease authority; the rename is atomic so a
+    // contender never observes a half-written lease.
+    fs.renameSync(temp, file);
+    claim.leaseUntil = leaseUntil;
+    return true;
+  } catch {
+    try {
+      if (claim.file) fs.rmSync(`${claim.file}.${process.pid}.renew`, { force: true });
+    } catch {
+      // best effort
+    }
+    log("instance.claim.lease-renew-failed", { instanceId: claim.instanceId });
+    return false;
+  }
+}
+
+/**
+ * Explicitly refresh a non-Windows lease. The acquire path also schedules an
+ * automatic renewal timer, but long operations can call this at safe boundaries
+ * (for example before a spawn or commit) to make the hold observable.
+ */
+export function renewInstanceClaim(
+  handle: InstanceClaim | null | undefined,
+  options: { log?: LogSink } = {},
+): boolean {
+  if (!handle) return false;
+  return renewLeaseClaim(handle, typeof options.log === "function" ? options.log : () => {});
+}
+
 async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimResult> {
   const instanceId = options.instanceId;
   const waitMs = Number.isFinite(options.waitMs)
@@ -344,17 +407,33 @@ async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimRes
     };
     try {
       fs.writeFileSync(claimFile, `${JSON.stringify(claim)}\n`, { encoding: "utf8", flag: "wx" });
+      const acquired: InstanceClaim = {
+        backend: "lease",
+        ...claim,
+        pid: undefined,
+        directory: options.directory,
+        file: claimFile,
+        name: claimFile,
+        held: true,
+        leaseMs,
+        leaseUntil: Number(claim.leaseUntil),
+      } as unknown as InstanceClaim;
+      // A Start/Stop critical section is serialised by this claim and can outlive
+      // the 120 s fallback lease (a slow launcher/plugin probe or a user prompt).
+      // Renew while the handle is held; if renewal fails the handle is fenced off
+      // (claimHeld returns false), so no later destructive step may trust it.
+      const renewEveryMs = Math.max(10, Math.min(30_000, Math.floor(leaseMs / 3)));
+      acquired.renewTimer = setInterval(() => {
+        if (acquired.held !== true) return;
+        if (!renewLeaseClaim(acquired, log)) {
+          if (acquired.renewTimer) clearInterval(acquired.renewTimer);
+          acquired.renewTimer = undefined;
+        }
+      }, renewEveryMs);
+      acquired.renewTimer.unref?.();
       return {
         ok: true,
-        claim: {
-          backend: "lease",
-          ...claim,
-          pid: undefined,
-          directory: options.directory,
-          file: claimFile,
-          name: claimFile,
-          held: true,
-        } as unknown as InstanceClaim,
+        claim: acquired,
         reentrant: false,
       };
     } catch (error) {
@@ -386,6 +465,10 @@ function releaseLeaseClaim(
   const log = typeof options.log === "function" ? options.log : () => {};
   if (claim?.held !== true) return { released: false };
   claim.held = false;
+  if (claim.renewTimer) {
+    clearInterval(claim.renewTimer);
+    claim.renewTimer = undefined;
+  }
   try {
     const current = readLeaseClaim(claim.directory, claim.instanceId);
     if (current && current.claimId === claim.claimId && claim.file)
@@ -460,7 +543,9 @@ export function claimHeld(handle: InstanceClaim | null | undefined): boolean {
   if (handle.backend === "win32-mutex") return windowsClaimHeld(handle);
   try {
     const current = readLeaseClaim(handle.directory, handle.instanceId);
-    return Boolean(current && current.claimId === handle.claimId);
+    return Boolean(
+      current && current.claimId === handle.claimId && Date.now() < Number(current.leaseUntil),
+    );
   } catch {
     return false;
   }

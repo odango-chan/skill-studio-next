@@ -534,6 +534,26 @@ describe("verifyInstance (adoption)", () => {
     expect(result).toMatchObject({ ok: false, state: "gone" });
   });
 
+  it("does not report GONE for an executable mismatch with no listener", async () => {
+    const record = makeRecord();
+    const result = await verifyInstance(record, {
+      probeProcess: async (pid) => ({
+        pid,
+        creationTime: record.processCreationTime ?? "",
+        executablePath: "C:\\somewhere-else\\dsh.exe",
+        commandLine: record.serviceCommandLine ?? "",
+      }),
+      probeListener: async () => null,
+      redeem: async () => {
+        throw new Error("transport failed");
+      },
+      platform: "win32",
+    });
+    expect(result.ok).toBe(false);
+    expect(result.state).toBe("unverified");
+    expect(result.reason).not.toBe("process-gone");
+  });
+
   it("refuses an authority mismatch", async () => {
     const result = await verifyInstance(makeRecord(), {
       probeProcess: alive,
@@ -574,6 +594,53 @@ describe("cleanupStoppedRecord", () => {
     const result = await cleanupStoppedRecord(makeRecord(), { probeProcess: async () => null });
     expect(result.cleaned).toBe(false);
     expect(result.reason).toBe("not-stopped");
+  });
+
+  it("SLC-10: cleans a stopped tombstone only when the original process is proven gone", async () => {
+    const record = makeRecord({ state: INSTANCE_STATE.STOPPED });
+    const facts = matchingFacts(record);
+    const cases: Array<{
+      name: string;
+      probe: () => Promise<unknown>;
+      expected: boolean;
+      reason?: string;
+    }> = [
+      { name: "GONE", probe: async () => null, expected: true },
+      {
+        name: "creation-time-mismatch",
+        probe: async () => ({ ...facts, creationTime: "recycled-creation-time" }),
+        expected: true,
+        reason: "creation-time-mismatch",
+      },
+      {
+        name: "executable-mismatch",
+        probe: async () => ({ ...facts, executablePath: "C:\\other\\dsh.exe" }),
+        expected: false,
+        reason: "executable-mismatch",
+      },
+      {
+        name: "command-line-mismatch",
+        probe: async () => ({ ...facts, commandLine: "dsh --profile other" }),
+        expected: false,
+        reason: "command-line-mismatch",
+      },
+      { name: "UNKNOWN", probe: async () => PROBE_FAILED, expected: false, reason: "probe-error" },
+    ];
+    for (const testCase of cases) {
+      const removeRecord = vi.fn();
+      const forgetSecret = vi.fn();
+      const result = await cleanupStoppedRecord(record, {
+        probeProcess: testCase.probe as never,
+        removeRecord,
+        forgetSecret,
+        platform: "win32",
+        log: silentLog,
+      });
+      expect(result.cleaned, testCase.name).toBe(testCase.expected);
+      if (testCase.reason) expect(result.reason, testCase.name).toBe(testCase.reason);
+      expect(removeRecord.mock.calls.length, testCase.name).toBe(testCase.expected ? 1 : 0);
+      expect(forgetSecret.mock.calls.length, testCase.name).toBe(testCase.expected ? 1 : 0);
+    }
   });
 });
 

@@ -62,6 +62,14 @@ export const INSTANCE_STATE = Object.freeze({
   RUNNING: "running",
   DORMANT: "dormant",
   /**
+   * A Stop/Restart was durably requested for this instance. A concurrent Start
+   * must observe this state before spawning (and before committing RUNNING), and
+   * must never overwrite it with `running`. The state is recoverable: a later
+   * activation retries the identity-verified stop / cleanup like
+   * `cleanup-pending`.
+   */
+  STOPPING: "stopping",
+  /**
    * A stop was attempted but the process/identity could not be proven gone. The
    * record, its identity and the launch token are retained so a later verified
    * stop or adoption can still act. This is explicitly **not** `stopped`.
@@ -246,6 +254,8 @@ export interface InstanceRecord {
   dshVersion: string | null;
   cleanupReason?: string | null;
   cleanupAt?: string | null;
+  stopRequestedAt?: string | null;
+  stopRequestedReason?: string | null;
   staleReason?: string | null;
   staleAt?: string | null;
   stoppedAt?: string | null;

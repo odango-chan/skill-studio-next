@@ -391,6 +391,12 @@ export interface StartHostOptions {
   /** Instance directory embedded in the service command line (ownership fact). */
   instanceDirectory?: string | null;
   cwd?: string;
+  /**
+   * Last cancellation checkpoint, called immediately before the OS child is
+   * spawned. A Stop that durably marked the intent `stopping` must make this
+   * throw so no child is created after the stop was requested.
+   */
+  beforeSpawn?: () => Promise<void> | void;
 }
 
 /**
@@ -553,6 +559,13 @@ export class DshHostProcess {
       childEnv.DSH_HOME = options.dshHome;
     if (typeof options.instanceId === "string" && options.instanceId !== "") {
       childEnv[INSTANCE_ENV] = options.instanceId;
+    }
+    if (typeof options.beforeSpawn === "function") {
+      // This is the final pre-spawn fence. A Stop request that is not observed
+      // here may still race the actual spawn, but the Stop path then waits on the
+      // window claim and stops the spawned instance before returning; it is never
+      // allowed to report "stopped" while a later old start can still spawn.
+      await options.beforeSpawn();
     }
     let child: ChildProcess;
     try {

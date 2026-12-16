@@ -111,6 +111,13 @@ export class DshChatView implements vscode.WebviewViewProvider {
   lastError: string | null = null;
   private disposables: vscode.Disposable[] = [];
   private connecting: Promise<ConnectResult> | null = null;
+  private connectingEpoch = -1;
+  /**
+   * Generation of the desired Chat connection. Stop/extension dispose increment
+   * it, so async Connect work started before the Stop can never install an
+   * adapter, overwrite hostInfo or post a stale "connected" state afterwards.
+   */
+  private connectionEpoch = 0;
   private activationAdoption: Promise<unknown> | null = null;
   private renderWatchdog: NodeJS.Timeout | null = null;
 
@@ -333,19 +340,33 @@ export class DshChatView implements vscode.WebviewViewProvider {
    * the loopback adapter and point the frame at the real DSH Chat.
    */
   async connect(options: { reason?: string; force?: boolean } = {}): Promise<ConnectResult> {
-    if (this.connecting) return this.connecting;
-    this.connecting = this.connectInner(options).finally(() => {
-      this.connecting = null;
+    if (this.connecting && this.connectingEpoch === this.connectionEpoch) return this.connecting;
+    const epoch = this.connectionEpoch;
+    this.connectingEpoch = epoch;
+    const attempt = this.connectInner(options, epoch).finally(() => {
+      if (this.connecting === attempt) {
+        this.connecting = null;
+        this.connectingEpoch = -1;
+      }
     });
-    return this.connecting;
+    this.connecting = attempt;
+    return attempt;
   }
 
-  private async connectInner(options: {
-    reason?: string;
-    force?: boolean;
-  }): Promise<ConnectResult> {
+  private async connectInner(
+    options: {
+      reason?: string;
+      force?: boolean;
+    },
+    epoch: number,
+  ): Promise<ConnectResult> {
     const reason = options.reason ?? "manual";
     const force = options.force === true;
+    const superseded = (): boolean => epoch !== this.connectionEpoch;
+    const supersededResult = (): ConnectResult => {
+      this.log("dshChat.connect.superseded", { reason, epoch });
+      return { error: "connection-superseded" };
+    };
     if (this.activationAdoption) {
       try {
         await this.activationAdoption;
@@ -354,12 +375,14 @@ export class DshChatView implements vscode.WebviewViewProvider {
       }
       this.activationAdoption = null;
     }
+    if (superseded()) return supersededResult();
     this.lastError = null;
     this.postState({ status: "connecting", label: "Connecting to local DSH..." });
     this.log("dshChat.connect.started", { reason, force });
 
     if (!force && this.adapter && this.hostInfo) {
       const health = await this.adapter.health();
+      if (superseded()) return supersededResult();
       if (health.ok) {
         this.log("dshChat.connect.reused", { upstream: this.hostInfo.authority });
         this.postState({
@@ -374,11 +397,13 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
     this.disposeAdapter();
     await this.manager.initialize();
+    if (superseded()) return supersededResult();
 
     let instance: ManagerHostInfo;
     try {
       instance = await this.manager.ensureInstance();
     } catch (error) {
+      if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
       this.log("dshChat.connect.instance-failed", {
         error: message,
@@ -397,6 +422,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       authenticated = await this.authenticate();
     } catch (error) {
       authenticated = null;
+      if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
       this.log("dshChat.connect.auth-failed", { error: message });
       this.fail(
@@ -406,6 +432,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       );
       return { error: message };
     }
+    if (superseded()) return supersededResult();
     if (!authenticated) {
       const message = "the managed DSH instance has no redeemable launch token";
       this.fail(
@@ -415,8 +442,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       );
       return { error: message };
     }
-    this.hostInfo = authenticated;
-
+    let adapter: LocalAdapter | null = null;
     try {
       const configuredPort = Number(this.getAdapterPort());
       const rememberedPort = this.manager.record?.adapterPort;
@@ -426,7 +452,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
           : typeof rememberedPort === "number" && rememberedPort > 0
             ? rememberedPort
             : undefined;
-      this.adapter = await startLocalAdapter({
+      adapter = await startLocalAdapter({
         host: {
           authority: authenticated.authority,
           port: authenticated.port,
@@ -436,8 +462,22 @@ export class DshChatView implements vscode.WebviewViewProvider {
         preferredPort,
         log: (event, data) => this.log(`adapter.${event}`, data),
       });
-      await this.manager.touchRecord({ adapterPort: this.adapter.port });
+      if (superseded()) {
+        adapter.dispose();
+        return supersededResult();
+      }
+      this.adapter = adapter;
+      await this.manager.touchRecord({ adapterPort: adapter.port });
     } catch (error) {
+      if (this.adapter === adapter) this.adapter = null;
+      if (adapter) {
+        try {
+          adapter.dispose();
+        } catch {
+          // best effort
+        }
+      }
+      if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
       this.log("dshChat.adapter-failed", { error: message });
       this.fail(
@@ -448,7 +488,14 @@ export class DshChatView implements vscode.WebviewViewProvider {
       return { error: message };
     }
 
-    const health = await this.adapter.health();
+    if (!adapter || this.adapter !== adapter || superseded()) return supersededResult();
+    const health = await adapter.health();
+    if (superseded()) {
+      // Stop won the race while this generation was checking its adapter. The
+      // Stop path owns disposal of whatever adapter was installed; do not post a
+      // connected state for the stale generation.
+      return supersededResult();
+    }
     if (!health.ok) {
       const message = health.error || `HTTP ${health.status}`;
       this.log("dshChat.connect.unhealthy", { error: message });
@@ -459,22 +506,27 @@ export class DshChatView implements vscode.WebviewViewProvider {
       );
       return { error: message };
     }
+    // No await between this final check, the hostInfo assignment and the
+    // connected state post below: a Stop cannot interleave in that synchronous
+    // block. Earlier awaits always check the epoch before mutating connection
+    // state.
+    this.hostInfo = authenticated;
 
     this.log("dshChat.connect.connected", {
       upstream: authenticated.authority,
       instanceId: instance.instanceId,
-      adapterPort: this.adapter.port,
+      adapterPort: adapter.port,
       elapsedMs: Date.now(),
     });
     this.postState({
       status: "connected",
-      url: this.adapter.baseUrl,
+      url: adapter.baseUrl,
       label: this.connectedLabel(),
       ownsHost: this.manager.ownsHost,
     });
     if (this.webview && this.rendered) this.rerenderShell();
     return {
-      baseUrl: this.adapter.baseUrl,
+      baseUrl: adapter.baseUrl,
       upstream: authenticated.authority,
       ownsHost: this.manager.ownsHost,
     };
@@ -499,6 +551,10 @@ export class DshChatView implements vscode.WebviewViewProvider {
     restartSafe: boolean;
     reason: string;
   }> {
+    // Invalidate every in-flight Connect/Reconnect generation immediately. A
+    // result that resolves after this point may not install an adapter, rewrite
+    // hostInfo or post a connected state.
+    this.connectionEpoch += 1;
     const result = await this.manager.stop("stop-command");
     const outcome = classifyManagedStop(result);
     this.log("dshChat.host.stop", {
@@ -573,6 +629,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
   /** Extension shutdown: dispose the adapter, never stop the instance here. */
   dispose(): void {
+    this.connectionEpoch += 1;
     this.clearWatchdog();
     this.disposeListeners();
     this.disposeAdapter();

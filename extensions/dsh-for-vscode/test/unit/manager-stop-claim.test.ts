@@ -314,14 +314,10 @@ describe("IR-07-F05 Manager.stop claim lifecycle", () => {
     fixture.manager.registry.remove(fixture.record.instanceId);
     fixture.manager.hostInfo = null;
     fixture.manager.ownsHost = false;
-    const internals = fixture.manager as unknown as ClaimInternals;
-    const acquireSpy = vi.fn();
-    internals.acquireClaim = acquireSpy as never;
 
     const result = await fixture.manager.stop("stop-command");
     expect(result).toMatchObject({ exitConfirmed: true, killed: true });
     expect(fixture.launcherStop).toHaveBeenCalledTimes(1);
-    expect(acquireSpy).not.toHaveBeenCalled();
   });
 
   it("keeps the record and launcher context when the service exit is not proven", async () => {

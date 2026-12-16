@@ -338,3 +338,86 @@ describe.skipIf(!windows)("Windows named-mutex claim", () => {
     await new Promise((resolve) => holder.once("exit", resolve));
   }, 30_000);
 });
+
+describe.skipIf(windows)("non-Windows lease fallback", () => {
+  const directories: string[] = [];
+
+  afterEach(() => {
+    for (const directory of directories.splice(0))
+      fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("renews a lease so a long operation outliving the original lease stays exclusive", async () => {
+    const directory = tempDirectory();
+    directories.push(directory);
+    const instanceId = `lease-long-${Date.now().toString(36)}`;
+    const first = await acquireInstanceClaim({
+      directory,
+      instanceId,
+      helperScript,
+      waitMs: 2_000,
+      leaseMs: 600,
+      log: silentLog,
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.claim.backend).toBe("lease");
+    try {
+      // More than twice the original lease: only the renewal timer keeps this
+      // handle valid. A stale second holder would otherwise be able to acquire.
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      expect(claimHeld(first.claim)).toBe(true);
+      const contender = await acquireInstanceClaim({
+        directory,
+        instanceId,
+        helperScript,
+        waitMs: 250,
+        leaseMs: 600,
+        log: silentLog,
+      });
+      expect(contender.ok).toBe(false);
+      if (!contender.ok) expect(contender.reason).toBe("claim-busy");
+    } finally {
+      await releaseInstanceClaim(first.claim, { log: silentLog });
+    }
+    const next = await acquireInstanceClaim({
+      directory,
+      instanceId,
+      helperScript,
+      waitMs: 1_000,
+      leaseMs: 600,
+      log: silentLog,
+    });
+    expect(next.ok).toBe(true);
+    if (next.ok) await releaseInstanceClaim(next.claim, { log: silentLog });
+  });
+
+  it("recovers an expired lease and fences the old handle", async () => {
+    const directory = tempDirectory();
+    directories.push(directory);
+    const instanceId = `lease-expired-${Date.now().toString(36)}`;
+    const expired = {
+      instanceId,
+      kind: "host",
+      claimId: `${instanceId}:dead`,
+      pid: 999999,
+      leaseUntil: Date.now() - 1_000,
+      createdAt: new Date(Date.now() - 5_000).toISOString(),
+    };
+    fs.writeFileSync(path.join(directory, `${instanceId}.claim`), JSON.stringify(expired), "utf8");
+    const recovered = await acquireInstanceClaim({
+      directory,
+      instanceId,
+      helperScript,
+      waitMs: 1_000,
+      leaseMs: 600,
+      log: silentLog,
+    });
+    expect(recovered.ok).toBe(true);
+    if (recovered.ok) {
+      expect(recovered.reentrant).toBe(false);
+      expect(claimHeld(recovered.claim)).toBe(true);
+      await releaseInstanceClaim(recovered.claim, { log: silentLog });
+    }
+  });
+});
