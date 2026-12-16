@@ -70,7 +70,7 @@ test('recovery protocol re-reads live Issue, PR, branch, commits, diff and CI', 
 
 test('acceptance report requires real evidence and explicit unverified states', () => {
   const report = fs.readFileSync(path.join(skillDir, 'references/acceptance-report-template.md'), 'utf8');
-  for (const token of ['Base SHA', 'Current Head', 'changed paths', 'exit code', 'CI', 'PASS', 'FAIL', 'BLOCKED', 'NOT_RUN', 'PENDING_REVIEW', 'Residual risks']) {
+  for (const token of ['Base SHA', 'Current Head', 'Changed paths', 'Exit code', 'CI', 'PASS', 'FAIL', 'BLOCKED', 'NOT_RUN', 'PENDING_REVIEW', 'Residual risks and unverified items']) {
     assert.ok(report.includes(token), `missing acceptance report field: ${token}`);
   }
 });
