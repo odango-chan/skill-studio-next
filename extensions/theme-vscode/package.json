@@ -25,6 +25,9 @@
         "uiTheme": "vs",
         "path": "./themes/skill-studio-light-color-theme.json"
       }
+    ],
+    "markdown.previewStyles": [
+      "./styles/markdown-preview.css"
     ]
   },
   "repository": {

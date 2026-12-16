@@ -4,9 +4,9 @@
 // This check is intentionally dependency-free: a color theme is declarative
 // JSON, so the product itself needs no TypeScript module. The check validates
 // the real delivery form instead of a synthetic build:
-//   - the VS Code extension manifest and its contributes.themes declaration,
+//   - the VS Code extension manifest and its native theme/Markdown Preview contributions,
 //   - the referenced theme JSON, colors, token colors and semantic token colors,
-//   - every referenced asset path (missing files and escaping paths fail),
+//   - the static Preview stylesheet, host-token usage and safe local asset path,
 //   - the migrated legacy palette/provenance contract,
 //   - independence from DSH and every other SKILL Studio extension.
 //
@@ -28,6 +28,7 @@ export const EXPECTED_THEME_LABEL = "SKILL Studio Light";
 export const EXPECTED_THEME_TYPE = "light";
 export const EXPECTED_UI_THEME = "vs";
 export const EXPECTED_THEME_PATH = "./themes/skill-studio-light-color-theme.json";
+export const EXPECTED_PREVIEW_STYLE_PATH = "./styles/markdown-preview.css";
 
 // The provenance fixture must stay byte-identical to the legacy theme blob.
 // Old repository: odango-chan/ca-skill-studio-demo@9505e9f9
@@ -231,12 +232,16 @@ function validateIndependence(manifest, errors) {
   }
   const contributes = manifest.contributes;
   const keys = contributes && typeof contributes === "object" ? Object.keys(contributes) : [];
-  if (keys.length !== 1 || keys[0] !== "themes") {
+  const allowedContributions = ["themes", "markdown.previewStyles"];
+  if (
+    keys.length !== allowedContributions.length ||
+    allowedContributions.some((key) => !keys.includes(key))
+  ) {
     errors.push(
       finding(
         "THM-009",
         "package.json",
-        `contributes must contain only "themes" (found: ${keys.length ? keys.join(", ") : "nothing"})`,
+        `contributes must contain only "themes" and "markdown.previewStyles" (found: ${keys.length ? keys.join(", ") : "nothing"})`,
       ),
     );
   }
@@ -292,6 +297,110 @@ function safeThemePath(extensionDir, themePath, errors, label) {
     return undefined;
   }
   return resolved;
+}
+
+function safePreviewStylePath(extensionDir, stylePath, errors) {
+  if (typeof stylePath !== "string" || stylePath.trim() === "") {
+    errors.push(finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"));
+    return undefined;
+  }
+  if (!stylePath.startsWith("./")) {
+    errors.push(
+      finding("THM-022", "package.json", `Markdown Preview stylesheet path must start with "./" (found "${stylePath}")`),
+    );
+    return undefined;
+  }
+  if (path.isAbsolute(stylePath) || stylePath.split(/[\\/]+/).includes("..")) {
+    errors.push(
+      finding("THM-022", "package.json", "Markdown Preview stylesheet path must stay inside the extension"),
+    );
+    return undefined;
+  }
+  const resolved = path.resolve(extensionDir, stylePath);
+  const relative = path.relative(extensionDir, resolved);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    errors.push(
+      finding("THM-022", "package.json", "Markdown Preview stylesheet path escapes the extension"),
+    );
+    return undefined;
+  }
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) {
+    errors.push(
+      finding("THM-022", "package.json", `Markdown Preview stylesheet does not resolve to a file: ${stylePath}`),
+    );
+    return undefined;
+  }
+  return resolved;
+}
+
+function validatePreviewStyles(manifest, extensionDir, errors) {
+  const styles = manifest.contributes?.["markdown.previewStyles"];
+  if (!Array.isArray(styles) || styles.length !== 1) {
+    errors.push(
+      finding("THM-022", "package.json", 'contributes["markdown.previewStyles"] must contain exactly one stylesheet'),
+    );
+    return [];
+  }
+  if (styles[0] !== EXPECTED_PREVIEW_STYLE_PATH) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet must be "${EXPECTED_PREVIEW_STYLE_PATH}" (found "${styles[0]}")`,
+      ),
+    );
+  }
+  const resolved = safePreviewStylePath(extensionDir, styles[0], errors);
+  if (!resolved) return [];
+  const { text, bom } = readText(resolved);
+  if (bom) {
+    errors.push(finding("THM-022", styles[0], "Markdown Preview CSS must not start with a BOM"));
+  }
+  if (text.includes("\r\n")) {
+    errors.push(finding("THM-022", styles[0], "Markdown Preview CSS must use LF line endings"));
+  }
+  if (/@import\b|url\s*\(|@font-face\b/i.test(text)) {
+    errors.push(
+      finding("THM-022", styles[0], "Markdown Preview CSS must not import or reference external resources"),
+    );
+  }
+  if (/#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i.test(text)) {
+    errors.push(
+      finding("THM-022", styles[0], "Markdown Preview CSS must consume host theme tokens instead of hard-coded hex colors"),
+    );
+  }
+  if (/!important\b/i.test(text)) {
+    errors.push(
+      finding("THM-022", styles[0], "Markdown Preview CSS must not block user markdown.styles overrides with !important"),
+    );
+  }
+  const bodyRule = text.match(/(?:^|})\s*body\s*\{([^}]*)\}/i);
+  if (bodyRule && /\b(?:font-family|font-size|line-height)\s*:/i.test(bodyRule[1])) {
+    errors.push(
+      finding("THM-022", styles[0], "body must inherit VS Code Markdown Preview font family, size and line height settings"),
+    );
+  }
+  const requiredTokens = [
+    "--vscode-editor-background",
+    "--vscode-editor-foreground",
+    "--vscode-textLink-foreground",
+    "--vscode-textLink-activeForeground",
+    "--vscode-focusBorder",
+    "--vscode-textBlockQuote-background",
+    "--vscode-textBlockQuote-border",
+    "--vscode-textPreformat-foreground",
+    "--vscode-textCodeBlock-background",
+    "--vscode-panel-border",
+    "--vscode-textSeparator-foreground",
+    "--vscode-sideBarSectionHeader-background",
+    "--vscode-list-hoverBackground",
+  ];
+  for (const token of requiredTokens) {
+    if (!text.includes(token)) {
+      errors.push(finding("THM-022", styles[0], `Markdown Preview CSS is missing host token ${token}`));
+    }
+  }
+  return [{ path: styles[0], resolved }];
 }
 
 function validateContributions(manifest, extensionDir, errors, warnings) {
@@ -659,6 +768,8 @@ export function validateThemeExtension(options = {}) {
 
   const themes = validateContributions(manifest, extensionDir, errors, warnings);
   facts.themeLabels = themes.map((theme) => theme.label);
+  const previewStyles = validatePreviewStyles(manifest, extensionDir, errors);
+  facts.previewStylePaths = previewStyles.map((style) => style.path);
 
   if (themes.length === 1) {
     const themeRead = readJson(themes[0].resolved);

@@ -46,9 +46,11 @@ Theia 侧 shell icon 映射；这些在旧 README / ADR 中有记录，但不属
 | `textCodeBlock.background` | `#F5F7FB` | 旧 canvas token `#F5F7FB`，对应旧 preview 中 code block 的浅色块 |
 | `textPreformat.foreground` | `#20314A` | 旧 preview 正文/正文文字 token `#20314A` |
 
-以上 7 个值全部来自旧资源中已经存在的颜色，没有引入新色相。它们被标记为
-`PENDING_VISUAL_CONFIRMATION`：需要人在真实 VS Code 中确认当前 Markdown
-Preview 的显示后再冻结。
+以上 7 个值全部来自旧资源中已经存在的颜色，没有引入新色相。Markdown Preview 的
+静态样式表现通过 `contributes["markdown.previewStyles"]` 注册，使用当前宿主的
+`--vscode-*` Token，不复制十六进制颜色，不固定字体、字号或行高；VS Code 原生
+Markdown Renderer 继续负责渲染。真实 Host 的 Light / Dark / High Contrast 视觉截图
+仍需按 TH-10 补齐后才能冻结。
 
 Manifest 适配：
 
@@ -56,6 +58,14 @@ Manifest 适配：
 - `version` 从旧 `0.1.0` 起步；`engines.vscode` 从旧 `^1.88.0` 对齐本仓基线 `^1.100.0`。
 - 为 vsce 打包增加 `LICENSE`、`repository`；移除旧 `files` 字段（vsce 不允许同时使用 `files` 与 `.vscodeignore`），改用 `.vscodeignore` 排除 `evidence/**`。
 - 主题路径保持 `./themes/skill-studio-light-color-theme.json`。
+- Markdown Preview 样式通过 `contributes["markdown.previewStyles"]` 指向
+  `./styles/markdown-preview.css`；仅影响原生 Preview Webview，不增加扩展运行时入口。
+
+### ADAPT（Markdown Preview 样式迁移）
+
+| 资源 | 处理 | 理由 |
+| --- | --- | --- |
+| 旧 `styles/markdown-preview.css` | 以 `extensions/theme-vscode/styles/markdown-preview.css` 重新实现 | 保留旧版版心、表格横向滚动、引用、代码和链接的版式意图；改用当前 VS Code `--vscode-*` 语义 Token；不固定字体/字号/行高、不强制表格列对齐、不触碰代码复制按钮；通过官方 `markdown.previewStyles` 加载，用户 `markdown.styles` 可覆盖。 |
 
 ### REMOVE（旧实现中不迁移的非原生/无效机制）
 
@@ -63,7 +73,6 @@ Manifest 适配：
 | --- | --- | --- |
 | `contributes.iconThemes` + `icons/*.svg` 文件图标主题 | 不迁移 | 属于另一个 VS Code contribution 类型，不是 Color Theme；本轮范围只交付独立 Color Theme |
 | Theia shell icon overlay / `site/icons.mjs` 映射 | 不迁移 | 非 VS Code 原生机制，属于旧 Theia 宿主定制 |
-| `styles/markdown-preview.css` | 不迁移 | 是对 Markdown Preview 的 CSS 改写；本轮遵守“不用 CSS 改写宿主 UI”，改为 7 个原生 preview/text token（见 ADAPT） |
 | Theia 内置插件预加载 / 默认 preferences | 不迁移 | 旧宿主构建机制，与独立 VSIX 无关 |
 | `files` 字段 | 移除 | 与 `.vscodeignore` 冲突，vsce 直接报错 |
 
@@ -87,6 +96,6 @@ Manifest 适配：
 | 语法/语义高亮 | 16 条 + 26 项 | 逐字保留 |
 | 文件图标 | 随同一扩展交付 | 不随本扩展交付（DEFER） |
 | Theia shell icon | 支持 | 不支持（REMOVE） |
-| Markdown Preview | 依赖 preview CSS / 宿主机制 | 使用原生 Preview + 7 个原生 token |
+| Markdown Preview | 原生 Renderer + 旧 preview CSS | 原生 Renderer + 7 个原生 Token + 消费宿主 Token 的静态 Preview CSS |
 | 字体 / 圆角 | 不修改 | 不修改（与旧版一致） |
 | VS Code 版本 | `^1.88.0` | `^1.100.0`（本仓基线） |

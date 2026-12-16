@@ -17,6 +17,7 @@ import {
   ADAPTED_COLOR_KEYS,
   EXPECTED_EXTENSION_ID,
   EXPECTED_THEME_LABEL,
+  EXPECTED_PREVIEW_STYLE_PATH,
   LEGACY_THEME_SHA256,
   PROVENANCE_COLORS,
   THEME_EXTENSION_REL,
@@ -29,6 +30,7 @@ const LEGACY_FIXTURE = path.join(
   REPO_ROOT,
   "tests/theme-vscode/fixtures/legacy-skill-studio-light-color-theme.json",
 );
+const PREVIEW_STYLE_REL = "styles/markdown-preview.css";
 
 /** Copy the real extension and the legacy fixture into an isolated temp repo. */
 function tempRepo(t) {
@@ -65,6 +67,11 @@ function mutateTheme(extensionDir, mutate) {
   writeJson(file, theme);
 }
 
+function mutatePreviewStyle(extensionDir, mutate) {
+  const file = path.join(extensionDir, PREVIEW_STYLE_REL);
+  writeFileSync(file, mutate(readFileSync(file, "utf8")), "utf8");
+}
+
 function codes(report) {
   return report.errors.map((error) => error.code);
 }
@@ -83,12 +90,27 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.facts.version, "0.1.0");
   assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
   assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
+  assert.deepEqual(report.facts.previewStylePaths, [EXPECTED_PREVIEW_STYLE_PATH]);
   assert.equal(report.facts.colorCount, 141);
   assert.equal(report.facts.tokenRuleCount, 16);
   assert.equal(report.facts.semanticTokenCount, 26);
   assert.equal(report.facts.legacyColorCount, 134);
   assert.equal(report.facts.legacyThemeSha256, LEGACY_THEME_SHA256);
   assert.deepEqual(report.facts.adaptedColorKeys, [...ADAPTED_COLOR_KEYS]);
+});
+
+test("declares a static native Markdown Preview stylesheet that follows host tokens", () => {
+  const manifest = readJson(path.join(SOURCE_EXTENSION, "package.json"));
+  assert.deepEqual(manifest.contributes["markdown.previewStyles"], [EXPECTED_PREVIEW_STYLE_PATH]);
+  const css = readFileSync(path.join(SOURCE_EXTENSION, PREVIEW_STYLE_REL), "utf8");
+  assert.match(css, /--vscode-editor-background/);
+  assert.match(css, /--vscode-textLink-foreground/);
+  assert.match(css, /--vscode-textBlockQuote-background/);
+  assert.match(css, /--vscode-textCodeBlock-background/);
+  assert.match(css, /--vscode-list-hoverBackground/);
+  assert.doesNotMatch(css, /#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i);
+  assert.doesNotMatch(css, /@import\b|url\s*\(|@font-face\b|!important\b/i);
+  assert.doesNotMatch(css, /(?:^|})\s*body\s*\{[^}]*\b(?:font-family|font-size|line-height)\s*:/i);
 });
 
 test("keeps every validated legacy color and adds only documented preview tokens", () => {
@@ -146,7 +168,7 @@ test("fails when the theme contribution is removed", (t) => {
   const report = validateThemeExtension({ root });
   assert.equal(report.ok, false);
   assert.ok(hasError(report, "THM-004", "contributes.themes"));
-  assert.ok(hasError(report, "THM-009", 'only "themes"'));
+  assert.ok(hasError(report, "THM-009", 'only "themes" and "markdown.previewStyles"'));
 });
 
 test("fails when an activation entry or runtime dependency is added", (t) => {
@@ -162,6 +184,40 @@ test("fails when an activation entry or runtime dependency is added", (t) => {
   assert.ok(hasError(report, "THM-009", '"activationEvents"'));
   assert.ok(hasError(report, "THM-009", '"dependencies"'));
   assert.ok(hasError(report, "THM-009", "dsh-theme"));
+});
+
+test("fails when the Markdown Preview stylesheet is missing", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    delete manifest.contributes["markdown.previewStyles"];
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-022", 'contributes["markdown.previewStyles"]'));
+});
+
+test("fails when the Markdown Preview stylesheet path escapes the extension", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutateManifest(extensionDir, (manifest) => {
+    manifest.contributes["markdown.previewStyles"] = ["./styles/../../outside.css"];
+  });
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-022", "must stay inside the extension"));
+});
+
+test("fails when Preview CSS hard-codes colors or loads external resources", (t) => {
+  const { root, extensionDir } = tempRepo(t);
+  mutatePreviewStyle(extensionDir, (css) =>
+    css.replace(
+      "background-color: var(--vscode-editor-background);",
+      "background-color: #ffffff; background-image: url(https://example.com/theme.png);",
+    ),
+  );
+  const report = validateThemeExtension({ root });
+  assert.equal(report.ok, false);
+  assert.ok(hasError(report, "THM-022", "hard-coded hex colors"));
+  assert.ok(hasError(report, "THM-022", "external resources"));
 });
 
 test("fails when the manifest is not valid JSON", (t) => {

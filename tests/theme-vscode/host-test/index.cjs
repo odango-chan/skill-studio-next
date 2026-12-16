@@ -9,6 +9,7 @@ const vscode = require("vscode");
 
 const EXTENSION_ID = "odango-chan.skill-studio-theme";
 const THEME_LABEL = "SKILL Studio Light";
+const PREVIEW_STYLE_PATH = "./styles/markdown-preview.css";
 // VS Code 1.150 ships the "Dark 2026" theme as its default dark theme.
 const DARK_THEME = "Dark 2026";
 
@@ -61,6 +62,22 @@ exports.run = async function run() {
   assert.equal(themes[0].label, THEME_LABEL);
   assert.equal(themes[0].uiTheme, "vs");
   assert.equal(themes[0].path, "./themes/skill-studio-light-color-theme.json");
+  const previewStyles = extension.packageJSON.contributes?.["markdown.previewStyles"] ?? [];
+  assert.deepEqual(previewStyles, [PREVIEW_STYLE_PATH]);
+
+  const previewStyleFile = path.join(extension.extensionPath, PREVIEW_STYLE_PATH);
+  assert.ok(fs.existsSync(previewStyleFile), "the installed VSIX must contain its Preview stylesheet");
+  const previewCss = fs.readFileSync(previewStyleFile, "utf8");
+  for (const token of [
+    "--vscode-editor-background",
+    "--vscode-editor-foreground",
+    "--vscode-textLink-foreground",
+    "--vscode-textBlockQuote-background",
+    "--vscode-textCodeBlock-background",
+    "--vscode-list-hoverBackground",
+  ]) {
+    assert.ok(previewCss.includes(token), `Preview CSS must consume ${token}`);
+  }
 
   const installedThemeFile = path.join(extension.extensionPath, themes[0].path);
   assert.ok(
@@ -76,6 +93,19 @@ exports.run = async function run() {
   );
   assert.ok(Array.isArray(theme.tokenColors) && theme.tokenColors.length > 0);
   assert.equal(theme.semanticHighlighting, true);
+
+  const previewFile = path.resolve(__dirname, "../../fixtures/theme-vscode-demo/skill.md");
+  assert.ok(fs.existsSync(previewFile), "the Markdown Preview host fixture must exist");
+  const previewDocument = await vscode.workspace.openTextDocument(previewFile);
+  await vscode.commands.executeCommand("markdown.showPreview", previewDocument.uri);
+  await waitFor(
+    () =>
+      vscode.window.tabGroups.all.some((group) =>
+        group.tabs.some((tab) => tab.input?.viewType === "vscode.markdown.preview.editor"),
+      ),
+    15000,
+    "the built-in Markdown Preview webview to open",
+  );
 
   const configuration = vscode.workspace.getConfiguration();
   const previousGlobalValue = selectedTheme(configuration);

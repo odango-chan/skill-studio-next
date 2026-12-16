@@ -18,10 +18,11 @@ plugin, a language extension, or any other SKILL Studio extension.
   selectors are preserved from the legacy theme as passive rules: they only take
   effect if a language server emits them, and nothing in this extension depends
   on such a server.
-- **Markdown Preview surface tokens** (`textLink.*`, `textBlockQuote.*`,
-  `textCodeBlock.background`, `textPreformat.*`, `textSeparator.*`) so the native
-  built-in Markdown Preview keeps readable links, quotes, tables and code blocks.
-  No custom preview CSS and no renderer are shipped.
+- **Native Markdown Preview styling** through the official
+  `markdown.previewStyles` contribution. The bundled static
+  `styles/markdown-preview.css` uses the active VS Code `--vscode-*` theme
+  tokens for layout, links, quotes, tables and code blocks; the built-in
+  Markdown Renderer and its interactions remain unchanged.
 
 ## Install / select / remove
 
@@ -35,8 +36,8 @@ color themes continue to work normally. VS Code's own theme selection,
 switching and removal mechanisms are used; this package adds no theme manager.
 
 The extension has no `main`/`browser` entry point, no activation events, no
-runtime dependencies and no network access. It is a declarative
-`contributes.themes` package only.
+runtime dependencies and no network access. It is declarative: it contributes
+one native Color Theme and one static Markdown Preview stylesheet only.
 
 ## Scope
 
@@ -44,7 +45,8 @@ runtime dependencies and no network access. It is a declarative
   theme shipped exactly one validated color theme; a second palette has not been
   designed or validated.
 - No font family or font size changes.
-- No CSS overrides of the workbench or of the Markdown Preview.
+- No CSS overrides of the VS Code Workbench or Editor. Markdown Preview CSS is
+  scoped to the built-in Preview webview through the official contribution point.
 - No file icon theme, no DSH theme, no cross-host theme synchronization, and no
   shared theme runtime. Those are separate follow-up work.
 - Code snippets and controls keep VS Code's native geometry; this theme only
@@ -70,10 +72,11 @@ derived from the legacy preview CSS fallbacks; they are listed in
 `evidence/migration-matrix.md` and are marked `PENDING_VISUAL_CONFIRMATION`
 until a human confirms them in a real VS Code window.
 
-The legacy package also shipped a file icon theme, a Theia shell icon overlay
-and a Markdown Preview stylesheet. Those are **not** migrated: the icon theme is
-a separate contribution type and the Theia overlay/stylesheet are non-native or
-custom-UI mechanisms outside this task's scope.
+The legacy package also shipped a file icon theme and a Theia shell icon overlay.
+The icon theme remains deferred as a separate contribution type, and the Theia
+overlay remains out of scope. The legacy Markdown Preview stylesheet is the
+visual reference for the new native Preview CSS; it has been adapted to current
+host tokens and the official VS Code contribution point.
 
 ## Verification
 
@@ -98,6 +101,8 @@ Known pending visual confirmation:
 - This VS Code 1.150.0 window does not render a bottom Status Bar (host layout
   behavior; `workbench.statusBar.visible` is true). Status Bar colors stay in the
   theme and are covered by static assertions, but no Status Bar screenshot exists.
-- The seven adapted native Markdown Preview/text tokens are
-  `PENDING_VISUAL_CONFIRMATION` until a human confirms the final rendering.
+- The seven adapted native Markdown Preview/text tokens are consumed by the
+  bundled stylesheet. Their final appearance remains
+  `PENDING_VISUAL_CONFIRMATION` until real-host screenshots cover SKILL Studio
+  Light, a built-in Dark theme and an available High Contrast theme (TH-10).
 

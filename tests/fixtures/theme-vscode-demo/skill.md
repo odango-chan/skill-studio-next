@@ -1,26 +1,40 @@
-# SKILL Studio Light · Visual Check
+# SKILL Studio Light · Markdown Preview Check
 
-This native VS Code Markdown Preview is rendered by the built-in Markdown
-extension. The color theme only supplies VS Code tokens: no preview CSS, no
-custom renderer and no extra extension are installed.
+This preview is rendered by VS Code's built-in Markdown Renderer. The A theme
+extension contributes a static stylesheet through `markdown.previewStyles`.
+It follows the active host theme tokens and leaves the renderer, navigation,
+copy controls and the user's Markdown font settings alone.
 
 ## Workbench surface
 
-- **Light surfaces** keep the validated canvas `#F5F7FB`, accent `#0C8E7B`
-  and text `#20314A`.
-- Inline code such as `SKILL.md` uses the editor foreground and preview
-  `textCodeBlock` / `textPreformat` tokens.
-- Links use the native `textLink.foreground` token.
+- **Light surfaces** keep the validated canvas, accent and text from the existing
+  SKILL Studio Light Color Theme JSON.
+- Inline code such as `SKILL.md` uses the native editor font and the theme's
+  `textPreformat` / `textCodeBlock` tokens.
+- [Links keep the native navigation behavior](https://code.visualstudio.com/).
 
-> A blockquote should stay readable and keep the green accent border from
-> `textBlockQuote.border`.
+> A blockquote should use the theme's existing quote surface and border tokens,
+> while remaining readable when the active host theme changes.
 
-| Phase | Check | Expected token |
-| --- | --- | --- |
-| Precondition | contract | `textPreformat` |
-| Operation | procedure | `textCodeBlock` |
-| Observation | evidence | `textLink` |
-| Postcondition | verdict | `textLink.activeForeground` |
+## GFM alignment and escaped pipes
+
+| Left aligned | Center aligned | Right aligned |
+| :--- | :---: | ---: |
+| Precondition | contract | 1 |
+| Operation | procedure | 20 |
+| Observation | evidence | 300 |
+| Postcondition | verdict | 4000 |
+| Escaped pipe | `A \| B` | 50000 |
+
+## Wide table and long content
+
+| Field | Purpose | Example value | Notes |
+| --- | --- | --- | --- |
+| schemaReference | Demonstrates a long identifier and a naturally wide column | `urn:skill-studio:schemas:procedure:2026:revision:00000000000000000001` | This cell intentionally contains enough text to exercise wrapping without forcing the whole Preview page to scroll horizontally. |
+| operationDescription | Verifies the second column can contain explanatory prose | A deterministic operation with preconditions, an explicit action and an observable postcondition | Wide tables should scroll horizontally inside the table only. |
+| evidenceReference | Checks that links and inline code coexist inside table cells | [VS Code Markdown extension guide](https://code.visualstudio.com/api/extension-guides/markdown-extension) | The table should continue to grow vertically as rows are added. |
+
+## Code and lists
 
 ```yaml
 id: skill-studio-light-visual-check
@@ -33,4 +47,4 @@ phases:
 
 1. Open the theme picker with `Ctrl+K Ctrl+T`.
 2. Select **SKILL Studio Light**.
-3. Confirm the editor, side bar, status bar and this Preview stay readable.
+3. Confirm the editor, links, tables, code and this Preview remain readable.
