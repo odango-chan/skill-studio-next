@@ -301,18 +301,28 @@ function safeThemePath(extensionDir, themePath, errors, label) {
 
 function safePreviewStylePath(extensionDir, stylePath, errors) {
   if (typeof stylePath !== "string" || stylePath.trim() === "") {
-    errors.push(finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"));
+    errors.push(
+      finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"),
+    );
     return undefined;
   }
   if (!stylePath.startsWith("./")) {
     errors.push(
-      finding("THM-022", "package.json", `Markdown Preview stylesheet path must start with "./" (found "${stylePath}")`),
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet path must start with "./" (found "${stylePath}")`,
+      ),
     );
     return undefined;
   }
   if (path.isAbsolute(stylePath) || stylePath.split(/[\\/]+/).includes("..")) {
     errors.push(
-      finding("THM-022", "package.json", "Markdown Preview stylesheet path must stay inside the extension"),
+      finding(
+        "THM-022",
+        "package.json",
+        "Markdown Preview stylesheet path must stay inside the extension",
+      ),
     );
     return undefined;
   }
@@ -320,13 +330,21 @@ function safePreviewStylePath(extensionDir, stylePath, errors) {
   const relative = path.relative(extensionDir, resolved);
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
     errors.push(
-      finding("THM-022", "package.json", "Markdown Preview stylesheet path escapes the extension"),
+      finding(
+        "THM-022",
+        "package.json",
+        "Markdown Preview stylesheet path escapes the extension",
+      ),
     );
     return undefined;
   }
   if (!existsSync(resolved) || !statSync(resolved).isFile()) {
     errors.push(
-      finding("THM-022", "package.json", `Markdown Preview stylesheet does not resolve to a file: ${stylePath}`),
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet does not resolve to a file: ${stylePath}`,
+      ),
     );
     return undefined;
   }
@@ -337,7 +355,11 @@ function validatePreviewStyles(manifest, extensionDir, errors) {
   const styles = manifest.contributes?.["markdown.previewStyles"];
   if (!Array.isArray(styles) || styles.length !== 1) {
     errors.push(
-      finding("THM-022", "package.json", 'contributes["markdown.previewStyles"] must contain exactly one stylesheet'),
+      finding(
+        "THM-022",
+        "package.json",
+        'contributes["markdown.previewStyles"] must contain exactly one stylesheet',
+      ),
     );
     return [];
   }
@@ -361,23 +383,39 @@ function validatePreviewStyles(manifest, extensionDir, errors) {
   }
   if (/@import\b|url\s*\(|@font-face\b/i.test(text)) {
     errors.push(
-      finding("THM-022", styles[0], "Markdown Preview CSS must not import or reference external resources"),
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must not import or reference external resources",
+      ),
     );
   }
   if (/#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i.test(text)) {
     errors.push(
-      finding("THM-022", styles[0], "Markdown Preview CSS must consume host theme tokens instead of hard-coded hex colors"),
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must consume host theme tokens instead of hard-coded hex colors",
+      ),
     );
   }
   if (/!important\b/i.test(text)) {
     errors.push(
-      finding("THM-022", styles[0], "Markdown Preview CSS must not block user markdown.styles overrides with !important"),
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must not block user markdown.styles overrides with !important",
+      ),
     );
   }
   const bodyRule = text.match(/(?:^|})\s*body\s*\{([^}]*)\}/i);
   if (bodyRule && /\b(?:font-family|font-size|line-height)\s*:/i.test(bodyRule[1])) {
     errors.push(
-      finding("THM-022", styles[0], "body must inherit VS Code Markdown Preview font family, size and line height settings"),
+      finding(
+        "THM-022",
+        styles[0],
+        "body must inherit VS Code Markdown Preview font family, size and line height settings",
+      ),
     );
   }
   const requiredTokens = [
@@ -397,7 +435,9 @@ function validatePreviewStyles(manifest, extensionDir, errors) {
   ];
   for (const token of requiredTokens) {
     if (!text.includes(token)) {
-      errors.push(finding("THM-022", styles[0], `Markdown Preview CSS is missing host token ${token}`));
+      errors.push(
+        finding("THM-022", styles[0], `Markdown Preview CSS is missing host token ${token}`),
+      );
     }
   }
   return [{ path: styles[0], resolved }];

@@ -49,8 +49,9 @@ one native Color Theme and one static Markdown Preview stylesheet only.
   scoped to the built-in Preview webview through the official contribution point.
 - No file icon theme, no DSH theme, no cross-host theme synchronization, and no
   shared theme runtime. Those are separate follow-up work.
-- Code snippets and controls keep VS Code's native geometry; this theme only
-  supplies colors.
+- Workbench and Editor controls keep VS Code's native geometry. The Preview
+  stylesheet changes only Markdown reading layout and presentation; code-copy
+  controls, link navigation and editor/preview synchronization remain native.
 
 ## Provenance
 
@@ -67,10 +68,12 @@ The legacy palette traces to the established light Procedure Designer tokens
 were used as references only; they did not replace the validated theme tokens.
 
 Every legacy workbench color, token-color rule and semantic token color is kept
-verbatim. The only additions are seven native Markdown Preview/text tokens
-derived from the legacy preview CSS fallbacks; they are listed in
-`evidence/migration-matrix.md` and are marked `PENDING_VISUAL_CONFIRMATION`
-until a human confirms them in a real VS Code window.
+verbatim. The only Color Theme JSON additions are seven native Markdown
+Preview/text tokens derived from the legacy preview CSS fallbacks; the separate
+static Preview stylesheet consumes those tokens and other active-host semantic
+tokens without introducing another palette. The seven additions are listed in
+`evidence/migration-matrix.md` and remain `PENDING_VISUAL_CONFIRMATION` until
+real-host screenshots are reviewed.
 
 The legacy package also shipped a file icon theme and a Theia shell icon overlay.
 The icon theme remains deferred as a separate contribution type, and the Theia
