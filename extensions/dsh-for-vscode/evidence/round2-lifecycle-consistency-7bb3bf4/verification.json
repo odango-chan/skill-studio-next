@@ -8,6 +8,7 @@
   "baseMain": "10bcabb67a4caa2d7d8163e0ed8e08cc414b0711",
   "beforeHead": "a8f9418bebeac6aeb668d9eb5d4b9755bcd8273a",
   "codeHead": "7bb3bf44f450701576829b513a8193cc19eab079",
+  "finalHead": "b1d172227609032f8d6762249be28c4de4461ebd",
   "codeCommits": [
     "a2bf4e89273641beab2febd806d25eb8e915d231",
     "7bb3bf44f450701576829b513a8193cc19eab079"
@@ -112,6 +113,18 @@
       "pullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49741984738",
       "pushRun": 49741974040,
       "pushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49741974040",
+      "conclusion": "success"
+    },
+    "finalHeadActions": {
+      "head": "b1d172227609032f8d6762249be28c4de4461ebd",
+      "foundationRun": 49744602446,
+      "foundationUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744602446",
+      "foundationWindows": "success",
+      "foundationUbuntu": "success",
+      "governancePullRequestRun": 49744603000,
+      "governancePullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744603000",
+      "governancePushRun": 49744599379,
+      "governancePushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744599379",
       "conclusion": "success"
     }
   },

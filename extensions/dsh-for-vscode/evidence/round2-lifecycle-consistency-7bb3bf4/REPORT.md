@@ -11,7 +11,7 @@
   - `a2bf4e89273641beab2febd806d25eb8e915d231` `fix(fd-c-01): close round 2 lifecycle consistency findings`
   - `7bb3bf44f450701576829b513a8193cc19eab079` `fix(fd-c-01): keep record validation on the read path`
 - 代码 Head（本报告所有验证对应）: `7bb3bf44f450701576829b513a8193cc19eab079`
-- 证据提交: 包含本目录的追加 Commit（见 PR #9 最新 Head）
+- 证据提交 / 最终交付 Head: `b1d172227609032f8d6762249be28c4de4461ebd`（包含本目录的追加 Commit；本目录日志的 source commit 均为代码 Head `7bb3bf4`）
 - 工作区状态（验证前）: clean；验证期间只新增本证据目录，未覆盖 Round 1 / canonical 证据
 
 Diff Stat（`a8f9418..7bb3bf4`，代码+测试+脚本；证据目录不计入）:
@@ -174,6 +174,12 @@ Diff Stat（`a8f9418..7bb3bf4`，代码+测试+脚本；证据目录不计入）
 - `TypeScript Foundation (candidate)` pull_request run [`49741984737`](https://github.com/odango-chan/skill-studio-next/actions/runs/49741984737)：`windows-latest` **success**、`ubuntu-latest` **success**。
 - `governance-check (report-only)` pull_request run [`49741984738`](https://github.com/odango-chan/skill-studio-next/actions/runs/49741984738)：**success**。
 - `governance-check` push run [`49741974040`](https://github.com/odango-chan/skill-studio-next/actions/runs/49741974040)：**success**。
+
+### GitHub Actions（最终交付 Head `b1d1722`，含本证据目录）
+
+- `TypeScript Foundation (candidate)` pull_request run [`49744602446`](https://github.com/odango-chan/skill-studio-next/actions/runs/49744602446)：`windows-latest` **success**（5m52s）、`ubuntu-latest` **success**（56s）。
+- `governance-check (report-only)` pull_request run [`49744603000`](https://github.com/odango-chan/skill-studio-next/actions/runs/49744603000)：**success**。
+- `governance-check` push run [`49744599379`](https://github.com/odango-chan/skill-studio-next/actions/runs/49744599379)：**success**。
 
 ### 跨进程 / 专项验证
 
