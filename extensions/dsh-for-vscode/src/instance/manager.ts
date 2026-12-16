@@ -1966,6 +1966,11 @@ export class DshInstanceManager {
             heartbeatAt: at,
           } as InstanceRecord;
         },
+        // The Start may briefly hold this per-instance claim while persisting
+        // its intent/identity. Wait as long as the lifecycle operation itself is
+        // allowed to run so Stop cannot miss the STARTING record merely because
+        // a slow Windows helper release was still completing.
+        this.lifecycleClaimWaitMs(),
       );
       if (updated.saved && updated.record) {
         if (this.record?.instanceId === record.instanceId) this.record = updated.record;

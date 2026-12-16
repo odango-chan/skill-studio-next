@@ -874,6 +874,9 @@ async function scenarioRealPreSpawnStop() {
     );
     tasks.push(a);
     await waitForWorkerMarker(a, "a-ready", "Manager A pre-spawn gate");
+    await waitForRegistryState(fixture.storage, "STARTING before pre-spawn Stop", (records) =>
+      records.some((entry) => entry.state === "starting"),
+    );
     const b = spawnWorker(
       realStopTask(fixture, {
         role: "b",
@@ -881,9 +884,27 @@ async function scenarioRealPreSpawnStop() {
       }),
     );
     tasks.push(b);
-    await waitForRegistryState(fixture.storage, "STOPPING during pre-spawn", (records) =>
-      records.some((entry) => entry.state === "stopping"),
-    );
+    await waitForWorkerMarker(b, "b-stop-entered", "Manager B pre-spawn stop worker");
+    await Promise.race([
+      waitForRegistryState(
+        fixture.storage,
+        "STOPPING during pre-spawn",
+        (records) => records.some((entry) => entry.state === "stopping"),
+        90_000,
+      ),
+      b.done.then(
+        (result) => {
+          throw new Error(
+            `Manager B stop finished before STOPPING was persisted (${String(
+              result.result?.reason ?? result.errorMessage ?? "unknown",
+            )})`,
+          );
+        },
+        (error) => {
+          throw error;
+        },
+      ),
+    ]);
     fs.writeFileSync(markers("a-release"), "1", "utf8");
     const [aResult, bResult] = await Promise.all([a.done, b.done]);
     const pids = childLogPids(fixture.childLog);
@@ -929,6 +950,9 @@ async function scenarioRealBeforeRunningStop() {
     );
     tasks.push(a);
     await waitForWorkerMarker(a, "a-ready", "Manager A RUNNING-commit gate");
+    await waitForRegistryState(fixture.storage, "STARTING before RUNNING-commit Stop", (records) =>
+      records.some((entry) => entry.state === "starting"),
+    );
     const b = spawnWorker(
       realStopTask(fixture, {
         role: "b",
@@ -936,9 +960,27 @@ async function scenarioRealBeforeRunningStop() {
       }),
     );
     tasks.push(b);
-    await waitForRegistryState(fixture.storage, "STOPPING before RUNNING commit", (records) =>
-      records.some((entry) => entry.state === "stopping"),
-    );
+    await waitForWorkerMarker(b, "b-stop-entered", "Manager B RUNNING-commit stop worker");
+    await Promise.race([
+      waitForRegistryState(
+        fixture.storage,
+        "STOPPING before RUNNING commit",
+        (records) => records.some((entry) => entry.state === "stopping"),
+        90_000,
+      ),
+      b.done.then(
+        (result) => {
+          throw new Error(
+            `Manager B stop finished before STOPPING was persisted (${String(
+              result.result?.reason ?? result.errorMessage ?? "unknown",
+            )})`,
+          );
+        },
+        (error) => {
+          throw error;
+        },
+      ),
+    ]);
     fs.writeFileSync(markers("a-release"), "1", "utf8");
     const [aResult, bResult] = await Promise.all([a.done, b.done]);
     const pids = childLogPids(fixture.childLog);
