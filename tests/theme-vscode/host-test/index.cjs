@@ -93,8 +93,8 @@ exports.run = async function run() {
     "utf8",
   );
   const fence = String.fromCharCode(96).repeat(3);
-  assert.ok(fixtureContent.includes(fence + "yaml"), "Preview fixture must include YAML code");
-  assert.ok(fixtureContent.includes(fence + "python"), "Preview fixture must include Python code");
+  assert.ok(fixtureContent.includes(`${fence}yaml`), "Preview fixture must include YAML code");
+  assert.ok(fixtureContent.includes(`${fence}python`), "Preview fixture must include Python code");
 
   for (const layoutRule of [
     "grid-template-columns: minmax(84px, max-content) minmax(104px, 1fr)",
