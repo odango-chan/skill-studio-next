@@ -244,6 +244,114 @@ async function stopRaceRole() {
   });
 }
 
+async function adoptRaceRole() {
+  const secrets = new MemorySecrets();
+  if (typeof config.launchUrl === "string" && config.launchUrl !== "") {
+    secrets.values.set(
+      `skillStudio.dshInstance.${config.instanceId}.launchToken`,
+      config.launchUrl,
+    );
+  }
+  let killCalls = 0;
+  const killLog = marker("kill.log");
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: config.role === "b" ? "window-b" : "window-c",
+      windowProcessId: config.role === "b" ? 2222 : 3333,
+      secretStore: secrets,
+      now: () => config.now,
+      probeAlive: async (pid) => {
+        if (pid === 1111) return false;
+        if (pid === 2222 || pid === 3333) return true;
+        return null;
+      },
+      probeProcess: async (pid) => (pid === config.seed.pid ? matchingFacts(config.seed) : null),
+      probeListener: async () => null,
+      redeemLaunchToken: async (_url, authority) => {
+        if (config.role === "b") {
+          fs.writeFileSync(marker("b-holding"), "1", "utf8");
+          await waitForFile(marker("b-release"));
+        }
+        return { authority, port: Number(authority.split(":")[1]), cookie: "dsh-auth=1" };
+      },
+      killProcess: async () => {
+        killCalls += 1;
+        fs.appendFileSync(killLog, `${config.role}\n`, "utf8");
+        return { ok: true, exitCode: 0 };
+      },
+    }),
+  );
+  if (config.role === "c") {
+    // The C window takes its pre-claim snapshot while B still owns the claim; it
+    // then blocks in the real acquire. Signal when it reaches that wait.
+    const internals = manager;
+    const original = internals.acquireClaim.bind(manager);
+    let signaled = false;
+    internals.acquireClaim = async (...args) => {
+      if (!signaled) {
+        signaled = true;
+        fs.writeFileSync(marker("c-waiting"), "1", "utf8");
+      }
+      return original(...args);
+    };
+  }
+  const adopted = await manager.adopt();
+  if (config.role === "b") {
+    fs.writeFileSync(marker("b-adopted"), "1", "utf8");
+    await waitForFile(marker("b-finish"));
+    writeResult({
+      ok: true,
+      adopted,
+      spawnCalls,
+      killCalls,
+      stillOwns:
+        manager.ownsHost && manager.record?.state === "running" && manager.hostInfo !== null,
+      recordAfter: pickRecord(manager.registry.get(config.instanceId)),
+    });
+    return;
+  }
+  const stopAfter = await manager.stop("stop-command");
+  const janitor = await manager.stopRecord(config.seed, "stale-heartbeat", {
+    intent: "janitor",
+    windowAlive: true,
+  });
+  writeResult({
+    ok: true,
+    adopted,
+    spawnCalls,
+    killCalls,
+    stopAfter,
+    janitor,
+    recordAfter: pickRecord(manager.registry.get(config.instanceId)),
+  });
+}
+
+async function managerStopRaceRole() {
+  const killLog = marker("kill.log");
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: config.role === "a" ? "window-a" : "window-b",
+      windowProcessId: config.role === "a" ? 1111 : 2222,
+      probeProcess: async () =>
+        fs.existsSync(marker("killed")) ? null : matchingFacts(config.seed),
+      probeListener: async () => null,
+      killProcess: async () => {
+        fs.appendFileSync(killLog, `${config.role}\n`, "utf8");
+        fs.writeFileSync(marker("killed"), "1", "utf8");
+        return { ok: true, exitCode: 0 };
+      },
+    }),
+  );
+  manager.record = config.seed;
+  const result = await manager.stop("stop-command");
+  writeResult({
+    ok: true,
+    result,
+    spawnCalls,
+    recordExists: fs.existsSync(manager.registry.fileFor(config.instanceId)),
+  });
+}
+
 try {
   switch (config.mode) {
     case "stale-merge":
@@ -255,6 +363,12 @@ try {
       break;
     case "stop-race":
       await stopRaceRole();
+      break;
+    case "adopt-race":
+      await adoptRaceRole();
+      break;
+    case "manager-stop-race":
+      await managerStopRaceRole();
       break;
     default:
       throw new Error(`unknown concurrency scenario: ${String(config.mode)}`);

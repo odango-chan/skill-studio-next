@@ -8,7 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { acquireInstanceClaim, InstanceClaim } from "../../src/instance/claim.js";
+import type { InstanceClaim } from "../../src/instance/claim.js";
+import { acquireInstanceClaim, releaseInstanceClaim } from "../../src/instance/claim.js";
 import type { InstanceRecord } from "../../src/instance/contracts.js";
 import { INSTANCE_STATE } from "../../src/instance/contracts.js";
 import type { InstanceManagerOptions } from "../../src/instance/manager.js";
@@ -567,5 +568,391 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
       heartbeatAt: seed.heartbeatAt,
     });
     expect(manager.registry.get(instanceId)?.lastStopAttempt).toBeUndefined();
+  });
+
+  it("F03: a waiting window revalidates ownership under the claim and does not steal B's instance", async () => {
+    const storage = tempDirectory("ssn-f03-race-");
+    const secrets = new MemorySecrets();
+    const instanceId = "f03-adopt-race";
+    const seed = makeRecord({
+      instanceId,
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+      heartbeatAt: "2026-12-15T10:00:00.000Z",
+    });
+    const redeem = async (_url: string, authority: string) => ({
+      authority,
+      port: Number(authority.split(":")[1]),
+      cookie: "dsh-auth=1",
+    });
+    const spawnProcess = vi.fn(() => {
+      throw new Error("F03 must not start an instance during adopt");
+    });
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const probeProcess = async (pid: number) => (pid === seed.pid ? matchingFacts(seed) : null);
+    const managerB = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-b",
+          windowProcessId: 2222,
+          probeAlive: async (pid) => (pid === 1111 ? false : pid === 2222),
+          probeProcess,
+          probeListener: async () => null,
+          redeemLaunchToken: redeem,
+          spawnProcess: spawnProcess as never,
+          killProcess: killProcess as never,
+        }),
+      ),
+      storage,
+    );
+
+    let releaseC = (): void => {};
+    let enteredC = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseC = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      enteredC = resolve;
+    });
+    let gated = false;
+    const cAlive = vi.fn(async (pid: number) => {
+      if (pid === 1111 && !gated) {
+        gated = true;
+        enteredC();
+        await gate;
+        return false;
+      }
+      if (pid === 2222 || pid === 3333) return true;
+      return false;
+    });
+    const managerC = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-c",
+          windowProcessId: 3333,
+          probeAlive: cAlive,
+          probeProcess,
+          probeListener: async () => null,
+          redeemLaunchToken: redeem,
+          spawnProcess: spawnProcess as never,
+          killProcess: killProcess as never,
+        }),
+      ),
+    );
+    managerB.registry.save(seed);
+    await secrets.store(
+      `skillStudio.dshInstance.${instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+
+    // C read the old window-A record and is deciding about its dead owner while B
+    // is about to adopt it. B completes its claim-protected adoption first.
+    const cAdopt = managerC.adopt();
+    await entered;
+    const adoptedB = await managerB.adopt();
+    expect(adoptedB).toMatchObject({ status: "adopted", instanceId });
+    releaseC();
+    const adoptedC = await cAdopt;
+
+    expect(adoptedC.status).toBe("none");
+    // C's post-claim ownership check used the fresh owning-window PID (B's 2222),
+    // not only the pre-claim window-A snapshot (1111).
+    expect(cAlive).toHaveBeenCalledWith(2222);
+    expect(managerB.registry.get(instanceId)).toMatchObject({
+      state: INSTANCE_STATE.RUNNING,
+      windowId: "window-b",
+      windowProcessId: 2222,
+    });
+    expect(managerB.ownsHost).toBe(true);
+    expect(managerC.record).toBeNull();
+    expect(managerC.hostInfo).toBeNull();
+    expect(managerC.ownsHost).toBe(false);
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(spawnProcess).not.toHaveBeenCalled();
+    expect(secrets.values.has(`skillStudio.dshInstance.${instanceId}.launchToken`)).toBe(true);
+  });
+
+  it("F03: UNKNOWN owning-window liveness keeps the stale record and never adopts it", async () => {
+    const storage = tempDirectory("ssn-f03-unknown-");
+    const secrets = new MemorySecrets();
+    const instanceId = "f03-adopt-unknown";
+    const seed = makeRecord({
+      instanceId,
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+      heartbeatAt: "2026-12-15T10:00:00.000Z",
+    });
+    const spawnProcess = vi.fn(() => {
+      throw new Error("F03 must not start an instance when liveness is UNKNOWN");
+    });
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const manager = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-c",
+          windowProcessId: 3333,
+          probeAlive: async () => null,
+          probeProcess: async () => matchingFacts(seed),
+          probeListener: async () => null,
+          redeemLaunchToken: async (_url, authority) => ({
+            authority,
+            port: Number(authority.split(":")[1]),
+            cookie: "dsh-auth=1",
+          }),
+          spawnProcess: spawnProcess as never,
+          killProcess: killProcess as never,
+        }),
+      ),
+      storage,
+    );
+    manager.registry.save(seed);
+    await secrets.store(
+      `skillStudio.dshInstance.${instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+
+    const adopted = await manager.adopt();
+    expect(adopted.status).toBe("none");
+    expect(manager.registry.get(instanceId)).toMatchObject({
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+    });
+    expect(manager.record).toBeNull();
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+
+  it("F03: the same window's own record is still restorable after an Extension Host reload", async () => {
+    const storage = tempDirectory("ssn-f03-reload-");
+    const secrets = new MemorySecrets();
+    const instanceId = "f03-reload-own";
+    const seed = makeRecord({
+      instanceId,
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+    });
+    const probeAlive = vi.fn(async () => {
+      throw new Error("the same window's reload must not need a window-PID probe");
+    });
+    const spawnProcess = vi.fn(() => {
+      throw new Error("reload adoption must not start an instance");
+    });
+    const manager = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-a",
+          windowProcessId: 1111,
+          probeAlive,
+          probeProcess: async () => matchingFacts(seed),
+          probeListener: async () => null,
+          redeemLaunchToken: async (_url, authority) => ({
+            authority,
+            port: Number(authority.split(":")[1]),
+            cookie: "dsh-auth=1",
+          }),
+          spawnProcess: spawnProcess as never,
+        }),
+      ),
+      storage,
+    );
+    manager.registry.save(seed);
+    await secrets.store(
+      `skillStudio.dshInstance.${instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+
+    const adopted = await manager.adopt();
+    expect(adopted).toMatchObject({ status: "adopted", instanceId });
+    expect(probeAlive).not.toHaveBeenCalled();
+    expect(manager.registry.get(instanceId)).toMatchObject({
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+    });
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+
+  it("F03: a record deleted while this window waits for the claim is not restored", async () => {
+    const storage = tempDirectory("ssn-f03-deleted-");
+    const secrets = new MemorySecrets();
+    const instanceId = "f03-deleted-under-claim";
+    const seed = makeRecord({
+      instanceId,
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+      heartbeatAt: "2026-12-15T10:00:00.000Z",
+    });
+    const spawnProcess = vi.fn(() => {
+      throw new Error("a deleted record must not be restored or started");
+    });
+    let releaseC = (): void => {};
+    let enteredC = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseC = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      enteredC = resolve;
+    });
+    let gated = false;
+    const managerC = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-c",
+          windowProcessId: 3333,
+          probeAlive: async () => {
+            if (!gated) {
+              gated = true;
+              enteredC();
+              await gate;
+            }
+            return false;
+          },
+          probeProcess: async () => matchingFacts(seed),
+          probeListener: async () => null,
+          redeemLaunchToken: async (_url, authority) => ({
+            authority,
+            port: Number(authority.split(":")[1]),
+            cookie: "dsh-auth=1",
+          }),
+          spawnProcess: spawnProcess as never,
+        }),
+      ),
+      storage,
+    );
+    managerC.registry.save(seed);
+    await secrets.store(
+      `skillStudio.dshInstance.${instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+    const cAdopt = managerC.adopt();
+    await entered;
+
+    // Another coordinator holds the claim, deletes the record under it, and only
+    // then releases; C's wait must end with a fresh read of "no record".
+    const held = await acquireInstanceClaim({
+      directory: managerC.registry.directory,
+      instanceId,
+      waitMs: 5000,
+      helperScript: claimHelperScript,
+      log: silentLog,
+    });
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
+    let claimAttempted = (): void => {};
+    const attempted = new Promise<void>((resolve) => {
+      claimAttempted = resolve;
+    });
+    const internalsC = managerC as unknown as {
+      acquireClaim(
+        instanceId: string,
+        waitMs?: number,
+        nestedIn?: InstanceClaim,
+      ): Promise<Awaited<ReturnType<typeof acquireInstanceClaim>>>;
+    };
+    const originalAcquire = internalsC.acquireClaim.bind(managerC);
+    internalsC.acquireClaim = async (id, waitMs, nestedIn) => {
+      if (!nestedIn) claimAttempted();
+      return originalAcquire(id, waitMs, nestedIn);
+    };
+    releaseC();
+    await attempted;
+    managerC.registry.remove(instanceId);
+    await releaseInstanceClaim(held.claim, { log: silentLog });
+    const adopted = await cAdopt;
+
+    expect(adopted.status).toBe("none");
+    expect(managerC.registry.get(instanceId)).toBeNull();
+    expect(managerC.record).toBeNull();
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+
+  it("F04: two independent same-process lifecycle operations serialize on the real claim", async () => {
+    const storage = tempDirectory("ssn-f04-same-process-");
+    const secrets = new MemorySecrets();
+    const instanceId = "f04-same-process";
+    const seed = makeRecord({
+      instanceId,
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
+    });
+    const killed = { value: false };
+    const facts = (pid: number) => (pid === seed.pid && !killed.value ? matchingFacts(seed) : null);
+    const killProcess = vi.fn(async () => {
+      killed.value = true;
+      return { ok: true, exitCode: 0 };
+    });
+    let releaseA = (): void => {};
+    let enteredA = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      releaseA = resolve;
+    });
+    const entered = new Promise<void>((resolve) => {
+      enteredA = resolve;
+    });
+    let gated = false;
+    const managerA = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-a",
+          windowProcessId: 1111,
+          probeProcess: async (pid) => {
+            if (!gated) {
+              gated = true;
+              enteredA();
+              await gate;
+            }
+            return facts(pid);
+          },
+          probeListener: async () => null,
+          killProcess: killProcess as never,
+        }),
+      ),
+      storage,
+    );
+    const managerB = track(
+      new DshInstanceManager(
+        managerOptions(storage, secrets, {
+          windowId: "window-b",
+          windowProcessId: 2222,
+          probeProcess: async (pid) => facts(pid),
+          probeListener: async () => null,
+          killProcess: killProcess as never,
+        }),
+      ),
+    );
+    managerA.registry.save(seed);
+    await secrets.store(
+      `skillStudio.dshInstance.${instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+
+    // A holds the real claim while its identity probe is paused. B is an
+    // independent async task in the same process and must wait for A to release.
+    const stopA = managerA.stopRecord(seed, "stop-command", { intent: "command" });
+    await entered;
+    const startedB = Date.now();
+    const stopB = managerB.stopRecord(seed, "stop-command", { intent: "command" });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(killProcess).not.toHaveBeenCalled();
+    releaseA();
+    const [resultA, resultB] = await Promise.all([stopA, stopB]);
+    const waitedB = Date.now() - startedB;
+
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(waitedB).toBeGreaterThanOrEqual(200);
+    expect(resultA).toMatchObject({ killed: true, exitConfirmed: true, cleaned: true });
+    expect(resultB.action).toBe("leave");
+    expect(managerA.registry.get(instanceId)).toBeNull();
   });
 });

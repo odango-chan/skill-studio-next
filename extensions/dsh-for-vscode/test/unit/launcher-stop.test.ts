@@ -111,6 +111,56 @@ describe("DshHostProcess stop ownership", () => {
     expect(killProcess).not.toHaveBeenCalled();
     expect(child.killed).toBe(false);
   });
+
+  it("fences the wrapper stop behind the caller's claim predicate", async () => {
+    const child = new FakeChildProcess(4242);
+    const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+    const host = makeHost(child, {
+      killProcess,
+      probeListener: async () => null,
+    });
+    await startHost(host);
+
+    const stopped = await host.stop({ gracefulMs: 10, assertClaim: () => false });
+    expect(stopped).toMatchObject({
+      stopped: false,
+      reason: "claim-lost",
+      killRequested: false,
+    });
+    expect(killProcess).not.toHaveBeenCalled();
+    expect(child.killed).toBe(false);
+    expect(host.retainsContext).toBe(true);
+  });
+
+  it("stops before the service kill when the claim is lost after the wrapper kill", async () => {
+    const child = new FakeChildProcess(4242);
+    let claimHeld = true;
+    const killProcess = vi.fn(async (pid: number) => {
+      if (pid === 4242) {
+        child.emitExit(0);
+        claimHeld = false;
+      }
+      return { ok: true, exitCode: 0 };
+    });
+    const probeListener = vi.fn(async () => listenerFacts());
+    const host = makeHost(child, { killProcess, probeListener });
+    await startHost(host);
+
+    const stopped = await host.stop({
+      gracefulMs: 50,
+      serviceConfirmMs: 20,
+      assertClaim: () => claimHeld,
+    });
+    expect(stopped).toMatchObject({
+      stopped: false,
+      reason: "claim-lost",
+      wrapperExited: true,
+    });
+    expect(killProcess).toHaveBeenCalledTimes(1);
+    expect(killProcess).toHaveBeenCalledWith(4242);
+    expect(probeListener).not.toHaveBeenCalled();
+    expect(host.retainsContext).toBe(true);
+  });
 });
 
 describe("DshHostProcess stop verifies the DSH service (RV-04)", () => {

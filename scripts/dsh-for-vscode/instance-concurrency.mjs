@@ -15,8 +15,14 @@
  *     perform no save and keep its complete in-memory identity.
  *  4. Two Managers race `stopRecord` on the same record; the real claim must
  *     serialise them so exactly one kill is issued.
+ *  5. Manager B adopts the orphaned window-A record while Manager C waits for the
+ *     real claim with a pre-claim snapshot; C must revalidate the fresh record and
+ *     be refused without killing, spawning or changing ownership.
+ *  6. Two Managers race `Manager.stop`; the real claim must serialise the record
+ *     stop + coordinated launcher step so exactly one kill is issued.
  *
- * Evidence: extensions/dsh-for-vscode/evidence/instance-concurrency.json
+ * Evidence: extensions/dsh-for-vscode/evidence/instance-concurrency.json, copied
+ * into the round-specific evidence directory.
  */
 
 import { spawn } from "node:child_process";
@@ -466,6 +472,148 @@ async function scenarioStopRace() {
   return { iterations, killsPerIteration };
 }
 
+async function scenarioAdoptRace() {
+  const base = tempDirectory();
+  const storage = path.join(base, "storage");
+  const gates = path.join(base, "gates");
+  fs.mkdirSync(gates, { recursive: true });
+  const instanceId = "adopt-race";
+  const seed = makeRecord({
+    instanceId,
+    workspaceKey: "no-workspace",
+    windowId: "window-a",
+    windowProcessId: 1111,
+    state: "running",
+    heartbeatAt: "2026-12-15T10:00:00.000Z",
+  });
+  seedRecord(storage, seed);
+  const launchUrl = "http://127.0.0.1:54321/?token=adopt-race-token";
+  const common = {
+    mode: "adopt-race",
+    storage,
+    instanceId,
+    seed,
+    launchUrl,
+    gatesDir: gates,
+    claimWaitMs: 15_000,
+  };
+
+  // B adopts first (it holds the claim while its redeem callback is gated).
+  const b = spawnWorker(
+    workerTask({
+      ...common,
+      role: "b",
+      now: NOW,
+      outFile: path.join(gates, "b.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "b-holding"));
+  // C reads the same old window-A record while B still holds the claim, then
+  // waits for the real per-instance claim before it may read the Registry fresh.
+  const c = spawnWorker(
+    workerTask({
+      ...common,
+      role: "c",
+      now: NOW + 10 * 60_000,
+      outFile: path.join(gates, "c.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "c-waiting"));
+  fs.writeFileSync(path.join(gates, "b-release"), "1", "utf8");
+  await waitMarker(path.join(gates, "b-adopted"));
+  const cResult = await c.done;
+  // Only now let B exit; its result proves the instance was still owned/running
+  // after C's failed restore and its stop/janitor attempts.
+  fs.writeFileSync(path.join(gates, "b-finish"), "1", "utf8");
+  const bResult = await b.done;
+
+  const finalRecord = new InstanceRegistry({
+    directory: path.join(storage, "dsh-instances"),
+  }).get(instanceId);
+  const killLog = fs.existsSync(path.join(gates, "kill.log"))
+    ? fs.readFileSync(path.join(gates, "kill.log"), "utf8").trim().split(/\r?\n/u).filter(Boolean)
+    : [];
+  assert(bResult.adopted?.status === "adopted", "Manager B did not adopt");
+  assert(cResult.adopted?.status === "none", "Manager C must not adopt B's instance");
+  assert(bResult.stillOwns === true, "Manager B lost ownership while C raced");
+  assert(
+    finalRecord && finalRecord.windowId === "window-b" && finalRecord.windowProcessId === 2222,
+    `Registry ownership changed to ${String(finalRecord?.windowId)}/${String(finalRecord?.windowProcessId)}`,
+  );
+  assert(finalRecord.state === "running", `Registry state changed to ${String(finalRecord.state)}`);
+  assert(bResult.spawnCalls === 0 && cResult.spawnCalls === 0, "a second instance was started");
+  assert(bResult.killCalls === 0 && cResult.killCalls === 0, "a racing window executed a kill");
+  assert(killLog.length === 0, `unexpected kill log entries: ${killLog.join(",")}`);
+  assert(cResult.janitor?.killed === false, "the losing window's janitor performed a kill");
+
+  return {
+    bAdopt: bResult.adopted.status,
+    cAdopt: cResult.adopted.status,
+    bStillOwns: bResult.stillOwns,
+    cStopAttempt: cResult.stopAfter
+      ? { action: cResult.stopAfter.action, exitConfirmed: cResult.stopAfter.exitConfirmed }
+      : null,
+    cJanitor: cResult.janitor
+      ? { action: cResult.janitor.action, killed: cResult.janitor.killed }
+      : null,
+    finalWindowId: finalRecord.windowId,
+    finalWindowProcessId: finalRecord.windowProcessId,
+    finalState: finalRecord.state,
+    killLogEntries: killLog.length,
+    secondInstanceStarted: bResult.spawnCalls + cResult.spawnCalls > 0,
+  };
+}
+
+async function scenarioManagerStopRace() {
+  const iterations = 2;
+  const killsPerIteration = [];
+  for (let index = 0; index < iterations; index += 1) {
+    const base = tempDirectory();
+    const storage = path.join(base, "storage");
+    const gates = path.join(base, "gates");
+    fs.mkdirSync(gates, { recursive: true });
+    const instanceId = `manager-stop-race-${index}`;
+    const seed = makeSeed(instanceId);
+    seedRecord(storage, seed);
+    const taskBase = {
+      mode: "manager-stop-race",
+      storage,
+      instanceId,
+      seed,
+      gatesDir: gates,
+    };
+    const a = spawnWorker(
+      workerTask({
+        ...taskBase,
+        role: "a",
+        outFile: path.join(gates, "a.result.json"),
+      }),
+    );
+    const b = spawnWorker(
+      workerTask({
+        ...taskBase,
+        role: "b",
+        outFile: path.join(gates, "b.result.json"),
+      }),
+    );
+    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    const killLog = fs.existsSync(path.join(gates, "kill.log"))
+      ? fs.readFileSync(path.join(gates, "kill.log"), "utf8").trim().split(/\r?\n/u).filter(Boolean)
+      : [];
+    killsPerIteration.push(killLog.length);
+    assert(
+      killLog.length === 1,
+      `iteration ${index}: expected exactly one kill from Manager.stop, saw ${killLog.length}`,
+    );
+    assert(!fs.existsSync(recordFile(storage, instanceId)), `iteration ${index}: record remained`);
+    assert(
+      aResult.spawnCalls === 0 && bResult.spawnCalls === 0,
+      `iteration ${index}: Manager.stop started an instance`,
+    );
+  }
+  return { iterations, killsPerIteration };
+}
+
 const evidence = {
   schema: 1,
   slice: "FD-C-01 / IR-07 concurrency",
@@ -491,6 +639,14 @@ try {
     scenarioBlockedStart,
   );
   await step("CONC.04 two Managers racing stopRecord issue exactly one kill", scenarioStopRace);
+  await step(
+    "CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing",
+    scenarioAdoptRace,
+  );
+  await step(
+    "CONC.06 two Managers racing Manager.stop issue exactly one kill",
+    scenarioManagerStopRace,
+  );
 } finally {
   for (const directory of tempDirectories.splice(0)) {
     fs.rmSync(directory, { recursive: true, force: true });
