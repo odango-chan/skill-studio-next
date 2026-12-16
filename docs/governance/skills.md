@@ -4,7 +4,7 @@
 
 ## 1. 目的与加载模型
 
-本文件登记 Stage 0 试点的六个 Git Skills，并明确成熟度与加载边界。
+本文件登记当前七个 Git Skills（Stage 0 六项及 2026-12-16 新增的跨代理交接 Skill），并明确成熟度与加载边界。
 
 - Skills **按任务触发**，不默认读取全部 Skills、References 或 Notes。
 - 宿主默认只常驻根 `AGENTS.md`；命中路由表后才读取对应 `SKILL.md`。
@@ -23,6 +23,7 @@
 | `bilingual-docs` | complete | 正式 Git 文档新增/修改 | 双语配对、Section ID、manifest、结构/语义分离报告 |
 | `code-review` | skeleton | 小范围 Diff 审查 | Base/Head/Diff 记录、独立性限制（非生产级） |
 | `pr-description` | skeleton | 生成 PR 描述草案 | 真实 Diff/测试驱动的五章描述（非生产级） |
+| `github-issue-handoff` | complete | 复杂跨 Agent 实施任务交接 | 自包含 Issue 契约、短启动提示词、中断恢复与证据报告 |
 
 <!-- section-id: SEC-003 -->
 
@@ -45,7 +46,7 @@
 
 ## 4. 完整 Skill 的最低能力
 
-四个完整 Skill 必须具有真实的输入、过程、输出、失败处理和验证契约：
+五个完整 Skill 必须具有真实的输入、过程、输出、失败处理和验证契约：
 
 - 输入与前置条件明确可核对（含真实 base/HEAD、Write Scope、授权边界）。
 - 过程可执行，不是原则口号。
@@ -75,4 +76,4 @@
 | V4 | 跨宿主差异 | DSH 与 Codex 的装载/行为差异记录 |
 | V5 | 真任务演练 | G0.10 演练的任务拆解、独立复核与证据核查 |
 
-V1/V2 通过不代表 V3/V4 通过；逐层证据见 `docs/governance/verification.md`。
+V1/V2 通过不代表 V3/V4 通过；逐层证据见 `docs/governance/verification.md`。新增的 `github-issue-handoff` 在本次交付中完成 V1/V2；真实 DSH/Codex/Gemini 行为与跨宿主演练尚未执行，标记为 NOT_RUN。
