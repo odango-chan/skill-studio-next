@@ -45,6 +45,7 @@
 | --- | --- | --- |
 | 任何任务开工 | 本文件 | 核对真实 base/HEAD 与授权范围 |
 | 任务拆解 | `.agents/skills/task-breakdown/` | Task Map、依赖 DAG、验证契约 |
+| 复杂任务交接 | `.agents/skills/github-issue-handoff/` | 自包含 Issue 契约 + 短启动/恢复提示词 |
 | 计划复核（非作者） | `.agents/skills/task-plan-review/` | P0–P3 Findings 与评审状态 |
 | Git 工程设计/基线变更 | `.agents/skills/design-review/` | 位置+证据+严重度+接受条件 |
 | 正式文档增删改 | `.agents/skills/bilingual-docs/` | 双语配对 + Section ID + manifest |
@@ -65,6 +66,7 @@
 | bilingual-docs | complete | 正式文档双语变更 |
 | code-review | skeleton | 小范围 Diff 审查（非生产级） |
 | pr-description | skeleton | 生成 PR 描述草案（非生产级） |
+| github-issue-handoff | complete | 复杂跨 Agent 任务交接与中断恢复 |
 
 骨架 Skill 只提供最小流程，不得当作生产级能力、验收证据或独立评审依据。
 
