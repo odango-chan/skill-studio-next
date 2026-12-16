@@ -293,3 +293,29 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 **TH-10 仍为 `PARTIAL`。** 用户已确认 0.1.1 的标题绿色正确，但本轮表格网格修正尚待用户在真实 VS Code Preview 中验收。仍需补充 Light / Dark / High Contrast 对照、用户 `markdown.styles` 覆盖、Preview 字体设置、GFM 对齐、宽表格局部滚动、代码复制和链接导航的视觉证据。不得仅凭 CI、VSIX 或本地 Chromium 复现将 TH-10 标记为完整 PASS。
 
 本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。
+
+## 11. 第三轮 Markdown Preview 视觉规范补强（PR #14 · VSIX 0.1.3）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-16 |
+| 分支 | `feat/theme-vscode-markdown-preview-20261216` |
+| 基线 Head | `8b5dc0e6a1cb7ee8158561801f2c3ba6a91a2cca` |
+| PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
+| 候选版本 | `0.1.3` |
+| 验证状态 | 本次实现提交后等待 CI 与真实 Host 证据；不继承 0.1.2 的 PASS 作为本版 PASS |
+
+### 设计与实现
+
+- 标题层级保持明确：H1/H2 使用当前宿主强调色；H3 使用宿主正文色和粗体，保留 `focusBorder` 左侧标识；H4–H6 继续继承宿主正文色与原生字号层级。
+- 表格表头由中性浅底调整为浅品牌色：使用 CSS `color-mix()` 将当前宿主 `textLink.foreground` 与 `editor.background` 混合 7%；不增加 Color Theme JSON Token、不复制十六进制色板。High Contrast 使用宿主对比表面，强制颜色模式使用系统 Canvas / CanvasText。
+- 代码高亮机制经核对：VS Code 内置 Markdown Renderer 的 fenced code 使用 Highlight.js，而不是编辑器的 TextMate `tokenColors` / `semanticTokenColors`。本轮为 Preview 的 `hljs-*` 类补充宿主 Token 映射，使用 Terminal ANSI、文本和 Git 语义颜色；编辑器现有 16 条 TextMate 规则、26 项语义规则及 141 个主题颜色保持不变。
+- Markdown Preview fixture 增加 Python 与 YAML 代码块，覆盖注释、关键字、类型、函数、字符串和数字；主题单测与真实 Host 静态检查补充表头 tint、High Contrast、Preview 语法映射断言。
+- 本轮不改 Markdown Renderer、解析器、语言扩展、复制按钮、链接导航或用户字体设置；不修改 B DSH Theme、C 集成和 `main`。
+
+### 验证边界
+
+- 代码、测试和 VSIX 由 PR #14 后续 CI 验证；实际 VS Code Light / Dark / High Contrast 视觉仍须人工复验。
+- 需要重点确认浅绿色表头是否足够克制、Python/YAML 代码块的关键语法角色是否清楚、Dark 与 High Contrast 下对比是否充分，以及用户 `markdown.styles` 覆盖仍然生效。
+- TH-10 保持 `PARTIAL`，不能以 CSS 静态断言、CI 或本地布局复现代替真实窗口验收。
+- 本轮未合并、未转 Ready、未打 Tag、未发布。

@@ -60,6 +60,19 @@ phases:
   - postcondition: confirm_verdict
 ```
 
+```python
+from dataclasses import dataclass
+
+# Highlighting sample: comment, keyword, type, function, string and number.
+@dataclass
+class Session:
+    state: str = "active"
+    retry_limit: int = 3
+
+def is_ready(session: Session) -> bool:
+    return session.state == "active" and session.retry_limit > 0
+```
+
 1. Open the theme picker with `Ctrl+K Ctrl+T`.
 2. Select **SKILL Studio Light**.
 3. Confirm the editor, links, tables, code and this Preview remain readable.

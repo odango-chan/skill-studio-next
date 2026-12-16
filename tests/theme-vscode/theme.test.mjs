@@ -87,7 +87,7 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   assert.deepEqual(codes(report), []);
   assert.equal(report.facts.extensionId, EXPECTED_EXTENSION_ID);
-  assert.equal(report.facts.version, "0.1.2");
+  assert.equal(report.facts.version, "0.1.3");
   assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
   assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
   assert.deepEqual(report.facts.previewStylePaths, [EXPECTED_PREVIEW_STYLE_PATH]);
@@ -114,6 +114,40 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
     /color:\s*var\(--vscode-textLink-foreground/,
     "H1/H2 must use the active theme's accent token rather than editor foreground",
   );
+  const headingBaseRule = css.match(/h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(headingBaseRule, /color:\s*var\(--vscode-editor-foreground/);
+  const h3Rule = css.match(/h3\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(h3Rule, /border-left:\s*2px solid var\(--vscode-focusBorder/);
+  const tableHeaderRule =
+    css.match(/table:not\(\.frontmatter\)\s+thead th\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(tableHeaderRule, /background-color:\s*var\(--vscode-sideBarSectionHeader-background/);
+  assert.match(tableHeaderRule, /background-color:\s*color-mix\(/);
+  assert.match(tableHeaderRule, /--vscode-textLink-foreground/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
+  const previewSyntaxTokens = [
+    "--vscode-terminal-ansiMagenta",
+    "--vscode-terminal-ansiGreen",
+    "--vscode-terminal-ansiYellow",
+    "--vscode-terminal-ansiBlue",
+    "--vscode-terminal-ansiCyan",
+    "--vscode-disabledForeground",
+    "--vscode-descriptionForeground",
+    "--vscode-gitDecoration-addedResourceForeground",
+    "--vscode-gitDecoration-deletedResourceForeground",
+  ];
+  for (const token of previewSyntaxTokens) {
+    assert.ok(css.includes(token), \`Preview syntax mapping must consume \${token}\`);
+  }
+  for (const scope of [".hljs-keyword", ".hljs-string", ".hljs-number", ".hljs-type", ".hljs-comment", ".hljs-attr"]) {
+    assert.ok(css.includes(scope), \`Preview syntax mapping must cover \${scope}\`);
+  }
+  const previewFixture = readFileSync(
+    path.join(REPO_ROOT, "tests/fixtures/theme-vscode-demo/skill.md"),
+    "utf8",
+  );
+  const fence = String.fromCharCode(96).repeat(3);
+  assert.ok(previewFixture.includes(fence + "yaml"));
+  assert.ok(previewFixture.includes(fence + "python"));
   const tableRule = css.match(/table:not\(\.frontmatter\)\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.match(tableRule, /width:\s*100%/);
   assert.match(tableRule, /max-width:\s*100%/);

@@ -120,6 +120,86 @@ pre code {
   overflow-wrap: normal;
 }
 
+/*
+ * VS Code's built-in Markdown Renderer uses highlight.js for fenced code.
+ * Its bundled highlight.css contains fixed Visual Studio colors, independent
+ * of the editor's TextMate tokenColors. Map hljs roles to active-host semantic
+ * ANSI/text tokens so Preview code follows the current theme without changing
+ * the editor's existing tokenColors or semanticTokenColors.
+ */
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-keyword,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-literal,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-symbol,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-variable,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-template-variable {
+  color: var(--vscode-terminal-ansiMagenta, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-string,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta-string,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-regexp,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-template-tag {
+  color: var(--vscode-terminal-ansiGreen, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-number,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-bullet,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-section,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-tag,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-id,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-class,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-attr,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-pseudo {
+  color: var(--vscode-terminal-ansiYellow, var(--vscode-textLink-activeForeground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-built_in,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-type,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-class,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-function,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-title {
+  color: var(--vscode-terminal-ansiBlue, var(--vscode-textLink-activeForeground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-name,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-tag,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta-keyword,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-attr,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-attribute,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-builtin-name {
+  color: var(--vscode-terminal-ansiCyan, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-comment,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-quote {
+  color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground, var(--vscode-editor-foreground)));
+  font-style: italic;
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-doctag {
+  color: var(--vscode-descriptionForeground, var(--vscode-editor-foreground));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-subst,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-params,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-formula {
+  color: var(--vscode-editor-foreground);
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-link {
+  color: var(--vscode-textLink-foreground, var(--vscode-editor-foreground));
+  text-decoration: underline;
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-addition {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-terminal-ansiGreen, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-deletion {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-terminal-ansiRed, var(--vscode-editor-foreground)));
+}
+
 table:not(.frontmatter) {
   box-sizing: border-box;
   display: block;
@@ -181,9 +261,27 @@ table:not(.frontmatter) td {
 
 table:not(.frontmatter) thead th {
   background-color: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background));
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-textLink-foreground, var(--vscode-editor-foreground)) 7%,
+    var(--vscode-editor-background)
+  );
   color: var(--vscode-editor-foreground);
   font-weight: 600;
   border-bottom-color: var(--vscode-panel-border);
+}
+
+.vscode-high-contrast table:not(.frontmatter) thead th {
+  background-color: var(--vscode-editor-background);
+  border-bottom-color: var(--vscode-contrastBorder, var(--vscode-panel-border));
+}
+
+@media (forced-colors: active) {
+  table:not(.frontmatter) thead th {
+    background-color: Canvas;
+    color: CanvasText;
+    border-bottom-color: CanvasText;
+  }
 }
 
 table:not(.frontmatter) tbody tr:hover td {

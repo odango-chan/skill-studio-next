@@ -65,7 +65,7 @@ Manifest 适配：
 
 | 资源 | 处理 | 理由 |
 | --- | --- | --- |
-| 旧 `styles/markdown-preview.css` | 以 `extensions/theme-vscode/styles/markdown-preview.css` 重新实现 | 保留旧版版心、引用、代码和链接的版式意图；H1/H2 使用宿主 `textLink.foreground` 作为主题强调色，H3 使用 `focusBorder`；表格外层填满可用宽度并负责横向滚动，thead/tbody 使用同宽固定网格保持列对齐，首列占 16%；8 列及以上每列保持 112px 内容宽度并在表格内部滚动；保留 GFM 文本对齐，不固定字体/字号/行高、不触碰代码复制按钮；通过官方 `markdown.previewStyles` 加载，用户 `markdown.styles` 可覆盖。 |
+| 旧 `styles/markdown-preview.css` | 以 `extensions/theme-vscode/styles/markdown-preview.css` 重新实现 | 保留旧版版心、引用、代码和链接的版式意图；H1/H2 使用宿主 `textLink.foreground`，H3 使用深色正文与 `focusBorder` 左侧标识；表头以当前宿主强调色与编辑器背景按 7% 混合生成浅色品牌底，不增加主题色、不写死色值，高对比模式回到宿主/系统对比表面；表格外层填满可用宽度并负责横向滚动，thead/tbody 使用同宽固定网格保持列对齐，首列占 16%；8 列及以上每列保持 112px 内容宽度并在表格内部滚动；保留 GFM 文本对齐，不固定字体/字号/行高、不触碰代码复制按钮；Markdown Preview 的围栏代码使用内置 Highlight.js，静态 CSS 将 `hljs-*` 语义映射到当前宿主 Terminal ANSI / Text / Git 颜色 Token；编辑器 `tokenColors` 与 `semanticTokenColors` 不变；通过官方 `markdown.previewStyles` 加载，用户 `markdown.styles` 可覆盖。 |
 
 ### REMOVE（旧实现中不迁移的非原生/无效机制）
 

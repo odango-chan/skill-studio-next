@@ -78,9 +78,24 @@ exports.run = async function run() {
     "--vscode-textBlockQuote-background",
     "--vscode-textCodeBlock-background",
     "--vscode-list-hoverBackground",
+    "--vscode-terminal-ansiMagenta",
+    "--vscode-terminal-ansiGreen",
+    "--vscode-terminal-ansiYellow",
+    "--vscode-terminal-ansiBlue",
+    "--vscode-terminal-ansiCyan",
   ]) {
     assert.ok(previewCss.includes(token), `Preview CSS must consume ${token}`);
   }
+  assert.ok(previewCss.includes("color-mix("), "table header must use an active-host accent tint");
+  assert.ok(previewCss.includes(".hljs-keyword"), "Preview must theme highlight.js token classes");
+  const fixtureContent = fs.readFileSync(
+    path.resolve(__dirname, "../../fixtures/theme-vscode-demo/skill.md"),
+    "utf8",
+  );
+  const fence = String.fromCharCode(96).repeat(3);
+  assert.ok(fixtureContent.includes(fence + "yaml"), "Preview fixture must include YAML code");
+  assert.ok(fixtureContent.includes(fence + "python"), "Preview fixture must include Python code");
+
   for (const layoutRule of [
     "table:not(.frontmatter) > thead",
     "table-layout: fixed",

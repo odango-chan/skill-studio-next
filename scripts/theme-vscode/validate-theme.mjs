@@ -426,6 +426,16 @@ function validatePreviewStyles(manifest, extensionDir, errors) {
     "--vscode-textSeparator-foreground",
     "--vscode-sideBarSectionHeader-background",
     "--vscode-list-hoverBackground",
+    "--vscode-terminal-ansiMagenta",
+    "--vscode-terminal-ansiGreen",
+    "--vscode-terminal-ansiYellow",
+    "--vscode-terminal-ansiBlue",
+    "--vscode-terminal-ansiCyan",
+    "--vscode-disabledForeground",
+    "--vscode-descriptionForeground",
+    "--vscode-gitDecoration-addedResourceForeground",
+    "--vscode-gitDecoration-deletedResourceForeground",
+    "--vscode-contrastBorder",
   ];
   for (const token of requiredTokens) {
     if (!text.includes(token)) {
