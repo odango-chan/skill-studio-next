@@ -101,10 +101,14 @@ exports.run = async function run() {
   assert.ok(fs.existsSync(previewFile), "the Markdown Preview host fixture must exist");
   const previewDocument = await vscode.workspace.openTextDocument(previewFile);
   await vscode.commands.executeCommand("markdown.showPreview", previewDocument.uri);
+  const previewViewTypes = new Set([
+    "mainThreadWebview-markdown.preview",
+    "vscode.markdown.preview.editor",
+  ]);
   await waitFor(
     () =>
       vscode.window.tabGroups.all.some((group) =>
-        group.tabs.some((tab) => tab.input?.viewType === "vscode.markdown.preview.editor"),
+        group.tabs.some((tab) => previewViewTypes.has(tab.input?.viewType)),
       ),
     15000,
     "the built-in Markdown Preview webview to open",
