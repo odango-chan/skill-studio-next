@@ -54,7 +54,7 @@ test('handoff prompt is short and requires a full Issue read and live baseline r
   const prompt = fs.readFileSync(path.join(skillDir, 'references/handoff-prompt-template.md'), 'utf8');
   assert.match(prompt, /完整读取 Issue 正文/);
   assert.match(prompt, /重新核对仓库/);
-  assert.match(prompt, /不得发送只有 Issue 链接的提示词/);
+  assert.match(prompt, /禁止发送只有 Issue 链接的提示词/);
   assert.match(en, /Do not copy the entire Issue into the prompt/i);
 });
 
