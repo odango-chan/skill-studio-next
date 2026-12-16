@@ -563,8 +563,20 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
     expect(fixture.registry.scan().records[0]?.state).toBe(INSTANCE_STATE.STARTING);
     releaseHandoff.resolve();
     const [startError, stopResult] = await Promise.all([startPromise, stopPromise]);
-    expect(startError).toBeInstanceOf(Error);
-    expect(String((startError as Error).message)).toMatch(/cancelled|lifecycle/u);
+    // Either the old Start observes the Stop before its RUNNING commit and
+    // cancels, or it wins every per-instance write first and the Stop then proves
+    // and removes that same instance. Both are serialized outcomes; a second
+    // instance or an orphan is never allowed.
+    if (startError !== null) {
+      expect(startError).toBeInstanceOf(Error);
+      expect(String((startError as Error).message)).toMatch(/cancelled|lifecycle/u);
+    } else {
+      await waitFor(
+        () => fixture.registry.scan().records.length === 0,
+        "the Stop of the serialized running instance",
+        5_000,
+      );
+    }
     expect(stopResult).toBeDefined();
     expect(fixture.spawnCalls()).toBe(1);
     expect(fixture.registry.scan().records).toHaveLength(0);
