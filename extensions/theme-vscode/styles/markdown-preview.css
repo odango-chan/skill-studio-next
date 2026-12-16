@@ -200,13 +200,21 @@ pre code {
   color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-terminal-ansiRed, var(--vscode-editor-foreground)));
 }
 
+/*
+ * Use one shared CSS Grid column model for the table, its row groups and rows.
+ * Subgrid keeps every header/body cell on the same column lines. The first
+ * column (and, for 3+ columns, the second) sizes to its content with a soft cap;
+ * remaining columns share available width but retain a readable minimum.
+ * Wide tables overflow only this grid container, never the Preview page.
+ */
 table:not(.frontmatter) {
+  --md-table-column-count: 2;
   box-sizing: border-box;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(84px, max-content) minmax(104px, 1fr);
   width: 100%;
   min-width: 100%;
   max-width: 100%;
-  max-height: none;
   overflow-x: auto;
   overflow-y: visible;
   overscroll-behavior-x: contain;
@@ -214,49 +222,108 @@ table:not(.frontmatter) {
   border: 1px solid var(--vscode-panel-border);
   border-radius: 8px;
   background-color: var(--vscode-editor-background);
+  row-gap: 0;
+  column-gap: 0;
+}
+
+table:not(.frontmatter):not(:has(> thead > tr > th:nth-child(2))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) {
+  grid-template-columns:
+    minmax(84px, max-content)
+    minmax(84px, max-content)
+    repeat(calc(var(--md-table-column-count) - 2), minmax(104px, 1fr));
+}
+
+table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) {
+  --md-table-column-count: 3;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(4)) {
+  --md-table-column-count: 4;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(5)) {
+  --md-table-column-count: 5;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(6)) {
+  --md-table-column-count: 6;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(7)) {
+  --md-table-column-count: 7;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) {
+  --md-table-column-count: 8;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(9)) {
+  --md-table-column-count: 9;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(10)) {
+  --md-table-column-count: 10;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(11)) {
+  --md-table-column-count: 11;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(12)) {
+  --md-table-column-count: 12;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(13)) {
+  --md-table-column-count: 13;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(14)) {
+  --md-table-column-count: 14;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(15)) {
+  --md-table-column-count: 15;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(16)) {
+  --md-table-column-count: 16;
 }
 
 /*
- * Keep the outer table as the horizontal-scroll container, but give its row
- * groups one shared, explicit grid width. A block-level <table> otherwise
- * leaves the anonymous inner table at max-content width: short two-column
- * tables get a full-width border with a narrow grid inside it.
- *
- * The header and body are separate table formatting contexts, so use the
- * same fixed column algorithm and first-column ratio to keep them aligned.
+ * Row groups and rows are nested subgrids. This preserves native table
+ * semantics while sharing the parent column tracks across header and body.
  */
 table:not(.frontmatter) > thead,
 table:not(.frontmatter) > tbody,
 table:not(.frontmatter) > tfoot {
-  display: table;
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 0;
+  column-gap: 0;
 }
 
-table:not(.frontmatter) > thead th:first-child,
-table:not(.frontmatter) > tbody td:first-child,
-table:not(.frontmatter) > tfoot td:first-child {
-  width: 16%;
-}
-
-/* Eight or more columns retain a readable width and scroll inside the table. */
-table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > thead th,
-table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > tbody td,
-table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) > tfoot td {
-  width: 112px;
+table:not(.frontmatter) > thead > tr,
+table:not(.frontmatter) > tbody > tr,
+table:not(.frontmatter) > tfoot > tr {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 0;
+  column-gap: 0;
 }
 
 table:not(.frontmatter) th,
 table:not(.frontmatter) td {
+  box-sizing: border-box;
   min-width: 84px;
-  max-width: 460px;
   padding: 10px 14px;
   vertical-align: top;
   overflow-wrap: anywhere;
+  word-break: normal;
   border: 0;
   border-bottom: 1px solid var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
+}
+
+table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) th:first-child,
+table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) td:first-child {
+  max-width: 28ch;
+}
+
+table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) th:nth-child(2),
+table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) td:nth-child(2) {
+  max-width: 36ch;
 }
 
 table:not(.frontmatter) thead th {
