@@ -25,6 +25,7 @@ import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
 import { PluginManager } from "../plugins/plugin-manager.js";
 import { request as dshRequest } from "../transport/dsh-auth.js";
+import type { InstanceClaim } from "./claim.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
 import type {
   WorkspaceCwdSource,
@@ -63,6 +64,7 @@ import {
 } from "./contracts.js";
 import type { ProcessProbeFn } from "./identity.js";
 import {
+  canAdopt,
   chooseRestorable,
   cleanupStoppedRecord,
   commandFingerprint,
@@ -1062,8 +1064,9 @@ export class DshInstanceManager {
    */
   private async completeMetadataCleanup(
     instanceId: string,
+    nestedIn?: InstanceClaim,
   ): Promise<{ cleaned: boolean; reason?: string }> {
-    const acquired = await this.acquireClaim(instanceId);
+    const acquired = await this.acquireClaim(instanceId, undefined, nestedIn);
     if (!acquired.ok) {
       this.log("instance.metadata.claim-blocked", { instanceId, reason: acquired.reason });
       return { cleaned: false, reason: `claim-${acquired.reason}` };
@@ -1131,10 +1134,12 @@ export class DshInstanceManager {
       /** Explicit lifecycle transition, applied only from the listed fresh states. */
       transition?: { from: readonly string[]; to: string };
       waitMs?: number;
+      /** Already-held claim when this save runs inside an outer critical section. */
+      claim?: InstanceClaim;
     } = {},
   ): Promise<ClaimedRecordSave> {
     const instanceId = record.instanceId;
-    const acquired = await this.acquireClaim(instanceId, options.waitMs);
+    const acquired = await this.acquireClaim(instanceId, options.waitMs, options.claim);
     if (!acquired.ok) {
       this.log(event, { instanceId, error: `claim-${acquired.reason}` });
       return { record, saved: false, reason: "claim-blocked", error: `claim-${acquired.reason}` };
@@ -1272,9 +1277,10 @@ export class DshInstanceManager {
     instanceId: string,
     reason: string,
     fallback: InstanceRecord | null = null,
+    nestedIn?: InstanceClaim,
   ): Promise<InstanceRecord | null> {
     const at = new Date(this.now()).toISOString();
-    const acquired = await this.acquireClaim(instanceId);
+    const acquired = await this.acquireClaim(instanceId, undefined, nestedIn);
     if (!acquired.ok) {
       this.log("instance.cleanup-pending.failed", {
         instanceId,
@@ -1352,7 +1358,10 @@ export class DshInstanceManager {
    * a missing service identity; an identity that cannot be proven is never killed.
    * Only a confirmed process exit (and successful metadata cleanup) returns.
    */
-  private async recoverUnfinishedStart(record: InstanceRecord): Promise<void> {
+  private async recoverUnfinishedStart(
+    record: InstanceRecord,
+    heldClaim?: InstanceClaim,
+  ): Promise<void> {
     const instanceId = record.instanceId;
     let target = record;
     if (missingServiceIdentity(record) && this.platform === "win32") {
@@ -1380,6 +1389,7 @@ export class DshInstanceManager {
               from: [INSTANCE_STATE.STARTING, INSTANCE_STATE.CLEANUP_PENDING],
               to: INSTANCE_STATE.CLEANUP_PENDING,
             },
+            claim: heldClaim,
           },
         );
         if (saved.saved) target = saved.record;
@@ -1389,7 +1399,7 @@ export class DshInstanceManager {
       ) {
         // The launch line was observed, so this port was the service authority;
         // nothing (or a foreign process) serves it now. The service is proven gone.
-        const metadata = await this.completeMetadataCleanup(instanceId);
+        const metadata = await this.completeMetadataCleanup(instanceId, heldClaim);
         if (metadata.cleaned) {
           this.log("instance.recover.authority-gone", { instanceId, authority: authority.status });
           return;
@@ -1399,10 +1409,18 @@ export class DshInstanceManager {
         );
       }
     }
-    const stop = await this.stopRecord(target, "unfinished-startup", { intent: "cleanup" });
+    const stop = await this.stopRecord(target, "unfinished-startup", {
+      intent: "cleanup",
+      heldClaim,
+    });
     if (stop.exitConfirmed === true && stop.cleaned === true) return;
     if (stop.exitConfirmed === true) {
-      await this.markCleanupPendingBestEffort(instanceId, "metadata-cleanup-failed", target);
+      await this.markCleanupPendingBestEffort(
+        instanceId,
+        "metadata-cleanup-failed",
+        target,
+        heldClaim,
+      );
       throw new InstanceUnverifiedError(
         `The unfinished DSH instance's process exited, but its metadata could not be cleaned (${stop.reason}); retaining the record for retry.`,
       );
@@ -1464,9 +1482,50 @@ export class DshInstanceManager {
         this.log("instance.restore.record-vanished", { instanceId: chosen.instanceId });
         return null;
       }
+      // F03: the pre-claim selection is only a candidate. Under the claim, the
+      // ownership decision must be re-run against the fresh record: another window
+      // may have adopted (or replaced) the instance while this window waited, or an
+      // unrelated record may now occupy the same id/workspace. Only the original
+      // restoration rules may proceed.
+      if (
+        fresh.instanceId !== chosen.instanceId ||
+        fresh.owner !== OWNER_ID ||
+        fresh.workspaceKey !== this.workspaceKeyValue
+      ) {
+        this.log("instance.restore.ownership-changed", {
+          instanceId: chosen.instanceId,
+          owner: fresh.owner ?? null,
+          workspaceKey: fresh.workspaceKey ?? null,
+        });
+        return null;
+      }
       if (fresh.state === INSTANCE_STATE.STOPPED || fresh.state === INSTANCE_STATE.STALE) {
         this.log("instance.restore.record-retired", {
           instanceId: chosen.instanceId,
+          state: fresh.state,
+        });
+        return null;
+      }
+      // Re-probe the fresh owning window (not the pre-claim snapshot). A record
+      // this window wrote is restorable across an Extension Host reload; a foreign
+      // record is restorable only when its window process is provably gone AND its
+      // heartbeat is stale. UNKNOWN counts as live (fail-closed).
+      const freshWindowAlive =
+        fresh.windowId === this.options.windowId
+          ? true
+          : await this.probeWindowProcessAlive(fresh.windowProcessId);
+      if (
+        !canAdopt(fresh, {
+          windowId: this.options.windowId,
+          windowAlive: freshWindowAlive,
+          now: this.now(),
+        })
+      ) {
+        this.log("instance.restore.ownership-changed", {
+          instanceId: fresh.instanceId,
+          windowId: fresh.windowId ?? null,
+          windowProcessId: fresh.windowProcessId ?? null,
+          windowAlive: freshWindowAlive,
           state: fresh.state,
         });
         return null;
@@ -1484,13 +1543,15 @@ export class DshInstanceManager {
           instanceId: fresh.instanceId,
           state: fresh.state,
         });
-        await this.recoverUnfinishedStart(fresh);
+        await this.recoverUnfinishedStart(fresh, acquired.claim);
         return null;
       }
       const launchUrl = await this.readLaunchUrl(fresh.instanceId);
       if (!launchUrl) {
         this.log("instance.restore.no-secret", { instanceId: fresh.instanceId });
-        const stop = await this.stopRecord(fresh, "no-launch-token");
+        const stop = await this.stopRecord(fresh, "no-launch-token", {
+          heldClaim: acquired.claim,
+        });
         if (stop.exitConfirmed === true && stop.cleaned === true) return null;
         if (stop.exitConfirmed === true) {
           throw new InstanceUnverifiedError(
@@ -1633,6 +1694,54 @@ export class DshInstanceManager {
   }
 
   /**
+   * Tri-state liveness of the window process recorded on a fresh record.
+   *
+   * A missing/ambiguous PID or a failed probe is UNKNOWN (null), never dead:
+   * adoption must not treat it as permission to take over another window.
+   */
+  private async probeWindowProcessAlive(pid: unknown): Promise<boolean | null> {
+    if (typeof pid !== "number" || !Number.isInteger(pid)) return null;
+    try {
+      return (await this.probeAlive(pid)) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A stop that could not act (no claim, no verified identity, ...). */
+  private stopLeaveResult(
+    record: InstanceRecord | null,
+    instanceId: string | null,
+    detail: string,
+  ): StopResult {
+    return {
+      instanceId,
+      pid: record && Number.isInteger(record.pid) ? record.pid : null,
+      action: "leave",
+      status: "unknown",
+      reason: detail,
+      killed: false,
+      cleaned: false,
+      exitConfirmed: false,
+      killExitCode: null,
+    };
+  }
+
+  /** The launcher child stop was deliberately not attempted. */
+  private skippedLauncherStop(reason: string): HostStopResult {
+    return {
+      stopped: false,
+      reason,
+      pid: this.launchedHost.child?.pid ?? null,
+      killRequested: false,
+      killOk: null,
+      killExitCode: null,
+      wrapperExited: false,
+      serviceGone: null,
+    };
+  }
+
+  /**
    * Stop the DSH host this extension started, if any.
    *
    * The `ChildProcess` handle is the launcher wrapper, so stopping it is not proof
@@ -1648,41 +1757,84 @@ export class DshInstanceManager {
       //    handle is not an ownership proof for the DSH service: stopping it first
       //    (the previous order) killed the process tree before any identity check
       //    had run, so a stop that stopped nothing verified still removed its target.
+      // 2) F05: the registry stop and the launcher-child stop share ONE claim. The
+      //    claim is never released between them, so no other coordinator can act on
+      //    the instance in that window. A missing/lost claim or an unproven service
+      //    exit skips the launcher stop entirely (no uncoordinated destructive
+      //    action). A successful kill request is not exit proof.
       let stop: StopResult | null = null;
-      if (startedRecord) {
+      let liveChildStop: HostStopResult;
+      if (startedRecord === null) {
+        // Launcher-only path (no persisted record: startup-failure cleanup, or the
+        // host had no record). Preserved: the launcher child is the only cleanup
+        // context. `stopped` already means wrapper exited AND no listener serves the
+        // launch authority, i.e. the exit is confirmed.
+        liveChildStop = await this.launchedHost.stop();
+      } else {
         const reconciled = await this.persistReconciledRecord(
           startedRecord,
           "instance.stop.identity-save-failed",
         );
         if (reconciled.saved) this.record = reconciled.record;
-        stop = await this.stopRecord(reconciled.record, reason);
-      }
-      // 2) The launcher child handle may only be stopped when it is the sole
-      //    authority (no record persisted yet: startup-failure cleanup) or when the
-      //    record stop was identity-verified. A refused or unproven stop never falls
-      //    through to a raw `taskkill /T` of the child tree.
-      const childMayStop =
-        startedRecord === null ||
-        (stop !== null && (stop.exitConfirmed === true || stop.killed === true));
-      let liveChildStop: HostStopResult;
-      if (childMayStop) {
-        liveChildStop = await this.launchedHost.stop();
-      } else {
-        liveChildStop = {
-          stopped: false,
-          reason: "skipped-unverified",
-          pid: this.launchedHost.child?.pid ?? null,
-          killRequested: false,
-          killOk: null,
-          killExitCode: null,
-          wrapperExited: false,
-          serviceGone: null,
-        };
-        this.log("instance.stop.child-skipped", {
-          instanceId: startedRecord?.instanceId ?? null,
-          action: stop?.action ?? null,
-          reason: stop?.reason ?? null,
-        });
+        const target = reconciled.record;
+        const acquired = await this.acquireClaim(target.instanceId);
+        if (!acquired.ok) {
+          this.log("instance.stop.claim-blocked", {
+            instanceId: target.instanceId,
+            intent: "command",
+            reason: acquired.reason,
+          });
+          stop = this.stopLeaveResult(target, target.instanceId, `claim-${acquired.reason}`);
+          liveChildStop = this.skippedLauncherStop("skipped-unverified");
+          this.log("instance.stop.child-skipped", {
+            instanceId: target.instanceId,
+            action: stop.action,
+            reason: stop.reason,
+          });
+        } else {
+          try {
+            stop = await this.stopRecord(target, reason, { heldClaim: acquired.claim });
+            liveChildStop = this.skippedLauncherStop("skipped-unverified");
+            // Only a proven service exit authorises touching the launcher wrapper.
+            // The claim must still be held: if it was lost mid-stop, another
+            // coordinator may own this instance and the wrapper is not ours to kill.
+            if (stop.exitConfirmed === true && claimHeld(acquired.claim)) {
+              // Re-read ownership under the same held claim as defense in depth:
+              // the launcher wrapper is only cleaned for the instance this window
+              // already stopped. Its own instance id must match the record when a
+              // launcher context exists; PID/creation-time identity is still checked
+              // by DshHostProcess.stop().
+              const fresh = this.registry.get(target.instanceId);
+              const sameOwner =
+                fresh === null ||
+                (fresh.instanceId === target.instanceId &&
+                  fresh.owner === OWNER_ID &&
+                  fresh.windowId === this.options.windowId);
+              const launcherMatches = this.launchedHost.instanceId === target.instanceId;
+              if (sameOwner && launcherMatches && claimHeld(acquired.claim)) {
+                liveChildStop = await this.launchedHost.stop({
+                  assertClaim: () => claimHeld(acquired.claim),
+                });
+              } else {
+                this.log("instance.stop.child-skipped", {
+                  instanceId: target.instanceId,
+                  action: stop.action,
+                  reason: sameOwner ? "launcher-instance-mismatch" : "record-owner-changed",
+                });
+              }
+            } else {
+              this.log("instance.stop.child-skipped", {
+                instanceId: target.instanceId,
+                action: stop.action,
+                reason: stop.exitConfirmed === true ? "claim-lost" : stop.reason,
+              });
+            }
+          } finally {
+            await releaseInstanceClaim(acquired.claim, {
+              log: (event, data) => this.log(event, data),
+            });
+          }
+        }
       }
       // `exitConfirmed` is the ONLY success signal and the Manager checks it
       // DIRECTLY. `cleaned` is metadata cleanup and never substitutes for it; a
@@ -1831,6 +1983,8 @@ export class DshInstanceManager {
       intent?: "janitor" | "command" | "cleanup";
       windowAlive?: boolean | null;
       claimWaitMs?: number;
+      /** Already-held claim when this stop runs inside an outer critical section. */
+      heldClaim?: InstanceClaim;
     } = {},
   ): Promise<StopResult> {
     const intent =
@@ -1842,22 +1996,12 @@ export class DshInstanceManager {
           : "cleanup");
     const instanceId = record && typeof record.instanceId === "string" ? record.instanceId : null;
     const leave = (detail: string): StopResult => {
-      const result: StopResult = {
-        instanceId,
-        pid: record && Number.isInteger(record.pid) ? record.pid : null,
-        action: "leave",
-        status: "unknown",
-        reason: detail,
-        killed: false,
-        cleaned: false,
-        exitConfirmed: false,
-        killExitCode: null,
-      };
+      const result = this.stopLeaveResult(record, instanceId, detail);
       this.log("instance.stop.leave", { intent, ...result });
       return result;
     };
     if (!instanceId) return leave("no-record");
-    const acquired = await this.acquireClaim(instanceId, options.claimWaitMs);
+    const acquired = await this.acquireClaim(instanceId, options.claimWaitMs, options.heldClaim);
     if (!acquired.ok) {
       this.log("instance.stop.claim-blocked", { instanceId, intent, reason: acquired.reason });
       return leave(`claim-${acquired.reason}`);
@@ -2594,6 +2738,7 @@ export class DshInstanceManager {
   private async acquireClaim(
     instanceId: string,
     waitMs?: number,
+    nestedIn?: InstanceClaim,
   ): Promise<Awaited<ReturnType<typeof acquireInstanceClaim>>> {
     return acquireInstanceClaim({
       directory: this.registry.directory,
@@ -2602,6 +2747,7 @@ export class DshInstanceManager {
       helperScript:
         this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
       log: (event, data) => this.log(event, data),
+      ...(nestedIn ? { nestedIn } : {}),
     });
   }
 

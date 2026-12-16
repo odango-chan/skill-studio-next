@@ -28,8 +28,13 @@
  *
  * ## Re-entrancy
  *
- * Inside one process the claim is reference-counted so the helper is spawned once
- * and the kernel mutex is only released on the outermost release.
+ * Re-entrancy is **explicit**: a nested acquisition must present the already-held
+ * claim handle (through `nestedIn`). The handle proves that the caller is inside
+ * the same critical section; merely being in the same process (or even the same
+ * instance id) is not enough. Two independent async tasks in one Extension Host
+ * therefore contend for the real claim exactly like two processes do, and the
+ * helper is spawned once per outer acquisition and only released on the outermost
+ * release.
  *
  * ## Non-Windows fallback
  *
@@ -69,6 +74,14 @@ export interface ClaimOptions {
   leaseMs?: number;
   helperScript?: string;
   log?: LogSink;
+  /**
+   * An already-held claim for the same instance, passed by a nested operation
+   * that runs inside the outer critical section. This is the only way to acquire
+   * re-entrantly: an absent/stale/foreign handle falls through to a real claim
+   * acquisition and therefore waits (or is refused) instead of sharing the
+   * critical section.
+   */
+  nestedIn?: InstanceClaim;
 }
 
 export interface InstanceClaim {
@@ -389,9 +402,12 @@ function releaseLeaseClaim(
 /**
  * Acquire the per-instance cross-process claim.
  *
- * Re-entrant inside this process: a nested acquisition (for example an adoption
- * that then stops the same instance) shares the outer claim. The kernel mutex
- * (Windows) or the lease file (fallback) is only released on the outermost release.
+ * Re-entrant only through an explicit `nestedIn` handle (for example an adoption
+ * that then stops the same instance, or a stop that also coordinates the launcher
+ * child). The kernel mutex (Windows) or the lease file (fallback) is only released
+ * on the outermost release. Without a valid nested handle, every acquisition —
+ * including another independent task in this same process — waits on the real
+ * backend.
  */
 export async function acquireInstanceClaim(options: ClaimOptions): Promise<AcquireClaimResult> {
   const instanceId = options && typeof options.instanceId === "string" ? options.instanceId : "";
@@ -400,7 +416,18 @@ export async function acquireInstanceClaim(options: ClaimOptions): Promise<Acqui
   const log = typeof options.log === "function" ? options.log : () => {};
   const key = claimKey(directory, instanceId);
   const nested = heldByThisProcess.get(key);
-  if (nested) {
+  // Only an explicit, currently-held handle owned by this process makes an
+  // acquisition re-entrant. Independent async tasks never share the claim just
+  // because they run in the same process.
+  if (options.nestedIn) {
+    if (!nested || nested.claim !== options.nestedIn || !claimHeld(options.nestedIn)) {
+      log("instance.claim.refused", {
+        instanceId,
+        kind: options.kind ?? CLAIM_KINDS.EXTENSION_HOST,
+        reason: "claim-unknown",
+      });
+      return { ok: false, reason: "claim-unknown" };
+    }
     nested.count += 1;
     log("instance.claim.reentrant", { instanceId, depth: nested.count });
     return { ok: true, claim: nested.claim, reentrant: true };

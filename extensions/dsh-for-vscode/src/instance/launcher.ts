@@ -752,7 +752,17 @@ export class DshHostProcess {
    * authority and identity context so a later stop can re-verify and finish.
    */
   async stop(
-    options: { gracefulMs?: number; serviceConfirmMs?: number } = {},
+    options: {
+      gracefulMs?: number;
+      serviceConfirmMs?: number;
+      /**
+       * Optional fencing predicate supplied when the caller holds the instance
+       * claim. Every destructive step (wrapper kill, service kill) re-checks it so
+       * a lost claim stops any further kill; the retained context stays available
+       * for a later coordinated stop.
+       */
+      assertClaim?: () => boolean | Promise<boolean>;
+    } = {},
   ): Promise<HostStopResult> {
     if (this.stopPromise) return this.stopPromise;
     this.stopPromise = this.stopInner(options).finally(() => {
@@ -764,10 +774,32 @@ export class DshHostProcess {
   private async stopInner(options: {
     gracefulMs?: number;
     serviceConfirmMs?: number;
+    assertClaim?: () => boolean | Promise<boolean>;
   }): Promise<HostStopResult> {
     const child = this.child;
     const pid = child?.pid ?? null;
     const wrapperAlreadyExited = this.exited !== null || this.childClosed || child === null;
+    const claimHeldForStop = async (): Promise<boolean> => {
+      if (typeof options.assertClaim !== "function") return true;
+      try {
+        return (await options.assertClaim()) === true;
+      } catch {
+        return false;
+      }
+    };
+    const claimLostResult = (wrapperExited: boolean): HostStopResult => {
+      this.log("dshHost.stop.claim-lost", { pid });
+      return {
+        stopped: false,
+        reason: "claim-lost",
+        pid,
+        killRequested: false,
+        killOk: null,
+        killExitCode: null,
+        wrapperExited,
+        serviceGone: null,
+      };
+    };
     const unstarted: HostStopResult = {
       stopped: false,
       reason: "never-started",
@@ -853,6 +885,7 @@ export class DshHostProcess {
           serviceGone: null,
         };
       } else {
+        if (!(await claimHeldForStop())) return claimLostResult(false);
         // The shared process-tree helper keeps the one kill primitive in `probes.ts`.
         killRequested = true;
         this.log("dshHost.stop", { pid });
@@ -877,6 +910,7 @@ export class DshHostProcess {
       this.platform !== "win32" &&
       this.exited === null
     ) {
+      if (!(await claimHeldForStop())) return claimLostResult(false);
       killRequested = true;
       try {
         child?.kill("SIGTERM");
@@ -914,6 +948,7 @@ export class DshHostProcess {
       };
     }
     if (this.exited === null && !wrapperGoneByProbe) {
+      if (!(await claimHeldForStop())) return claimLostResult(false);
       try {
         child?.kill("SIGKILL");
       } catch {
@@ -946,9 +981,15 @@ export class DshHostProcess {
     if (this.platform !== "win32") {
       serviceGone = true;
     } else {
-      serviceGone = await this.confirmServiceGone({ timeoutMs: serviceConfirmMs });
+      const confirmation = await this.confirmServiceGone({
+        timeoutMs: serviceConfirmMs,
+        assertClaim: options.assertClaim,
+      });
+      if (confirmation.claimLost) return claimLostResult(true);
+      serviceGone = confirmation.gone;
     }
     if (serviceGone === true) {
+      if (!(await claimHeldForStop())) return claimLostResult(true);
       this.child = null;
       this.launch = null;
       this.childIdentity = null;
@@ -989,24 +1030,41 @@ export class DshHostProcess {
   /**
    * Prove no DSH service is listening on this instance's launch authority.
    *
-   * Returns `true` when nothing listens, `false` when a verified listener still
-   * serves, and `null` when the answer is unknown (probe failure, no launch
-   * authority, or a listener that cannot be proven to belong to this instance).
+   * Returns `{ gone: true }` when nothing listens, `{ gone: false }` when a verified
+   * listener still serves, and `{ gone: null }` when the answer is unknown (probe
+   * failure, no launch authority, or a listener that cannot be proven to belong to
+   * this instance). `claimLost` reports that the caller's fencing predicate failed
+   * before a further destructive step, so no later kill was attempted.
    *
    * A listener is only killed when its command line embeds this instance's unique
    * directory: an unverified process is never killed and is never mistaken for our
    * service having exited.
    */
-  private async confirmServiceGone(options: { timeoutMs: number }): Promise<boolean | null> {
+  private async confirmServiceGone(options: {
+    timeoutMs: number;
+    assertClaim?: () => boolean | Promise<boolean>;
+  }): Promise<{ gone: boolean | null; claimLost: boolean }> {
+    const claimHeldForService = async (): Promise<boolean> => {
+      if (typeof options.assertClaim !== "function") return true;
+      try {
+        return (await options.assertClaim()) === true;
+      } catch {
+        return false;
+      }
+    };
     const port = this.launch?.port ?? null;
     if (port === null || port <= 0) {
       this.log("dshHost.stop.service-unverified", { reason: "no-launch-port" });
-      return null;
+      return { gone: null, claimLost: false };
     }
     const deadline = Date.now() + Math.max(0, options.timeoutMs);
     let killedListenerPid: number | null = null;
     let justKilled = false;
     for (;;) {
+      if (!(await claimHeldForService())) {
+        this.log("dshHost.stop.claim-lost", { port });
+        return { gone: null, claimLost: true };
+      }
       let listener: ListenerProbeAnswer;
       try {
         listener = await this.probeListener(port);
@@ -1016,9 +1074,9 @@ export class DshHostProcess {
       if (isProbeFailed(listener)) {
         // A failed probe is UNKNOWN, never proof the service exited.
         this.log("dshHost.stop.service-probe-failed", { port });
-        return null;
+        return { gone: null, claimLost: false };
       }
-      if (listener === null) return true;
+      if (listener === null) return { gone: true, claimLost: false };
       const instanceDirectory = this.instanceDirectory;
       const ours =
         typeof instanceDirectory === "string" &&
@@ -1027,9 +1085,13 @@ export class DshHostProcess {
       if (!ours) {
         // Cannot prove this listener is ours: never kill it, never report success.
         this.log("dshHost.stop.service-listener-unverified", { port, pid: listener.pid });
-        return null;
+        return { gone: null, claimLost: false };
       }
       if (killedListenerPid !== listener.pid) {
+        if (!(await claimHeldForService())) {
+          this.log("dshHost.stop.claim-lost", { port });
+          return { gone: null, claimLost: true };
+        }
         killedListenerPid = listener.pid;
         justKilled = true;
         this.log("dshHost.stop.service-kill", { pid: listener.pid, port });
@@ -1051,7 +1113,7 @@ export class DshHostProcess {
       }
       if (Date.now() >= deadline && !justKilled) {
         this.log("dshHost.stop.service-still-listening", { port, pid: listener.pid });
-        return false;
+        return { gone: false, claimLost: false };
       }
       justKilled = false;
       await new Promise((resolve) => setTimeout(resolve, 100));
