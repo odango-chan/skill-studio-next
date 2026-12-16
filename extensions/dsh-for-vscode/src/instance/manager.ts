@@ -140,6 +140,16 @@ interface ClaimedRecordUpdate {
   error?: string;
 }
 
+/**
+ * A held per-window lifecycle claim plus the durable monotonic token stamped on
+ * every write made under it. A lifecycle operation may not perform a side effect
+ * after either the backend claim or this token has moved to a newer coordinator.
+ */
+interface LifecycleFence {
+  claim: InstanceClaim;
+  epoch: number;
+}
+
 /** Apply the unconfirmed-cleanup lifecycle fields to one record. */
 function withCleanupPending(record: InstanceRecord, reason: string, at: string): InstanceRecord {
   return {
@@ -166,6 +176,14 @@ export class InstanceUnverifiedError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "InstanceUnverifiedError";
+  }
+}
+
+/** The per-window lifecycle claim or its durable fencing token was superseded. */
+export class LifecycleClaimLostError extends InstanceUnverifiedError {
+  constructor(message: string) {
+    super(message);
+    this.name = "LifecycleClaimLostError";
   }
 }
 
@@ -407,16 +425,18 @@ export class DshInstanceManager {
    */
   async adopt(): Promise<AdoptResult> {
     if (this.record || this.hostInfo) return { status: "adopted", reason: "already-owned" };
-    const lifecycle = await this.acquireLifecycleClaim(this.lifecycleClaimWaitMs());
+    const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
     if (!lifecycle.ok) {
       const reason = `another lifecycle operation owns this window (${lifecycle.reason})`;
       this.log("instance.activation-adoption-blocked", { reason });
       return { status: "blocked", reason };
     }
     try {
-      await this.cleanupStoppedInstances();
-      const restored = await this.restoreOwnedHostHeld();
+      this.assertLifecycleFence(lifecycle.fence, "adopt:begin");
+      await this.cleanupStoppedInstances(lifecycle.fence);
+      const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
       if (!restored) return { status: "none" };
+      this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
       this.hostInfo = restored.host;
       this.ownsHost = true;
       this.startHeartbeat();
@@ -434,7 +454,7 @@ export class DshInstanceManager {
       });
       return { status: blocked ? "blocked" : "error", reason };
     } finally {
-      await releaseInstanceClaim(lifecycle.claim, {
+      await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
@@ -449,7 +469,7 @@ export class DshInstanceManager {
    * path); only a provably gone record lets a new instance be started.
    */
   async ensureInstance(): Promise<ManagerHostInfo> {
-    const lifecycle = await this.acquireLifecycleClaim(this.lifecycleClaimWaitMs());
+    const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
     if (!lifecycle.ok) {
       throw new InstanceUnverifiedError(
         `Another managed DSH lifecycle operation still owns this window's coordination claim (${lifecycle.reason}); ` +
@@ -457,16 +477,17 @@ export class DshInstanceManager {
       );
     }
     try {
-      return await this.ensureInstanceHeld();
+      return await this.ensureInstanceHeld(lifecycle.fence);
     } finally {
-      await releaseInstanceClaim(lifecycle.claim, {
+      await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
   }
 
   /** Ensure one instance while the per-window lifecycle claim is held. */
-  private async ensureInstanceHeld(): Promise<ManagerHostInfo> {
+  private async ensureInstanceHeld(fence: LifecycleFence): Promise<ManagerHostInfo> {
+    this.assertLifecycleFence(fence, "ensure:begin");
     if (this.hostInfo && this.record) {
       // A cached host must still be alive before it is reused: a crash between two
       // connect attempts (or a forced reconnect) must never hand the Chat a dead
@@ -475,6 +496,7 @@ export class DshInstanceManager {
       const service = recordedService(this.record);
       const pid = service?.pid ?? this.record.pid;
       const live = await this.probeProcess(pid, { platform: this.platform }).catch(() => null);
+      this.assertLifecycleFence(fence, "ensure:cached-host-probe");
       const serviceAlive = live !== null && !isProbeFailed(live);
       // With a recorded service identity, only the service process proves liveness:
       // the launcher wrapper may still look alive while the service already exited.
@@ -496,13 +518,15 @@ export class DshInstanceManager {
       const reconciled = await this.persistReconciledRecord(
         this.record,
         "instance.ensure.identity-save-failed",
+        { lifecycleFence: fence },
       );
+      this.assertLifecycleFence(fence, "ensure:reconcile");
       // On a failed write keep the full in-memory record (including its current
       // lifecycle state) rather than replacing it with the older persisted state.
       if (reconciled.saved) this.record = reconciled.record;
     }
     try {
-      restored = await this.restoreOwnedHostHeld();
+      restored = await this.restoreOwnedHostHeld(fence);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.lastError = message;
@@ -520,10 +544,13 @@ export class DshInstanceManager {
     if (this.launchedHost.retainsContext) {
       let cleanup: HostStopResult | null = null;
       try {
-        cleanup = await this.launchedHost.stop();
+        cleanup = await this.launchedHost.stop({
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
       } catch (error) {
         this.log("instance.ensure.context-stop-failed", { error: String(error) });
       }
+      this.assertLifecycleFence(fence, "ensure:context-stop");
       if (cleanup?.stopped !== true && cleanup?.neverStarted !== true) {
         this.log("instance.ensure.context-retained", {
           reason: cleanup?.reason ?? "stop-failed",
@@ -543,7 +570,7 @@ export class DshInstanceManager {
     this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
     // instance) may the janitor touch stale records.
-    await this.reapStaleInstances();
+    await this.reapStaleInstances(fence);
     // Any record for THIS window/workspace that survived the restore attempt is an
     // unresolved start/cleanup context. Never start a second DSH beside it.
     const unresolved = this.registry
@@ -566,7 +593,7 @@ export class DshInstanceManager {
           "refusing to start a second instance. Use SKILL Studio: Stop DSH to re-verify the instance.",
       );
     }
-    const started = await this.startOwnHost();
+    const started = await this.startOwnHost(fence);
     this.lastError = null;
     return started;
   }
@@ -578,7 +605,8 @@ export class DshInstanceManager {
    * identified as this exact instance directory; a half-started host without a
    * provable identity is stopped instead of recorded.
    */
-  private async startOwnHost(): Promise<ManagerHostInfo> {
+  private async startOwnHost(fence: LifecycleFence): Promise<ManagerHostInfo> {
+    this.assertLifecycleFence(fence, "start:begin");
     const configured = this.options.getAutoStartCommand?.() ?? "";
     const trusted = this.options.isTrusted?.() === true;
     const resolved = resolveAutoStartCommand({ configured, trusted, platform: this.platform });
@@ -602,7 +630,6 @@ export class DshInstanceManager {
         "No DSH launcher was found. Install DSH Desktop, or put `dsh` on PATH, and retry.",
       );
     }
-    await this.probeDshCompatibility(launcher);
 
     const instanceId = createInstanceId();
     const layout = this.instanceLayout(instanceId);
@@ -618,30 +645,6 @@ export class DshInstanceManager {
     // the plugins are loaded on the first page. Failures are logged and never
     // block the real Chat.
     const pluginManager = this.createPluginManager(layout.home, launcher);
-    if (!profileExists) {
-      const bootstrap = await pluginManager.ensureProfile().catch((error: unknown) => ({
-        created: false,
-        ok: false,
-        error: String(error),
-      }));
-      if (!bootstrap.ok) {
-        this.log("plugins.profile.bootstrap-failed", { error: bootstrap.error });
-      }
-      profileExists = fs.existsSync(profileDirectory);
-    }
-    if (profileExists) {
-      const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
-        statuses: this.plugins,
-        chatUsable: true,
-        summary: `plugin setup failed: ${String(error)}`,
-      }));
-      this.plugins = defaults.statuses;
-      this.log("plugins.first-instance.setup", {
-        summary: defaults.summary,
-        chatUsable: defaults.chatUsable,
-        states: defaults.statuses.map((status) => `${status.id}:${status.state}`),
-      });
-    }
     const patchPaths: string[] = [];
     // Read-only references to the user's own configuration; no credential content
     // is copied into this instance.
@@ -696,7 +699,7 @@ export class DshInstanceManager {
       }
     }
     this.log("instance.workspace.cwd", { source: cwdSource, state: cwdPlan.state });
-    const args = buildDshWebArgs({
+    const initialArgs = buildDshWebArgs({
       profile: MANAGED_PROFILE,
       fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
       patchPaths,
@@ -730,8 +733,8 @@ export class DshInstanceManager {
       launcherExecutablePath: null,
       launcherCommandLine: null,
       launcher: launcher.label,
-      commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
-      args,
+      commandFingerprint: commandFingerprint({ launcher: launcher.command, args: initialArgs }),
+      args: initialArgs,
       dshHome: layout.home,
       profile: MANAGED_PROFILE,
       fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
@@ -741,29 +744,154 @@ export class DshInstanceManager {
       state: INSTANCE_STATE.STARTING,
       extensionVersion: this.options.extensionVersion,
       dshVersion: this.dshVersion,
+      launchRequestedAt: null,
+      lifecycleEpoch: fence.epoch,
     } as InstanceRecord;
-    // Persist the launch INTENT before the DSH process exists. A Registry failure
-    // here aborts without spawning anything; an Extension Host reload can then see
-    // the unfinished start instead of silently creating a second instance.
-    const intent = await this.saveStartIntent(record, "instance.start.intent-save-failed");
-    if (!intent.saved) {
+
+    // The intent is persisted BEFORE the potentially long profile/plugin
+    // initialization and is held under the per-instance claim. A Stop can now
+    // identify this unfinished Start even though `this.record` is still null.
+    const initialClaim = await this.acquireClaim(instanceId, this.lifecycleClaimWaitMs());
+    if (!initialClaim.ok) {
       throw new Error(
-        `could not persist the DSH start intent under the per-instance coordination claim (${intent.error ?? intent.reason ?? "unknown"}); refusing to start`,
+        `could not acquire the per-instance coordination claim before the start intent (${initialClaim.reason}); refusing to start`,
       );
     }
-    if (await this.startShouldAbort(instanceId)) {
-      return await this.cleanupFailedStart(
-        instanceId,
-        intent.record,
-        this.startCancelledError(instanceId),
-      );
+    let initialClaimHeld = true;
+    const releaseInitialClaim = async (): Promise<void> => {
+      if (!initialClaimHeld) return;
+      initialClaimHeld = false;
+      await releaseInstanceClaim(initialClaim.claim, {
+        log: (event, data) => this.log(event, data),
+      });
+    };
+    let cancelledError: Error | null = null;
+    try {
+      const intent = await this.saveStartIntent(record, "instance.start.intent-save-failed", {
+        claim: initialClaim.claim,
+        lifecycleFence: fence,
+      });
+      if (!intent.saved) {
+        throw new Error(
+          `could not persist the DSH start intent under the per-instance coordination claim (${intent.error ?? intent.reason ?? "unknown"}); refusing to start`,
+        );
+      }
+      record = intent.record;
+      this.log("instance.start.intent", { instanceId, cwd, cwdSource });
+      // The durable intent is now the coordination point. Release the per-instance
+      // claim so a Stop can mark the record STOPPING while profile/plugin
+      // initialization is still running; the lifecycle claim remains held.
+      await releaseInitialClaim();
+      if (this.hasCancelRequest(instanceId)) cancelledError = this.startCancelledError(instanceId);
+      if (!cancelledError) {
+        this.assertLifecycleFence(fence, "start:before-version-probe");
+        await this.probeDshCompatibility(launcher);
+        this.assertLifecycleFence(fence, "start:after-version-probe");
+        record = {
+          ...record,
+          dshVersion: this.dshVersion,
+          heartbeatAt: new Date(this.now()).toISOString(),
+        };
+        if (await this.startShouldAbort(instanceId, fence)) {
+          cancelledError = this.startCancelledError(instanceId);
+        }
+      }
+      if (!cancelledError && !profileExists) {
+        const bootstrap = await pluginManager.ensureProfile().catch((error: unknown) => ({
+          created: false,
+          ok: false,
+          error: String(error),
+        }));
+        if (!bootstrap.ok) {
+          this.log("plugins.profile.bootstrap-failed", { error: bootstrap.error });
+        }
+        profileExists = fs.existsSync(profileDirectory);
+      }
+      // Re-check cancellation after every potentially long initialization phase.
+      this.assertLifecycleFence(fence, "start:after-ensure-profile");
+      if (!cancelledError && (await this.startShouldAbort(instanceId, fence))) {
+        cancelledError = this.startCancelledError(instanceId);
+      }
+      if (!cancelledError && profileExists) {
+        const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
+          statuses: this.plugins,
+          chatUsable: true,
+          summary: `plugin setup failed: ${String(error)}`,
+        }));
+        this.plugins = defaults.statuses;
+        this.log("plugins.first-instance.setup", {
+          summary: defaults.summary,
+          chatUsable: defaults.chatUsable,
+          states: defaults.statuses.map((status) => `${status.id}:${status.state}`),
+        });
+      }
+      this.assertLifecycleFence(fence, "start:after-ensure-default-plugins");
+      if (!cancelledError && (await this.startShouldAbort(instanceId, fence))) {
+        cancelledError = this.startCancelledError(instanceId);
+      }
+      if (!cancelledError) {
+        const args = buildDshWebArgs({
+          profile: MANAGED_PROFILE,
+          fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
+          patchPaths,
+        });
+        record = {
+          ...record,
+          args,
+          commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
+          fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
+          dshVersion: this.dshVersion,
+          heartbeatAt: new Date(this.now()).toISOString(),
+        };
+      }
+      if (!cancelledError) {
+        // Final cancellation decision is serialised with a pre-spawn Stop through
+        // the short launch guard. The per-instance claim is still held here, so the
+        // launch decision and the state check are one critical section.
+        const guard = await this.acquireLaunchGuard(instanceId, this.lifecycleClaimWaitMs());
+        if (!guard.ok) {
+          throw new Error(
+            `the DSH launch guard could not be acquired (${guard.reason}); refusing to start`,
+          );
+        }
+        try {
+          this.assertLifecycleFence(fence, "start:launch-guard");
+          if (await this.startShouldAbort(instanceId, fence)) {
+            cancelledError = this.startCancelledError(instanceId);
+          } else {
+            if (!this.writeLaunchDecision(instanceId)) {
+              throw new Error("the DSH launch decision could not be persisted; refusing to spawn");
+            }
+            record = {
+              ...record,
+              launchRequestedAt: new Date(this.now()).toISOString(),
+              heartbeatAt: new Date(this.now()).toISOString(),
+            };
+          }
+        } finally {
+          await releaseInstanceClaim(guard.claim, {
+            log: (event, data) => this.log(event, data),
+          });
+        }
+      }
+    } catch (error) {
+      await releaseInitialClaim();
+      if (error instanceof LifecycleClaimLostError) throw error;
+      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
     }
+    // The launch decision is durable; Stop may now mark STOPPING without blocking
+    // on the profile/plugin initialization claim.
+    await releaseInitialClaim();
+    if (cancelledError) {
+      return await this.cleanupFailedStart(instanceId, record, cancelledError, fence);
+    }
+
     this.log("instance.starting", { instanceId, cwd, cwdSource });
     let launched: Awaited<ReturnType<DshHostProcess["start"]>>;
     try {
       launched = await this.launchedHost.start({
         launcher,
-        args,
+        args: record.args ?? initialArgs,
         timeoutMs,
         dshHome: layout.home,
         instanceId,
@@ -772,23 +900,24 @@ export class DshInstanceManager {
         // neutral directory when the workspace is unbound.
         cwd,
         beforeSpawn: async () => {
-          // Last checkpoint immediately before the OS child is created. A Stop
-          // marks the STARTING record STOPPING without waiting for the window
-          // claim, so this check turns "stop while queued" into cancellation
-          // rather than a spawn that only gets killed afterwards.
-          if (await this.startShouldAbort(instanceId)) {
+          // Final checkpoint immediately before the OS child is created.
+          this.assertLifecycleFence(fence, "start:before-spawn");
+          if (await this.startShouldAbort(instanceId, fence)) {
             throw this.startCancelledError(instanceId);
           }
         },
       });
     } catch (error) {
-      return await this.cleanupFailedStart(instanceId, record, asError(error));
+      if (error instanceof LifecycleClaimLostError) throw error;
+      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
     }
-    if (await this.startShouldAbort(instanceId)) {
+    this.assertLifecycleFence(fence, "start:after-spawn");
+    if (await this.startShouldAbort(instanceId, fence)) {
       return await this.cleanupFailedStart(
         instanceId,
         record,
         this.startCancelledError(instanceId),
+        fence,
       );
     }
     // Record the launch authority + wrapper facts as soon as they exist. Even if
@@ -798,6 +927,7 @@ export class DshInstanceManager {
     const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
       includeCommandLine: true,
     }).catch(() => null);
+    this.assertLifecycleFence(fence, "start:after-wrapper-probe");
     const wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
     record = {
       ...record,
@@ -812,7 +942,7 @@ export class DshInstanceManager {
     const wrapperSave = await this.persistReconciledRecord(
       record,
       "instance.start.wrapper-save-failed",
-      { allowedStates: [INSTANCE_STATE.STARTING] },
+      { allowedStates: [INSTANCE_STATE.STARTING], lifecycleFence: fence },
     );
     record = wrapperSave.record;
     if (!wrapperSave.saved) {
@@ -822,6 +952,7 @@ export class DshInstanceManager {
         new Error(
           `the DSH launcher identity could not be persisted under the per-instance coordination claim (${wrapperSave.error ?? wrapperSave.reason ?? "unknown"})`,
         ),
+        fence,
       );
     }
 
@@ -844,6 +975,7 @@ export class DshInstanceManager {
           { port: launched.port, instanceDirectory: layout.directory },
           { probeListener: this.probeListener, platform: this.platform },
         );
+        this.assertLifecycleFence(fence, "start:after-authority-probe");
         if (authorityFacts.status !== "match" || !authorityFacts.process) {
           throw new Error(
             `The DSH launch URL was printed, but the service process could not be identified ` +
@@ -853,6 +985,7 @@ export class DshInstanceManager {
         service = authorityFacts.process;
       } else {
         const info = await this.probeProcess(launched.pid ?? 0, { includeCommandLine: true });
+        this.assertLifecycleFence(fence, "start:after-service-probe");
         service = info && !isProbeFailed(info) ? info : null;
       }
       const serviceFields = service
@@ -899,8 +1032,11 @@ export class DshInstanceManager {
         launcherExecutablePath: wrapperIdentity ? wrapperIdentity.executablePath : launcher.command,
         launcherCommandLine: wrapperIdentity?.commandLine ?? null,
         launcher: launched.launcher,
-        commandFingerprint: commandFingerprint({ launcher: launcher.command, args }),
-        args,
+        commandFingerprint: commandFingerprint({
+          launcher: launcher.command,
+          args: record.args ?? initialArgs,
+        }),
+        args: record.args ?? initialArgs,
         dshHome: layout.home,
         instanceDirectory: layout.directory,
         profile: MANAGED_PROFILE,
@@ -913,9 +1049,12 @@ export class DshInstanceManager {
         state: INSTANCE_STATE.STARTING,
         extensionVersion: this.options.extensionVersion,
         dshVersion: this.dshVersion,
+        launchRequestedAt: record.launchRequestedAt,
+        lifecycleEpoch: fence.epoch,
       } as InstanceRecord;
     } catch (error) {
-      return await this.cleanupFailedStart(instanceId, record, asError(error));
+      if (error instanceof LifecycleClaimLostError) throw error;
+      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
     }
     // Persist the full service identity while the start is still incomplete: a
     // reload can then prove the service gone (or kill only this verified
@@ -925,7 +1064,7 @@ export class DshInstanceManager {
     const serviceSave = await this.persistReconciledRecord(
       record,
       "instance.start.service-save-failed",
-      { allowedStates: [INSTANCE_STATE.STARTING] },
+      { allowedStates: [INSTANCE_STATE.STARTING], lifecycleFence: fence },
     );
     record = serviceSave.record;
     if (!serviceSave.saved) {
@@ -935,21 +1074,25 @@ export class DshInstanceManager {
         new Error(
           `the DSH service identity could not be persisted under the per-instance coordination claim (${serviceSave.error ?? serviceSave.reason ?? "unknown"})`,
         ),
+        fence,
       );
     }
-    if (await this.startShouldAbort(instanceId)) {
+    if (await this.startShouldAbort(instanceId, fence)) {
       return await this.cleanupFailedStart(
         instanceId,
         record,
         this.startCancelledError(instanceId),
+        fence,
       );
     }
     try {
       // The launch URL is the credential: keep it in SecretStorage only. It is
       // never written to the registry, a log or a public URL.
       await this.storeLaunchUrl(instanceId, launched.url);
+      this.assertLifecycleFence(fence, "start:after-launch-secret");
       if (this.options.redeemLaunchToken) {
         const redeemed = await this.redeemAndValidate(launched.url, authority);
+        this.assertLifecycleFence(fence, "start:after-redeem");
         if (!redeemed) {
           throw new Error(
             "the DSH launch token was rejected at its own launch authority; refusing to record an unauthenticated instance",
@@ -974,6 +1117,7 @@ export class DshInstanceManager {
             from: [INSTANCE_STATE.STARTING],
             to: INSTANCE_STATE.RUNNING,
           },
+          lifecycleFence: fence,
         },
       );
       record = runningSave.record;
@@ -982,6 +1126,7 @@ export class DshInstanceManager {
           `the RUNNING state could not be committed under the per-instance coordination claim (${runningSave.error ?? runningSave.reason ?? "unknown"})`,
         );
       }
+      this.assertLifecycleFence(fence, "start:after-running-commit");
       this.record = record;
       this.hostInfo = host;
       this.ownsHost = true;
@@ -1000,7 +1145,8 @@ export class DshInstanceManager {
       });
       return host;
     } catch (error) {
-      return await this.cleanupFailedStart(instanceId, record, asError(error));
+      if (error instanceof LifecycleClaimLostError) throw error;
+      return await this.cleanupFailedStart(instanceId, record, asError(error), fence);
     }
   }
 
@@ -1017,7 +1163,9 @@ export class DshInstanceManager {
     instanceId: string,
     record: InstanceRecord,
     launchError: Error,
+    fence: LifecycleFence,
   ): Promise<never> {
+    this.assertLifecycleFence(fence, "cleanup-failed-start:begin");
     // Union the latest persisted identity with the newer in-memory facts of this
     // attempt under the per-instance claim. Reading before the claim and merging
     // the old snapshot would overwrite a coordinator that updated the record in
@@ -1027,12 +1175,15 @@ export class DshInstanceManager {
     const reconciled = await this.persistReconciledRecord(
       record,
       "instance.start-failure.identity-save-failed",
+      { lifecycleFence: fence },
     );
+    this.assertLifecycleFence(fence, "cleanup-failed-start:reconcile");
     const attemptRecord = reconciled.record;
     let recordStop: StopResult | null = null;
     try {
       recordStop = await this.stopRecord(attemptRecord, "startup-failure", {
         intent: "cleanup",
+        lifecycleFence: fence,
       });
     } catch (error) {
       this.log("instance.start-failure.record-stop-failed", {
@@ -1054,8 +1205,11 @@ export class DshInstanceManager {
       recordStop?.exitConfirmed !== true &&
       this.launchedHost.retainsContext
     ) {
+      this.assertLifecycleFence(fence, "cleanup-failed-start:launcher-stop");
       try {
-        hostStop = await this.launchedHost.stop();
+        hostStop = await this.launchedHost.stop({
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
       } catch (error) {
         this.log("instance.start-failure.host-stop-failed", {
           instanceId,
@@ -1075,11 +1229,14 @@ export class DshInstanceManager {
       exitConfirmed = true;
     }
     if (exitConfirmed && this.launchedHost.retainsContext) {
+      this.assertLifecycleFence(fence, "cleanup-failed-start:context-stop");
       // The verified record path proved the service gone. Ask the launcher to
       // clear its wrapper context; when the wrapper identity is unreadable, the
       // independent record proof still authorises releasing that dead context.
       try {
-        hostStop = await this.launchedHost.stop();
+        hostStop = await this.launchedHost.stop({
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
       } catch (error) {
         this.log("instance.start-failure.context-stop-failed", {
           instanceId,
@@ -1093,6 +1250,8 @@ export class DshInstanceManager {
         instanceId,
         "startup-failure",
         attemptRecord,
+        undefined,
+        fence,
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
@@ -1108,12 +1267,14 @@ export class DshInstanceManager {
           "its record and stop context are retained, and no second instance will be started until it is confirmed stopped.",
       );
     }
-    const metadata = await this.completeMetadataCleanup(instanceId);
+    const metadata = await this.completeMetadataCleanup(instanceId, undefined, fence);
     if (!metadata.cleaned) {
       const pending = await this.markCleanupPendingBestEffort(
         instanceId,
         "metadata-cleanup-failed",
         attemptRecord,
+        undefined,
+        fence,
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
@@ -1145,18 +1306,22 @@ export class DshInstanceManager {
   private async completeMetadataCleanup(
     instanceId: string,
     nestedIn?: InstanceClaim,
+    fence?: LifecycleFence,
   ): Promise<{ cleaned: boolean; reason?: string }> {
+    this.assertLifecycleFence(fence, "metadata-cleanup:begin");
     const acquired = await this.acquireClaim(instanceId, undefined, nestedIn);
     if (!acquired.ok) {
       this.log("instance.metadata.claim-blocked", { instanceId, reason: acquired.reason });
       return { cleaned: false, reason: `claim-${acquired.reason}` };
     }
     try {
+      this.assertLifecycleFence(fence, "metadata-cleanup:claim");
       if (!claimHeld(acquired.claim)) {
         this.log("instance.metadata.claim-lost", { instanceId });
         return { cleaned: false, reason: "claim-lost" };
       }
       try {
+        this.assertLifecycleFence(fence, "metadata-cleanup:secret");
         await this.forgetLaunchUrl(instanceId);
       } catch (error) {
         this.log("instance.metadata.secret-cleanup-failed", {
@@ -1166,11 +1331,14 @@ export class DshInstanceManager {
         return { cleaned: false, reason: "secret-cleanup-failed" };
       }
       try {
+        this.assertLifecycleFence(fence, "metadata-cleanup:record");
         if (!claimHeld(acquired.claim)) {
           this.log("instance.metadata.claim-lost", { instanceId });
           return { cleaned: false, reason: "claim-lost" };
         }
         this.removeRecordChecked(instanceId);
+        this.removeCancelRequest(instanceId);
+        this.removeLaunchDecision(instanceId);
       } catch (error) {
         this.log("instance.metadata.record-cleanup-failed", {
           instanceId,
@@ -1200,6 +1368,10 @@ export class DshInstanceManager {
     if (fs.existsSync(this.registry.fileFor(instanceId))) {
       throw new Error("the instance record still exists after removal");
     }
+    // The record and its per-attempt cancellation/launch markers are one recovery
+    // unit; removing the record without them would leave stale signals behind.
+    this.removeCancelRequest(instanceId);
+    this.removeLaunchDecision(instanceId);
   }
 
   /**
@@ -1224,14 +1396,34 @@ export class DshInstanceManager {
       waitMs?: number;
       /** Already-held claim when this save runs inside an outer critical section. */
       claim?: InstanceClaim;
+      /** The caller already holds `claim`; do not acquire or release it again. */
+      claimAlreadyHeld?: boolean;
+      lifecycleFence?: LifecycleFence;
     } = {},
   ): Promise<ClaimedRecordSave> {
     const instanceId = record.instanceId;
-    const acquired = await this.acquireClaim(instanceId, options.waitMs, options.claim);
-    if (!acquired.ok) {
-      this.log(event, { instanceId, error: `claim-${acquired.reason}` });
-      return { record, saved: false, reason: "claim-blocked", error: `claim-${acquired.reason}` };
+    this.assertLifecycleFence(options.lifecycleFence, `${event}:begin`);
+    let acquired: Awaited<ReturnType<typeof acquireInstanceClaim>>;
+    if (
+      options.claimAlreadyHeld &&
+      options.claim &&
+      options.claim.instanceId === instanceId &&
+      claimHeld(options.claim)
+    ) {
+      acquired = { ok: true, claim: options.claim, reentrant: true };
+    } else {
+      acquired = await this.acquireClaim(instanceId, options.waitMs, options.claim);
+      if (!acquired.ok) {
+        this.log(event, { instanceId, error: `claim-${acquired.reason}` });
+        return {
+          record,
+          saved: false,
+          reason: "claim-blocked",
+          error: `claim-${acquired.reason}`,
+        };
+      }
     }
+    this.assertLifecycleFence(options.lifecycleFence, `${event}:claim`);
     let merged: InstanceRecord = record;
     try {
       const read = this.registry.read(instanceId);
@@ -1253,6 +1445,15 @@ export class DshInstanceManager {
         return { record, saved: false, reason: "record-missing" };
       }
       const latest = read.record;
+      if (
+        options.lifecycleFence &&
+        typeof latest.lifecycleEpoch === "number" &&
+        latest.lifecycleEpoch > options.lifecycleFence.epoch
+      ) {
+        throw new LifecycleClaimLostError(
+          `The instance record already carries lifecycle epoch ${latest.lifecycleEpoch}, newer than ${options.lifecycleFence.epoch}; refusing to overwrite it.`,
+        );
+      }
       merged = mergeInstanceRecords(latest, record);
       if (options.allowedStates && !options.allowedStates.includes(latest.state)) {
         this.log(event, { instanceId, error: "state-changed", state: latest.state });
@@ -1273,15 +1474,22 @@ export class DshInstanceManager {
         this.log(event, { instanceId, error: "claim-lost" });
         return { record: merged, saved: false, reason: "claim-lost" };
       }
+      this.assertLifecycleFence(options.lifecycleFence, `${event}:write`);
+      if (options.lifecycleFence) {
+        merged = { ...merged, lifecycleEpoch: options.lifecycleFence.epoch } as InstanceRecord;
+      }
       this.registry.save(merged);
       return { record: this.registry.get(instanceId) ?? merged, saved: true };
     } catch (error) {
+      if (error instanceof LifecycleClaimLostError) throw error;
       this.log(event, { instanceId, error: String(error) });
       return { record: merged, saved: false, reason: "save-failed", error: String(error) };
     } finally {
-      await releaseInstanceClaim(acquired.claim, {
-        log: (releaseEvent, data) => this.log(releaseEvent, data),
-      });
+      if (!options.claimAlreadyHeld) {
+        await releaseInstanceClaim(acquired.claim, {
+          log: (releaseEvent, data) => this.log(releaseEvent, data),
+        });
+      }
     }
   }
 
@@ -1291,14 +1499,20 @@ export class DshInstanceManager {
    * Creation is only allowed while no record exists; an existing record is never
    * overwritten here (a competing coordinator may already own that instance).
    */
-  private async saveStartIntent(record: InstanceRecord, event: string): Promise<ClaimedRecordSave> {
+  private async saveStartIntent(
+    record: InstanceRecord,
+    event: string,
+    options: { claim?: InstanceClaim; lifecycleFence?: LifecycleFence } = {},
+  ): Promise<ClaimedRecordSave> {
     const instanceId = record.instanceId;
-    const acquired = await this.acquireClaim(instanceId);
+    this.assertLifecycleFence(options.lifecycleFence, `${event}:begin`);
+    const acquired = await this.acquireClaim(instanceId, undefined, options.claim);
     if (!acquired.ok) {
       this.log(event, { instanceId, error: `claim-${acquired.reason}` });
       return { record, saved: false, reason: "claim-blocked", error: `claim-${acquired.reason}` };
     }
     try {
+      this.assertLifecycleFence(options.lifecycleFence, `${event}:claim`);
       const existing = this.registry.read(instanceId);
       if (existing.status === "corrupt" || existing.status === "unreadable") {
         this.log(event, {
@@ -1321,9 +1535,14 @@ export class DshInstanceManager {
         this.log(event, { instanceId, error: "claim-lost" });
         return { record, saved: false, reason: "claim-lost" };
       }
-      this.registry.save(record);
+      this.assertLifecycleFence(options.lifecycleFence, `${event}:write`);
+      const stamped = options.lifecycleFence
+        ? ({ ...record, lifecycleEpoch: options.lifecycleFence.epoch } as InstanceRecord)
+        : record;
+      this.registry.save(stamped);
       return { record: this.registry.get(instanceId) ?? record, saved: true };
     } catch (error) {
+      if (error instanceof LifecycleClaimLostError) throw error;
       this.log(event, { instanceId, error: String(error) });
       return { record, saved: false, reason: "save-failed", error: String(error) };
     } finally {
@@ -1408,7 +1627,9 @@ export class DshInstanceManager {
     reason: string,
     fallback: InstanceRecord | null = null,
     nestedIn?: InstanceClaim,
+    fence?: LifecycleFence,
   ): Promise<InstanceRecord | null> {
+    this.assertLifecycleFence(fence, "cleanup-pending:begin");
     const at = new Date(this.now()).toISOString();
     const acquired = await this.acquireClaim(instanceId, undefined, nestedIn);
     if (!acquired.ok) {
@@ -1424,6 +1645,7 @@ export class DshInstanceManager {
     }
     let next: InstanceRecord | null = null;
     try {
+      this.assertLifecycleFence(fence, "cleanup-pending:claim");
       const read = this.registry.read(instanceId);
       if (read.status === "corrupt" || read.status === "unreadable") {
         // Fail closed: do not overwrite a corrupt record, and keep the newest
@@ -1453,6 +1675,7 @@ export class DshInstanceManager {
         return null;
       }
       next = withCleanupPending(merged, reason, at);
+      if (fence) next = { ...next, lifecycleEpoch: fence.epoch } as InstanceRecord;
       if (!latest) {
         // The record is gone from disk: do not recreate it from memory just because
         // another coordinator may have intentionally removed it. Keep the identity
@@ -1474,11 +1697,13 @@ export class DshInstanceManager {
         if (fallback) this.record = next;
         return next;
       }
+      this.assertLifecycleFence(fence, "cleanup-pending:write");
       this.registry.save(next);
       this.record = next;
       this.log("instance.cleanup-pending", { instanceId, reason });
       return next;
     } catch (error) {
+      if (error instanceof LifecycleClaimLostError) throw error;
       // The disk may still be failing. Keep the complete in-memory identity so no
       // second instance can start; never claim a reload can recover this value.
       if (next) this.record = next;
@@ -1505,14 +1730,30 @@ export class DshInstanceManager {
   private async recoverUnfinishedStart(
     record: InstanceRecord,
     heldClaim?: InstanceClaim,
+    fence?: LifecycleFence,
   ): Promise<void> {
+    this.assertLifecycleFence(fence, "recover-unfinished:begin");
     const instanceId = record.instanceId;
+    if (this.isPreLaunchIntent(record)) {
+      // Spawn is only authorised after a durable launch decision. A pre-launch
+      // intent therefore has no process to verify; cleaning it after a real host
+      // reload is safe and lets the new host start exactly one instance.
+      const metadata = await this.completeMetadataCleanup(instanceId, heldClaim, fence);
+      if (metadata.cleaned) {
+        this.log("instance.recover.pre-launch-intent", { instanceId });
+        return;
+      }
+      throw new InstanceUnverifiedError(
+        `The interrupted DSH start never reached spawn, but its metadata could not be cleaned (${metadata.reason ?? "unknown"}); retaining the record for retry.`,
+      );
+    }
     let target = record;
     if (missingServiceIdentity(record) && this.platform === "win32") {
       const authority = await inspectAuthority(record, {
         probeListener: this.probeListener,
         platform: this.platform,
       });
+      this.assertLifecycleFence(fence, "recover-unfinished:authority-probe");
       if (authority.status === "match" && authority.process) {
         const repaired = {
           ...record,
@@ -1538,6 +1779,7 @@ export class DshInstanceManager {
               to: INSTANCE_STATE.CLEANUP_PENDING,
             },
             claim: heldClaim,
+            lifecycleFence: fence,
           },
         );
         if (saved.saved) target = saved.record;
@@ -1547,7 +1789,7 @@ export class DshInstanceManager {
       ) {
         // The launch line was observed, so this port was the service authority;
         // nothing (or a foreign process) serves it now. The service is proven gone.
-        const metadata = await this.completeMetadataCleanup(instanceId, heldClaim);
+        const metadata = await this.completeMetadataCleanup(instanceId, heldClaim, fence);
         if (metadata.cleaned) {
           this.log("instance.recover.authority-gone", { instanceId, authority: authority.status });
           return;
@@ -1560,6 +1802,7 @@ export class DshInstanceManager {
     const stop = await this.stopRecord(target, "unfinished-startup", {
       intent: "cleanup",
       heldClaim,
+      lifecycleFence: fence,
     });
     if (stop.exitConfirmed === true && stop.cleaned === true) return;
     if (stop.exitConfirmed === true) {
@@ -1568,6 +1811,7 @@ export class DshInstanceManager {
         "metadata-cleanup-failed",
         target,
         heldClaim,
+        fence,
       );
       throw new InstanceUnverifiedError(
         `The unfinished DSH instance's process exited, but its metadata could not be cleaned (${stop.reason}); retaining the record for retry.`,
@@ -1587,7 +1831,7 @@ export class DshInstanceManager {
    * an unknown answer counts as live, so nothing is stolen or killed.
    */
   async restoreOwnedHost(): Promise<{ host: ManagerHostInfo } | null> {
-    const lifecycle = await this.acquireLifecycleClaim(this.lifecycleClaimWaitMs());
+    const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
     if (!lifecycle.ok) {
       throw new InstanceUnverifiedError(
         `Another managed DSH lifecycle operation still owns this window (${lifecycle.reason}); ` +
@@ -1595,15 +1839,18 @@ export class DshInstanceManager {
       );
     }
     try {
-      return await this.restoreOwnedHostHeld();
+      return await this.restoreOwnedHostHeld(lifecycle.fence);
     } finally {
-      await releaseInstanceClaim(lifecycle.claim, {
+      await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
   }
 
-  private async restoreOwnedHostHeld(): Promise<{ host: ManagerHostInfo } | null> {
+  private async restoreOwnedHostHeld(
+    fence: LifecycleFence,
+  ): Promise<{ host: ManagerHostInfo } | null> {
+    this.assertLifecycleFence(fence, "restore:begin");
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) throw this.registryBlockedError(registryState.blocked);
     const records = registryState.scan.records;
@@ -1614,6 +1861,7 @@ export class DshInstanceManager {
       const pid = record.windowProcessId;
       if (!Number.isInteger(pid) || windowAlive.has(pid)) continue;
       windowAlive.set(pid, await this.probeAlive(pid));
+      this.assertLifecycleFence(fence, "restore:window-liveness");
     }
     const chosen = chooseRestorable(records, {
       workspaceKey: this.workspaceKeyValue,
@@ -1641,6 +1889,7 @@ export class DshInstanceManager {
     }
     let verifiedHost: ManagerHostInfo | null = null;
     try {
+      this.assertLifecycleFence(fence, "restore:claim");
       // Re-read the record under the claim. A reaper may have stopped/retired the
       // instance while adoption was waiting for the claim; the pre-claim snapshot
       // must never be persisted back as `running`.
@@ -1690,6 +1939,7 @@ export class DshInstanceManager {
         fresh.windowId === this.options.windowId
           ? true
           : await this.probeWindowProcessAlive(fresh.windowProcessId);
+      this.assertLifecycleFence(fence, "restore:window-reprobe");
       if (
         !canAdopt(fresh, {
           windowId: this.options.windowId,
@@ -1720,14 +1970,16 @@ export class DshInstanceManager {
           instanceId: fresh.instanceId,
           state: fresh.state,
         });
-        await this.recoverUnfinishedStart(fresh, acquired.claim);
+        await this.recoverUnfinishedStart(fresh, acquired.claim, fence);
         return null;
       }
       const launchUrl = await this.readLaunchUrl(fresh.instanceId);
+      this.assertLifecycleFence(fence, "restore:secret-read");
       if (!launchUrl) {
         this.log("instance.restore.no-secret", { instanceId: fresh.instanceId });
         const stop = await this.stopRecord(fresh, "no-launch-token", {
           heldClaim: acquired.claim,
+          lifecycleFence: fence,
         });
         if (stop.exitConfirmed === true && stop.cleaned === true) return null;
         if (stop.exitConfirmed === true) {
@@ -1759,6 +2011,7 @@ export class DshInstanceManager {
           }
         },
       });
+      this.assertLifecycleFence(fence, "restore:verify");
       if (!verified.ok) {
         this.log("instance.restore.failed", {
           instanceId: fresh.instanceId,
@@ -1774,6 +2027,7 @@ export class DshInstanceManager {
             probeListener: this.probeListener,
             platform: this.platform,
           });
+          this.assertLifecycleFence(fence, "restore:authority-recheck");
           if (authority.status === "none" || authority.status === "foreign") {
             try {
               // Forget the secret first: on failure the record must remain so a
@@ -1781,10 +2035,12 @@ export class DshInstanceManager {
               if (!claimHeld(acquired.claim)) {
                 throw new Error("the per-instance coordination claim was lost");
               }
+              this.assertLifecycleFence(fence, "restore:forget-secret");
               await this.forgetLaunchUrl(fresh.instanceId);
               if (!claimHeld(acquired.claim)) {
                 throw new Error("the per-instance coordination claim was lost");
               }
+              this.assertLifecycleFence(fence, "restore:remove-record");
               this.removeRecordChecked(fresh.instanceId);
             } catch (error) {
               throw new InstanceUnverifiedError(
@@ -1830,6 +2086,12 @@ export class DshInstanceManager {
           "The per-instance coordination claim was lost before the adoption record could be persisted; refusing to report adoption.",
         );
       }
+      this.assertLifecycleFence(fence, "restore:commit");
+      if (typeof fresh.lifecycleEpoch === "number" && fresh.lifecycleEpoch > fence.epoch) {
+        throw new LifecycleClaimLostError(
+          "A newer lifecycle operation superseded the adoption before its commit; refusing to report adoption.",
+        );
+      }
       const persisted = this.registry.touch(fresh.instanceId, {
         ...(verified.recordPatch ?? {}),
         state: INSTANCE_STATE.RUNNING,
@@ -1838,12 +2100,14 @@ export class DshInstanceManager {
         authority: verified.host?.authority ?? chosen.authority,
         port: verified.host?.port ?? chosen.port,
         dshVersion: this.dshVersion,
+        lifecycleEpoch: fence.epoch,
       });
       if (!persisted || !claimHeld(acquired.claim)) {
         throw new InstanceUnverifiedError(
           "The per-instance coordination claim was lost (or the adoption record could not be persisted); refusing to report adoption.",
         );
       }
+      this.assertLifecycleFence(fence, "restore:adopted");
       this.record = persisted;
       this.ownsHost = true;
       this.dshVersion =
@@ -1926,14 +2190,19 @@ export class DshInstanceManager {
    * spawn/commit checkpoint. The per-instance claim still fences the write. A
    * corrupt/unreadable registry is never written through.
    */
-  private async signalStopToOwnedRecords(reason: string): Promise<void> {
+  private async signalStopToOwnedRecords(reason: string): Promise<{
+    preLaunchIds: string[];
+    requiresLifecycleStop: boolean;
+  }> {
+    const result = { preLaunchIds: [] as string[], requiresLifecycleStop: false };
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) {
       this.log("instance.stop.signal-skipped", {
         reason: "registry-untrusted",
         file: registryState.blocked[0]?.file ?? null,
       });
-      return;
+      result.requiresLifecycleStop = true;
+      return result;
     }
     const at = new Date(this.now()).toISOString();
     for (const record of registryState.scan.records) {
@@ -1944,8 +2213,67 @@ export class DshInstanceManager {
         record.state !== INSTANCE_STATE.RUNNING &&
         record.state !== INSTANCE_STATE.DORMANT
       ) {
+        result.requiresLifecycleStop = true;
         continue;
       }
+      if (record.state === INSTANCE_STATE.STARTING) {
+        // A pre-spawn Start holds its own per-instance claim throughout profile
+        // and plugin initialization. Cancel it through the short launch guard and
+        // a durable per-attempt marker instead of waiting up to a 180 s command.
+        const guard = await this.acquireLaunchGuard(record.instanceId, this.lifecycleClaimWaitMs());
+        if (guard.ok) {
+          let preLaunch = false;
+          try {
+            const fresh = this.registry.read(record.instanceId);
+            if (
+              fresh.status === "ok" &&
+              fresh.record.owner === OWNER_ID &&
+              fresh.record.windowId === this.options.windowId &&
+              this.isPreLaunchIntent(fresh.record)
+            ) {
+              preLaunch = this.writeCancelRequest(record.instanceId, reason);
+              if (preLaunch) {
+                result.preLaunchIds.push(record.instanceId);
+                this.log("instance.stop.cancel-request", {
+                  instanceId: record.instanceId,
+                  reason,
+                });
+                // Best-effort Registry visibility: the durable cancel marker is
+                // already authoritative, but persisting STOPPING lets diagnosis
+                // and the old Start observe the same lifecycle state.
+                const updated = await this.updateRecordUnderClaim(
+                  record.instanceId,
+                  "instance.stop.signal-failed",
+                  (fresh) => {
+                    if (fresh.owner !== OWNER_ID || fresh.windowId !== this.options.windowId)
+                      return null;
+                    if (fresh.state !== INSTANCE_STATE.STARTING) return null;
+                    return {
+                      ...fresh,
+                      state: INSTANCE_STATE.STOPPING,
+                      stopRequestedAt: at,
+                      stopRequestedReason: reason,
+                      heartbeatAt: at,
+                    } as InstanceRecord;
+                  },
+                  Math.min(3_000, this.lifecycleClaimWaitMs()),
+                );
+                if (updated.saved && updated.record) {
+                  if (this.record?.instanceId === record.instanceId) {
+                    this.record = updated.record;
+                  }
+                }
+              }
+            }
+          } finally {
+            await releaseInstanceClaim(guard.claim, {
+              log: (event, data) => this.log(event, data),
+            });
+          }
+          if (preLaunch) continue;
+        }
+      }
+      result.requiresLifecycleStop = true;
       const updated = await this.updateRecordUnderClaim(
         record.instanceId,
         "instance.stop.signal-failed",
@@ -1981,6 +2309,7 @@ export class DshInstanceManager {
         });
       }
     }
+    return result;
   }
 
   /**
@@ -1992,28 +2321,55 @@ export class DshInstanceManager {
    * cleaned up, and an unverifiable one is left running with its identity intact.
    */
   async stop(reason = "stop-command"): Promise<StopResult> {
-    // Signal the durable STOPPING state BEFORE waiting for the per-window
-    // lifecycle claim. A Start already holding that claim is then able to observe
-    // the stop at its pre-spawn/pre-commit checkpoints and cancel; if it already
-    // spawned, this call waits for it and stops the committed instance before
-    // returning. No old Start can spawn after Stop returns.
-    await this.signalStopToOwnedRecords(reason);
-    const lifecycle = await this.acquireLifecycleClaim(this.lifecycleClaimWaitMs());
+    // Signal cancellation BEFORE waiting for the per-window lifecycle claim. A
+    // pre-spawn Start is cancelled through its short launch guard + durable
+    // marker so this Stop can return without waiting for a 180 s plugin command;
+    // a Start that already persisted its launch decision is marked STOPPING and
+    // this Stop then waits for it, ensuring no old Start can spawn after return.
+    const signal = await this.signalStopToOwnedRecords(reason);
+    if (signal.preLaunchIds.length > 0 && !signal.requiresLifecycleStop) {
+      const instanceId = signal.preLaunchIds[0] as string;
+      const record = this.registry.get(instanceId);
+      this.log("instance.stop.cancelled-before-spawn", { instanceId, reason });
+      return {
+        instanceId,
+        pid: record && Number.isInteger(record.pid) ? record.pid : null,
+        action: "cleanup",
+        status: "gone",
+        reason: "cancelled-before-spawn",
+        killed: false,
+        cleaned: false,
+        exitConfirmed: true,
+        killExitCode: null,
+      };
+    }
+    const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
     if (!lifecycle.ok) {
       const detail = `claim-${lifecycle.reason}`;
       this.log("instance.stop.lifecycle-claim-blocked", { reason: lifecycle.reason });
       return this.stopLeaveResult(this.record, this.record?.instanceId ?? null, detail);
     }
     try {
-      return await this.stopHeld(reason);
+      return await this.stopHeld(reason, lifecycle.fence);
+    } catch (error) {
+      if (error instanceof LifecycleClaimLostError) {
+        this.log("instance.stop.lifecycle-claim-lost", { reason: error.message });
+        return this.stopLeaveResult(
+          this.record,
+          this.record?.instanceId ?? null,
+          "lifecycle-claim-lost",
+        );
+      }
+      throw error;
     } finally {
-      await releaseInstanceClaim(lifecycle.claim, {
+      await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
   }
 
-  private async stopHeld(reason: string): Promise<StopResult> {
+  private async stopHeld(reason: string, fence: LifecycleFence): Promise<StopResult> {
+    this.assertLifecycleFence(fence, "stop:begin");
     this.stopping = true;
     try {
       const registryState = this.inspectRegistryForLifecycle();
@@ -2034,6 +2390,7 @@ export class DshInstanceManager {
       const activeRecords = ownRecords.filter(
         (entry) => entry.state !== INSTANCE_STATE.STOPPED && entry.state !== INSTANCE_STATE.STALE,
       );
+      this.assertLifecycleFence(fence, "stop:registry-scan");
       let startedRecord: InstanceRecord | null = null;
       if (this.record) {
         // The in-memory handle is authoritative for this Stop target. If its
@@ -2070,12 +2427,17 @@ export class DshInstanceManager {
         // host had no record). Preserved: the launcher child is the only cleanup
         // context. `stopped` already means wrapper exited AND no listener serves the
         // launch authority, i.e. the exit is confirmed.
-        liveChildStop = await this.launchedHost.stop();
+        this.assertLifecycleFence(fence, "stop:launcher-only");
+        liveChildStop = await this.launchedHost.stop({
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
       } else {
         const reconciled = await this.persistReconciledRecord(
           startedRecord,
           "instance.stop.identity-save-failed",
+          { lifecycleFence: fence },
         );
+        this.assertLifecycleFence(fence, "stop:reconcile");
         if (reconciled.saved) this.record = reconciled.record;
         const target = reconciled.record;
         const acquired = await this.acquireClaim(target.instanceId);
@@ -2094,12 +2456,16 @@ export class DshInstanceManager {
           });
         } else {
           try {
-            stop = await this.stopRecord(target, reason, { heldClaim: acquired.claim });
+            stop = await this.stopRecord(target, reason, {
+              heldClaim: acquired.claim,
+              lifecycleFence: fence,
+            });
             liveChildStop = this.skippedLauncherStop("skipped-unverified");
             // Only a proven service exit authorises touching the launcher wrapper.
             // The claim must still be held: if it was lost mid-stop, another
             // coordinator may own this instance and the wrapper is not ours to kill.
             if (stop.exitConfirmed === true && claimHeld(acquired.claim)) {
+              this.assertLifecycleFence(fence, "stop:launcher-fence");
               // Re-read ownership under the same held claim as defense in depth:
               // the launcher wrapper is only cleaned for the instance this window
               // already stopped. Its own instance id must match the record when a
@@ -2116,8 +2482,9 @@ export class DshInstanceManager {
                   freshRead.record.windowId === this.options.windowId);
               const launcherMatches = this.launchedHost.instanceId === target.instanceId;
               if (sameOwner && launcherMatches && claimHeld(acquired.claim)) {
+                this.assertLifecycleFence(fence, "stop:launcher-stop");
                 liveChildStop = await this.launchedHost.stop({
-                  assertClaim: () => claimHeld(acquired.claim),
+                  assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeld(fence),
                 });
               } else {
                 this.log("instance.stop.child-skipped", {
@@ -2188,7 +2555,11 @@ export class DshInstanceManager {
           // stopRecord already attempted the cleanup; verify it really finished
           // instead of trusting the flag (Registry/SecretStorage failures must not
           // be ignored just because the process exited).
-          const metadata = await this.completeMetadataCleanup(currentRecord.instanceId);
+          const metadata = await this.completeMetadataCleanup(
+            currentRecord.instanceId,
+            undefined,
+            fence,
+          );
           cleaned = metadata.cleaned;
         }
         if (cleaned) {
@@ -2205,6 +2576,8 @@ export class DshInstanceManager {
             currentRecord.instanceId,
             "metadata-cleanup-failed",
             currentRecord,
+            undefined,
+            fence,
           );
           this.log("instance.stop.metadata-pending", {
             instanceId: currentRecord.instanceId,
@@ -2253,7 +2626,7 @@ export class DshInstanceManager {
     // Restart is ONE coordinated lifecycle operation. The per-window claim is
     // held across the stop, the exit proof, the metadata cleanup and the new
     // Start, so a concurrent Start/Stop/Restart cannot enter between phases.
-    const lifecycle = await this.acquireLifecycleClaim(this.lifecycleClaimWaitMs());
+    const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
     if (!lifecycle.ok) {
       throw new InstanceUnverifiedError(
         `Another managed DSH lifecycle operation still owns this window (${lifecycle.reason}); refusing to restart.`,
@@ -2262,12 +2635,13 @@ export class DshInstanceManager {
     try {
       if (this.readRestartGeneration() !== observedGeneration) {
         this.log("instance.restart.coalesced", { observedGeneration });
-        return await this.ensureInstanceHeld();
+        return await this.ensureInstanceHeld(lifecycle.fence);
       }
       await this.signalStopToOwnedRecords("restart");
+      this.assertLifecycleFence(lifecycle.fence, "restart:signal");
       const hadRecord = this.record !== null;
       const hadLauncherContext = this.launchedHost.retainsContext;
-      const stop = await this.stopHeld("restart");
+      const stop = await this.stopHeld("restart", lifecycle.fence);
       const hadInstance = hadRecord || hadLauncherContext || stop.instanceId !== null;
       const stopped =
         stop.instanceId !== null
@@ -2292,11 +2666,11 @@ export class DshInstanceManager {
       this.record = null;
       this.hostInfo = null;
       this.ownsHost = false;
-      const host = await this.ensureInstanceHeld();
+      const host = await this.ensureInstanceHeld(lifecycle.fence);
       this.writeRestartGeneration(observedGeneration + 1);
       return host;
     } finally {
-      await releaseInstanceClaim(lifecycle.claim, {
+      await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
@@ -2318,6 +2692,7 @@ export class DshInstanceManager {
       claimWaitMs?: number;
       /** Already-held claim when this stop runs inside an outer critical section. */
       heldClaim?: InstanceClaim;
+      lifecycleFence?: LifecycleFence;
     } = {},
   ): Promise<StopResult> {
     const intent =
@@ -2334,12 +2709,15 @@ export class DshInstanceManager {
       return result;
     };
     if (!instanceId) return leave("no-record");
+    const fence = options.lifecycleFence;
+    this.assertLifecycleFence(fence, "stop-record:begin");
     const acquired = await this.acquireClaim(instanceId, options.claimWaitMs, options.heldClaim);
     if (!acquired.ok) {
       this.log("instance.stop.claim-blocked", { instanceId, intent, reason: acquired.reason });
       return leave(`claim-${acquired.reason}`);
     }
     try {
+      this.assertLifecycleFence(fence, "stop-record:claim");
       if (!claimHeld(acquired.claim)) {
         this.log("instance.stop.claim-lost", { instanceId, intent });
         return leave("claim-lost");
@@ -2361,6 +2739,7 @@ export class DshInstanceManager {
         // Only a path that proved the service gone removes a record; forget the
         // token that belonged to it now that no identity is left.
         try {
+          this.assertLifecycleFence(fence, "stop-record:forget-missing-secret");
           await this.forgetLaunchUrl(instanceId);
         } catch (error) {
           this.log("instance.stop.secret-cleanup-failed", {
@@ -2389,6 +2768,7 @@ export class DshInstanceManager {
         }
       }
       const target = await this.resolveStopTarget(fresh);
+      this.assertLifecycleFence(fence, "stop-record:resolve-target");
       if (target.blocked) {
         const result: StopResult = {
           instanceId,
@@ -2411,11 +2791,14 @@ export class DshInstanceManager {
           this.log("instance.stop.claim-lost", { instanceId, intent });
         } else {
           try {
+            this.assertLifecycleFence(fence, "stop-record:cleanup-secret");
             await this.forgetLaunchUrl(target.record.instanceId);
             if (!claimHeld(acquired.claim)) {
               throw new Error("the per-instance coordination claim was lost");
             }
+            this.assertLifecycleFence(fence, "stop-record:cleanup-record");
             this.removeRecordChecked(target.record.instanceId);
+            this.removeCancelRequest(target.record.instanceId);
           } catch (error) {
             cleaned = false;
             this.log("instance.stop.metadata-cleanup-failed", {
@@ -2444,6 +2827,7 @@ export class DshInstanceManager {
             // it explicitly re-enters that critical section instead of waiting on
             // the same Windows mutex/lease until it deadlocks or times out.
             acquired.claim,
+            fence,
           );
         }
         this.log("instance.stop.cleanup-only", {
@@ -2455,15 +2839,19 @@ export class DshInstanceManager {
       const result = await stopVerified(stopRecordTarget, {
         probeProcess: this.probeProcess,
         platform: this.platform,
-        killTree: (pid) =>
-          this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid),
+        killTree: (pid) => {
+          this.assertLifecycleFence(fence, "stop-record:kill");
+          return this.options.killProcess ? this.options.killProcess(pid) : killProcessTree(pid);
+        },
         removeRecord: (entry) => {
+          this.assertLifecycleFence(fence, "stop-record:remove-record");
           if (!claimHeld(acquired.claim)) {
             throw new Error("the per-instance coordination claim was lost");
           }
           this.removeRecordChecked(entry.instanceId);
         },
         forgetSecret: (id) => {
+          this.assertLifecycleFence(fence, "stop-record:forget-secret");
           if (!claimHeld(acquired.claim)) {
             throw new Error("the per-instance coordination claim was lost");
           }
@@ -2472,16 +2860,19 @@ export class DshInstanceManager {
         markStale: (entry, decision) => {
           // Fencing: never persist a coordinator update after the claim was lost.
           if (!claimHeld(acquired.claim)) return undefined;
+          if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
           return this.registry.touch(entry.instanceId, {
             state: INSTANCE_STATE.STALE,
             staleReason: decision.reason,
             staleAt: new Date(this.now()).toISOString(),
+            ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
           });
         },
         // UNKNOWN is never GONE: persist cleanup-pending and keep the identity and
         // the launch token so a later verified stop or adoption can still recover.
         markCleanupPending: (entry, decision) => {
           if (!claimHeld(acquired.claim)) return undefined;
+          if (!this.lifecycleFenceHeldOrNoFence(fence)) return undefined;
           return this.registry.touch(entry.instanceId, {
             state: INSTANCE_STATE.CLEANUP_PENDING,
             cleanupReason: decision.reason,
@@ -2492,10 +2883,11 @@ export class DshInstanceManager {
               status: decision.status,
               reason: decision.reason,
             },
+            ...(fence ? { lifecycleEpoch: fence.epoch } : {}),
           });
         },
         // Fencing: a stop may only proceed while this host still owns the claim.
-        assertClaim: () => claimHeld(acquired.claim),
+        assertClaim: () => claimHeld(acquired.claim) && this.lifecycleFenceHeldOrNoFence(fence),
         goneTimeoutMs: this.options.stopGoneTimeoutMs,
         gonePollMs: this.options.stopGonePollMs,
         log: (event, data) => this.log(event, data),
@@ -2527,7 +2919,25 @@ export class DshInstanceManager {
    * provably dead. A live other window's record is never touched, and unknown
    * liveness (or a missing window PID) means "do nothing".
    */
-  async reapStaleInstances(): Promise<void> {
+  async reapStaleInstances(heldFence?: LifecycleFence): Promise<void> {
+    let fence = heldFence;
+    if (!fence) {
+      const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
+      if (!lifecycle.ok) {
+        this.log("instance.stale.lifecycle-claim-blocked", { reason: lifecycle.reason });
+        return;
+      }
+      fence = lifecycle.fence;
+      try {
+        await this.reapStaleInstances(fence);
+      } finally {
+        await releaseInstanceClaim(fence.claim, {
+          log: (event, data) => this.log(event, data),
+        });
+      }
+      return;
+    }
+    this.assertLifecycleFence(fence, "reap:begin");
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) {
       this.log("instance.stale.registry-untrusted", {
@@ -2536,12 +2946,13 @@ export class DshInstanceManager {
       });
       return;
     }
-    await this.cleanupStoppedInstances();
+    await this.cleanupStoppedInstances(fence);
     for (const record of registryState.scan.records) {
       if (!record || (this.record && record.instanceId === this.record.instanceId)) continue;
       let windowAlive: boolean | null = null;
       if (record.windowId !== this.options.windowId && Number.isInteger(record.windowProcessId)) {
         windowAlive = await this.probeAlive(record.windowProcessId);
+        this.assertLifecycleFence(fence, "reap:window-liveness");
       }
       const decision = janitorDecision(record, {
         windowId: this.options.windowId,
@@ -2555,7 +2966,11 @@ export class DshInstanceManager {
         windowId: record.windowId,
         windowAlive,
       });
-      await this.stopRecord(record, "stale-heartbeat", { intent: "janitor", windowAlive });
+      await this.stopRecord(record, "stale-heartbeat", {
+        intent: "janitor",
+        windowAlive,
+        lifecycleFence: fence,
+      });
     }
   }
 
@@ -2564,7 +2979,25 @@ export class DshInstanceManager {
    * reaper, once the tombstoned service is re-proven gone. Runs under the claim, so
    * it can never race a still-running reaper for the same instance.
    */
-  async cleanupStoppedInstances(): Promise<void> {
+  async cleanupStoppedInstances(heldFence?: LifecycleFence): Promise<void> {
+    let fence = heldFence;
+    if (!fence) {
+      const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
+      if (!lifecycle.ok) {
+        this.log("instance.cleanup.lifecycle-claim-blocked", { reason: lifecycle.reason });
+        return;
+      }
+      fence = lifecycle.fence;
+      try {
+        await this.cleanupStoppedInstances(fence);
+      } finally {
+        await releaseInstanceClaim(fence.claim, {
+          log: (event, data) => this.log(event, data),
+        });
+      }
+      return;
+    }
+    this.assertLifecycleFence(fence, "cleanup-tombstones:begin");
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) {
       this.log("instance.cleanup.registry-untrusted", {
@@ -2584,18 +3017,21 @@ export class DshInstanceManager {
         continue;
       }
       try {
+        this.assertLifecycleFence(fence, "cleanup-tombstones:claim");
         const fresh = this.registry.get(record.instanceId);
         if (!fresh || fresh.state !== INSTANCE_STATE.STOPPED) continue;
         const result = await cleanupStoppedRecord(fresh, {
           probeProcess: this.probeProcess,
           platform: this.platform,
           removeRecord: (entry) => {
+            this.assertLifecycleFence(fence, "cleanup-tombstones:remove-record");
             if (!claimHeld(acquired.claim)) {
               throw new Error("the per-instance coordination claim was lost");
             }
             this.removeRecordChecked(entry.instanceId);
           },
           forgetSecret: (instanceId) => {
+            this.assertLifecycleFence(fence, "cleanup-tombstones:forget-secret");
             if (!claimHeld(acquired.claim)) {
               throw new Error("the per-instance coordination claim was lost");
             }
@@ -2860,7 +3296,7 @@ export class DshInstanceManager {
           if (fresh.windowProcessId !== (this.options.windowProcessId ?? process.pid)) return null;
           return {
             ...fresh,
-            state: "exited",
+            state: INSTANCE_STATE.EXITED,
             exitCode: code,
             exitSignal: signal ?? null,
             heartbeatAt: new Date(this.now()).toISOString(),
@@ -3204,6 +3640,109 @@ export class DshInstanceManager {
     return this.acquireClaim(this.lifecycleSlotId(), waitMs, nestedIn);
   }
 
+  /** Path of the durable per-window lifecycle fencing token. */
+  private lifecycleMarkerFile(): string {
+    return path.join(
+      this.options.globalStoragePath,
+      `.dsh-lifecycle-${this.lifecycleSlotId()}.json`,
+    );
+  }
+
+  /** Read the current fencing epoch; -1 means it exists but cannot be trusted. */
+  private readLifecycleEpoch(): number {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.lifecycleMarkerFile(), "utf8")) as {
+        epoch?: unknown;
+      };
+      return typeof parsed.epoch === "number" &&
+        Number.isSafeInteger(parsed.epoch) &&
+        parsed.epoch >= 0
+        ? parsed.epoch
+        : -1;
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === "ENOENT") return 0;
+      return -1;
+    }
+  }
+
+  private writeLifecycleEpoch(epoch: number): void {
+    fs.mkdirSync(this.options.globalStoragePath, { recursive: true });
+    const file = this.lifecycleMarkerFile();
+    const temporary = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+    fs.writeFileSync(
+      temporary,
+      `${JSON.stringify({ epoch, at: new Date(this.now()).toISOString() })}\n`,
+      "utf8",
+    );
+    fs.renameSync(temporary, file);
+  }
+
+  /**
+   * Acquire the per-window lifecycle claim and publish a strictly newer durable
+   * epoch under it. The claim is only released by the caller's finally; a failure
+   * to publish the epoch refuses the operation rather than running unfenced.
+   */
+  private async acquireLifecycleFence(waitMs?: number): Promise<
+    | { ok: true; fence: LifecycleFence }
+    | {
+        ok: false;
+        reason:
+          | "claim-busy"
+          | "claim-unknown"
+          | "claim-unavailable"
+          | "claim-io-error"
+          | "no-instance-id";
+      }
+  > {
+    const lifecycle = await this.acquireLifecycleClaim(waitMs);
+    if (!lifecycle.ok) return lifecycle;
+    try {
+      const current = this.readLifecycleEpoch();
+      if (current < 0) throw new Error("the lifecycle fencing marker is unreadable");
+      const epoch = current + 1;
+      this.writeLifecycleEpoch(epoch);
+      return { ok: true, fence: { claim: lifecycle.claim, epoch } };
+    } catch (error) {
+      this.log("instance.lifecycle.fence-publish-failed", { error: String(error) });
+      await releaseInstanceClaim(lifecycle.claim, {
+        log: (event, data) => this.log(event, data),
+      });
+      return { ok: false, reason: "claim-io-error" };
+    }
+  }
+
+  /**
+   * Prove this operation still owns the lifecycle claim and the newest epoch.
+   * Throws instead of returning false: callers must not continue into a cleanup
+   * or destructive step on a stale authority.
+   */
+  private assertLifecycleFence(fence: LifecycleFence | undefined, boundary: string): void {
+    if (!fence) return;
+    if (!claimHeld(fence.claim)) {
+      throw new LifecycleClaimLostError(
+        `The per-window lifecycle claim was lost at ${boundary}; refusing to continue this lifecycle operation.`,
+      );
+    }
+    if (this.readLifecycleEpoch() !== fence.epoch) {
+      throw new LifecycleClaimLostError(
+        `A newer lifecycle operation superseded epoch ${fence.epoch} at ${boundary}; refusing stale changes.`,
+      );
+    }
+  }
+
+  private lifecycleFenceHeld(fence: LifecycleFence): boolean {
+    try {
+      if (!claimHeld(fence.claim)) return false;
+      return this.readLifecycleEpoch() === fence.epoch;
+    } catch {
+      return false;
+    }
+  }
+
+  private lifecycleFenceHeldOrNoFence(fence: LifecycleFence | undefined): boolean {
+    return fence === undefined || this.lifecycleFenceHeld(fence);
+  }
+
   /**
    * Bounded wait long enough to outlast a configured launcher timeout.
    *
@@ -3289,11 +3828,43 @@ export class DshInstanceManager {
    * intent vanished). Corrupt/unreadable records fail closed instead of being
    * mistaken for "no stop requested".
    */
-  private async startShouldAbort(instanceId: string): Promise<boolean> {
+  private async startShouldAbort(instanceId: string, fence?: LifecycleFence): Promise<boolean> {
+    this.assertLifecycleFence(fence, "start:cancel-check");
+    if (this.hasCancelRequest(instanceId)) return true;
     const read = this.registry.read(instanceId);
-    if (read.status === "ok") return read.record.state === INSTANCE_STATE.STOPPING;
     if (read.status === "missing") return true;
-    throw this.registryBlockedError([read.corruption]);
+    if (read.status === "corrupt" || read.status === "unreadable") {
+      throw this.registryBlockedError([read.corruption]);
+    }
+    const record = read.record;
+    const windowProcessId = this.options.windowProcessId ?? process.pid;
+    // Only the exact STARTING record created by THIS attempt may authorise the
+    // next step. RUNNING, STOPPING, STOPPED, CLEANUP_PENDING, missing, a foreign
+    // owner/window or a different owner marker all mean "do not continue".
+    if (
+      record.instanceId !== instanceId ||
+      record.owner !== OWNER_ID ||
+      record.windowId !== this.options.windowId ||
+      record.windowProcessId !== windowProcessId ||
+      record.ownerMarker !== this.launchedHost.ownerMarker
+    ) {
+      return true;
+    }
+    if (record.state === INSTANCE_STATE.STOPPING) return true;
+    if (record.state !== INSTANCE_STATE.STARTING) {
+      // Another coordinator committed a different lifecycle transition. Do not
+      // overwrite it; the caller surfaces this as the failed RUNNING commit path.
+      throw new Error(
+        `the RUNNING state could not be committed: the instance record is no longer STARTING (${record.state})`,
+      );
+    }
+    if (fence) {
+      if (typeof record.lifecycleEpoch === "number" && record.lifecycleEpoch !== fence.epoch) {
+        return true;
+      }
+      this.assertLifecycleFence(fence, "start:cancel-check-after-read");
+    }
+    return false;
   }
 
   private startCancelledError(instanceId: string): Error {
@@ -3316,6 +3887,148 @@ export class DshInstanceManager {
       log: (event, data) => this.log(event, data),
       ...(nestedIn ? { nestedIn } : {}),
     });
+  }
+
+  /** Durable per-attempt cancellation marker written by a pre-spawn Stop. */
+  private cancelMarkerFile(instanceId: string): string {
+    return path.join(this.registry.directory, `${instanceId}.cancel`);
+  }
+
+  private hasCancelRequest(instanceId: string): boolean {
+    try {
+      const raw = fs.readFileSync(this.cancelMarkerFile(instanceId), "utf8");
+      try {
+        const parsed = JSON.parse(raw) as { instanceId?: unknown };
+        return typeof parsed.instanceId !== "string" || parsed.instanceId === instanceId;
+      } catch {
+        // A corrupt cancellation marker is fail-closed: the attempt is cancelled.
+        return true;
+      }
+    } catch (error) {
+      return (error as { code?: unknown } | null)?.code !== "ENOENT";
+    }
+  }
+
+  private writeCancelRequest(instanceId: string, reason: string): boolean {
+    try {
+      fs.mkdirSync(this.registry.directory, { recursive: true });
+      const file = this.cancelMarkerFile(instanceId);
+      const temporary = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+      fs.writeFileSync(
+        temporary,
+        `${JSON.stringify({
+          instanceId,
+          reason,
+          requestedAt: new Date(this.now()).toISOString(),
+        })}\n`,
+        "utf8",
+      );
+      fs.renameSync(temporary, file);
+      return true;
+    } catch (error) {
+      this.log("instance.cancel-marker.failed", { instanceId, error: String(error) });
+      return false;
+    }
+  }
+
+  private removeCancelRequest(instanceId: string): void {
+    try {
+      fs.rmSync(this.cancelMarkerFile(instanceId), { force: true });
+    } catch {
+      // best effort; a new attempt always has a new instance id
+    }
+  }
+
+  /** Durable "spawn decision was made" marker for one start attempt. */
+  private launchDecisionFile(instanceId: string): string {
+    return path.join(this.registry.directory, `${instanceId}.launch`);
+  }
+
+  private hasLaunchDecision(instanceId: string): boolean {
+    try {
+      const raw = fs.readFileSync(this.launchDecisionFile(instanceId), "utf8");
+      try {
+        const parsed = JSON.parse(raw) as { instanceId?: unknown };
+        return typeof parsed.instanceId !== "string" || parsed.instanceId === instanceId;
+      } catch {
+        return true;
+      }
+    } catch (error) {
+      return (error as { code?: unknown } | null)?.code !== "ENOENT";
+    }
+  }
+
+  private writeLaunchDecision(instanceId: string): boolean {
+    try {
+      fs.mkdirSync(this.registry.directory, { recursive: true });
+      const file = this.launchDecisionFile(instanceId);
+      const temporary = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+      fs.writeFileSync(
+        temporary,
+        `${JSON.stringify({
+          instanceId,
+          requestedAt: new Date(this.now()).toISOString(),
+        })}\n`,
+        "utf8",
+      );
+      fs.renameSync(temporary, file);
+      return true;
+    } catch (error) {
+      this.log("instance.launch-decision.failed", { instanceId, error: String(error) });
+      return false;
+    }
+  }
+
+  private removeLaunchDecision(instanceId: string): void {
+    try {
+      fs.rmSync(this.launchDecisionFile(instanceId), { force: true });
+    } catch {
+      // best effort; a new attempt always has a new instance id
+    }
+  }
+
+  /**
+   * Short-lived launch decision guard. It is deliberately separate from the
+   * per-instance claim held during profile/plugin initialization: a Stop must be
+   * able to cancel that initialization without waiting for a 180 s plugin command.
+   * Start and Stop contend on this guard only for the final "may I spawn?" decision.
+   */
+  private launchGuardId(instanceId: string): string {
+    return `${instanceId}#launch`;
+  }
+
+  private async acquireLaunchGuard(
+    instanceId: string,
+    waitMs?: number,
+  ): Promise<Awaited<ReturnType<typeof acquireInstanceClaim>>> {
+    return acquireInstanceClaim({
+      directory: this.registry.directory,
+      instanceId: this.launchGuardId(instanceId),
+      waitMs: waitMs ?? this.options.claimWaitMs ?? 15_000,
+      helperScript:
+        this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
+      log: (event, data) => this.log(event, data),
+    });
+  }
+
+  /**
+   * A STARTING record with no launch decision and no process evidence. Spawn is
+   * only authorised after `launchRequestedAt` is durably written under the launch
+   * guard, so such a record can be cancelled/cleaned without touching a process.
+   */
+  private isPreLaunchIntent(record: InstanceRecord | null): boolean {
+    return Boolean(
+      record &&
+        (record.state === INSTANCE_STATE.STARTING ||
+          record.state === INSTANCE_STATE.STOPPING ||
+          record.state === INSTANCE_STATE.CLEANUP_PENDING) &&
+        !this.hasLaunchDecision(record.instanceId) &&
+        !record.launchRequestedAt &&
+        !(Number(record.pid) > 0) &&
+        !(Number(record.port) > 0) &&
+        (record.launcherPid === undefined || record.launcherPid === null) &&
+        !record.service,
+    );
   }
 
   /** URL a normal browser can open for the same DSH host (launch token never logged). */

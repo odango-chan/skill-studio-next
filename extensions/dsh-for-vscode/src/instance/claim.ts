@@ -47,7 +47,7 @@
 
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { LogSink } from "./contracts.js";
@@ -84,6 +84,45 @@ export interface ClaimOptions {
    * critical section.
    */
   nestedIn?: InstanceClaim;
+  /**
+   * Deterministic lease-interleaving hooks. Production never supplies them; the
+   * lease race tests use them to pause exactly between the read, quarantine and
+   * commit steps instead of relying on timing.
+   */
+  leaseHooks?: LeaseTestHooks;
+}
+
+export interface LeaseTestHooks {
+  beforeTakeoverQuarantine?: (context: {
+    instanceId: string;
+    canonical: string;
+    observedClaimId: string | null;
+  }) => void | Promise<void>;
+  afterTakeoverQuarantine?: (context: {
+    instanceId: string;
+    canonical: string;
+    quarantine: string;
+  }) => void | Promise<void>;
+  beforeTakeoverCommit?: (context: {
+    instanceId: string;
+    canonical: string;
+    newClaimId: string;
+  }) => void | Promise<void>;
+  beforeRenewWrite?: (context: {
+    instanceId: string;
+    canonical: string;
+    claimId: string;
+  }) => void | Promise<void>;
+  afterRenewWrite?: (context: {
+    instanceId: string;
+    canonical: string;
+    claimId: string;
+  }) => void | Promise<void>;
+  beforeReleaseQuarantine?: (context: {
+    instanceId: string;
+    canonical: string;
+    claimId: string;
+  }) => void | Promise<void>;
 }
 
 export interface InstanceClaim {
@@ -102,6 +141,9 @@ export interface InstanceClaim {
   leaseMs?: number;
   leaseUntil?: number;
   renewTimer?: NodeJS.Timeout;
+  /** Hard-linked owner file whose inode the canonical lease name also links. */
+  ownerFile?: string;
+  leaseHooks?: LeaseTestHooks;
 }
 
 export type AcquireClaimResult =
@@ -301,6 +343,30 @@ async function releaseWindowsClaim(
 
 // ------------------------------------------------------- non-Windows fallback
 
+/**
+ * Lease protocol (non-Windows only)
+ *
+ * The canonical `<instance>.claim` is a hard link to a per-acquisition owner
+ * file. Ownership is changed only with atomic filesystem primitives:
+ *
+ *  - acquire: `link(ownerFile, canonical)` fails with EEXIST if anyone owns it;
+ *  - renew: the owner rewrites its own inode in place (canonical sees the update)
+ *    and then verifies it is still the canonical target;
+ *  - takeover: `rename(canonical, quarantine)` atomically removes whichever
+ *    entry is there. The contender inspects the quarantined entry (and the old
+ *    owner file, which may have been renewed after the rename) and either
+ *    restores the still-valid owner with `link(...)` or installs its own owner
+ *    with a fresh `link(...)`. It never removes a name it did not first move;
+ *  - release: the same quarantine-and-inspect step is used, so a stale handle
+ *    cannot unlink a newer owner's lease.
+ *
+ * This closes the old `read -> check -> rename-over-file` and
+ * `read -> check -> unlink -> create` windows: renewal updates the inode without
+ * replacing the canonical name, and takeover never unlinks the canonical name
+ * blindly. An unreadable/unparseable lease is treated as busy (never expired),
+ * so corruption cannot authorise stealing.
+ */
+
 function leaseFileName(instanceId: string): string {
   return `${instanceId}.claim`;
 }
@@ -309,75 +375,286 @@ function readLeaseClaim(
   directory: string,
   instanceId: string,
 ): { claimId: string; leaseUntil: number } | null {
+  return readLeaseFile(path.join(directory, leaseFileName(instanceId)));
+}
+
+function readLeaseFile(file: string): { claimId: string; leaseUntil: number } | null {
   try {
-    const parsed = JSON.parse(
-      fs.readFileSync(path.join(directory, leaseFileName(instanceId)), "utf8"),
-    ) as {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as {
       claimId?: unknown;
       leaseUntil?: unknown;
     };
     if (!parsed || typeof parsed.claimId !== "string") return null;
-    return { claimId: parsed.claimId, leaseUntil: Number(parsed.leaseUntil) };
+    const leaseUntil = Number(parsed.leaseUntil);
+    if (!Number.isFinite(leaseUntil)) return null;
+    return { claimId: parsed.claimId, leaseUntil };
   } catch {
     return null;
   }
 }
 
-/** Rewrite the lease only while this exact claim id still owns the file. */
-function renewLeaseClaim(claim: InstanceClaim, log: LogSink = () => {}): boolean {
-  if (claim?.backend !== "lease" || claim?.held !== true) return false;
-  const file = claim.file;
-  if (!file) return false;
-  const leaseMs = Number.isFinite(claim.leaseMs) ? (claim.leaseMs as number) : DEFAULT_LEASE_MS;
+const LEASE_TEXT_BYTES = 4096;
+
+function paddedLeaseJson(value: unknown): string {
+  const json = JSON.stringify(value);
+  if (Buffer.byteLength(json, "utf8") > LEASE_TEXT_BYTES) {
+    throw new Error("the lease document exceeds the fixed in-place update size");
+  }
+  return `${json}${" ".repeat(LEASE_TEXT_BYTES - Buffer.byteLength(json, "utf8"))}`;
+}
+
+function ownerFileFor(canonical: string, claimId: string): string {
+  const digest = createHash("sha256").update(claimId).digest("hex").slice(0, 24);
+  return `${canonical}.owner-${digest}`;
+}
+
+function removeFileQuietly(file: string | null | undefined): void {
+  if (!file) return;
   try {
-    const current = readLeaseClaim(claim.directory, claim.instanceId);
-    if (!current || current.claimId !== claim.claimId) {
-      claim.held = false;
-      log("instance.claim.lease-lost", { instanceId: claim.instanceId, claimId: claim.claimId });
-      return false;
-    }
-    const leaseUntil = Date.now() + leaseMs;
-    const temp = `${file}.${process.pid}.renew`;
-    fs.writeFileSync(
-      temp,
-      `${JSON.stringify({
-        instanceId: claim.instanceId,
-        kind: claim.kind,
-        claimId: claim.claimId,
-        pid: process.pid,
-        leaseUntil,
-        createdAt: new Date().toISOString(),
-        renewedAt: new Date().toISOString(),
-      })}\n`,
-      "utf8",
-    );
-    // The claim file stays the single lease authority; the rename is atomic so a
-    // contender never observes a half-written lease.
-    fs.renameSync(temp, file);
-    claim.leaseUntil = leaseUntil;
-    return true;
+    fs.rmSync(file, { force: true });
   } catch {
-    try {
-      if (claim.file) fs.rmSync(`${claim.file}.${process.pid}.renew`, { force: true });
-    } catch {
-      // best effort
-    }
-    log("instance.claim.lease-renew-failed", { instanceId: claim.instanceId });
-    return false;
+    // best effort cleanup
   }
 }
 
+function leaseContent(input: {
+  instanceId: string;
+  kind: ClaimKind;
+  claimId: string;
+  leaseUntil: number;
+  createdAt: string;
+}): Record<string, unknown> {
+  const at = new Date().toISOString();
+  return {
+    instanceId: input.instanceId,
+    kind: input.kind,
+    claimId: input.claimId,
+    pid: process.pid,
+    leaseUntil: input.leaseUntil,
+    createdAt: input.createdAt,
+    renewedAt: at,
+  };
+}
+
+async function hook<T>(
+  fn: ((context: T) => void | Promise<void>) | undefined,
+  context: T,
+): Promise<void> {
+  if (typeof fn === "function") await fn(context);
+}
+
 /**
- * Explicitly refresh a non-Windows lease. The acquire path also schedules an
- * automatic renewal timer, but long operations can call this at safe boundaries
- * (for example before a spawn or commit) to make the hold observable.
+ * Try to take over an expired lease. Returns true only after the new owner file
+ * became the canonical lease name. A renewed/valid lease that the contender
+ * happened to quarantine is restored with an atomic link.
  */
-export function renewInstanceClaim(
+async function tryTakeoverLease(input: {
+  instanceId: string;
+  canonical: string;
+  newOwnerFile: string;
+  newClaimId: string;
+  hooks?: LeaseTestHooks;
+  log?: LogSink;
+}): Promise<boolean> {
+  const { canonical, instanceId, newOwnerFile, newClaimId } = input;
+  const log = input.log ?? (() => {});
+  const quarantine = `${canonical}.takeover-${process.pid}-${randomBytes(5).toString("hex")}`;
+  const before = readLeaseFile(canonical);
+  await hook(input.hooks?.beforeTakeoverQuarantine, {
+    instanceId,
+    canonical,
+    observedClaimId: before?.claimId ?? null,
+  });
+  try {
+    fs.renameSync(canonical, quarantine);
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== "ENOENT") {
+      log("instance.claim.lease-takeover-error", { instanceId, error: String(error) });
+    }
+    return false;
+  }
+  await hook(input.hooks?.afterTakeoverQuarantine, {
+    instanceId,
+    canonical,
+    quarantine,
+  });
+  const moved = readLeaseFile(quarantine);
+  const movedOwnerFile = moved ? ownerFileFor(canonical, moved.claimId) : null;
+  const latestOwner = movedOwnerFile ? readLeaseFile(movedOwnerFile) : null;
+  const ownerLatest =
+    moved && latestOwner && latestOwner.claimId === moved.claimId ? latestOwner : null;
+  const effective = ownerLatest ?? moved;
+  const now = Date.now();
+
+  if (!moved) {
+    // An unreadable lease is never evidence of expiry. Put it back if the name
+    // is still free; otherwise leave the current canonical owner untouched.
+    try {
+      fs.linkSync(quarantine, canonical);
+    } catch {
+      // canonical was restored/claimed by someone else
+    }
+    removeFileQuietly(quarantine);
+    return false;
+  }
+  if (effective && now < effective.leaseUntil) {
+    // The old owner renewed (or another contender just won) between the read and
+    // the quarantine. Restore the newest valid hard link; never delete it.
+    const source =
+      ownerLatest && now < ownerLatest.leaseUntil && movedOwnerFile ? movedOwnerFile : quarantine;
+    try {
+      fs.linkSync(source, canonical);
+    } catch {
+      // canonical is already the restored/new owner; nothing to overwrite
+    }
+    removeFileQuietly(quarantine);
+    log("instance.claim.lease-takeover-aborted", {
+      instanceId,
+      previousClaim: moved.claimId,
+      remainingMs: effective.leaseUntil - now,
+    });
+    return false;
+  }
+  await hook(input.hooks?.beforeTakeoverCommit, {
+    instanceId,
+    canonical,
+    newClaimId,
+  });
+  try {
+    fs.linkSync(newOwnerFile, canonical);
+  } catch (error) {
+    removeFileQuietly(quarantine);
+    if ((error as { code?: unknown }).code === "EEXIST") {
+      // Another contender installed a lease first; the next loop iteration
+      // re-reads it instead of overwriting it.
+      return false;
+    }
+    log("instance.claim.lease-takeover-error", { instanceId, error: String(error) });
+    return false;
+  }
+  // The expired owner's private hard link is no longer authoritative. Removing
+  // it fences its in-place renewal off; the canonical link belongs to us.
+  removeFileQuietly(quarantine);
+  if (movedOwnerFile && movedOwnerFile !== newOwnerFile) removeFileQuietly(movedOwnerFile);
+  log("instance.claim.lease-stale-recovered", {
+    instanceId,
+    previousClaim: moved.claimId,
+    newClaim: newClaimId,
+  });
+  return true;
+}
+
+/**
+ * Refresh a non-Windows lease without replacing the canonical name. The owner
+ * file is rewritten in place (fixed-size JSON so readers observe either the old
+ * or the new complete document), then the canonical name is re-read to prove
+ * this handle still owns it. If the canonical name was transiently quarantined
+ * by a contender the owner re-links itself; if another owner won, the handle is
+ * fenced off.
+ */
+async function renewLeaseClaim(
+  claim: InstanceClaim,
+  options: { log?: LogSink; hooks?: LeaseTestHooks } = {},
+): Promise<boolean> {
+  const log = typeof options.log === "function" ? options.log : () => {};
+  if (claim?.backend !== "lease" || claim?.held !== true) return false;
+  const canonical = claim.file;
+  if (!canonical) return false;
+  const leaseMs = Number.isFinite(claim.leaseMs) ? (claim.leaseMs as number) : DEFAULT_LEASE_MS;
+  const hooks = options.hooks ?? claim.leaseHooks;
+  const ownerFile = claim.ownerFile;
+  const current = readLeaseFile(canonical);
+  if (!current) {
+    // The canonical name can be missing while a contender inspects it in its
+    // quarantine. Re-link our own still-existing owner file before declaring a
+    // loss; if someone else already claimed the name, the next read fences us.
+    if (ownerFile && fs.existsSync(ownerFile)) {
+      try {
+        fs.linkSync(ownerFile, canonical);
+      } catch {
+        // EEXIST: inspect the current canonical owner below
+      }
+    }
+  }
+  const owned = readLeaseFile(canonical);
+  if (!owned || owned.claimId !== claim.claimId) {
+    claim.held = false;
+    log("instance.claim.lease-lost", { instanceId: claim.instanceId, claimId: claim.claimId });
+    return false;
+  }
+  if (!ownerFile) {
+    claim.held = false;
+    log("instance.claim.lease-renew-failed", {
+      instanceId: claim.instanceId,
+      reason: "owner-file-missing",
+    });
+    return false;
+  }
+  await hook(hooks?.beforeRenewWrite, {
+    instanceId: claim.instanceId,
+    canonical,
+    claimId: claim.claimId,
+  });
+  const leaseUntil = Date.now() + leaseMs;
+  try {
+    const document = paddedLeaseJson(
+      leaseContent({
+        instanceId: claim.instanceId,
+        kind: claim.kind,
+        claimId: claim.claimId,
+        leaseUntil,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+    const fd = fs.openSync(ownerFile, "r+");
+    try {
+      fs.writeSync(fd, Buffer.from(document, "utf8"), 0, LEASE_TEXT_BYTES, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch (error) {
+    log("instance.claim.lease-renew-failed", {
+      instanceId: claim.instanceId,
+      error: String(error),
+    });
+    return false;
+  }
+  await hook(hooks?.afterRenewWrite, {
+    instanceId: claim.instanceId,
+    canonical,
+    claimId: claim.claimId,
+  });
+  let verified = readLeaseFile(canonical);
+  if (!verified) {
+    try {
+      fs.linkSync(ownerFile, canonical);
+    } catch {
+      // another contender restored/claimed the name
+    }
+    verified = readLeaseFile(canonical);
+  }
+  if (!verified || verified.claimId !== claim.claimId || Date.now() >= verified.leaseUntil) {
+    claim.held = false;
+    log("instance.claim.lease-lost", {
+      instanceId: claim.instanceId,
+      claimId: claim.claimId,
+      reason: "renewal-not-visible",
+    });
+    return false;
+  }
+  claim.leaseUntil = verified.leaseUntil;
+  return true;
+}
+
+export async function renewInstanceClaim(
   handle: InstanceClaim | null | undefined,
-  options: { log?: LogSink } = {},
-): boolean {
+  options: { log?: LogSink; leaseHooks?: LeaseTestHooks } = {},
+): Promise<boolean> {
   if (!handle) return false;
-  return renewLeaseClaim(handle, typeof options.log === "function" ? options.log : () => {});
+  return await renewLeaseClaim(handle, {
+    log: typeof options.log === "function" ? options.log : () => {},
+    hooks: options.leaseHooks,
+  });
 }
 
 async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimResult> {
@@ -388,6 +665,7 @@ async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimRes
   const leaseMs = Number.isFinite(options.leaseMs) ? (options.leaseMs as number) : DEFAULT_LEASE_MS;
   const pollMs = Math.max(10, Number.isFinite(options.pollMs) ? (options.pollMs as number) : 100);
   const log = typeof options.log === "function" ? options.log : () => {};
+  const hooks = options.leaseHooks;
   try {
     fs.mkdirSync(options.directory, { recursive: true });
   } catch {
@@ -397,71 +675,120 @@ async function acquireLeaseClaim(options: ClaimOptions): Promise<AcquireClaimRes
   const deadline = Date.now() + waitMs;
   for (;;) {
     const claimId = `${instanceId}:${process.pid}:${randomBytes(4).toString("hex")}`;
+    const leaseUntil = Date.now() + leaseMs;
     const claim = {
       instanceId,
       kind: options.kind === CLAIM_KINDS.REAPER ? CLAIM_KINDS.REAPER : CLAIM_KINDS.EXTENSION_HOST,
       claimId,
       pid: process.pid,
-      leaseUntil: Date.now() + leaseMs,
+      leaseUntil,
       createdAt: new Date().toISOString(),
     };
+    const ownerFile = ownerFileFor(claimFile, claimId);
     try {
-      fs.writeFileSync(claimFile, `${JSON.stringify(claim)}\n`, { encoding: "utf8", flag: "wx" });
-      const acquired: InstanceClaim = {
+      fs.writeFileSync(ownerFile, paddedLeaseJson(claim), { encoding: "utf8", flag: "wx" });
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "EEXIST") {
+        return { ok: false, reason: "claim-io-error" };
+      }
+      // A collision is practically impossible (the claim id embeds random
+      // bytes), but never share an owner file if it happens.
+      continue;
+    }
+    let acquired = false;
+    try {
+      fs.linkSync(ownerFile, claimFile);
+      acquired = true;
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "EEXIST") {
+        removeFileQuietly(ownerFile);
+        return { ok: false, reason: "claim-io-error" };
+      }
+    }
+    if (!acquired) {
+      const current = readLeaseFile(claimFile);
+      const now = Date.now();
+      if (current && now < current.leaseUntil) {
+        removeFileQuietly(ownerFile);
+        if (now >= deadline) return { ok: false, reason: "claim-busy" };
+        await sleep(pollMs);
+        continue;
+      }
+      if (current) {
+        const taken = await tryTakeoverLease({
+          instanceId,
+          canonical: claimFile,
+          newOwnerFile: ownerFile,
+          newClaimId: claimId,
+          hooks,
+          log,
+        });
+        if (!taken) {
+          removeFileQuietly(ownerFile);
+          if (Date.now() >= deadline) return { ok: false, reason: "claim-busy" };
+          await sleep(pollMs);
+          continue;
+        }
+        acquired = true;
+      } else {
+        // Canonical name vanished between link and read (a concurrent release or
+        // takeover is in progress). Retry the atomic link; never assume absence
+        // means the previous lease was abandoned.
+        removeFileQuietly(ownerFile);
+        if (Date.now() >= deadline) return { ok: false, reason: "claim-busy" };
+        await sleep(pollMs);
+        continue;
+      }
+    }
+    if (acquired) {
+      const leaseClaim: InstanceClaim = {
         backend: "lease",
         ...claim,
         pid: undefined,
         directory: options.directory,
         file: claimFile,
+        ownerFile,
         name: claimFile,
         held: true,
         leaseMs,
         leaseUntil: Number(claim.leaseUntil),
+        leaseHooks: hooks,
       } as unknown as InstanceClaim;
-      // A Start/Stop critical section is serialised by this claim and can outlive
-      // the 120 s fallback lease (a slow launcher/plugin probe or a user prompt).
-      // Renew while the handle is held; if renewal fails the handle is fenced off
-      // (claimHeld returns false), so no later destructive step may trust it.
       const renewEveryMs = Math.max(10, Math.min(30_000, Math.floor(leaseMs / 3)));
-      acquired.renewTimer = setInterval(() => {
-        if (acquired.held !== true) return;
-        if (!renewLeaseClaim(acquired, log)) {
-          if (acquired.renewTimer) clearInterval(acquired.renewTimer);
-          acquired.renewTimer = undefined;
-        }
+      let renewInFlight = false;
+      leaseClaim.renewTimer = setInterval(() => {
+        if (leaseClaim.held !== true || renewInFlight) return;
+        renewInFlight = true;
+        void renewLeaseClaim(leaseClaim, { log })
+          .then((renewed) => {
+            if (!renewed) {
+              if (leaseClaim.renewTimer) clearInterval(leaseClaim.renewTimer);
+              leaseClaim.renewTimer = undefined;
+            }
+          })
+          .catch(() => {
+            leaseClaim.held = false;
+            if (leaseClaim.renewTimer) clearInterval(leaseClaim.renewTimer);
+            leaseClaim.renewTimer = undefined;
+          })
+          .finally(() => {
+            renewInFlight = false;
+          });
       }, renewEveryMs);
-      acquired.renewTimer.unref?.();
+      leaseClaim.renewTimer.unref?.();
       return {
         ok: true,
-        claim: acquired,
+        claim: leaseClaim,
         reentrant: false,
       };
-    } catch (error) {
-      if (!error || (error as { code?: string }).code !== "EEXIST")
-        return { ok: false, reason: "claim-io-error" };
-    }
-    const current = readLeaseClaim(options.directory, instanceId);
-    const now = Date.now();
-    if (!current || now < Number(current.leaseUntil)) {
-      if (now >= deadline) return { ok: false, reason: current ? "claim-busy" : "claim-unknown" };
-      await sleep(pollMs);
-      continue;
-    }
-    // Lease expired. This fallback has no process-identity proof, which is exactly
-    // why it is only used on non-Windows hosts where no detached reaper exists.
-    log("instance.claim.lease-stale-recovered", { instanceId, previousClaim: current.claimId });
-    try {
-      fs.rmSync(claimFile, { force: true });
-    } catch {
-      // best effort; the retry will observe the state again
     }
   }
 }
 
-function releaseLeaseClaim(
+async function releaseLeaseClaim(
   claim: InstanceClaim,
-  options: { log?: LogSink } = {},
-): { released: boolean } {
+  options: { log?: LogSink; leaseHooks?: LeaseTestHooks } = {},
+): Promise<{ released: boolean }> {
   const log = typeof options.log === "function" ? options.log : () => {};
   if (claim?.held !== true) return { released: false };
   claim.held = false;
@@ -469,12 +796,56 @@ function releaseLeaseClaim(
     clearInterval(claim.renewTimer);
     claim.renewTimer = undefined;
   }
+  const canonical = claim.file;
+  if (!canonical) {
+    log("instance.claim.released", { instanceId: claim.instanceId });
+    return { released: true };
+  }
+  const hooks = options.leaseHooks ?? claim.leaseHooks;
+  const current = readLeaseFile(canonical);
   try {
-    const current = readLeaseClaim(claim.directory, claim.instanceId);
-    if (current && current.claimId === claim.claimId && claim.file)
-      fs.rmSync(claim.file, { force: true });
+    if (!current) {
+      // This handle no longer owns the canonical name. Never remove an owner file
+      // that a contender may still restore from.
+      log("instance.claim.released", { instanceId: claim.instanceId, reason: "not-canonical" });
+      return { released: true };
+    }
+    if (current.claimId !== claim.claimId) {
+      // A newer owner already replaced us; an old handle must not touch its lease.
+      log("instance.claim.release-skipped", {
+        instanceId: claim.instanceId,
+        currentClaim: current.claimId,
+      });
+      return { released: true };
+    }
+    await hook(hooks?.beforeReleaseQuarantine, {
+      instanceId: claim.instanceId,
+      canonical,
+      claimId: claim.claimId,
+    });
+    const quarantine = `${canonical}.release-${process.pid}-${randomBytes(5).toString("hex")}`;
+    fs.renameSync(canonical, quarantine);
+    const moved = readLeaseFile(quarantine);
+    if (moved && moved.claimId === claim.claimId) {
+      removeFileQuietly(quarantine);
+      removeFileQuietly(claim.ownerFile);
+    } else {
+      // A newer owner replaced the name between our check and rename. Restore it
+      // (or leave the current canonical owner if another contender already did).
+      try {
+        fs.linkSync(quarantine, canonical);
+      } catch {
+        // canonical already exists; do not overwrite it
+      }
+      removeFileQuietly(quarantine);
+      log("instance.claim.release-restored-newer-owner", {
+        instanceId: claim.instanceId,
+        currentClaim: moved?.claimId ?? null,
+      });
+    }
   } catch {
-    // best effort
+    // The canonical name disappeared during a concurrent transfer. It is not
+    // ours to delete; the other coordinator owns the outcome.
   }
   log("instance.claim.released", { instanceId: claim.instanceId });
   return { released: true };
@@ -554,7 +925,11 @@ export function claimHeld(handle: InstanceClaim | null | undefined): boolean {
 /** Release one acquisition; nested acquisitions release one level. */
 export async function releaseInstanceClaim(
   handle: InstanceClaim | null,
-  options: { releaseTimeoutMs?: number; log?: LogSink } = {},
+  options: {
+    releaseTimeoutMs?: number;
+    log?: LogSink;
+    leaseHooks?: LeaseTestHooks;
+  } = {},
 ): Promise<{ released: boolean; nested?: boolean; graceful?: boolean }> {
   if (!handle) return { released: false };
   const key = claimKey(handle.directory, handle.instanceId);

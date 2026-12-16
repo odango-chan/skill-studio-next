@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { InstanceRecord, InstanceRecordPatch, LogSink } from "./contracts.js";
+import { validateInstanceRecord } from "./record-validation.js";
 
 /** Minimal fs surface used by the registry (injected in tests). */
 export interface RegistryFileSystem {
@@ -43,7 +44,7 @@ export interface RegistryCorruptionFields {
 export interface RegistryCorruption {
   file: string;
   instanceId: string | null;
-  kind: "parse-error" | "invalid-record" | "read-error" | "directory-error";
+  kind: "parse-error" | "invalid-record" | "unsupported-schema" | "read-error" | "directory-error";
   reason: string;
   at: string;
   fields?: RegistryCorruptionFields;
@@ -245,37 +246,42 @@ export class InstanceRegistry {
         },
       };
     }
-    const record = parsed as InstanceRecord | null;
-    if (!record || typeof record !== "object" || typeof record.instanceId !== "string") {
+    const validation = validateInstanceRecord(parsed, { expectedInstanceId: expectedId });
+    if (!validation.ok) {
+      const schemaUnsupported = validation.error.unsupportedSchema === true;
       return {
         corruption: {
           file,
-          instanceId: fields.instanceId ?? expectedId ?? null,
-          kind: "invalid-record",
-          reason: "record-missing-instance-id",
+          instanceId:
+            fields.instanceId ??
+            (parsed !== null &&
+            typeof parsed === "object" &&
+            !Array.isArray(parsed) &&
+            typeof (parsed as Record<string, unknown>).instanceId === "string"
+              ? ((parsed as Record<string, unknown>).instanceId as string)
+              : expectedId) ??
+            null,
+          kind: schemaUnsupported ? "unsupported-schema" : "invalid-record",
+          reason: validation.error.reason,
           at,
           fields: withExpected(),
         },
       };
     }
-    if (expectedId && record.instanceId !== expectedId) {
-      return {
-        corruption: {
-          file,
-          instanceId: expectedId,
-          kind: "invalid-record",
-          reason: `record-instance-id-mismatch:${record.instanceId}`,
-          at,
-          fields: withExpected(),
-        },
-      };
-    }
-    return { record };
+    return { record: validation.record };
   }
 
   /** Write one record atomically enough for a crash not to leave valid JSON garbage. */
   save(record: InstanceRecord): InstanceRecord {
     this.ensure();
+    const validation = validateInstanceRecord(record, {
+      expectedInstanceId: record.instanceId,
+    });
+    if (!validation.ok) {
+      throw new Error(
+        `refusing to write invalid instance record ${record.instanceId}: ${validation.error.reason}`,
+      );
+    }
     const file = this.fileFor(record.instanceId);
     // A write may replace a VALID record (normal read-merge-save), but it must
     // never silently overwrite an unreadable/corrupt one. That file can be the

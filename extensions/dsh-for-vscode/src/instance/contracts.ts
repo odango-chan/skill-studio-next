@@ -82,6 +82,12 @@ export const INSTANCE_STATE = Object.freeze({
   STOPPED: "stopped",
   /** A recycled PID: the record describes no process that may be acted on. */
   STALE: "stale",
+  /**
+   * The launcher wrapper was observed to exit. This is not proof that the DSH
+   * service exited (the wrapper can die while the service keeps serving), so the
+   * full identity is kept for a later identity-verified stop/cleanup.
+   */
+  EXITED: "exited",
 } as const);
 
 export type InstanceState = (typeof INSTANCE_STATE)[keyof typeof INSTANCE_STATE];
@@ -256,6 +262,19 @@ export interface InstanceRecord {
   cleanupAt?: string | null;
   stopRequestedAt?: string | null;
   stopRequestedReason?: string | null;
+  /**
+   * Set, under the per-instance claim, immediately before the launch guard
+   * decision that may create the OS child. A STARTING record without this field
+   * has never been authorised to spawn; a record with it needs full identity
+   * recovery (or a verified no-child proof) after a reload.
+   */
+  launchRequestedAt?: string | null;
+  /**
+   * Monotonic per-window lifecycle fencing token. Every lifecycle operation
+   * stamps the marker it acquired; a write carrying a token older than the
+   * record's token is stale and must not overwrite a newer coordinator.
+   */
+  lifecycleEpoch?: number;
   staleReason?: string | null;
   staleAt?: string | null;
   stoppedAt?: string | null;

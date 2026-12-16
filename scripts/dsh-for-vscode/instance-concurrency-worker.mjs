@@ -18,7 +18,8 @@ const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const dist = path.join(config.extensionPath, "dist", "src", "instance");
 const testHelpers = require(path.join(config.extensionPath, "dist", "test", "unit", "helpers.js"));
 const { DshInstanceManager } = require(path.join(dist, "manager.js"));
-const { silentLog, MemorySecrets, matchingFacts } = testHelpers;
+const { releaseInstanceClaim } = require(path.join(dist, "claim.js"));
+const { silentLog, MemorySecrets, matchingFacts, makeRecord } = testHelpers;
 
 const marker = (name) => path.join(config.gatesDir, name);
 
@@ -531,6 +532,128 @@ async function realStopRole() {
   });
 }
 
+/**
+ * RR2-F2 real cross-process fencing scenario.
+ *
+ * Worker A acquires the per-window lifecycle claim and then advertises how the
+ * parent can revoke its backend (helper PID on Windows, lease path elsewhere).
+ * Worker B acquires a newer lifecycle epoch and writes a RUNNING record. Once A
+ * resumes, every stale lifecycle side effect it attempts (registry transition,
+ * stop/kill, tombstone cleanup) must be refused as LifecycleClaimLostError, and
+ * B's record must remain untouched.
+ */
+async function lifecycleFenceLossRoleA() {
+  let killCalls = 0;
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: "window-a",
+      windowProcessId: 1111,
+      killProcess: async () => {
+        killCalls += 1;
+        return { ok: true, exitCode: 0 };
+      },
+    }),
+  );
+  const fenceResult = await manager.acquireLifecycleFence(10_000);
+  if (!fenceResult.ok) {
+    writeResult({ ok: true, acquired: false, reason: fenceResult.reason });
+    return;
+  }
+  const fence = fenceResult.fence;
+  fs.writeFileSync(
+    marker("a-holding"),
+    `${JSON.stringify({
+      backend: fence.claim.backend,
+      pid: fence.claim.child?.pid ?? null,
+      file: fence.claim.file ?? null,
+      epoch: fence.epoch,
+    })}\n`,
+    "utf8",
+  );
+  await waitForFile(marker("a-resume"));
+
+  let persistError = null;
+  try {
+    const stale = makeRecord({
+      instanceId: "lifecycle-fence-record",
+      workspaceKey: "no-workspace",
+      windowId: "window-a",
+      windowProcessId: 1111,
+      state: "cleanup-pending",
+      lifecycleEpoch: fence.epoch,
+    });
+    await manager.persistReconciledRecord(stale, "verify.r2.lifecycle-fence-a", {
+      transition: { from: ["running"], to: "stopped" },
+      lifecycleFence: fence,
+    });
+  } catch (caught) {
+    persistError = caught;
+  }
+
+  let stopError = null;
+  try {
+    const current = manager.registry.get("lifecycle-fence-record");
+    await manager.stopRecord(current, "stop-command", {
+      intent: "command",
+      lifecycleFence: fence,
+    });
+  } catch (caught) {
+    stopError = caught;
+  }
+
+  let cleanupError = null;
+  try {
+    await manager.cleanupStoppedInstances(fence);
+  } catch (caught) {
+    cleanupError = caught;
+  }
+
+  writeResult({
+    ok: true,
+    acquired: true,
+    epoch: fence.epoch,
+    persistErrorName: persistError?.name ?? null,
+    stopErrorName: stopError?.name ?? null,
+    cleanupErrorName: cleanupError?.name ?? null,
+    killCalls,
+    spawnCalls,
+  });
+}
+
+async function lifecycleFenceLossRoleB() {
+  const manager = new DshInstanceManager(
+    managerOptions({
+      windowId: "window-a",
+      windowProcessId: 2222,
+      probeProcess: async () => null,
+      probeListener: async () => null,
+    }),
+  );
+  const fenceResult = await manager.acquireLifecycleFence(20_000);
+  if (!fenceResult.ok) {
+    writeResult({ ok: false, error: `claim failed: ${fenceResult.reason}` });
+    return;
+  }
+  const fence = fenceResult.fence;
+  const record = makeRecord({
+    instanceId: "lifecycle-fence-record",
+    workspaceKey: "no-workspace",
+    windowId: "window-a",
+    windowProcessId: 2222,
+    state: "running",
+    lifecycleEpoch: fence.epoch,
+  });
+  manager.registry.save(record);
+  fs.writeFileSync(marker("b-holding"), `${JSON.stringify({ epoch: fence.epoch })}\n`, "utf8");
+  await waitForFile(marker("b-release"));
+  await releaseInstanceClaim(fence.claim, { log: silentLog });
+  writeResult({
+    ok: true,
+    epoch: fence.epoch,
+    record: pickRecord(manager.registry.get("lifecycle-fence-record")),
+  });
+}
+
 try {
   switch (config.mode) {
     case "stale-merge":
@@ -554,6 +677,12 @@ try {
       break;
     case "real-stop":
       await realStopRole();
+      break;
+    case "lifecycle-fence-a":
+      await lifecycleFenceLossRoleA();
+      break;
+    case "lifecycle-fence-b":
+      await lifecycleFenceLossRoleB();
       break;
     default:
       throw new Error(`unknown concurrency scenario: ${String(config.mode)}`);

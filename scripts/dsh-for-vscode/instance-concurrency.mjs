@@ -753,6 +753,91 @@ async function scenarioManagerStopRace() {
   return { iterations, killsPerIteration };
 }
 
+async function scenarioLifecycleClaimFenceLoss() {
+  const base = tempDirectory();
+  const storage = path.join(base, "storage");
+  const gates = path.join(base, "gates");
+  fs.mkdirSync(gates, { recursive: true });
+  const a = spawnWorker(
+    workerTask({
+      mode: "lifecycle-fence-a",
+      role: "a",
+      storage,
+      gatesDir: gates,
+      outFile: path.join(gates, "a.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "a-holding"));
+  const holding = JSON.parse(fs.readFileSync(path.join(gates, "a-holding"), "utf8"));
+  if (holding.backend === "win32-mutex") {
+    if (!Number.isInteger(holding.pid) || holding.pid <= 0) {
+      throw new Error("worker A did not expose its mutex helper pid");
+    }
+    execFileSync("taskkill", ["/pid", String(holding.pid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+      timeout: 10_000,
+    });
+  } else {
+    if (typeof holding.file !== "string" || holding.file === "") {
+      throw new Error("worker A did not expose its lease path");
+    }
+    fs.rmSync(holding.file, { force: true });
+  }
+
+  const b = spawnWorker(
+    workerTask({
+      mode: "lifecycle-fence-b",
+      role: "b",
+      storage,
+      gatesDir: gates,
+      outFile: path.join(gates, "b.result.json"),
+    }),
+  );
+  await waitMarker(path.join(gates, "b-holding"));
+  fs.writeFileSync(path.join(gates, "a-resume"), "1", "utf8");
+  const aResult = await a.done;
+  fs.writeFileSync(path.join(gates, "b-release"), "1", "utf8");
+  const bResult = await b.done;
+  const finalRecord = new InstanceRegistry({
+    directory: path.join(storage, "dsh-instances"),
+  }).get("lifecycle-fence-record");
+  assert(aResult.acquired === true, "worker A did not acquire the lifecycle claim");
+  assert(aResult.epoch < bResult.epoch, "worker B did not publish a newer lifecycle epoch");
+  assert(
+    aResult.persistErrorName === "LifecycleClaimLostError",
+    `A's stale registry transition was not fenced (${String(aResult.persistErrorName)})`,
+  );
+  assert(
+    aResult.stopErrorName === "LifecycleClaimLostError",
+    `A's stale stop/kill was not fenced (${String(aResult.stopErrorName)})`,
+  );
+  assert(
+    aResult.cleanupErrorName === "LifecycleClaimLostError",
+    `A's stale cleanup was not fenced (${String(aResult.cleanupErrorName)})`,
+  );
+  assert(aResult.killCalls === 0, "stale Manager A performed a kill");
+  assert(aResult.spawnCalls === 0, "stale Manager A spawned an instance");
+  assert(
+    finalRecord && finalRecord.state === "running" && finalRecord.windowId === "window-a",
+    `B's record changed to ${String(finalRecord?.state)} / ${String(finalRecord?.windowId)}`,
+  );
+  assert(
+    finalRecord.windowProcessId === 2222,
+    `B's window ownership changed to ${String(finalRecord.windowProcessId)}`,
+  );
+  return {
+    aEpoch: aResult.epoch,
+    bEpoch: bResult.epoch,
+    persistError: aResult.persistErrorName,
+    stopError: aResult.stopErrorName,
+    cleanupError: aResult.cleanupErrorName,
+    aKills: aResult.killCalls,
+    finalState: finalRecord.state,
+    finalWindowId: finalRecord.windowId,
+  };
+}
+
 async function settleRealWorkers(tasks, childLog) {
   for (const task of tasks) {
     if (task.child.exitCode === null) {
@@ -1048,6 +1133,10 @@ try {
   await step(
     "CONC.06 two Managers racing Manager.stop issue exactly one kill",
     scenarioManagerStopRace,
+  );
+  await step(
+    "CONC.10 a cross-process Manager that lost the lifecycle claim cannot persist, stop or clean after a newer epoch",
+    scenarioLifecycleClaimFenceLoss,
   );
   if (process.platform === "win32") {
     await step(
