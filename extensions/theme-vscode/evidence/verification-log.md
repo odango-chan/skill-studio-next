@@ -303,7 +303,7 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 | 基线 Head | `8b5dc0e6a1cb7ee8158561801f2c3ba6a91a2cca` |
 | PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
 | 候选版本 | `0.1.3` |
-| 验证状态 | 本次实现提交后等待 CI 与真实 Host 证据；不继承 0.1.2 的 PASS 作为本版 PASS |
+| 验证状态 | Windows / Ubuntu CI、VSIX 打包、Windows 真实 Host 安装/卸载 PASS；用户视觉验收仍待补，TH-10 PARTIAL |
 
 ### 设计与实现
 
@@ -312,6 +312,15 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 代码高亮机制经核对：VS Code 内置 Markdown Renderer 的 fenced code 使用 Highlight.js，而不是编辑器的 TextMate `tokenColors` / `semanticTokenColors`。本轮为 Preview 的 `hljs-*` 类补充宿主 Token 映射，使用 Terminal ANSI、文本和 Git 语义颜色；编辑器现有 16 条 TextMate 规则、26 项语义规则及 141 个主题颜色保持不变。
 - Markdown Preview fixture 增加 Python 与 YAML 代码块，覆盖注释、关键字、类型、函数、字符串和数字；主题单测与真实 Host 静态检查补充表头 tint、High Contrast、Preview 语法映射断言。
 - 本轮不改 Markdown Renderer、解析器、语言扩展、复制按钮、链接导航或用户字体设置；不修改 B DSH Theme、C 集成和 `main`。
+
+### CI 与真实 Host 验证（2026-12-16）
+
+- TypeScript Foundation candidate：[run 49765369480](https://github.com/odango-chan/skill-studio-next/actions/runs/49765369480)；Windows 与 Ubuntu jobs 全部 PASS，包括 strict typecheck、23 项主题单测、Biome、VS Code test build、重复检查、Theme Plugin freshness/package/evidence redaction、VSIX packaging。
+- Governance：[run 49765369364](https://github.com/odango-chan/skill-studio-next/actions/runs/49765369364) PASS。
+- VSIX：`skill-studio-theme-0.1.3.vsix`，7 entries / 9866 bytes；SHA-256 `722dea95551316ba40cca223694d4314aeaac84161fb42a1a94b8587b6d69edf`；内含 Markdown Preview CSS 10399 bytes。
+- Windows VS Code 1.150.0 真实 Host：安装列表 `odango-chan.skill-studio-theme@0.1.3`；141 个主题颜色、16 条 TextMate token 规则；Extension Host PASS；卸载后 Extension Host PASS；卸载状态确认 true。
+- GitHub Actions 手工验收包：[artifact 16982723276](https://github.com/odango-chan/skill-studio-next/actions/runs/49765369480)，保留至 2026-12-23；已核对 ZIP 内含上述 0.1.3 VSIX。
+- 以上只证明包构建、宿主安装/切换/卸载与静态样式接入；不代表表头色感、代码语法辨识或 Light/Dark/High Contrast 的最终视觉验收通过。
 
 ### 验证边界
 
