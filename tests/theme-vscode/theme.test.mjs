@@ -119,9 +119,10 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
   assert.match(tableRule, /max-width:\s*100%/);
   assert.match(tableRule, /overflow-x:\s*auto/);
   assert.doesNotMatch(tableRule, /width:\s*max-content/);
-  const rowGroupRule = css.match(
-    /table:not\(\.frontmatter\)\s*>\s*thead,\s*table:not\(\.frontmatter\)\s*>\s*tbody,\s*table:not\(\.frontmatter\)\s*>\s*tfoot\s*\{([^}]*)\}/,
-  )?.[1] ?? "";
+  const rowGroupRule =
+    css.match(
+      /table:not\(\.frontmatter\)\s*>\s*thead,\s*table:not\(\.frontmatter\)\s*>\s*tbody,\s*table:not\(\.frontmatter\)\s*>\s*tfoot\s*\{([^}]*)\}/,
+    )?.[1] ?? "";
   assert.match(rowGroupRule, /display:\s*table/);
   assert.match(rowGroupRule, /width:\s*100%/);
   assert.match(rowGroupRule, /table-layout:\s*fixed/);

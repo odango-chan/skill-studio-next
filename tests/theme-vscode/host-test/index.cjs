@@ -88,7 +88,10 @@ exports.run = async function run() {
     ":has(> thead > tr > th:nth-child(8))",
     "width: 112px",
   ]) {
-    assert.ok(previewCss.includes(layoutRule), `Preview CSS must include table layout rule: ${layoutRule}`);
+    assert.ok(
+      previewCss.includes(layoutRule),
+      `Preview CSS must include table layout rule: ${layoutRule}`,
+    );
   }
 
   const installedThemeFile = path.join(extension.extensionPath, themes[0].path);
