@@ -1,8 +1,8 @@
 # SKILL Studio Light · 验证记录
 
-本文件只记录**实际执行过**的命令、退出码与可观察结果；未执行项必须显式标
-`NOT_RUN`。结论对应分支 `feat/theme-vscode-20261214` 的实际 Head（最终 Head 以
-PR 记录为准；本文件不伪造自身 commit SHA）。
+本文件按时间追加各轮真实验证；每节分别记录对应分支、Head、命令与证据。
+历史截图和历史运行结果不自动代表后续代码版本；未执行项必须显式标记
+`NOT_RUN`。
 
 ## 1. 环境
 
@@ -103,7 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/theme-vscode/capture
 | --- | --- |
 | [01-editor-yaml-selection-light.png](screenshots/01-editor-yaml-selection-light.png) | YAML 语法高亮、当前行、绿色选中区域、Activity Bar、Side Bar、Explorer、Tab、Minimap |
 | [02-editor-python-syntax-light.png](screenshots/02-editor-python-syntax-light.png) | Python 语法/语义高亮：注释、关键字、字符串、数字、函数、类型、decorator |
-| [03-markdown-preview-light.png](screenshots/03-markdown-preview-light.png) | 原生 Markdown Preview：标题、正文、引用、表格、行内代码、代码块；与 Source 左右对照 |
+| [03-markdown-preview-light.png](screenshots/03-markdown-preview-light.png) | 原生 Markdown Preview：标题、正文、引用、表格、行内代码、代码块；与 Source 左右对照（PR #14 新 CSS 前的历史基线，不作为 TH-10 视觉证据） |
 | [04-native-theme-picker.png](screenshots/04-native-theme-picker.png) | 原生 `Preferences: Color Theme` 列表中出现并选中 **SKILL Studio Light** |
 | [05-problems-error-warning.png](screenshots/05-problems-error-warning.png) | JSON 语法错误（Trailing comma）+ `.vscode/settings.json` schema warning；Problems 面板、Explorer 错误/警告徽标 |
 | [06-find-widget-focus.png](screenshots/06-find-widget-focus.png) | 编辑器内 Find 控件获得焦点时的 focus border |
@@ -135,7 +135,7 @@ Status Bar 的真实截图，**不做视觉 PASS 声明**。
 | 语义高亮 | `PASS`（映射）/ `PENDING_VISUAL_CONFIRMATION`（Screenshot 证据） | 26 项 semanticTokenColors 逐字保留；当前 Profile 未安装语言服务，截图不能独立证明每个 semantic token 的实际着色 |
 | 侧边栏与 Workbench | `PASS` | 截图 01/05/06；Activity Bar、Explorer、Tab、Editor Group 颜色可见 |
 | Status Bar | `PENDING_VISUAL_CONFIRMATION` | 本机 VS Code 1.150.0 窗口未渲染 Status Bar；颜色只在主题 JSON/静态断言中确认 |
-| Markdown 正文、引用、表格、代码块 | `PASS`（可读性）/ `PENDING_VISUAL_CONFIRMATION`（新增 token 的最终视觉） | 截图 03；7 个 ADAPT preview token 需要人工确认 |
+| Markdown 正文、引用、表格、代码块 | `PASS`（旧基线可读性）/ `PENDING_VISUAL_CONFIRMATION`（PR #14 新 CSS 的最终视觉） | 截图 03 是 PR #14 前历史基线；7 个 ADAPT preview token 和新 CSS 仍需 TH-10 真实窗口确认 |
 | 错误、警告、焦点 | `PASS` | 截图 05（错误 + 警告）、06（焦点） |
 
 ### 组件例外与视觉偏差
@@ -162,16 +162,16 @@ Status Bar 的真实截图，**不做视觉 PASS 声明**。
 | 无运行时依赖 | `PASS`（Manifest 无 dependencies；VSIX 只含 manifest/theme/README/LICENSE） |
 | 不依赖 DSH / dsh-theme / ca-mode / dsh-for-vscode / package-explorer / skill-python / extension-pack | `PASS`（validator THM-009 扫描 + 安装测试 Profile） |
 | 不新增 Theme Manager / 共享 Theme Runtime / 额外扩展 | `PASS`（只有 `extensions/theme-vscode`；evidence helper 只在测试 fixture 中） |
-| 不强制字体/字号、不用 CSS 改 Workbench | `PASS`（无 font 配置、无 CSS contribution） |
-| Markdown Preview 保持原生 | `PASS`（内置 Markdown 扩展渲染，见截图 03） |
+| 不强制全局字体/字号、不改 Workbench | `PASS`（无 body 字体覆盖、无 Workbench CSS；PR #14 仅增加官方 `markdown.previewStyles` 静态样式贡献） |
+| Markdown Preview 保持原生 | `PASS`（内置 Markdown Renderer 不变；PR #14 仅通过官方 `markdown.previewStyles` 贡献 CSS） |
 
 ## 6. F-01 对齐（根级检查覆盖产品 Workspace）
 
 | 检查 | 位置 |
 | --- | --- |
-| Manifest 合法性、theme JSON 合法性、引用路径 | `scripts/theme-vscode/validate-theme.mjs` + `tests/theme-vscode/theme.test.mjs` |
+| Manifest 合法性、theme JSON / Preview CSS 合法性、引用路径 | `scripts/theme-vscode/validate-theme.mjs` + `tests/theme-vscode/theme.test.mjs`（PR #14 增加 THM-022 CSS 路径、宿主 Token、外部资源和硬编码色值检查） |
 | 负例（能真实发现资源缺失/Manifest 引用错误） | 19 个 `node:test` 用例中的 17 个负例 |
-| 独立 VSIX 打包 + 包内资源 | `scripts/theme-vscode/package-theme.mjs`（真实 `vsce` + ZIP 中央目录/内容校验） |
+| 独立 VSIX 打包 + 包内资源 | `scripts/theme-vscode/package-theme.mjs`（真实 `vsce` + ZIP 中央目录/内容校验；PR #14 对 Theme JSON 与 Preview CSS 逐字节核对） |
 | VS Code 原生主题加载 | `scripts/theme-vscode/verify-vsix-install.mjs` + `tests/theme-vscode/host-test/*.cjs` |
 | pnpm Workspace / CI 兼容 | 根 `package.json` 新增 `check:theme`、`test:theme-package`、`test:theme-host`；`pnpm run check` 已包含 `check:theme`；`foundation-check.yml` 增加 theme packaging 与 Windows 安装验收步骤 |
 
@@ -186,3 +186,31 @@ Status Bar 的真实截图，**不做视觉 PASS 声明**。
   无关；其余治理检查通过。未伪造 PASS。
 - `PENDING_VISUAL_CONFIRMATION`：Status Bar 截图、7 个 ADAPT preview/text token、
   语义高亮的逐 token 视觉证据（需要语言服务）。
+
+## 8. A 线原生 Markdown Preview 样式实现（PR #14 · TH-10）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-16 |
+| 基线 | `main@10bcabb67a4caa2d7d8163e0ed8e08cc414b0711` |
+| 分支 | `feat/theme-vscode-markdown-preview-20261216` |
+| 已验证 Head | `e8e579eab2eae0d1c4458258ff32c6bbeeb7f072` |
+| PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
+| CI | [TypeScript Foundation run](https://github.com/odango-chan/skill-studio-next/actions/runs/49748583235) PASS；[governance-check](https://github.com/odango-chan/skill-studio-next/actions/runs/49748583248) PASS |
+
+本轮实际验证：
+
+- Windows + Ubuntu：strict typecheck、unit tests、Biome、VS Code test build、重复检查、Theme Plugin artifact freshness / package / evidence redaction 全部 PASS。
+- `node --test tests/theme-vscode/*.test.mjs`：23 pass / 0 fail。
+- `pnpm run test:theme-package`：真实 `vsce` 打包 PASS；VSIX 7 entries / 8538 bytes；其中包含 `extension/styles/markdown-preview.css`（4350 bytes）；Theme JSON 与 Preview CSS 均逐字节核对。
+- Windows 真实 VS Code Extension Host：PASS；安装后的扩展 Manifest 声明 `markdown.previewStyles`，CSS 文件存在且使用当前宿主 Token；测试实际打开 VS Code 内置 Markdown Preview Webview。
+- Windows 真实 VS Code 安装 / 主题切换 / 卸载验收：PASS；安装后的 Preview CSS 为 4350 bytes；主题扩展保持声明式，卸载后主题不可用且内置主题仍可用。
+- `.gitattributes` 为 CSS 固定 LF，避免 Windows autocrlf 导致跨平台验证差异。
+
+**TH-10 状态：`PARTIAL`。** 已证明官方 Preview 样式贡献注册、VSIX 包含 CSS、安装后资源存在、真实 Host 成功打开内置 Preview；但尚未取得 PR #14 新 CSS 的真实窗口截图 / computed-style 证据，也未完成 SKILL Studio Light、内置 Dark、High Contrast 对照，以及用户 `markdown.styles` 覆盖、Preview 字体设置、表格横向溢出、代码复制与链接导航的视觉验收。截图 03 是 PR #14 前历史基线，不作为本轮新 CSS 的视觉证据。不得将 TH-10 标记为完整 PASS。
+
+VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.styles` 用户样式之前：
+[documentRenderer.ts](https://github.com/microsoft/vscode/blob/main/extensions/markdown-language-features/src/preview/documentRenderer.ts#L236-L245)。
+本 CSS 不使用 `!important`；用户覆盖优先级已有源码依据，但仍未在真实 Host 中做计算样式验证。
+
+本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。

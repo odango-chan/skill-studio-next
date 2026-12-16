@@ -1,13 +1,14 @@
 {
-  "generatedAt": "2026-12-14T06:28:08.365Z",
+  "generatedAt": "2026-12-16T07:59:35.960Z",
   "vsCodeVersion": "1.150.0",
-  "vsixBytes": 6807,
+  "vsixBytes": 8538,
   "vsixEntries": [
     "[Content_Types].xml",
     "extension.vsixmanifest",
     "extension/LICENSE.txt",
     "extension/package.json",
     "extension/readme.md",
+    "extension/styles/markdown-preview.css",
     "extension/themes/skill-studio-light-color-theme.json"
   ],
   "installedExtensions": [
@@ -15,6 +16,7 @@
   ],
   "installedThemeColorCount": 141,
   "installedThemeTokenRuleCount": 16,
+  "installedPreviewStyleBytes": 4350,
   "extensionHost": "PASS",
   "uninstalled": true,
   "installedDirectoryCleanup": "leftover-files-cleaned-by-vscode-on-next-start",
