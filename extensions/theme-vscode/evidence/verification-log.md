@@ -214,3 +214,33 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 本 CSS 不使用 `!important`；用户覆盖优先级已有源码依据，但仍未在真实 Host 中做计算样式验证。
 
 本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。
+
+## 9. 首轮用户视觉验收问题修正（PR #14 · VSIX 0.1.1）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-16 |
+| 分支 | `feat/theme-vscode-markdown-preview-20261216` |
+| Head | `55f4b101d3d4023b3d6f917858d0df3801876b85` |
+| PR | [#14 · Native Markdown Preview styling](https://github.com/odango-chan/skill-studio-next/pull/14)，OPEN / Draft |
+| Windows CI | [TypeScript Foundation run](https://github.com/odango-chan/skill-studio-next/actions/runs/49752667658) PASS |
+| Governance | [governance-check](https://github.com/odango-chan/skill-studio-next/actions/runs/49752667633) PASS |
+| 用户反馈 | H1/H2 标题颜色仍像正文黑色；表格右侧存在未填满的空白区域。 |
+
+本轮根因与修正：
+
+- H1/H2 原规则明确使用 `--vscode-editor-foreground`，因此 Markdown Preview 没有呈现旧版设计中的主题强调色。候选 0.1.1 改为使用当前宿主 `--vscode-textLink-foreground`；H3 保留 `--vscode-focusBorder` 左侧强调线。颜色仍来自活动宿主，不新增第二套色板。
+- 表格原规则沿用旧版 `width: max-content; min-width: 100%; max-width: 100%`。候选 0.1.1 改为 `width: 100%`，并保留表格自身 `overflow-x: auto`、单元格宽度约束和 GFM 对齐，不改变页面正文宽度与 Preview 字体设置。
+- `tests/theme-vscode/theme.test.mjs` 增加 H1/H2 强调色 Token 与表格 100% 宽度的回归断言；测试总数仍为 23。
+
+实际验证：
+
+- Windows + Ubuntu CI：PASS；strict typecheck、unit tests、Biome、VS Code test build、重复检查、Theme Plugin 检查、VSIX 打包和安装验收均通过。
+- `node --test tests/theme-vscode/*.test.mjs`：23 pass / 0 fail。
+- VSIX：`skill-studio-theme-0.1.1.vsix`，7 entries / 8563 bytes；内含 `styles/markdown-preview.css`（4446 bytes）。
+- Windows 真实 VS Code 1.150.0 Host：安装列表确认 `odango-chan.skill-studio-theme@0.1.1`；141 个主题颜色；Preview CSS 4446 bytes；Extension Host PASS；卸载后 Extension Host PASS。
+- 机器可读 Host 证据已更新为本轮 0.1.1 实际运行结果，见 `host-verification.json`。
+
+**TH-10 仍为 `PARTIAL`。** CI 和静态回归断言证明 CSS 规则与包内资源正确，但不证明最终像素布局。仍需用户在真实窗口验收 H1/H2 颜色、表格右侧空白是否消失，以及 Light / Dark / High Contrast、用户字体设置、`markdown.styles` 覆盖、表格滚动和代码复制 / 链接导航。未取得这些视觉证据前不得标记 TH-10 PASS。
+
+本轮未修改 `main`，未合并 PR，未转 Ready，未打 Tag 或发布。
