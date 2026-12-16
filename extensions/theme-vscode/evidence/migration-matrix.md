@@ -65,7 +65,7 @@ Manifest 适配：
 
 | 资源 | 处理 | 理由 |
 | --- | --- | --- |
-| 旧 `styles/markdown-preview.css` | 以 `extensions/theme-vscode/styles/markdown-preview.css` 重新实现 | 保留旧版版心、表格横向滚动、引用、代码和链接的版式意图；改用当前 VS Code `--vscode-*` 语义 Token；不固定字体/字号/行高、不强制表格列对齐、不触碰代码复制按钮；通过官方 `markdown.previewStyles` 加载，用户 `markdown.styles` 可覆盖。 |
+| 旧 `styles/markdown-preview.css` | 以 `extensions/theme-vscode/styles/markdown-preview.css` 重新实现 | 保留旧版版心、引用、代码和链接的版式意图；H1/H2 使用宿主 `textLink.foreground` 作为主题强调色，H3 使用 `focusBorder`；表格容器填满可用宽度，宽表格仅在自身横向滚动；不固定字体/字号/行高、不强制表格列对齐、不触碰代码复制按钮；通过官方 `markdown.previewStyles` 加载，用户 `markdown.styles` 可覆盖。 |
 
 ### REMOVE（旧实现中不迁移的非原生/无效机制）
 

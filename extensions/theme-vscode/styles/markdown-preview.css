@@ -35,6 +35,7 @@ h6 {
 
 h1,
 h2 {
+  color: var(--vscode-textLink-foreground, var(--vscode-editor-foreground));
   border-bottom-color: var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
 }
 
@@ -120,8 +121,9 @@ pre code {
 }
 
 table:not(.frontmatter) {
+  box-sizing: border-box;
   display: block;
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   max-width: 100%;
   max-height: none;
