@@ -136,10 +136,10 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
     "--vscode-gitDecoration-deletedResourceForeground",
   ];
   for (const token of previewSyntaxTokens) {
-    assert.ok(css.includes(token), \`Preview syntax mapping must consume \${token}\`);
+    assert.ok(css.includes(token), "Preview syntax mapping must consume " + token);
   }
   for (const scope of [".hljs-keyword", ".hljs-string", ".hljs-number", ".hljs-type", ".hljs-comment", ".hljs-attr"]) {
-    assert.ok(css.includes(scope), \`Preview syntax mapping must cover \${scope}\`);
+    assert.ok(css.includes(scope), "Preview syntax mapping must cover " + scope);
   }
   const previewFixture = readFileSync(
     path.join(REPO_ROOT, "tests/fixtures/theme-vscode-demo/skill.md"),
