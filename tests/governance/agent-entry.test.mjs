@@ -286,7 +286,7 @@ test('P2-06: governance test sources are actually inside the default ACT-020 sca
     .readdirSync(path.join(REPO_ROOT, 'tests', 'governance'))
     .filter((name) => name.endsWith('.test.mjs'))
     .sort();
-  assert.equal(testSources.length, 6);
+  assert.equal(testSources.length, 7);
   for (const name of testSources) {
     assert.ok(scanned.has(`tests/governance/${name}`), `test source not scanned: ${name}`);
   }
