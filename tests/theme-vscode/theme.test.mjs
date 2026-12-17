@@ -202,8 +202,12 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
 test("preserves legacy theme structure with explicit evidence-backed contrast overrides", () => {
   const report = validateThemeExtension({ root: REPO_ROOT });
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
-  const theme = readJson(path.join(SOURCE_EXTENSION, "themes/skill-studio-light-color-theme.json"));
-  for (const [key, value] of Object.entries(PROVENANCE_COLORS)) assert.equal(theme.colors[key], value, key);
+  const theme = readJson(
+    path.join(SOURCE_EXTENSION, "themes/skill-studio-light-color-theme.json"),
+  );
+  for (const [key, value] of Object.entries(PROVENANCE_COLORS)) {
+    assert.equal(theme.colors[key], value, key);
+  }
   const legacy = readJson(LEGACY_FIXTURE);
   for (const [key, value] of Object.entries(legacy.colors)) {
     assert.equal(theme.colors[key], APPROVED_LEGACY_COLOR_OVERRIDES[key] ?? value, key);
@@ -237,12 +241,16 @@ test("preserves legacy theme structure with explicit evidence-backed contrast ov
 
 function relativeLuminance(hex) {
   const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
-  const linear = channels.map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const linear = channels.map((value) =>
+    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+  );
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 
 function contrastRatio(foreground, background) {
-  const values = [relativeLuminance(foreground), relativeLuminance(background)].sort((a, b) => b - a);
+  const values = [relativeLuminance(foreground), relativeLuminance(background)].sort(
+    (a, b) => b - a,
+  );
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
@@ -260,20 +268,33 @@ test("remediated Light UI text, focus, syntax and all 16 ANSI roles meet role th
     ["textLink.activeForeground", "editor.background"],
   ];
   for (const [foreground, background] of textPairs) {
-    assert.ok(contrastRatio(colors[foreground], colors[background]) >= 4.5, `${foreground} must meet 4.5:1`);
+    assert.ok(
+      contrastRatio(colors[foreground], colors[background]) >= 4.5,
+      `${foreground} must meet 4.5:1`,
+    );
   }
-  assert.ok(contrastRatio(colors["activityBar.inactiveForeground"], colors["activityBar.background"]) >= 3);
+  assert.ok(
+    contrastRatio(colors["activityBar.inactiveForeground"], colors["activityBar.background"]) >= 3,
+  );
   assert.ok(contrastRatio(colors.focusBorder, colors["editor.background"]) >= 3);
 
-  const tokenForeground = (scope) => theme.tokenColors.find((entry) =>
-    (Array.isArray(entry.scope) ? entry.scope : [entry.scope]).includes(scope)).settings.foreground;
+  const tokenForeground = (scope) =>
+    theme.tokenColors.find((entry) =>
+      (Array.isArray(entry.scope) ? entry.scope : [entry.scope]).includes(scope),
+    ).settings.foreground;
   for (const scope of ["comment", "punctuation", "entity.name.type"]) {
-    assert.ok(contrastRatio(tokenForeground(scope), colors["editor.background"]) >= 4.5, scope);
+    assert.ok(
+      contrastRatio(tokenForeground(scope), colors["editor.background"]) >= 4.5,
+      scope,
+    );
   }
   for (const selector of ["comment", "namespace", "type", "class", "property"]) {
     const declaration = theme.semanticTokenColors[selector];
     const foreground = typeof declaration === "string" ? declaration : declaration.foreground;
-    assert.ok(contrastRatio(foreground, colors["editor.background"]) >= 4.5, selector);
+    assert.ok(
+      contrastRatio(foreground, colors["editor.background"]) >= 4.5,
+      selector,
+    );
   }
   const ansiKeys = [
     "terminal.ansiBlack", "terminal.ansiRed", "terminal.ansiGreen", "terminal.ansiYellow",
@@ -281,7 +302,10 @@ test("remediated Light UI text, focus, syntax and all 16 ANSI roles meet role th
     ...BRIGHT_ANSI_COLOR_KEYS,
   ];
   for (const key of ansiKeys) {
-    assert.ok(contrastRatio(colors[key], colors["terminal.background"]) >= 4.5, key);
+    assert.ok(
+      contrastRatio(colors[key], colors["terminal.background"]) >= 4.5,
+      key,
+    );
   }
 });
 
