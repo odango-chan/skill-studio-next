@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   ADAPTED_COLOR_KEYS,
+  APPROVED_ADAPTED_COLOR_OVERRIDES,
   APPROVED_LEGACY_COLOR_OVERRIDES,
   APPROVED_LEGACY_SEMANTIC_OVERRIDES,
   APPROVED_LEGACY_TOKEN_OVERRIDES,
@@ -103,6 +104,7 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.deepEqual(report.facts.adaptedColorKeys, [...ADAPTED_COLOR_KEYS]);
   assert.deepEqual(report.facts.brightAnsiColorKeys, [...BRIGHT_ANSI_COLOR_KEYS]);
   assert.deepEqual(report.facts.approvedLegacyColorOverrides, { ...APPROVED_LEGACY_COLOR_OVERRIDES });
+  assert.deepEqual(report.facts.approvedAdaptedColorOverrides, { ...APPROVED_ADAPTED_COLOR_OVERRIDES });
 });
 
 test("declares a static native Markdown Preview stylesheet that follows host tokens", () => {
@@ -206,6 +208,9 @@ test("preserves legacy theme structure with explicit evidence-backed contrast ov
   for (const [key, value] of Object.entries(legacy.colors)) {
     assert.equal(theme.colors[key], APPROVED_LEGACY_COLOR_OVERRIDES[key] ?? value, key);
   }
+  for (const [key, value] of Object.entries(APPROVED_ADAPTED_COLOR_OVERRIDES)) {
+    assert.equal(theme.colors[key], value, key);
+  }
   const added = Object.keys(theme.colors).filter((key) => !(key in legacy.colors));
   assert.deepEqual(added.sort(), [...ADAPTED_COLOR_KEYS, ...BRIGHT_ANSI_COLOR_KEYS].sort());
   assert.equal(theme.semanticHighlighting, true);
@@ -221,8 +226,11 @@ test("preserves legacy theme structure with explicit evidence-backed contrast ov
 
   const expectedSemantic = JSON.parse(JSON.stringify(legacy.semanticTokenColors));
   for (const [selector, foreground] of Object.entries(APPROVED_LEGACY_SEMANTIC_OVERRIDES)) {
-    if (selector === "comment" && typeof expectedSemantic.comment === "object") expectedSemantic.comment.foreground = foreground;
-    else expectedSemantic[selector] = foreground;
+    if (selector === "comment" && typeof expectedSemantic.comment === "object") {
+      expectedSemantic.comment.foreground = foreground;
+    } else {
+      expectedSemantic[selector] = foreground;
+    }
   }
   assert.deepEqual(theme.semanticTokenColors, expectedSemantic);
 });
