@@ -55,7 +55,7 @@ The 0.1.6 acceptance screenshots are preserved as immutable before-state evidenc
 | TextMate punctuation | `#75889D` | `#5D7287` | 4.97:1 |
 | TextMate / Semantic type family | `#317DC0` | `#27699F` | 5.82:1 |
 
-No token scopes, semantic selectors, syntax-rule ordering or token metadata are added/removed. Existing 134 legacy color keys remain present. The validator allows only the exact explicit contrast override map and the eight documented Bright ANSI additions; all other legacy color drift remains an error.
+No token scopes, semantic selectors, syntax-rule ordering or token metadata are added/removed. Existing 134 legacy color keys remain present. Thirteen of those legacy values have explicit approved overrides; the already-adapted `textLink.activeForeground` is tracked separately. The validator allows only those exact overrides and the eight documented Bright ANSI additions; all other legacy color drift remains an error.
 
 ## Candidate contrast calculations
 
@@ -79,7 +79,7 @@ All 16 normal + Bright ANSI foregrounds are statically guarded at >=4.5:1 agains
 ## Regression / verification
 
 - Theme color count: 141 → 149 (seven existing Preview/text additions + eight Bright ANSI additions).
-- Legacy color keys: 134 retained; 14 explicit existing color values overridden.
+- Legacy color keys: 134 retained; 13 legacy values overridden plus one pre-existing adapted Preview/link value.
 - TextMate rules: 16 retained; three existing foreground values updated.
 - Semantic selectors: 26 retained; five existing foreground values updated.
 - Version: 0.1.7.
