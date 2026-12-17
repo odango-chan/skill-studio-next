@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "cd88e36a-5ac2-4572-af3e-71fe428bac2e",
+  "ok": true,
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
+  "specification": {
+    "sha256": "1b1ad14eac8874933097d46366b1075aa91e39a35fab499cd6e780f4c05194f8",
+    "bytes": 5193
+  },
+  "artifact": {
+    "sha256": "5dea18a95bdaa3239bacaca85444486d11c366f4bb8ea6db9b82eb36a4a3fa5c",
+    "bytes": 842704
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "compositionProfile": "showcase",
+    "compositionStatus": "pass",
+    "errors": 0,
+    "warnings": 0
+  },
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-valid"
+  }
+}

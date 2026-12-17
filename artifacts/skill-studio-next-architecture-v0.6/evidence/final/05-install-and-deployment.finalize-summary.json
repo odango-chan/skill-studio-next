@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+    "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+    "bytes": 8244
+  },
+  "artifact": {
+    "path": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
+    "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+    "bytes": 852984
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.finalize.json",
+    "summaryReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.finalize-summary.json",
+    "browserCheckReceipt": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/evidence/final/05-install-and-deployment.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3162,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

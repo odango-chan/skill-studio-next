@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "029cc588-a66b-4dc1-9916-ecdd1b738827",
+  "ok": true,
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/05-install-and-deployment.html",
+  "specification": {
+    "sha256": "bf90c9fbd92b99d987dde888027b43764d01ff2be96f482639520ee567719891",
+    "bytes": 8244
+  },
+  "artifact": {
+    "sha256": "769b7f9ed6bf7a31acca43c1df92bd7d1be4f7035c4e5cb12e11c2e1fc0771b7",
+    "bytes": 852984
+  },
+  "validation": {
+    "checksPassed": 9,
+    "checkCount": 9,
+    "compositionProfile": "showcase",
+    "compositionStatus": "pass",
+    "errors": 0,
+    "warnings": 0
+  },
+  "update": {
+    "status": "unavailable",
+    "installedVersion": null,
+    "availableVersion": null,
+    "releaseNotes": null,
+    "checkedAt": null,
+    "source": null,
+    "noticeRequired": false,
+    "noticeText": null,
+    "reason": "cache-valid"
+  }
+}
