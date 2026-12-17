@@ -1,0 +1,258 @@
+﻿[
+  {
+    "item": "Line numbers",
+    "foreground": "#9AAABD",
+    "background": "#FFFFFF",
+    "ratio": 2.37,
+    "role": "normal text",
+    "note": "Inactive line numbers on the editor surface."
+  },
+  {
+    "item": "Inactive editor tab",
+    "foreground": "#8296A8",
+    "background": "#F5F7FB",
+    "ratio": 2.85,
+    "role": "normal text",
+    "note": "Tab label in the inactive tab strip."
+  },
+  {
+    "item": "Breadcrumb",
+    "foreground": "#8798AB",
+    "background": "#FCFDFF",
+    "ratio": 2.9,
+    "role": "normal text",
+    "note": "Editor breadcrumb path suffix."
+  },
+  {
+    "item": "Description",
+    "foreground": "#697E97",
+    "background": "#FFFFFF",
+    "ratio": 4.17,
+    "role": "normal text",
+    "note": "Settings and secondary descriptive text."
+  },
+  {
+    "item": "Disabled",
+    "foreground": "#8FA0B4",
+    "background": "#FFFFFF",
+    "ratio": 2.67,
+    "role": "disabled",
+    "note": "Disabled controls are outside the WCAG 1.4.3 text contrast minimum, but must still be recognizable."
+  },
+  {
+    "item": "Error notifier foreground",
+    "foreground": "#C65D5D",
+    "background": "#FFFFFF",
+    "ratio": 4.1,
+    "role": "non-text icon / possible text",
+    "note": "Problems/error icons use the 3:1 non-text reference; using this token for normal text would require 4.5:1."
+  },
+  {
+    "item": "Information notifier foreground",
+    "foreground": "#317DC0",
+    "background": "#FFFFFF",
+    "ratio": 4.35,
+    "role": "non-text icon / possible text",
+    "note": "Informational icons use the 3:1 non-text reference; using this token for normal text would require 4.5:1."
+  },
+  {
+    "item": "Focus border",
+    "foreground": "#31A795",
+    "background": "#FFFFFF",
+    "ratio": 2.96,
+    "role": "non-text boundary",
+    "note": "Keyboard focus indicator on a white surface."
+  },
+  {
+    "item": "Link",
+    "foreground": "#087E72",
+    "background": "#FFFFFF",
+    "ratio": 4.96,
+    "role": "normal text",
+    "note": "Markdown Preview links and text links."
+  },
+  {
+    "item": "Link hover/active",
+    "foreground": "#317DC0",
+    "background": "#FFFFFF",
+    "ratio": 4.35,
+    "role": "normal text",
+    "note": "Hover and active state of text links. Transient but still text."
+  },
+  {
+    "item": "Status Bar",
+    "foreground": "#354C66",
+    "background": "#F5F7FB",
+    "ratio": 8.24,
+    "role": "normal text",
+    "note": "Status Bar labels and background."
+  },
+  {
+    "item": "Activity Bar inactive icon",
+    "foreground": "#8FA0B4",
+    "background": "#FFFFFF",
+    "ratio": 2.67,
+    "role": "non-text icon",
+    "note": "Inactive Activity Bar icons."
+  },
+  {
+    "item": "Input placeholder",
+    "foreground": "#9BAABC",
+    "background": "#FFFFFF",
+    "ratio": 2.37,
+    "role": "normal text",
+    "note": "Quick Open and other input placeholders."
+  },
+  {
+    "item": "Side Bar section header",
+    "foreground": "#697E97",
+    "background": "#FBFCFE",
+    "ratio": 4.07,
+    "role": "normal text",
+    "note": "OUTLINE / TIMELINE style section headers."
+  },
+  {
+    "item": "Panel title inactive",
+    "foreground": "#8296A8",
+    "background": "#FFFFFF",
+    "ratio": 3.05,
+    "role": "normal text",
+    "note": "Inactive panel and terminal tab labels."
+  },
+  {
+    "item": "H1/H2 heading",
+    "foreground": "#087E72",
+    "background": "#FFFFFF",
+    "ratio": 4.96,
+    "role": "large text",
+    "note": "Preview H1/H2 headings use the link accent; large text reference is 3:1."
+  },
+  {
+    "item": "Comment",
+    "foreground": "#8FA0B4",
+    "background": "#FFFFFF",
+    "ratio": 2.67,
+    "role": "normal text",
+    "note": "Editor comment token; italic and smaller than display text."
+  },
+  {
+    "item": "String",
+    "foreground": "#16846F",
+    "background": "#FFFFFF",
+    "ratio": 4.6,
+    "role": "normal text",
+    "note": "Editor string token."
+  },
+  {
+    "item": "Number / boolean",
+    "foreground": "#AD6517",
+    "background": "#FFFFFF",
+    "ratio": 4.52,
+    "role": "normal text",
+    "note": "Editor numeric and constant tokens."
+  },
+  {
+    "item": "Keyword",
+    "foreground": "#7B5BA7",
+    "background": "#FFFFFF",
+    "ratio": 5.39,
+    "role": "normal text",
+    "note": "Editor keyword token."
+  },
+  {
+    "item": "Function",
+    "foreground": "#286CA8",
+    "background": "#FFFFFF",
+    "ratio": 5.53,
+    "role": "normal text",
+    "note": "Editor function-name token."
+  },
+  {
+    "item": "Type",
+    "foreground": "#317DC0",
+    "background": "#FFFFFF",
+    "ratio": 4.35,
+    "role": "normal text",
+    "note": "Editor type-name token."
+  },
+  {
+    "item": "Parameter (semantic)",
+    "foreground": "#596F84",
+    "background": "#FFFFFF",
+    "ratio": 5.21,
+    "role": "normal text",
+    "note": "Semantic parameter token from Pylance."
+  },
+  {
+    "item": "Punctuation",
+    "foreground": "#75889D",
+    "background": "#FFFFFF",
+    "ratio": 3.64,
+    "role": "normal text",
+    "note": "Editor punctuation token; incidental but visible in code."
+  },
+  {
+    "item": "Terminal ANSI black",
+    "foreground": "#20314A",
+    "background": "#FFFFFF",
+    "ratio": 13.13,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI red",
+    "foreground": "#C65D5D",
+    "background": "#FFFFFF",
+    "ratio": 4.1,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI green",
+    "foreground": "#16846F",
+    "background": "#FFFFFF",
+    "ratio": 4.6,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI yellow",
+    "foreground": "#AD6517",
+    "background": "#FFFFFF",
+    "ratio": 4.52,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI blue",
+    "foreground": "#317DC0",
+    "background": "#FFFFFF",
+    "ratio": 4.35,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI magenta",
+    "foreground": "#7B5BA7",
+    "background": "#FFFFFF",
+    "ratio": 5.39,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI cyan",
+    "foreground": "#278A98",
+    "background": "#FFFFFF",
+    "ratio": 4.06,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  },
+  {
+    "item": "Terminal ANSI white",
+    "foreground": "#F5F7FB",
+    "background": "#FFFFFF",
+    "ratio": 1.07,
+    "role": "normal text",
+    "note": "Terminal ANSI foreground role; bright roles are not defined by this theme and fall back to the host."
+  }
+]

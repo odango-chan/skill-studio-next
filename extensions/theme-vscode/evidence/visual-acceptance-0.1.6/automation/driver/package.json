@@ -1,0 +1,15 @@
+{
+  "name": "skill-studio-next-visual-acceptance-driver",
+  "displayName": "SKILL Studio Next Visual Acceptance Driver",
+  "description": "Evidence-only helper that drives native VS Code UI states for the 0.1.6 visual acceptance. Not a product extension.",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}
