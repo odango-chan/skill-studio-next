@@ -1,0 +1,12 @@
+PASS  CONC.01 Manager B's update survives Manager A's waiting stale merge
+PASS  CONC.02 Manager A does not recreate a record deleted under the claim
+PASS  CONC.03 a claim-blocked Manager performs no save and no second start
+PASS  CONC.04 two Managers racing stopRecord issue exactly one kill
+PASS  CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing
+PASS  CONC.06 two Managers racing Manager.stop issue exactly one kill
+PASS  CONC.10 a cross-process Manager that lost the lifecycle claim cannot persist, stop or clean after a newer epoch
+NOT_RUN  CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it (requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+
+IR-07 cross-process concurrency: 7 passed, 0 failed

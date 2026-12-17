@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "round": 2,
+  "title": "Instance Lifecycle Consistency Remediation (RR2-F1..RR2-F4)",
+  "repository": "odango-chan/skill-studio-next",
+  "pr": 9,
+  "branch": "feat/fd-c-01-dsh-vscode",
+  "baseMain": "10bcabb67a4caa2d7d8163e0ed8e08cc414b0711",
+  "beforeHead": "a8f9418bebeac6aeb668d9eb5d4b9755bcd8273a",
+  "codeHead": "7bb3bf44f450701576829b513a8193cc19eab079",
+  "finalHead": "b1d172227609032f8d6762249be28c4de4461ebd",
+  "codeCommits": [
+    "a2bf4e89273641beab2febd806d25eb8e915d231",
+    "7bb3bf44f450701576829b513a8193cc19eab079"
+  ],
+  "dshBaseline": "0.2.2-rc.5",
+  "commands": {
+    "windows": [
+      { "command": "pnpm run typecheck", "status": "PASS", "log": "typecheck.log" },
+      {
+        "command": "pnpm test",
+        "status": "PASS",
+        "tests": "428 passed, 5 skipped, 31 files (30 passed, 1 skipped)",
+        "log": "test.log"
+      },
+      {
+        "command": "pnpm run test:extension-lifecycle",
+        "status": "PASS",
+        "steps": "15 passed, 0 failed",
+        "evidence": "instance-lifecycle.json",
+        "log": "instance-lifecycle.log"
+      },
+      {
+        "command": "pnpm run test:extension-concurrency",
+        "status": "PASS",
+        "steps": "10 passed, 0 failed",
+        "claimBackend": "win32-mutex",
+        "evidence": "instance-concurrency.json",
+        "log": "instance-concurrency.log"
+      },
+      { "command": "pnpm run check", "status": "PASS", "log": "check.log" },
+      {
+        "command": "pnpm exec vitest run <round2 tests>",
+        "status": "PASS",
+        "tests": "17 passed, 3 skipped (Windows lease tests skipped)",
+        "log": "targeted-round2.log"
+      }
+    ],
+    "linuxWsl": [
+      {
+        "command": "pnpm test",
+        "status": "PASS",
+        "tests": "431 passed, 2 skipped, 31 files",
+        "log": "linux-test.log"
+      },
+      {
+        "command": "node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence",
+        "status": "PASS",
+        "steps": "7 passed, 0 failed; CONC.07-09 NOT_RUN (Windows-only)",
+        "claimBackend": "lease",
+        "log": "linux-concurrency.log"
+      },
+      { "command": "pnpm run check", "status": "PASS", "log": "linux-check.log" }
+    ]
+  },
+  "round2": {
+    "RR2-F1": "PASS",
+    "RR2-F2": "PASS",
+    "RR2-F3": "PASS",
+    "RR2-F4": "PASS",
+    "R2-SLC-14": "PASS",
+    "R2-SLC-15": "PASS",
+    "R2-SLC-16": "PASS",
+    "R2-SLC-17": "PASS",
+    "R2-SLC-18": "PASS",
+    "R2-SLC-19": "PASS",
+    "R2-SLC-20": "PASS",
+    "R2-SLC-21": "PASS",
+    "R2-SLC-22": "PASS",
+    "R2-REG-01..08": "PASS",
+    "R2-LEASE-A/B/C": "PASS (Linux WSL real lease)",
+    "CONC.10": "PASS (Windows named mutex and Linux lease)"
+  },
+  "originalSLC": {
+    "SLC-01": "PASS",
+    "SLC-02": "PASS",
+    "SLC-03": "PASS",
+    "SLC-04": "PASS",
+    "SLC-05": "PASS",
+    "SLC-06": "PASS",
+    "SLC-07": "PASS",
+    "SLC-08": "PASS",
+    "SLC-09": "PASS",
+    "SLC-10": "PASS",
+    "SLC-11": "PASS",
+    "SLC-12": "PASS",
+    "SLC-13": "PASS"
+  },
+  "notRun": [
+    "Real DSH GUI / real VS Code installed acceptance (test:extension-gui / test:extension-host / test:extension-installed-plugins)",
+    "CONC.07-CONC.09 on Linux (Windows-only .cmd/Service fixture)"
+  ],
+  "githubActions": {
+    "head": "7bb3bf44f450701576829b513a8193cc19eab079",
+    "foundation": {
+      "run": 49741984737,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49741984737",
+      "windows": "success",
+      "ubuntu": "success"
+    },
+    "governance": {
+      "pullRequestRun": 49741984738,
+      "pullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49741984738",
+      "pushRun": 49741974040,
+      "pushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49741974040",
+      "conclusion": "success"
+    },
+    "finalHeadActions": {
+      "head": "b1d172227609032f8d6762249be28c4de4461ebd",
+      "foundationRun": 49744602446,
+      "foundationUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744602446",
+      "foundationWindows": "success",
+      "foundationUbuntu": "success",
+      "governancePullRequestRun": 49744603000,
+      "governancePullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744603000",
+      "governancePushRun": 49744599379,
+      "governancePushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49744599379",
+      "conclusion": "success"
+    }
+  },
+  "residualRisks": [
+    "RV-05: PID reuse between identity re-probe and kill remains a theoretical TOCTOU window; no kernel Job Object/handle proof added.",
+    "Pre-launch Stop cancellation writes an attempt-scoped durable marker outside the per-window lifecycle claim, coordinated by the launch guard; all destructive lifecycle commits remain fence-protected.",
+    "Linux lease relies on POSIX hard-link/rename semantics; no independent lock service added."
+  ]
+}

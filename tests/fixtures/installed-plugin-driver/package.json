@@ -1,0 +1,15 @@
+{
+  "name": "skill-studio-next-installed-plugin-driver",
+  "displayName": "SKILL Studio Next Installed Plugin Driver",
+  "description": "Test-only Extension Host driver for the installed C VSIX plugin-resource acceptance; contains no product code.",
+  "publisher": "odango-chan",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

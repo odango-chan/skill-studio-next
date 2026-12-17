@@ -1,0 +1,766 @@
+/**
+ * The DSH Chat Webview: the real DeepSeek Harness Chat inside the VS Code
+ * Secondary Side Bar, framed through the loopback adapter.
+ *
+ * This module owns only the view-level state machine. The managed instance
+ * lifecycle lives in `instance/manager.ts`; the launch-token handshake in
+ * `transport/dsh-auth.ts`; the authenticated loopback bridge in
+ * `transport/local-adapter.ts`; the HTML shell in `chat/shell.ts`.
+ *
+ * Non-negotiables (C2):
+ *  - the embedded document is the REAL DSH Web UI: this view never renders chat
+ *    messages itself and never injects a renderer into the DSH document;
+ *  - hiding or disposing the view never stops the managed instance, so reopening
+ *    the Chat resumes the same DSH session;
+ *  - the launch token/cookie never enters the Webview URL, the shell HTML or the
+ *    logs: only the adapter's per-start secret reaches the frame navigation.
+ */
+
+import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
+import path from "node:path";
+import * as vscode from "vscode";
+import { EditorBridge } from "../bridge/editor-bridge.js";
+import type { EditorBridgeContext } from "../bridge/protocol.js";
+import {
+  describeEditorOpenError,
+  EDITOR_BRIDGE_PROTOCOL_VERSION,
+  EDITOR_BRIDGE_SOURCE,
+  EDITOR_OPEN_MESSAGE,
+  EDITOR_OPEN_RESULT_MESSAGE,
+  UNSUPPORTED_OPERATION_REASON,
+} from "../bridge/protocol.js";
+import type { ManagerHostInfo } from "../instance/manager.js";
+import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
+import type { AuthenticatedHost } from "../transport/dsh-auth.js";
+import type { LocalAdapter } from "../transport/local-adapter.js";
+import { startLocalAdapter } from "../transport/local-adapter.js";
+import type { WorkspaceBinding } from "../workspace/workspace-binding.js";
+import { MESSAGE, renderShell } from "./shell.js";
+import { classifyManagedStop, stopAllowsRestart } from "./stop-outcome.js";
+
+/** Contributed view id. */
+export const VIEW_ID = "skillStudio.dshChat";
+/** How long the shell may take to report readiness before diagnostics say so. */
+const RENDER_TIMEOUT_MS = 20_000;
+
+/**
+ * Canonical text form of a local path for same-file checks.
+ *
+ * Resolves 8.3 short names and junctions where possible so two path spellings of
+ * the same file are recognised; falls back to a resolved lower-case path.
+ */
+function canonicalPathText(value: string): string {
+  try {
+    return realpathSync.native(value).toLowerCase();
+  } catch {
+    return path.resolve(value).toLowerCase();
+  }
+}
+
+export type ChatLogSink = (event: string, data?: Record<string, unknown>) => void;
+
+export interface ChatViewOptions {
+  context: vscode.ExtensionContext;
+  manager: DshInstanceManager;
+  binding: WorkspaceBinding;
+  log: ChatLogSink;
+  output: vscode.OutputChannel;
+  /** Redeem the managed instance's launch token for its browser-session cookie. */
+  authenticate: () => Promise<AuthenticatedHost | null>;
+  /** A pending activation adoption that `connect` must not race. */
+  activationAdoption?: Promise<unknown> | null;
+  getAdapterPort?: () => number;
+}
+
+export interface ConnectResult {
+  reused?: boolean;
+  baseUrl?: string;
+  upstream?: string;
+  ownsHost?: boolean;
+  error?: string;
+}
+
+/** Webview view provider for the real DSH Chat. */
+export class DshChatView implements vscode.WebviewViewProvider {
+  static readonly viewType = VIEW_ID;
+
+  private readonly context: vscode.ExtensionContext;
+  private readonly manager: DshInstanceManager;
+  private readonly binding: WorkspaceBinding;
+  private readonly log: ChatLogSink;
+  private readonly output: vscode.OutputChannel;
+  private readonly authenticate: () => Promise<AuthenticatedHost | null>;
+  private readonly getAdapterPort: () => number;
+  private readonly bridge: EditorBridge;
+  /** Routing nonce the controlled DSH client must echo in bridge messages. */
+  readonly bridgeNonce: string;
+  private lastBridgeResult: { requestId: string | null; ok: boolean; error?: string } | null = null;
+
+  webviewView: vscode.WebviewView | null = null;
+  webview: vscode.Webview | null = null;
+  adapter: LocalAdapter | null = null;
+  hostInfo: AuthenticatedHost | null = null;
+  rendered = false;
+  frameLoaded = false;
+  visible = false;
+  htmlAssigned = false;
+  renderError: string | null = null;
+  lastCspSource = "";
+  lastError: string | null = null;
+  private disposables: vscode.Disposable[] = [];
+  private connecting: Promise<ConnectResult> | null = null;
+  private connectingEpoch = -1;
+  /**
+   * Generation of the desired Chat connection. Stop/extension dispose increment
+   * it, so async Connect work started before the Stop can never install an
+   * adapter, overwrite hostInfo or post a stale "connected" state afterwards.
+   */
+  private connectionEpoch = 0;
+  private activationAdoption: Promise<unknown> | null = null;
+  private renderWatchdog: NodeJS.Timeout | null = null;
+
+  constructor(options: ChatViewOptions) {
+    this.context = options.context;
+    this.manager = options.manager;
+    this.binding = options.binding;
+    this.log = options.log;
+    this.output = options.output;
+    this.authenticate = options.authenticate;
+    this.getAdapterPort = options.getAdapterPort ?? (() => 0);
+    this.activationAdoption = options.activationAdoption ?? null;
+    this.bridgeNonce = randomBytes(16).toString("hex");
+    this.bridge = new EditorBridge({
+      getContext: () => this.bridgeContext(),
+      getBinding: () => this.binding,
+      realpath: async (target) => realpath(target),
+      statFile: async (target) => stat(target),
+      openDocument: async (request) => this.openDocument(request),
+      log: (event, data) => this.log(`bridge.${event}`, data),
+    });
+  }
+
+  /** The exact context a bridge message must match, or null when unbound. */
+  bridgeContext(): EditorBridgeContext | null {
+    const record = this.manager.record;
+    if (!record || !this.adapter) return null;
+    return {
+      instanceId: record.instanceId,
+      nonce: this.bridgeNonce,
+      source: EDITOR_BRIDGE_SOURCE,
+      frameOrigin: this.adapter.origin,
+    };
+  }
+
+  /**
+   * Open one already-validated workspace file in the central editor.
+   *
+   * The editor group is the ACTIVE one (never a new/third column), the document is
+   * the original file on disk (no copy), and a dirty buffer is reused rather than
+   * replaced, so unsaved user edits are never overwritten.
+   */
+  private async openDocument(request: {
+    fsPath: string;
+    uri: string;
+    line: number;
+    column: number;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const groupsBefore = vscode.window.tabGroups.all.length;
+    try {
+      // Never replace an existing buffer for the same real file: a document may be
+      // open through a different path spelling (8.3 short name, symlinked folder)
+      // and may hold unsaved edits. Reuse that document instead of opening the file
+      // from disk again.
+      const target = canonicalPathText(request.fsPath);
+      const existing = vscode.workspace.textDocuments.find(
+        (document) =>
+          document.uri.scheme === "file" && canonicalPathText(document.uri.fsPath) === target,
+      );
+      const document = await vscode.window.showTextDocument(
+        existing?.uri ?? vscode.Uri.file(request.fsPath),
+        {
+          preview: false,
+          preserveFocus: false,
+          viewColumn: vscode.ViewColumn.Active,
+        },
+      );
+      const groupsAfter = vscode.window.tabGroups.all.length;
+      if (groupsAfter > Math.max(groupsBefore, 1)) {
+        return { ok: false, error: "extra-editor-column" };
+      }
+      if (request.line > 0) {
+        const position = new vscode.Position(
+          Math.max(0, request.line - 1),
+          Math.max(0, request.column - 1),
+        );
+        document.selection = new vscode.Selection(position, position);
+        await vscode.commands.executeCommand("revealLine", {
+          lineNumber: position.line,
+          at: "center",
+        });
+      }
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** Let the extension hand over a still-running activation adoption. */
+  setActivationAdoption(promise: Promise<unknown> | null): void {
+    this.activationAdoption = promise;
+  }
+
+  /** Register as the provider for the contributed view. */
+  register(): vscode.Disposable {
+    return vscode.window.registerWebviewViewProvider(DshChatView.viewType, this, {
+      webviewOptions: { retainContextWhenHidden: true },
+    });
+  }
+
+  version(): string {
+    const plain = this.context.extension?.packageJSON as { version?: unknown } | undefined;
+    return typeof plain?.version === "string" ? plain.version : "0.0.0";
+  }
+
+  // ------------------------------------------------------------- webview
+
+  resolveWebviewView(webviewView: vscode.WebviewView): void {
+    this.webviewView = webviewView;
+    this.webview = webviewView.webview;
+    this.visible = webviewView.visible;
+    this.clearWatchdog();
+    this.disposeListeners();
+    this.webview.options = { enableScripts: true };
+    this.disposables.push(webviewView.onDidDispose(() => this.handleDispose()));
+    this.disposables.push(
+      this.webview.onDidReceiveMessage((message: unknown) => {
+        void this.handleMessage(message);
+      }),
+    );
+    this.disposables.push(
+      webviewView.onDidChangeVisibility(() => {
+        this.visible = webviewView.visible;
+        this.log("dshChat.view.visibility", { visible: webviewView.visible });
+        if (webviewView.visible) {
+          if (!this.adapter) void this.connect({ reason: "visible" });
+          else
+            this.postState({
+              status: "connected",
+              url: this.adapter.baseUrl,
+              label: this.connectedLabel(),
+            });
+        }
+      }),
+    );
+    try {
+      this.webview.html = this.renderShellHtml();
+      this.htmlAssigned = true;
+    } catch (error) {
+      this.renderError = `${error instanceof Error ? error.message : String(error)} (cspSource=${JSON.stringify(this.lastCspSource)})`;
+      this.log("dshChat.view.render-failed", { error: this.renderError });
+    }
+    this.log("dshChat.view.assigned", { viewId: VIEW_ID, htmlAssigned: this.htmlAssigned });
+    this.startWatchdog();
+    // Restoring the view must restore the conversation: connect immediately
+    // instead of waiting for a click.
+    void this.connect({ reason: "resolve" });
+  }
+
+  private handleDispose(): void {
+    this.clearWatchdog();
+    this.disposeListeners();
+    this.webview = null;
+    this.webviewView = null;
+    this.rendered = false;
+    // The adapter and the managed DSH host outlive the view on purpose: that is
+    // what makes "close the Side Bar and open it again" resume the same session.
+    this.log("dshChat.view.disposed", {
+      adapterAlive: Boolean(this.adapter),
+      hostAlive: this.manager.ownsHost,
+    });
+  }
+
+  private disposeListeners(): void {
+    const listeners = this.disposables;
+    this.disposables = [];
+    for (const listener of listeners) {
+      try {
+        listener.dispose();
+      } catch {
+        // listener disposal must not break the view lifecycle
+      }
+    }
+  }
+
+  private startWatchdog(): void {
+    this.clearWatchdog();
+    this.renderWatchdog = setTimeout(() => {
+      if (this.rendered) return;
+      this.log("dshChat.view.render-timeout", {});
+      this.lastError = "The DSH Chat Webview did not report readiness in time.";
+      this.output.appendLine(`${new Date().toISOString()} dshChat.view.render-timeout`);
+    }, RENDER_TIMEOUT_MS);
+  }
+
+  private clearWatchdog(): void {
+    if (this.renderWatchdog) {
+      clearTimeout(this.renderWatchdog);
+      this.renderWatchdog = null;
+    }
+  }
+
+  private connectedLabel(): string {
+    return this.hostInfo ? `DSH connected (${this.hostInfo.authority})` : "DSH connected";
+  }
+
+  private renderShellHtml(): string {
+    const cspSource = this.webview?.cspSource ?? "";
+    this.lastCspSource = cspSource;
+    return renderShell({
+      nonce: randomBytes(16).toString("base64"),
+      cspSource,
+      version: this.version(),
+      frameUrl: this.adapter?.baseUrl ?? "",
+      title: "Connecting to local DSH...",
+      detail: "Starting this window's isolated DSH instance.",
+    });
+  }
+
+  /** Re-render the shell for the current connection state. */
+  private rerenderShell(): void {
+    if (!this.webview) return;
+    this.webview.html = this.renderShellHtml();
+  }
+
+  // ------------------------------------------------------------- connect
+
+  /**
+   * Restore or start this window's managed DSH instance, authenticate it, start
+   * the loopback adapter and point the frame at the real DSH Chat.
+   */
+  async connect(options: { reason?: string; force?: boolean } = {}): Promise<ConnectResult> {
+    if (this.connecting && this.connectingEpoch === this.connectionEpoch) return this.connecting;
+    const epoch = this.connectionEpoch;
+    this.connectingEpoch = epoch;
+    const attempt = this.connectInner(options, epoch).finally(() => {
+      if (this.connecting === attempt) {
+        this.connecting = null;
+        this.connectingEpoch = -1;
+      }
+    });
+    this.connecting = attempt;
+    return attempt;
+  }
+
+  private async connectInner(
+    options: {
+      reason?: string;
+      force?: boolean;
+    },
+    epoch: number,
+  ): Promise<ConnectResult> {
+    const reason = options.reason ?? "manual";
+    const force = options.force === true;
+    const superseded = (): boolean => epoch !== this.connectionEpoch;
+    const supersededResult = (): ConnectResult => {
+      this.log("dshChat.connect.superseded", { reason, epoch });
+      return { error: "connection-superseded" };
+    };
+    if (this.activationAdoption) {
+      try {
+        await this.activationAdoption;
+      } catch {
+        // Activation adoption already reported its own outcome.
+      }
+      this.activationAdoption = null;
+    }
+    if (superseded()) return supersededResult();
+    this.lastError = null;
+    this.postState({ status: "connecting", label: "Connecting to local DSH..." });
+    this.log("dshChat.connect.started", { reason, force });
+
+    if (!force && this.adapter && this.hostInfo) {
+      const health = await this.adapter.health();
+      if (superseded()) return supersededResult();
+      if (health.ok) {
+        this.log("dshChat.connect.reused", { upstream: this.hostInfo.authority });
+        this.postState({
+          status: "connected",
+          url: this.adapter.baseUrl,
+          label: this.connectedLabel(),
+        });
+        return { reused: true, baseUrl: this.adapter.baseUrl, upstream: this.hostInfo.authority };
+      }
+      this.hostInfo = null;
+    }
+
+    this.disposeAdapter();
+    await this.manager.initialize();
+    if (superseded()) return supersededResult();
+
+    let instance: ManagerHostInfo;
+    try {
+      instance = await this.manager.ensureInstance();
+    } catch (error) {
+      if (superseded()) return supersededResult();
+      const message = error instanceof Error ? error.message : String(error);
+      this.log("dshChat.connect.instance-failed", {
+        error: message,
+        unverified: error instanceof InstanceUnverifiedError,
+      });
+      this.fail(
+        "Cannot start local DSH",
+        "Check whether DSH is installed, or read the instance diagnostics in the output panel.",
+        message,
+      );
+      return { error: message };
+    }
+
+    let authenticated: AuthenticatedHost | null;
+    try {
+      authenticated = await this.authenticate();
+    } catch (error) {
+      authenticated = null;
+      if (superseded()) return supersededResult();
+      const message = error instanceof Error ? error.message : String(error);
+      this.log("dshChat.connect.auth-failed", { error: message });
+      this.fail(
+        "Cannot authenticate the managed DSH instance",
+        "The launch token printed by the managed instance could not be redeemed for a session cookie.",
+        message,
+      );
+      return { error: message };
+    }
+    if (superseded()) return supersededResult();
+    if (!authenticated) {
+      const message = "the managed DSH instance has no redeemable launch token";
+      this.fail(
+        "Cannot authenticate the managed DSH instance",
+        "The extension refused to load the Chat without a verified browser session.",
+        message,
+      );
+      return { error: message };
+    }
+    let adapter: LocalAdapter | null = null;
+    try {
+      const configuredPort = Number(this.getAdapterPort());
+      const rememberedPort = this.manager.record?.adapterPort;
+      const preferredPort =
+        Number.isInteger(configuredPort) && configuredPort > 0
+          ? configuredPort
+          : typeof rememberedPort === "number" && rememberedPort > 0
+            ? rememberedPort
+            : undefined;
+      adapter = await startLocalAdapter({
+        host: {
+          authority: authenticated.authority,
+          port: authenticated.port,
+          cookie: authenticated.cookie,
+        },
+        token: randomBytes(12).toString("hex"),
+        preferredPort,
+        log: (event, data) => this.log(`adapter.${event}`, data),
+      });
+      if (superseded()) {
+        adapter.dispose();
+        return supersededResult();
+      }
+      this.adapter = adapter;
+      await this.manager.touchRecord({ adapterPort: adapter.port });
+    } catch (error) {
+      if (this.adapter === adapter) this.adapter = null;
+      if (adapter) {
+        try {
+          adapter.dispose();
+        } catch {
+          // best effort
+        }
+      }
+      if (superseded()) return supersededResult();
+      const message = error instanceof Error ? error.message : String(error);
+      this.log("dshChat.adapter-failed", { error: message });
+      this.fail(
+        "Cannot start the DSH connection bridge",
+        "The loopback adapter could not listen locally.",
+        message,
+      );
+      return { error: message };
+    }
+
+    if (!adapter || this.adapter !== adapter || superseded()) return supersededResult();
+    const health = await adapter.health();
+    if (superseded()) {
+      // Stop won the race while this generation was checking its adapter. The
+      // Stop path owns disposal of whatever adapter was installed; do not post a
+      // connected state for the stale generation.
+      return supersededResult();
+    }
+    if (!health.ok) {
+      const message = health.error || `HTTP ${health.status}`;
+      this.log("dshChat.connect.unhealthy", { error: message });
+      this.fail(
+        "DSH is not ready",
+        "The managed DSH is running but its Web UI did not answer.",
+        message,
+      );
+      return { error: message };
+    }
+    // No await between this final check, the hostInfo assignment and the
+    // connected state post below: a Stop cannot interleave in that synchronous
+    // block. Earlier awaits always check the epoch before mutating connection
+    // state.
+    this.hostInfo = authenticated;
+
+    this.log("dshChat.connect.connected", {
+      upstream: authenticated.authority,
+      instanceId: instance.instanceId,
+      adapterPort: adapter.port,
+      elapsedMs: Date.now(),
+    });
+    this.postState({
+      status: "connected",
+      url: adapter.baseUrl,
+      label: this.connectedLabel(),
+      ownsHost: this.manager.ownsHost,
+    });
+    if (this.webview && this.rendered) this.rerenderShell();
+    return {
+      baseUrl: adapter.baseUrl,
+      upstream: authenticated.authority,
+      ownsHost: this.manager.ownsHost,
+    };
+  }
+
+  /** Force a fresh connection; the managed instance is re-verified first. */
+  async reconnect(): Promise<ConnectResult> {
+    return this.connect({ reason: "reconnect", force: true });
+  }
+
+  /**
+   * Stop the adapter and the managed host this extension started.
+   *
+   * Only a proven service exit is reported as stopped. A `killed` request whose
+   * exit was not confirmed keeps the adapter, host info, record and launch token
+   * (via the manager) and reports a retryable "not confirmed" state instead of
+   * idle, so the user is never told DSH stopped when it may still be running.
+   */
+  async stopManagedHost(): Promise<{
+    stopped: boolean;
+    confirmed: boolean;
+    restartSafe: boolean;
+    reason: string;
+  }> {
+    // Invalidate every in-flight Connect/Reconnect generation immediately. A
+    // result that resolves after this point may not install an adapter, rewrite
+    // hostInfo or post a connected state.
+    this.connectionEpoch += 1;
+    const result = await this.manager.stop("stop-command");
+    const outcome = classifyManagedStop(result);
+    this.log("dshChat.host.stop", {
+      action: result.action,
+      status: result.status,
+      reason: result.reason,
+      killed: result.killed,
+      cleaned: result.cleaned,
+      exitConfirmed: result.exitConfirmed,
+      state: outcome.state,
+    });
+    if (outcome.confirmed) {
+      this.disposeAdapter();
+      this.hostInfo = null;
+      this.postState({ status: "idle", label: outcome.label, detail: outcome.detail });
+    } else {
+      // A refused or unconfirmed stop leaves the instance (and its Chat) running.
+      // Keep the adapter, host info and retry context; never pretend the Chat is
+      // idle or dispose the connection the user may still need.
+      this.lastError = `${outcome.label} (${result.reason})`;
+      this.postState({
+        status: "error",
+        label: outcome.label,
+        detail: outcome.detail,
+        error: result.reason,
+        retryable: outcome.retryable,
+      });
+    }
+    return {
+      stopped: outcome.confirmed,
+      confirmed: outcome.confirmed,
+      restartSafe: stopAllowsRestart(result),
+      reason: result.reason,
+    };
+  }
+
+  /** Restart the managed host and reconnect. */
+  async restart(): Promise<ConnectResult> {
+    const stop = await this.stopManagedHost();
+    if (!stop.restartSafe) {
+      // Refusing the restart is the only safe answer: the old instance could not be
+      // proven stopped, so starting a second one would create a duplicate.
+      const message = `cannot restart: the managed DSH instance was not proven stopped (${stop.reason})`;
+      this.log("dshChat.restart.refused", { reason: stop.reason });
+      return { error: message };
+    }
+    return this.connect({ reason: "restart", force: true });
+  }
+
+  /** URL a normal browser can open for the same DSH host. */
+  browserUrl(): string | null {
+    return this.manager.browserUrl();
+  }
+
+  isConnected(): boolean {
+    return Boolean(this.adapter) && Boolean(this.hostInfo);
+  }
+
+  baseUrl(): string | null {
+    return this.adapter ? this.adapter.baseUrl : null;
+  }
+
+  disposeAdapter(): void {
+    if (!this.adapter) return;
+    try {
+      this.adapter.dispose();
+    } catch {
+      // disposal is best effort
+    }
+    this.adapter = null;
+  }
+
+  /** Extension shutdown: dispose the adapter, never stop the instance here. */
+  dispose(): void {
+    this.connectionEpoch += 1;
+    this.clearWatchdog();
+    this.disposeListeners();
+    this.disposeAdapter();
+    this.hostInfo = null;
+    this.webview = null;
+    this.webviewView = null;
+  }
+
+  // ------------------------------------------------------------- messages
+
+  async handleMessage(message: unknown): Promise<void> {
+    if (!message || typeof message !== "object") return;
+    const payload = message as { type?: unknown; [key: string]: unknown };
+    if (typeof payload.type !== "string") return;
+    switch (payload.type) {
+      case MESSAGE.SHELL_READY:
+        this.rendered = true;
+        this.clearWatchdog();
+        this.log("dshChat.shell.ready", {});
+        if (this.adapter) {
+          this.postState({
+            status: "connected",
+            url: this.adapter.baseUrl,
+            label: this.connectedLabel(),
+          });
+        }
+        return;
+      case MESSAGE.FRAME_LOADED:
+        this.frameLoaded = true;
+        this.log("dshChat.frame.loaded", {});
+        this.lastError = null;
+        return;
+      case MESSAGE.FRAME_ERROR:
+        this.log("dshChat.frame.error", { message: payload.message ?? null });
+        this.lastError =
+          typeof payload.message === "string" ? payload.message : "Unknown webview error";
+        return;
+      case MESSAGE.RETRY:
+        await vscode.commands.executeCommand("skillStudio.reconnectDshChat");
+        return;
+      case EDITOR_OPEN_MESSAGE: {
+        // The shell already proved this message came from the framed DSH document's
+        // exact loopback origin; the bridge proves it is addressed to this window's
+        // controlled instance with the right nonce before any path is touched.
+        const response = await this.bridge.handle(payload);
+        this.lastBridgeResult = {
+          requestId: typeof payload.requestId === "string" ? payload.requestId : null,
+          ok: response.ok,
+          error: response.error,
+        };
+        this.postMessage(response as unknown as Record<string, unknown>);
+        return;
+      }
+      default: {
+        // An unsupported `ca/*` operation must get an explicit correlated refusal
+        // instead of silence, so the DSH client can report it.
+        if (payload.type.startsWith("ca/")) {
+          const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+          this.lastBridgeResult = {
+            requestId,
+            ok: false,
+            error: UNSUPPORTED_OPERATION_REASON,
+          };
+          this.log("dshChat.message.unsupported", { type: payload.type.slice(0, 80) });
+          this.postMessage({
+            type: EDITOR_OPEN_RESULT_MESSAGE,
+            protocolVersion: EDITOR_BRIDGE_PROTOCOL_VERSION,
+            requestId,
+            instanceId: this.manager.record?.instanceId ?? null,
+            ok: false,
+            error: UNSUPPORTED_OPERATION_REASON,
+            message: `${describeEditorOpenError(UNSUPPORTED_OPERATION_REASON)} (${payload.type.slice(0, 80)})`,
+          });
+          return;
+        }
+        this.log("dshChat.message.unknown", { type: payload.type });
+      }
+    }
+  }
+
+  postMessage(payload: Record<string, unknown>): void {
+    if (!this.webview) return;
+    void this.webview.postMessage(payload);
+  }
+
+  postState(payload: Record<string, unknown>): void {
+    this.postMessage({ type: MESSAGE.STATE, ...payload });
+  }
+
+  private fail(label: string, detail: string, error: string): void {
+    this.lastError = error || label;
+    this.postState({ status: "error", label, detail, error: String(this.lastError) });
+    this.output.appendLine(
+      `${new Date().toISOString()} dshChat.error ${JSON.stringify({ label, error })}`,
+    );
+  }
+
+  /** Full diagnostics record; contains no cookie or launch token. */
+  async diagnostics(): Promise<Record<string, unknown>> {
+    const health = this.adapter
+      ? await this.adapter.health()
+      : { ok: false, status: 0, error: "adapter not started" };
+    return {
+      viewId: VIEW_ID,
+      viewResolved: Boolean(this.webview),
+      visible: this.visible,
+      htmlAssigned: this.htmlAssigned,
+      renderError: this.renderError,
+      cspSource: this.lastCspSource,
+      rendered: this.rendered,
+      frameLoaded: this.frameLoaded,
+      connected: Boolean(this.adapter) && health.ok,
+      upstream: this.hostInfo?.authority ?? null,
+      adapterOrigin: this.adapter?.origin ?? null,
+      adapterPort: this.adapter?.port ?? null,
+      adapterPrefix: this.adapter?.prefix ?? null,
+      adapterTraffic: this.adapter?.stats() ?? null,
+      ownsHost: this.manager.ownsHost,
+      plugins: this.manager.plugins,
+      bridge: {
+        state: this.bridge.lastContextState(),
+        contextConfigured: this.bridgeContext() !== null,
+        lastResult: this.lastBridgeResult,
+      },
+      workspaceBinding: this.binding.snapshot(),
+      instance: await this.manager.diagnostics(),
+      health,
+      lastError: this.lastError,
+      version: this.version(),
+      vscodeVersion: vscode.version,
+      platform: `${process.platform}-${process.arch}`,
+    };
+  }
+}

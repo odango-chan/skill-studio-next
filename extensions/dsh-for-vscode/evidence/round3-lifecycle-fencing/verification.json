@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "round": 3,
+  "title": "Instance Lifecycle Fencing Remediation (RR3-F1..RR3-F4)",
+  "repository": "odango-chan/skill-studio-next",
+  "pr": 9,
+  "branch": "feat/fd-c-01-dsh-vscode",
+  "baseMain": "10bcabb67a4caa2d7d8163e0ed8e08cc414b0711",
+  "beforeHead": "0a7c1cc2155b1960d58a5b19181037a3ebf8e4f3",
+  "codeHead": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+  "testedHead": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+  "evidenceSnapshotHead": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+  "headMetadataNote": "evidenceSnapshotHead is the known code commit against which this evidence snapshot was generated. The evidence directory is added in a later commit; that commit's own SHA is intentionally not recorded in its contents (no self-reference) and is reported in the delivery report.",
+  "codeCommits": [
+    "60842bf5aadc837b59a513b5ec16a0e33850a644",
+    "a8ded18d20ecc652faa3b3d3af3009aec02e4c38",
+    "13489d7905b5a8e520b09ce2e6d699314e7f3e73"
+  ],
+  "dshBaseline": "0.2.2-rc.5",
+  "environment": {
+    "windows": {
+      "platform": "win32-x64",
+      "node": "v24.18.0",
+      "claimBackend": "win32-mutex",
+      "dshLauncher": "env-pinned 0.2.2-rc.5 (SSN_DSH_LAUNCHER)"
+    },
+    "linux": {
+      "environment": "WSL2 Ubuntu-26.04",
+      "platform": "linux-x64",
+      "node": "v24.22.1",
+      "claimBackend": "lease"
+    }
+  },
+  "commands": {
+    "windows": [
+      {
+        "command": "pnpm run typecheck",
+        "status": "PASS",
+        "exitCode": 0,
+        "log": "windows/typecheck.log"
+      },
+      {
+        "command": "pnpm test",
+        "status": "PASS",
+        "exitCode": 0,
+        "tests": "448 passed, 5 skipped, 32 passed files, 1 skipped file (33 files)",
+        "log": "windows/test.log"
+      },
+      {
+        "command": "pnpm exec vitest run extensions/dsh-for-vscode/test/unit/instance-lifecycle-round3.test.ts extensions/dsh-for-vscode/test/unit/registry-round3.test.ts",
+        "status": "PASS",
+        "exitCode": 0,
+        "tests": "20 passed, 2 files",
+        "log": "windows/targeted-round3.log"
+      },
+      {
+        "command": "pnpm run test:extension-lifecycle (SSN_DSH_LAUNCHER pinned 0.2.2-rc.5)",
+        "status": "PASS",
+        "exitCode": 0,
+        "steps": "15 passed, 0 failed",
+        "evidence": "windows/instance-lifecycle.json",
+        "log": "windows/lifecycle.log"
+      },
+      {
+        "command": "pnpm run test:extension-concurrency",
+        "status": "PASS",
+        "exitCode": 0,
+        "steps": "12 passed, 0 failed",
+        "claimBackend": "win32-mutex",
+        "evidence": "windows/instance-concurrency.json",
+        "log": "windows/concurrency.log"
+      },
+      {
+        "command": "pnpm run check",
+        "status": "PASS",
+        "exitCode": 0,
+        "log": "windows/check.log"
+      }
+    ],
+    "linux": [
+      {
+        "command": "pnpm test",
+        "status": "PASS",
+        "exitCode": 0,
+        "tests": "451 passed, 2 skipped, 33 files",
+        "log": "linux/test.log"
+      },
+      {
+        "command": "node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence",
+        "status": "PASS",
+        "exitCode": 0,
+        "steps": "8 passed, 0 failed; CONC.07-09 and CONC.12 NOT_RUN (Windows-only real fixture)",
+        "claimBackend": "lease",
+        "log": "linux/concurrency.log"
+      },
+      {
+        "command": "pnpm run check",
+        "status": "PASS",
+        "exitCode": 0,
+        "log": "linux/check.log"
+      }
+    ]
+  },
+  "round3": {
+    "RR3-F1": "PASS",
+    "RR3-F2": "PASS",
+    "RR3-F3": "PASS",
+    "RR3-F4": "PASS (evidence governance in this directory)",
+    "R3-SLC-01": "PASS",
+    "R3-SLC-02": "PASS",
+    "R3-SLC-03": "PASS",
+    "R3-SLC-04": "PASS",
+    "R3-SLC-05": "PASS",
+    "R3-SLC-06": "PASS",
+    "R3-SLC-07": "PASS",
+    "R3-EPOCH-01": "PASS",
+    "R3-EPOCH-02": "PASS",
+    "R3-EPOCH-03": "PASS",
+    "R3-REG-01": "PASS",
+    "R3-REG-02": "PASS",
+    "R3-REG-03": "PASS",
+    "R3-REG-04": "PASS",
+    "R3-REG-05": "PASS",
+    "R3-REG-06": "PASS",
+    "R3-REG-07": "PASS",
+    "R3-REG-08": "PASS",
+    "CONC.11": "PASS (Windows named mutex and Linux lease, real two-process contention)",
+    "CONC.12": "PASS (Windows only, real .cmd/Node service fixture)"
+  },
+  "originalRegression": {
+    "SLC-01..SLC-13": "PASS (full pnpm test, Windows and Linux)",
+    "R2-SLC-14..R2-SLC-22": "PASS (full pnpm test, Windows and Linux)",
+    "R2-REG-01..R2-REG-08": "PASS (full pnpm test, Windows and Linux)",
+    "R2-LEASE-A/B/C": "SKIPPED on Windows (lease-only backend), PASS on Linux/WSL real lease",
+    "CONC.01..CONC.06, CONC.10": "PASS (Windows named mutex and Linux lease)",
+    "CONC.07..CONC.09, CONC.12": "PASS on Windows; NOT_RUN on Linux (Windows-only real service fixture)"
+  },
+  "githubActions": {
+    "head": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+    "foundation": {
+      "run": 49766757614,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766757614",
+      "event": "pull_request",
+      "headSha": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+      "windows": "success",
+      "ubuntu": "success"
+    },
+    "governance": {
+      "pullRequestRun": 49766757596,
+      "pullRequestUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766757596",
+      "pushRun": 49766747761,
+      "pushUrl": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766747761",
+      "event": "pull_request and push",
+      "headSha": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+      "conclusion": "success"
+    },
+    "evidenceCommitCi": "NOT_RECORDED_IN_THIS_JSON — the evidence commit's own SHA and CI runs are reported in the delivery report; no self-reference is written into the evidence tree."
+  },
+  "notRun": [
+    "Real DSH GUI / real VS Code installed acceptance (test:extension-gui / test:extension-host / test:extension-installed-plugins) — NOT_RUN; unit tests and the test-fixture DSH lifecycle are not GUI acceptance.",
+    "CONC.07, CONC.08, CONC.09, CONC.12 on Linux — NOT_RUN (Windows-only real .cmd/Get-CimInstance/taskkill fixture).",
+    "R2-LEASE-A/B/C on Windows — SKIPPED (non-Windows lease backend only)."
+  ],
+  "residualRisks": [
+    "The OS-level crash window between spawnProcess() and the first durable identity handoff cannot be eliminated atomically by JavaScript/OS APIs. The launch guard is held across spawn and the immediate launcher handoff; if the Extension Host process is killed inside that window, recovery relies on the durable launch-decision marker plus the instance-directory process scan and Owner Marker/identity re-probe. The scan is best-effort and fails closed (retains the record) when unreadable/ambiguous; it is not a kernel handle proof.",
+    "On POSIX the hard-link lease is protected against takeover while the recorded holder process is still alive for the launch guard and per-window lifecycle lock; ordinary per-instance claims retain historical expiry recovery. A container/namespace where /proc or process liveness is unreadable falls back to conservative refusal (claim-busy), not takeover.",
+    "PID reuse between identity re-probe and kill remains the theoretical TOCTOU window (RV-05); no kernel Job Object/handle proof is added in this round.",
+    "Real VS Code Extension Host / GUI acceptance remains unperformed in this round (NOT_RUN); automated evidence does not replace it.",
+    "The Windows test timeout was raised to 120s in vitest.config.ts because the real cross-process mutex helper makes the extended lifecycle tests slow under parallel Windows load; this relaxes only the deadline, not any assertion."
+  ]
+}
