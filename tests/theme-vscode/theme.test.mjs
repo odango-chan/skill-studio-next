@@ -87,7 +87,7 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   assert.deepEqual(codes(report), []);
   assert.equal(report.facts.extensionId, EXPECTED_EXTENSION_ID);
-  assert.equal(report.facts.version, "0.1.5");
+  assert.equal(report.facts.version, "0.1.6");
   assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
   assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
   assert.deepEqual(report.facts.previewStylePaths, [EXPECTED_PREVIEW_STYLE_PATH]);
@@ -124,8 +124,12 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
     tableHeaderRule,
     /background-color:\s*var\(--vscode-sideBarSectionHeader-background/,
   );
-  assert.match(tableHeaderRule, /background-color:\s*color-mix\(/);
-  assert.match(tableHeaderRule, /--vscode-textLink-foreground/);
+  assert.match(
+    tableHeaderRule,
+    /color-mix\(\s*in srgb,\s*var\(--vscode-focusBorder\) 6%,\s*var\(--vscode-agentsChatInput-background, var\(--vscode-input-background, var\(--vscode-editor-background\)\)\)\s*\)/,
+    "Table header must match the native chat information notice tint",
+  );
+  assert.doesNotMatch(tableHeaderRule, /--vscode-textLink-foreground/);
   assert.match(css, /@media\s*\(forced-colors:\s*active\)/);
   const previewSyntaxTokens = [
     "--vscode-terminal-ansiMagenta",

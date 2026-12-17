@@ -86,7 +86,15 @@ exports.run = async function run() {
   ]) {
     assert.ok(previewCss.includes(token), `Preview CSS must consume ${token}`);
   }
-  assert.ok(previewCss.includes("color-mix("), "table header must use an active-host accent tint");
+  const tableHeaderRule =
+    previewCss.match(/table:not\(\.frontmatter\)\s+thead th\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(
+    tableHeaderRule,
+    /var\(--vscode-focusBorder\) 6%/,
+    "table header must use the native chat information notice accent tint",
+  );
+  assert.match(tableHeaderRule, /--vscode-agentsChatInput-background/);
+  assert.match(tableHeaderRule, /--vscode-input-background/);
   assert.ok(previewCss.includes(".hljs-keyword"), "Preview must theme highlight.js token classes");
   const fixtureContent = fs.readFileSync(
     path.resolve(__dirname, "../../fixtures/theme-vscode-demo/skill.md"),

@@ -313,8 +313,8 @@ table:not(.frontmatter) thead th {
   background-color: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background));
   background-color: color-mix(
     in srgb,
-    var(--vscode-textLink-foreground, var(--vscode-editor-foreground)) 7%,
-    var(--vscode-editor-background)
+    var(--vscode-focusBorder) 6%,
+    var(--vscode-agentsChatInput-background, var(--vscode-input-background, var(--vscode-editor-background)))
   );
   color: var(--vscode-editor-foreground);
   font-weight: 600;

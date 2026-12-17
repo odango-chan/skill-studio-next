@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
 export const EXTENSION_REL = "extensions/theme-vscode";
-export const VSIX_REL = "artifacts/theme-vscode/skill-studio-theme-0.1.5.vsix";
+export const VSIX_REL = "artifacts/theme-vscode/skill-studio-theme-0.1.6.vsix";
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
@@ -130,7 +130,7 @@ export function validateVsix(buffer, sourceThemeText, sourcePreviewCss) {
   );
   assert(packagedManifest.publisher === "odango-chan", "packaged publisher changed");
   assert(packagedManifest.name === "skill-studio-theme", "packaged extension name changed");
-  assert(packagedManifest.version === "0.1.5", "packaged version changed");
+  assert(packagedManifest.version === "0.1.6", "packaged version changed");
   assert(packagedManifest.main === undefined, "packaged manifest must not declare main");
   assert(packagedManifest.browser === undefined, "packaged manifest must not declare browser");
   const themes = packagedManifest.contributes?.themes;
@@ -187,7 +187,7 @@ export function validateVsix(buffer, sourceThemeText, sourcePreviewCss) {
   for (const fragment of [
     'Id="skill-studio-theme"',
     'Publisher="odango-chan"',
-    'Version="0.1.5"',
+    'Version="0.1.6"',
     "Themes",
   ]) {
     assert(vsixManifest.includes(fragment), `extension.vsixmanifest is missing ${fragment}`);

@@ -389,3 +389,18 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 本地未安装可运行的 Chromium / VS Code / vsce；真实布局、Host 和 VSIX 打包在本地
   均为 NOT_RUN，等待本轮 CI / 实际 VS Code 窗口确认。静态检查不代表布局观感验收。
 - TH-10 保持 PARTIAL；不合并、转 Ready、发布或打 Tag。
+
+## 14. 第六轮 Markdown Preview 表头色与原生 Chat 对齐（PR #14 · VSIX 0.1.6）
+
+- 日期：2026-12-17；整改基线 `53e16ca478927929bb62f40e217fcac026a20bf9`。
+- 0.1.5 CI 已通过（Windows / Ubuntu、打包、真实 VS Code Host 安装/切换/卸载），
+  [run 49949754954](https://github.com/odango-chan/skill-studio-next/actions/runs/49949754954)；
+  Owner 已在实际 Preview 窗口确认列宽可接受，本轮不再更改布局。
+- Owner 发现表头与原生 Copilot 信息框存在色差。经核对 VS Code 1.150.0
+  [chatInputNotice.css](https://github.com/microsoft/vscode/blob/1.150.0/src/vs/workbench/contrib/chat/browser/widget/input/media/chatInputNotice.css)，
+  信息框使用 `focusBorder` 的 6% 与 Chat/input 背景色混合。
+- 表头静态 CSS 改为相同规则；Preview 缺失 Chat/input 背景 Token 时回退到 editor.background。
+  不改主题 JSON、H1/H2、链接、高对比覆盖、列宽或其他样式。
+- 本地校验与 23 项主题单测 PASS；更新的脚本语法检查 PASS。
+  本地真实宿主和视觉复验 NOT_RUN；本轮 CI 及 Owner 实际窗口确认待补。
+- TH-10 仍为 PARTIAL；保持 PR OPEN / Draft，不合并、转 Ready、发布或打 Tag。
