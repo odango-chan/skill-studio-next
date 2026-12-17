@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-17T01:31:03Z",
+  "generatedAt": "2026-12-17T02:26:03Z",
   "vsCodeVersion": "1.150.0",
-  "vsixBytes": 10110,
+  "vsixBytes": 10186,
   "vsixEntries": [
     "extension.vsixmanifest",
     "[Content_Types].xml",
@@ -21,9 +21,9 @@
   "uninstalled": true,
   "installedDirectoryCleanup": "leftover-files-cleaned-by-vscode-on-next-start",
   "extensionHostAfterUninstall": "PASS",
-  "workflowRunId": 49951048132,
-  "workflowJobId": 153962785338,
-  "vsixSha256": "1e5210b46bd6fd0a9d197102b7262bafb2705bd70fc3d3fb26957dc0c36f03ed",
-  "artifactId": 17068108951,
-  "artifactZipSha256": "68fcb81ad314a671da3037a75a77e4caafbac3af6b296f60f2ce8db38cf8c34a"
+  "workflowRunId": 49958945172,
+  "workflowJobId": 153989101762,
+  "vsixSha256": "279bb36563aebf24bb88884698d493bd68602fe8902453be1c003a54dc610ac3",
+  "artifactId": 17072412758,
+  "artifactZipSha256": "bc8ccf3788c9f45e9d4520baf615494616e65d516e89b55cdb11e83a26438343"
 }
