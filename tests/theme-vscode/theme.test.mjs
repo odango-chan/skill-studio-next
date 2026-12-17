@@ -103,8 +103,12 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.facts.legacyThemeSha256, LEGACY_THEME_SHA256);
   assert.deepEqual(report.facts.adaptedColorKeys, [...ADAPTED_COLOR_KEYS]);
   assert.deepEqual(report.facts.brightAnsiColorKeys, [...BRIGHT_ANSI_COLOR_KEYS]);
-  assert.deepEqual(report.facts.approvedLegacyColorOverrides, { ...APPROVED_LEGACY_COLOR_OVERRIDES });
-  assert.deepEqual(report.facts.approvedAdaptedColorOverrides, { ...APPROVED_ADAPTED_COLOR_OVERRIDES });
+  assert.deepEqual(report.facts.approvedLegacyColorOverrides, {
+    ...APPROVED_LEGACY_COLOR_OVERRIDES,
+  });
+  assert.deepEqual(report.facts.approvedAdaptedColorOverrides, {
+    ...APPROVED_ADAPTED_COLOR_OVERRIDES,
+  });
 });
 
 test("declares a static native Markdown Preview stylesheet that follows host tokens", () => {
@@ -202,9 +206,7 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
 test("preserves legacy theme structure with explicit evidence-backed contrast overrides", () => {
   const report = validateThemeExtension({ root: REPO_ROOT });
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
-  const theme = readJson(
-    path.join(SOURCE_EXTENSION, "themes/skill-studio-light-color-theme.json"),
-  );
+  const theme = readJson(path.join(SOURCE_EXTENSION, "themes/skill-studio-light-color-theme.json"));
   for (const [key, value] of Object.entries(PROVENANCE_COLORS)) {
     assert.equal(theme.colors[key], value, key);
   }
@@ -283,29 +285,26 @@ test("remediated Light UI text, focus, syntax and all 16 ANSI roles meet role th
       (Array.isArray(entry.scope) ? entry.scope : [entry.scope]).includes(scope),
     ).settings.foreground;
   for (const scope of ["comment", "punctuation", "entity.name.type"]) {
-    assert.ok(
-      contrastRatio(tokenForeground(scope), colors["editor.background"]) >= 4.5,
-      scope,
-    );
+    assert.ok(contrastRatio(tokenForeground(scope), colors["editor.background"]) >= 4.5, scope);
   }
   for (const selector of ["comment", "namespace", "type", "class", "property"]) {
     const declaration = theme.semanticTokenColors[selector];
     const foreground = typeof declaration === "string" ? declaration : declaration.foreground;
-    assert.ok(
-      contrastRatio(foreground, colors["editor.background"]) >= 4.5,
-      selector,
-    );
+    assert.ok(contrastRatio(foreground, colors["editor.background"]) >= 4.5, selector);
   }
   const ansiKeys = [
-    "terminal.ansiBlack", "terminal.ansiRed", "terminal.ansiGreen", "terminal.ansiYellow",
-    "terminal.ansiBlue", "terminal.ansiMagenta", "terminal.ansiCyan", "terminal.ansiWhite",
+    "terminal.ansiBlack",
+    "terminal.ansiRed",
+    "terminal.ansiGreen",
+    "terminal.ansiYellow",
+    "terminal.ansiBlue",
+    "terminal.ansiMagenta",
+    "terminal.ansiCyan",
+    "terminal.ansiWhite",
     ...BRIGHT_ANSI_COLOR_KEYS,
   ];
   for (const key of ansiKeys) {
-    assert.ok(
-      contrastRatio(colors[key], colors["terminal.background"]) >= 4.5,
-      key,
-    );
+    assert.ok(contrastRatio(colors[key], colors["terminal.background"]) >= 4.5, key);
   }
 });
 
