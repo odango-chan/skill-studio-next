@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-16T10:29:38.2867101Z",
+  "generatedAt": "2026-12-17T01:31:03Z",
   "vsCodeVersion": "1.150.0",
-  "vsixBytes": 10125,
+  "vsixBytes": 10110,
   "vsixEntries": [
     "extension.vsixmanifest",
     "[Content_Types].xml",
@@ -12,13 +12,18 @@
     "extension/themes/skill-studio-light-color-theme.json"
   ],
   "installedExtensions": [
-    "odango-chan.skill-studio-theme@0.1.4"
+    "odango-chan.skill-studio-theme@0.1.6"
   ],
   "installedThemeColorCount": 141,
   "installedThemeTokenRuleCount": 16,
-  "installedPreviewStyleBytes": 12395,
+  "installedPreviewStyleBytes": 11924,
   "extensionHost": "PASS",
   "uninstalled": true,
   "installedDirectoryCleanup": "leftover-files-cleaned-by-vscode-on-next-start",
-  "extensionHostAfterUninstall": "PASS"
+  "extensionHostAfterUninstall": "PASS",
+  "workflowRunId": 49951048132,
+  "workflowJobId": 153962785338,
+  "vsixSha256": "1e5210b46bd6fd0a9d197102b7262bafb2705bd70fc3d3fb26957dc0c36f03ed",
+  "artifactId": 17068108951,
+  "artifactZipSha256": "68fcb81ad314a671da3037a75a77e4caafbac3af6b296f60f2ce8db38cf8c34a"
 }
