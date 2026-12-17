@@ -460,8 +460,12 @@ test("fails when a syntax token rule or semantic color is changed", (t) => {
   });
   const report = validateThemeExtension({ root });
   assert.equal(report.ok, false);
-  assert.ok(hasError(report, "THM-020", "legacy tokenColors changed outside approved contrast overrides"));
-  assert.ok(hasError(report, "THM-020", "legacy semanticTokenColors changed outside approved contrast overrides"));
+  assert.ok(
+    hasError(report, "THM-020", "legacy tokenColors changed outside approved contrast overrides"),
+  );
+  assert.ok(
+    hasError(report, "THM-020", "legacy semanticTokenColors changed outside approved contrast overrides"),
+  );
 });
 
 test("fails when a syntax token rule uses an invalid foreground", (t) => {
