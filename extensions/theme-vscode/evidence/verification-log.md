@@ -456,3 +456,11 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 5. TH-02 仍 PARTIAL；TH-10 仍 PARTIAL。未发行 A Dark；不修改 B/C，不合并、不转 Ready、不打 Tag、不发布。
 
 本轮不调整 141 项颜色、16 条 TextMate 规则或 Preview CSS 色值；对比度筛查项作为待人工核验风险登记。
+
+### 0.1.6 证据包再校准（审计矩阵 / README 同步后）
+
+- 最新文档同步提交后重新运行 [Foundation run 49958945172](https://github.com/odango-chan/skill-studio-next/actions/runs/49958945172)：Windows / Ubuntu PASS；23 项主题单测 PASS；VSIX 打包 PASS；Windows 真实 Extension Host、安装/主题切换/卸载 PASS；Governance [run 49958945385](https://github.com/odango-chan/skill-studio-next/actions/runs/49958945385) PASS。
+- 该次重新打包的 0.1.6 VSIX 为 10186 bytes / 7 entries，SHA-256 `279bb36563aebf24bb88884698d493bd68602fe8902453be1c003a54dc610ac3`；Markdown Preview CSS 11924 bytes。
+- 当前 Actions artifact：[17072412758](https://github.com/odango-chan/skill-studio-next/actions/runs/49958945172)，ZIP 9856 bytes，SHA-256 `bc8ccf3788c9f45e9d4520baf615494616e65d516e89b55cdb11e83a26438343`，截至 2026-12-24 可用。
+- `host-verification.json` 以本次真实 Host job 的日志、VSIX hash 和 artifact id 校准。此后若仅更新 evidence/Markdown 文档，不改变 VSIX 内容；如修改 README、主题 CSS、manifest 或其他打包资源，必须重新生成 VSIX 并再次校准其哈希。
+- 仍仅证明 CI / 包 / Host 生命周期，不代表 Light / Dark / High Contrast 等人工视觉检查完成。TH-02 / TH-10 保持 PARTIAL。
