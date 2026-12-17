@@ -464,7 +464,11 @@ test("fails when a syntax token rule or semantic color is changed", (t) => {
     hasError(report, "THM-020", "legacy tokenColors changed outside approved contrast overrides"),
   );
   assert.ok(
-    hasError(report, "THM-020", "legacy semanticTokenColors changed outside approved contrast overrides"),
+    hasError(
+      report,
+      "THM-020",
+      "legacy semanticTokenColors changed outside approved contrast overrides",
+    ),
   );
 });
 
