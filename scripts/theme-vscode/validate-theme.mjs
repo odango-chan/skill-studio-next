@@ -754,7 +754,11 @@ function validateProvenance(theme, legacy, errors) {
   for (const [key, value] of Object.entries(APPROVED_ADAPTED_COLOR_OVERRIDES)) {
     if (currentColors[key] !== value) {
       errors.push(
-        finding("THM-020", "theme", `adapted color "${key}" must be "${value}" after contrast remediation`),
+        finding(
+          "THM-020",
+          "theme",
+          `adapted color "${key}" must be "${value}" after contrast remediation`,
+        ),
       );
     }
   }
@@ -762,7 +766,13 @@ function validateProvenance(theme, legacy, errors) {
   const expectedAdded = [...ADAPTED_COLOR_KEYS, ...BRIGHT_ANSI_COLOR_KEYS].sort();
   const actualAdded = [...added].sort();
   if (JSON.stringify(actualAdded) !== JSON.stringify(expectedAdded)) {
-    errors.push(finding("THM-021", "theme", `added color tokens must equal the documented Preview ADAPT + Bright ANSI set; expected [${expectedAdded.join(", ")}], found [${actualAdded.join(", ")}]`));
+    errors.push(
+      finding(
+        "THM-021",
+        "theme",
+        `added color tokens must equal the documented Preview ADAPT + Bright ANSI set; expected [${expectedAdded.join(", ")}], found [${actualAdded.join(", ")}]`,
+      ),
+    );
   }
   const expectedTokenColors = JSON.parse(JSON.stringify(legacy.tokenColors));
   for (const rule of expectedTokenColors) {
@@ -772,7 +782,13 @@ function validateProvenance(theme, legacy, errors) {
     }
   }
   if (JSON.stringify(expectedTokenColors) !== JSON.stringify(theme.tokenColors)) {
-    errors.push(finding("THM-020", "theme", "legacy tokenColors changed outside approved contrast overrides or were reordered"));
+    errors.push(
+      finding(
+        "THM-020",
+        "theme",
+        "legacy tokenColors changed outside approved contrast overrides or were reordered",
+      ),
+    );
   }
   const expectedSemantic = JSON.parse(JSON.stringify(legacy.semanticTokenColors));
   for (const [selector, foreground] of Object.entries(APPROVED_LEGACY_SEMANTIC_OVERRIDES)) {
@@ -783,7 +799,13 @@ function validateProvenance(theme, legacy, errors) {
     }
   }
   if (JSON.stringify(expectedSemantic) !== JSON.stringify(theme.semanticTokenColors)) {
-    errors.push(finding("THM-020", "theme", "legacy semanticTokenColors changed outside approved contrast overrides"));
+    errors.push(
+      finding(
+        "THM-020",
+        "theme",
+        "legacy semanticTokenColors changed outside approved contrast overrides",
+      ),
+    );
   }
   return { legacyColorCount: Object.keys(legacyColors).length };
 }
