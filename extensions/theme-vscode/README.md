@@ -106,12 +106,14 @@ Evidence is recorded in [`evidence/`](evidence/):
 - [`evidence/migration-matrix.md`](evidence/migration-matrix.md) — KEEP / ADAPT /
   REMOVE / DEFER matrix, legacy source commit and blob, behavior differences.
 - [`evidence/verification-log.md`](evidence/verification-log.md) — real command
-  results, TH-01 / TH-02 / TH-08 status, component exceptions and `NOT_RUN` items.
+  results, TH-01 / TH-02 / TH-08 / TH-10 status, component exceptions and `NOT_RUN` items.
+- [`evidence/visual-audit-matrix.md`](evidence/visual-audit-matrix.md) — full Workbench,
+  Editor, Markdown Preview, interaction-state and contrast-risk coverage matrix.
 - [`evidence/screenshots/`](evidence/screenshots/) — screenshots from a real
   VS Code 1.150.0 window with an isolated profile and the VSIX installed. They
   are not mocks and not legacy screenshots.
 
-Known pending visual confirmation:
+Known pending visual confirmation (candidate 0.1.6; see the current visual audit matrix):
 
 - This VS Code 1.150.0 window does not render a bottom Status Bar (host layout
   behavior; `workbench.statusBar.visible` is true). Status Bar colors stay in the
