@@ -38,8 +38,8 @@ export const LEGACY_THEME_BLOB = "0d9a6e1bffb20f7422056338a68fa3ffc86b4b58";
 export const LEGACY_THEME_SHA256 =
   "aca5efbf13615f682abfa1398ca21237bfb3cf458ca702b1a5fb505d78126084";
 
-// Seven native preview/text tokens added while adapting the legacy theme.
-// They come from the legacy Markdown preview CSS fallbacks, not from new design.
+// Seven native Preview/text tokens adapted from legacy Markdown Preview fallbacks.
+// Eight additional bright ANSI foreground tokens complete the Light terminal palette.
 export const ADAPTED_COLOR_KEYS = Object.freeze([
   "textBlockQuote.background",
   "textBlockQuote.border",
@@ -50,17 +50,51 @@ export const ADAPTED_COLOR_KEYS = Object.freeze([
   "textSeparator.foreground",
 ]);
 
-// Validated legacy tokens that must survive the migration unchanged.
+// Explicit legacy value changes approved from 0.1.6 real-host visual evidence.
+export const APPROVED_LEGACY_COLOR_OVERRIDES = Object.freeze({
+  descriptionForeground: "#596F84",
+  "activityBar.inactiveForeground": "#667788",
+  focusBorder: "#1E8172",
+  "editorLineNumber.foreground": "#596F84",
+  "tab.inactiveForeground": "#596F84",
+  "input.placeholderForeground": "#596F84",
+  "sideBarSectionHeader.foreground": "#596F84",
+  "panelTitle.inactiveForeground": "#596F84",
+  "breadcrumb.foreground": "#596F84",
+  "textLink.activeForeground": "#286CA8",
+  "terminal.ansiRed": "#B04D4F",
+  "terminal.ansiBlue": "#286CA8",
+  "terminal.ansiCyan": "#247987",
+  "terminal.ansiWhite": "#596F84",
+});
+
+export const BRIGHT_ANSI_COLOR_KEYS = Object.freeze([
+  "terminal.ansiBrightBlack", "terminal.ansiBrightRed", "terminal.ansiBrightGreen",
+  "terminal.ansiBrightYellow", "terminal.ansiBrightBlue", "terminal.ansiBrightMagenta",
+  "terminal.ansiBrightCyan", "terminal.ansiBrightWhite",
+]);
+
+export const APPROVED_LEGACY_TOKEN_OVERRIDES = Object.freeze({
+  comment: "#596F84",
+  "entity.name.type": "#27699F",
+  punctuation: "#5D7287",
+});
+
+export const APPROVED_LEGACY_SEMANTIC_OVERRIDES = Object.freeze({
+  comment: "#596F84", namespace: "#27699F", type: "#27699F", class: "#27699F", property: "#27699F",
+});
+
+// Validated legacy tokens that must survive with only the explicit overrides above.
 export const PROVENANCE_COLORS = Object.freeze({
   "activityBar.activeBorder": "#0C8E7B",
-  descriptionForeground: "#697E97",
+  descriptionForeground: "#596F84",
   "editor.background": "#FFFFFF",
   "editor.foreground": "#223851",
   "editor.selectionBackground": "#CDEDE2",
   "editorCursor.foreground": "#087E72",
   "editorError.foreground": "#C65D5D",
   "editorWarning.foreground": "#AD6517",
-  focusBorder: "#31A795",
+  focusBorder: "#1E8172",
   "list.inactiveSelectionBackground": "#F0F6F4",
   "sideBar.background": "#FFFFFF",
   "statusBar.background": "#F5F7FB",
@@ -701,39 +735,39 @@ function validateProvenance(theme, legacy, errors) {
   for (const [key, value] of Object.entries(legacyColors)) {
     if (!Object.hasOwn(currentColors, key)) {
       errors.push(finding("THM-020", "theme", `legacy color token was dropped: ${key}`));
-    } else if (currentColors[key] !== value) {
-      errors.push(
-        finding(
-          "THM-020",
-          "theme",
-          `legacy color "${key}" changed from ${value} to ${currentColors[key]}`,
-        ),
-      );
+      continue;
+    }
+    const expected = APPROVED_LEGACY_COLOR_OVERRIDES[key] ?? value;
+    if (currentColors[key] !== expected) {
+      errors.push(finding("THM-020", "theme", `legacy color "${key}" must be "${expected}" after approved contrast remediation (found "${currentColors[key]}")`));
     }
   }
   const added = Object.keys(currentColors).filter((key) => !Object.hasOwn(legacyColors, key));
-  const expectedAdapted = [...ADAPTED_COLOR_KEYS].sort();
+  const expectedAdded = [...ADAPTED_COLOR_KEYS, ...BRIGHT_ANSI_COLOR_KEYS].sort();
   const actualAdded = [...added].sort();
-  if (JSON.stringify(actualAdded) !== JSON.stringify(expectedAdapted)) {
-    errors.push(
-      finding(
-        "THM-021",
-        "theme",
-        `added color tokens must equal the documented ADAPT set; expected [${expectedAdapted.join(", ")}], found [${actualAdded.join(", ")}]`,
-      ),
-    );
+  if (JSON.stringify(actualAdded) !== JSON.stringify(expectedAdded)) {
+    errors.push(finding("THM-021", "theme", `added color tokens must equal the documented Preview ADAPT + Bright ANSI set; expected [${expectedAdded.join(", ")}], found [${actualAdded.join(", ")}]`));
   }
-  if (JSON.stringify(legacy.tokenColors) !== JSON.stringify(theme.tokenColors)) {
-    errors.push(finding("THM-020", "theme", "legacy tokenColors rules were changed or reordered"));
+  const expectedTokenColors = JSON.parse(JSON.stringify(legacy.tokenColors));
+  for (const rule of expectedTokenColors) {
+    const scopes = Array.isArray(rule.scope) ? rule.scope : [rule.scope];
+    for (const [scope, foreground] of Object.entries(APPROVED_LEGACY_TOKEN_OVERRIDES)) {
+      if (scopes.includes(scope)) rule.settings.foreground = foreground;
+    }
   }
-  if (JSON.stringify(legacy.semanticTokenColors) !== JSON.stringify(theme.semanticTokenColors)) {
-    errors.push(
-      finding(
-        "THM-020",
-        "theme",
-        "legacy semanticTokenColors were changed; keep the validated mapping",
-      ),
-    );
+  if (JSON.stringify(expectedTokenColors) !== JSON.stringify(theme.tokenColors)) {
+    errors.push(finding("THM-020", "theme", "legacy tokenColors changed outside approved contrast overrides or were reordered"));
+  }
+  const expectedSemantic = JSON.parse(JSON.stringify(legacy.semanticTokenColors));
+  for (const [selector, foreground] of Object.entries(APPROVED_LEGACY_SEMANTIC_OVERRIDES)) {
+    if (selector === "comment" && typeof expectedSemantic.comment === "object") {
+      expectedSemantic.comment.foreground = foreground;
+    } else {
+      expectedSemantic[selector] = foreground;
+    }
+  }
+  if (JSON.stringify(expectedSemantic) !== JSON.stringify(theme.semanticTokenColors)) {
+    errors.push(finding("THM-020", "theme", "legacy semanticTokenColors changed outside approved contrast overrides"));
   }
   return { legacyColorCount: Object.keys(legacyColors).length };
 }
@@ -867,6 +901,8 @@ export function validateThemeExtension(options = {}) {
       facts.legacyThemeBlob = LEGACY_THEME_BLOB;
       facts.legacyThemeSha256 = LEGACY_THEME_SHA256;
       facts.adaptedColorKeys = [...ADAPTED_COLOR_KEYS];
+      facts.brightAnsiColorKeys = [...BRIGHT_ANSI_COLOR_KEYS];
+      facts.approvedLegacyColorOverrides = { ...APPROVED_LEGACY_COLOR_OVERRIDES };
       validateFileIntegrity(extensionDir, themes[0].resolved, errors);
     }
   }
