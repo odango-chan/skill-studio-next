@@ -45,6 +45,7 @@ import {
   resolveUserDshHome,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
+  writeInstanceIdentityOverlay,
 } from "./config-overlay.js";
 import type {
   DshCompatibility,
@@ -762,7 +763,9 @@ export class DshInstanceManager {
     // the plugins are loaded on the first page. Failures are logged and never
     // block the real Chat.
     const pluginManager = this.createPluginManager(layout.home, launcher);
-    const patchPaths: string[] = [];
+    // Keep the instance directory in the real DSH command line even when the user
+    // has no credential/model overlay: identity checks are anchored on it.
+    const patchPaths: string[] = [writeInstanceIdentityOverlay(layout.directory)];
     // Read-only references to the user's own configuration; no credential content
     // is copied into this instance.
     const credentialsPatch = writeCredentialsOverlay({

@@ -83,6 +83,23 @@ export function writeCredentialsOverlay(options: {
 }
 
 /**
+ * Instance-scoped no-op loader overlay.
+ *
+ * The managed DSH process is identified by the fact that its command line embeds
+ * the unique instance directory. The user's credential patch is optional (a user
+ * without `~/.dsh/.credentials.yaml` has none), and model patches live outside the
+ * instance directory, so without this overlay the identity check would classify
+ * the service as foreign in exactly the ordinary no-custom-config path. An empty
+ * YAML list is accepted by DSH and changes nothing, but keeps that proof available.
+ */
+export function writeInstanceIdentityOverlay(instanceDirectory: string): string {
+  fs.mkdirSync(instanceDirectory, { recursive: true });
+  const patchPath = path.join(instanceDirectory, "identity.patch.yml");
+  fs.writeFileSync(patchPath, "[]\n", "utf8");
+  return patchPath;
+}
+
+/**
  * Read-only model/provider configuration the user already uses.
  *
  * The DSH Desktop profile carries the user's provider/model selection. Passing that

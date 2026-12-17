@@ -35,6 +35,7 @@ interface HarnessState {
   childrenByPid: Map<number, FakeChildProcess>;
   killedPids: Set<number>;
   spawnedCwds: Array<string | undefined>;
+  spawnedArgs: string[][];
 }
 
 interface HarnessInit {
@@ -104,6 +105,7 @@ function createHarness(init: HarnessInit = {}) {
     childrenByPid,
     killedPids,
     spawnedCwds: [],
+    spawnedArgs: [],
   };
   let spawnCount = 0;
   const spawnProcess = ((
@@ -137,6 +139,7 @@ function createHarness(init: HarnessInit = {}) {
     children.push(child);
     childrenByPid.set(child.pid, child);
     state.spawnedCwds.push(options.cwd);
+    state.spawnedArgs.push([..._args]);
     setImmediate(() => child.emitLaunch(54321 + spawnCount));
     return child;
   }) as never;
@@ -333,6 +336,31 @@ describe("IR-01 startup failure cleanup", () => {
 
     await expect(harness.manager.ensureInstance()).rejects.toBeInstanceOf(InstanceUnverifiedError);
     expect(harness.spawnCount()).toBe(1);
+  });
+
+  it("keeps an instance-scoped overlay so a no-credentials launch is identifiable", async () => {
+    let listenerState: HarnessState | null = null;
+    const harness = track(
+      createHarness({
+        platform: "win32",
+        probeListener: async () => {
+          const args = listenerState?.spawnedArgs.at(-1) ?? [];
+          return {
+            pid: listenerState?.children[0]?.pid ?? 0,
+            creationTime: "CT-A",
+            executablePath: "C:\\fake\\dsh.exe",
+            commandLine: `dsh ${args.join(" ")}`,
+          };
+        },
+      }),
+    );
+    listenerState = harness.state;
+
+    await expect(harness.manager.ensureInstance()).resolves.toMatchObject({ started: true });
+    expect(harness.manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
+    expect(harness.manager.record?.patchPaths).toContain(
+      path.join(harness.manager.record?.instanceDirectory ?? "", "identity.patch.yml"),
+    );
   });
 
   it("keeps the context when the wrapper exits but the service still exists (no second start)", async () => {

@@ -12,6 +12,7 @@ import {
   type WorkspaceRootFileSystem,
   workspaceWorkingDirectory,
   writeCredentialsOverlay,
+  writeInstanceIdentityOverlay,
 } from "../../src/instance/config-overlay.js";
 import { tempDirectory } from "./helpers.js";
 
@@ -67,6 +68,13 @@ describe("config-overlay", () => {
         userDshHome: userHome,
       }),
     ).toBeNull();
+  });
+
+  it("writes an instance-scoped no-op identity overlay without user configuration", () => {
+    const instanceDirectory = path.join(tempDirectory(), "instances", "one");
+    const patchPath = writeInstanceIdentityOverlay(instanceDirectory);
+    expect(patchPath).toBe(path.join(instanceDirectory, "identity.patch.yml"));
+    expect(fs.readFileSync(patchPath, "utf8").trim()).toBe("[]");
   });
 
   it("only references a user profile patch that selects a model provider", () => {
