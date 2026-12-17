@@ -72,9 +72,14 @@ export const APPROVED_ADAPTED_COLOR_OVERRIDES = Object.freeze({
 });
 
 export const BRIGHT_ANSI_COLOR_KEYS = Object.freeze([
-  "terminal.ansiBrightBlack", "terminal.ansiBrightRed", "terminal.ansiBrightGreen",
-  "terminal.ansiBrightYellow", "terminal.ansiBrightBlue", "terminal.ansiBrightMagenta",
-  "terminal.ansiBrightCyan", "terminal.ansiBrightWhite",
+  "terminal.ansiBrightBlack",
+  "terminal.ansiBrightRed",
+  "terminal.ansiBrightGreen",
+  "terminal.ansiBrightYellow",
+  "terminal.ansiBrightBlue",
+  "terminal.ansiBrightMagenta",
+  "terminal.ansiBrightCyan",
+  "terminal.ansiBrightWhite",
 ]);
 
 export const APPROVED_LEGACY_TOKEN_OVERRIDES = Object.freeze({
@@ -84,7 +89,11 @@ export const APPROVED_LEGACY_TOKEN_OVERRIDES = Object.freeze({
 });
 
 export const APPROVED_LEGACY_SEMANTIC_OVERRIDES = Object.freeze({
-  comment: "#596F84", namespace: "#27699F", type: "#27699F", class: "#27699F", property: "#27699F",
+  comment: "#596F84",
+  namespace: "#27699F",
+  type: "#27699F",
+  class: "#27699F",
+  property: "#27699F",
 });
 
 // Validated legacy tokens that must survive with only the explicit overrides above.
