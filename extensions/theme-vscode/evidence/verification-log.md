@@ -374,3 +374,18 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 请在实际 VS Code Preview 中检查两列/三列/四列/八列样例、不同窗口宽度、表头/正文对齐、GFM 对齐、局部横向滚动和页面无横向溢出。
 - 仍需确认 Light / Dark / High Contrast 下的整体观感，以及用户 `markdown.styles`、Preview 字体设置、代码复制和链接导航无回归。
 - **TH-10 保持 `PARTIAL`**；本轮未合并、未转 Ready、未打 Tag、未发布。
+
+## 13. 第五轮 Markdown Preview 列宽对称化（PR #14 · VSIX 0.1.5）
+
+- 日期：2026-12-17；整改基线 `6ab263eec99a1ed894a21e98c8c267876c2876ac`。
+- Owner 在 0.1.4 使用中报告：三列 h2c 对照表中，仅有状态图标的中间列反而最宽。
+- 取消首列 28ch、第二列 36ch 和其余列 1fr 的位置相关策略。所有列使用同一
+  `minmax(84px, auto)` 轨道，先按内容自适应，剩余空间再自然分配；不按状态词、
+  图标或列序号做特殊处理。保留共享 Subgrid、局部横向滚动及原有表头色、代码高亮。
+- 新增原报告表格及状态列换位样例；更新主题单测、真实 Host 静态断言、打包候选版本。
+- 本地 Node v24.24.0：`node scripts/theme-vscode/validate-theme.mjs --quiet` PASS；
+  `node --test tests/theme-vscode/*.test.mjs` 23 PASS / 0 FAIL；
+  更新的打包及 Host 脚本 `node --check` PASS。
+- 本地未安装可运行的 Chromium / VS Code / vsce；真实布局、Host 和 VSIX 打包在本地
+  均为 NOT_RUN，等待本轮 CI / 实际 VS Code 窗口确认。静态检查不代表布局观感验收。
+- TH-10 保持 PARTIAL；不合并、转 Ready、发布或打 Tag。

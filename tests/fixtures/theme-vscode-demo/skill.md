@@ -35,6 +35,26 @@ copy controls and the user's Markdown font settings alone.
 | SHT | Security header type |
 | payload_id | Correlates a request and its PTI |
 
+## Compact middle column (reported h2c layout)
+
+This is a visual regression fixture, not a protocol support reference.
+
+| **语言/框架** | **是否支持 h2c** | **备注** |
+| --- | --- | --- |
+| Go `net/http` + `golang.org/x/net/http2/h2c` | ✅ | 推荐，最简单 |
+| Python `hypercorn`（Quart/FastAPI） | ✅ | 注意不要用 uvicorn 默认 |
+| Python `h2`（底层库） | ✅ | 可控但需自己写循环 |
+| Node `http2.createServer` | ✅ | 明文 h2c 可用 |
+| Python `uvicorn` / `FastAPI` 默认 | ❌ | 只支持 HTTP/1.1（或 TLS 下 h2） |
+| Nginx / Envoy | ✅ | 需显式开启 h2c |
+
+## Status in first column
+
+| 状态 | 语言/框架 | 备注 |
+| --- | --- | --- |
+| ✅ | Go `net/http` + `golang.org/x/net/http2/h2c` | 推荐，最简单 |
+| ❌ | Python `uvicorn` / `FastAPI` 默认 | 只支持 HTTP/1.1（或 TLS 下 h2） |
+
 ## Wide table and long content
 
 | Field | Purpose | Example value | Notes |

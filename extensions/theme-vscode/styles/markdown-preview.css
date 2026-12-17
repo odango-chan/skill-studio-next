@@ -202,16 +202,17 @@ pre code {
 
 /*
  * Use one shared CSS Grid column model for the table, its row groups and rows.
- * Subgrid keeps every header/body cell on the same column lines. The first
- * column (and, for 3+ columns, the second) sizes to its content with a soft cap;
- * remaining columns share available width but retain a readable minimum.
+ * Subgrid keeps every header/body cell on the same column lines. Every
+ * column uses the same intrinsic sizing policy: short values (including status
+ * indicators) stay compact relative to long prose or identifiers, regardless
+ * of their column position. Auto tracks stretch only after intrinsic sizing.
  * Wide tables overflow only this grid container, never the Preview page.
  */
 table:not(.frontmatter) {
-  --md-table-column-count: 2;
+  --md-table-column-count: 1;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(84px, max-content) minmax(104px, 1fr);
+  grid-template-columns: repeat(var(--md-table-column-count), minmax(84px, auto));
   width: 100%;
   min-width: 100%;
   max-width: 100%;
@@ -226,17 +227,9 @@ table:not(.frontmatter) {
   column-gap: 0;
 }
 
-table:not(.frontmatter):not(:has(> thead > tr > th:nth-child(2))) {
-  grid-template-columns: minmax(0, 1fr);
+table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) {
+  --md-table-column-count: 2;
 }
-
-table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) {
-  grid-template-columns:
-    minmax(84px, max-content)
-    minmax(84px, max-content)
-    repeat(calc(var(--md-table-column-count) - 2), minmax(104px, 1fr));
-}
-
 table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) {
   --md-table-column-count: 3;
 }
@@ -314,16 +307,6 @@ table:not(.frontmatter) td {
   word-break: normal;
   border: 0;
   border-bottom: 1px solid var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
-}
-
-table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) th:first-child,
-table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) td:first-child {
-  max-width: 28ch;
-}
-
-table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) th:nth-child(2),
-table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) td:nth-child(2) {
-  max-width: 36ch;
 }
 
 table:not(.frontmatter) thead th {

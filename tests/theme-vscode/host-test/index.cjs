@@ -97,13 +97,10 @@ exports.run = async function run() {
   assert.ok(fixtureContent.includes(`${fence}python`), "Preview fixture must include Python code");
 
   for (const layoutRule of [
-    "grid-template-columns: minmax(84px, max-content) minmax(104px, 1fr)",
+    "grid-template-columns: repeat(var(--md-table-column-count), minmax(84px, auto))",
     "grid-template-columns: subgrid",
     "grid-column: 1 / -1",
-    "repeat(calc(var(--md-table-column-count) - 2), minmax(104px, 1fr))",
     "--md-table-column-count: 8",
-    "max-width: 28ch",
-    "max-width: 36ch",
   ]) {
     assert.ok(
       previewCss.includes(layoutRule),

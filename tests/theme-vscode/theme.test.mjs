@@ -87,7 +87,7 @@ test("delivers one standalone, code-free VS Code theme", () => {
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   assert.deepEqual(codes(report), []);
   assert.equal(report.facts.extensionId, EXPECTED_EXTENSION_ID);
-  assert.equal(report.facts.version, "0.1.4");
+  assert.equal(report.facts.version, "0.1.5");
   assert.deepEqual(report.facts.themeLabels, [EXPECTED_THEME_LABEL]);
   assert.equal(report.facts.themePath, "./themes/skill-studio-light-color-theme.json");
   assert.deepEqual(report.facts.previewStylePaths, [EXPECTED_PREVIEW_STYLE_PATH]);
@@ -161,20 +161,27 @@ test("declares a static native Markdown Preview stylesheet that follows host tok
   assert.match(tableRule, /display:\s*grid/);
   assert.match(
     tableRule,
-    /grid-template-columns:\s*minmax\(84px,\s*max-content\)\s+minmax\(104px,\s*1fr\)/,
+    /grid-template-columns:\s*repeat\(var\(--md-table-column-count\),\s*minmax\(84px,\s*auto\)\)/,
   );
   assert.match(tableRule, /width:\s*100%/);
   assert.match(tableRule, /overflow-x:\s*auto/);
   assert.match(css, /grid-template-columns:\s*subgrid/);
   assert.match(css, /grid-column:\s*1\s*\/\s*-1/);
-  assert.match(
-    css,
-    /repeat\(calc\(var\(--md-table-column-count\)\s*-\s*2\),\s*minmax\(104px,\s*1fr\)\)/,
-  );
+  assert.match(tableRule, /--md-table-column-count:\s*1/);
+  assert.match(css, /--md-table-column-count:\s*2/);
   assert.match(css, /--md-table-column-count:\s*8/);
-  assert.match(css, /max-width:\s*28ch/);
-  assert.match(css, /max-width:\s*36ch/);
-  assert.doesNotMatch(css, /table-layout:\s*fixed|width:\s*16%|width:\s*112px/);
+  assert.doesNotMatch(
+    css,
+    /max-width:\s*(28|36)ch|table-layout:\s*fixed|width:\s*16%|width:\s*112px/,
+  );
+  assert.ok(
+    previewFixture.includes("是否支持 h2c"),
+    "Preview must exercise a compact middle column",
+  );
+  assert.ok(
+    previewFixture.includes("Status in first column"),
+    "Preview must exercise a compact first column",
+  );
   assert.doesNotMatch(css, /#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i);
   assert.doesNotMatch(css, /@import\b|url\s*\(|@font-face\b|!important\b/i);
   assert.doesNotMatch(css, /(?:^|})\s*body\s*\{[^}]*\b(?:font-family|font-size|line-height)\s*:/i);

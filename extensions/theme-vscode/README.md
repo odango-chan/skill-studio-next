@@ -23,10 +23,10 @@ plugin, a language extension, or any other SKILL Studio extension.
   `styles/markdown-preview.css` uses active VS Code `--vscode-*` theme tokens
   for layout, accent-colored H1/H2 headings, links and quotes. Table headers
   receive a subtle tint derived from the active accent and editor background;
-  high-contrast modes keep host/system contrast surfaces. Table columns adapt to their content: the first one (and, for 3+ columns, the
-  second) sizes intrinsically within soft limits; remaining columns share the
-  available width with a readable minimum. Header and body share subgrid tracks,
-  and wider tables scroll inside their own container.
+  high-contrast modes keep host/system contrast surfaces. Table columns adapt
+  to their content using the same intrinsic sizing rule and readable minimum
+  for every column, independent of position. Header and body share subgrid
+  tracks, and wider tables scroll inside their own container.
 - **Markdown Preview code syntax** — the built-in Renderer uses Highlight.js
   for fenced code blocks. The Preview stylesheet maps its `hljs-*` token roles
   to the active host's terminal ANSI and text semantic tokens. This is separate
@@ -37,7 +37,7 @@ plugin, a language extension, or any other SKILL Studio extension.
 ## Install / select / remove
 
 ```sh
-code --install-extension skill-studio-theme-0.1.4.vsix
+code --install-extension skill-studio-theme-0.1.5.vsix
 ```
 
 Then run **Preferences: Color Theme** and select **SKILL Studio Light**.
