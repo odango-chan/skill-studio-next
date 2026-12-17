@@ -464,3 +464,15 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 当前 Actions artifact：[17072412758](https://github.com/odango-chan/skill-studio-next/actions/runs/49958945172)，ZIP 9856 bytes，SHA-256 `bc8ccf3788c9f45e9d4520baf615494616e65d516e89b55cdb11e83a26438343`，截至 2026-12-24 可用。
 - `host-verification.json` 以本次真实 Host job 的日志、VSIX hash 和 artifact id 校准。此后若仅更新 evidence/Markdown 文档，不改变 VSIX 内容；如修改 README、主题 CSS、manifest 或其他打包资源，必须重新生成 VSIX 并再次校准其哈希。
 - 仍仅证明 CI / 包 / Host 生命周期，不代表 Light / Dark / High Contrast 等人工视觉检查完成。TH-02 / TH-10 保持 PARTIAL。
+
+## 16. 0.1.7 Light contrast remediation implementation
+
+- Baseline: 0.1.6 real-host evidence collected in VS Code 1.151.0, 144 PNGs, evidence commit `2f8846eceeda27898eee1abe5cb28505b60520a2`.
+- Scope: F-01 through F-04, plus F-06 link-hover and the additional ANSI Red / Blue / Cyan findings. F-05 Bright ANSI host fallback is resolved in source by explicit theme tokens. F-07 High Contrast table surface remains an intentional P3 host-specific exception; no change in this patch.
+- Theme candidate bumped to `0.1.7`. The 0.1.6 screenshots remain immutable before-state evidence.
+- 14 existing UI/terminal color values were explicitly overridden based on measured component roles; all 134 legacy color keys remain present. Three TextMate foregrounds and five semantic foreground values were adjusted; no scopes/selectors were added, removed or reordered. Eight Bright ANSI color tokens were added.
+- Candidate target ratios on the recorded Light surfaces: UI text 4.86–5.21:1; Activity Bar inactive icon 4.61:1; focus border 4.73:1; comment 5.21:1; punctuation 4.97:1; type 5.82:1; ANSI normal and bright palette 4.56–13.13:1. These are static candidate calculations, not host acceptance.
+- Added regression tests assert the exact approved legacy override set, all 16 ANSI roles >=4.5:1 on `terminal.background`, measured ordinary UI text >=4.5:1, icon/focus >=3:1, and measured syntax roles >=4.5:1.
+- Real VS Code 1.151.0 re-capture, visual color-role review and Owner acceptance remain NOT_RUN until the new VSIX is installed and the targeted scenarios are recaptured.
+- PR #14 remains OPEN / Draft; no merge, Ready conversion, tag or release.
+
