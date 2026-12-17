@@ -31,14 +31,15 @@ plugin, a language extension, or any other SKILL Studio extension.
 - **Markdown Preview code syntax** — the built-in Renderer uses Highlight.js
   for fenced code blocks. The Preview stylesheet maps its `hljs-*` token roles
   to the active host's terminal ANSI and text semantic tokens. This is separate
-  from editor TextMate/semantic highlighting: existing `tokenColors` and
-  `semanticTokenColors` remain unchanged; no second palette is introduced.
+  from editor TextMate/semantic highlighting. A small, explicit set of comment,
+  punctuation and type foregrounds was deepened after real-host contrast findings;
+  no token scopes or semantic selectors were added or removed.
   The built-in Renderer, copy controls and navigation remain unchanged.
 
 ## Install / select / remove
 
 ```sh
-code --install-extension skill-studio-theme-0.1.6.vsix
+code --install-extension skill-studio-theme-0.1.7.vsix
 ```
 
 Then run **Preferences: Color Theme** and select **SKILL Studio Light**.
@@ -79,11 +80,7 @@ The legacy palette traces to the established light Procedure Designer tokens
 `#E1E7EF`). The brand icon colors (`#0C8E7B`, `#087E72`, `#F0F6F4`, `#A7D8CD`)
 were used as references only; they did not replace the validated theme tokens.
 
-Every legacy workbench color, token-color rule and semantic token color is kept
-verbatim. The only Color Theme JSON additions are seven native Markdown
-Preview/text tokens derived from the legacy preview CSS fallbacks; the separate
-static Preview stylesheet consumes those tokens and other active-host semantic
-tokens without introducing another palette. The seven additions are listed in
+All 134 legacy color keys and all 16 TextMate rules / 26 semantic selectors are retained. A narrowly scoped, evidence-backed override set adjusts 14 existing UI/terminal colors and three syntax foreground roles for Light readability; all other legacy values remain unchanged. The seven native Markdown Preview/text tokens remain, and eight explicit bright ANSI foreground tokens complete the terminal palette. The validator records these exact approved exceptions and rejects unlisted drift. The seven additions are listed in
 `evidence/migration-matrix.md` and remain `PENDING_VISUAL_CONFIRMATION` until
 real-host screenshots are reviewed.
 
@@ -123,3 +120,11 @@ Known pending visual confirmation (candidate 0.1.6; see the current visual audit
   mapping also require real-host screenshots across SKILL Studio Light, a
   built-in Dark theme and an available High Contrast theme (TH-10).
 
+
+
+## 0.1.7 contrast remediation
+
+Candidate 0.1.7 applies the measured Light-only contrast corrections recorded in
+`evidence/contrast-remediation-0.1.7.md`. It does not introduce a Dark theme,
+change the renderer, or alter B/C. Real-host screenshots for 0.1.7 are still
+required; the 0.1.6 acceptance set remains the before-state baseline.
