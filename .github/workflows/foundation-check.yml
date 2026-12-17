@@ -61,7 +61,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: skill-studio-theme-vsix
-          path: artifacts/theme-vscode/skill-studio-theme-0.1.6.vsix
+          path: artifacts/theme-vscode/skill-studio-theme-0.1.7.vsix
           if-no-files-found: error
           retention-days: 7
       - name: Real VS Code Extension Host smoke (Windows)
