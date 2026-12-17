@@ -404,3 +404,55 @@ VS Code 当前上游实现将扩展贡献的 `previewStyles` 放在 `markdown.st
 - 本地校验与 23 项主题单测 PASS；更新的脚本语法检查 PASS。
   本地真实宿主和视觉复验 NOT_RUN；本轮 CI 及 Owner 实际窗口确认待补。
 - TH-10 仍为 PARTIAL；保持 PR OPEN / Draft，不合并、转 Ready、发布或打 Tag。
+
+## 15. 第七轮全场景视觉一致性审计与证据校准（PR #14 · VSIX 0.1.6）
+
+| 项 | 值 |
+| --- | --- |
+| 日期 | 2026-12-17 |
+| 审计基线 | PR #14 Head `b7d1a7a03c376d9bbb7b13f6e045ecb135603cd2` |
+| 候选版本 | `0.1.6` |
+| 审计范围 | VS Code Workbench、Editor、TextMate/Semantic、Markdown Preview、Search/Problems/Terminal/Diff/SCM、交互状态 |
+| 结论 | 未发现需要推翻现有 Light 视觉体系的证据；发现证据版本滞后、场景覆盖缺口及若干对比度风险项 |
+
+### 本轮核实的 0.1.6 真实 CI / Host 证据
+
+- TypeScript Foundation：[run 49951048132](https://github.com/odango-chan/skill-studio-next/actions/runs/49951048132)；Windows / Ubuntu 均 PASS。Windows job 的严格类型检查、主题单测、Biome、VS Code test build、重复检查、主题插件新鲜度/打包/证据脱敏、VSIX 打包、真实 Extension Host smoke、安装/主题切换/卸载全部 PASS。
+- Governance：[run 49951048192](https://github.com/odango-chan/skill-studio-next/actions/runs/49951048192) PASS。
+- VSIX：`skill-studio-theme-0.1.6.vsix`，7 entries / 10110 bytes；SHA-256 `1e5210b46bd6fd0a9d197102b7262bafb2705bd70fc3d3fb26957dc0c36f03ed`；Markdown Preview CSS 11924 bytes。
+- Windows VS Code 1.150.0 Host：安装版本 `odango-chan.skill-studio-theme@0.1.6`；141 个主题颜色、16 条 TextMate 规则；Extension Host PASS；卸载后 Extension Host PASS；`uninstalled=true`。
+- Actions artifact：[17068108951](https://github.com/odango-chan/skill-studio-next/actions/runs/49951048132)，ZIP 9776 bytes，SHA-256 `68fcb81ad314a671da3037a75a77e4caafbac3af6b296f60f2ce8db38cf8c34a`，截至 2026-12-24 可用。
+- `host-verification.json` 已按上述可追溯证据更新。该 Host smoke 证明安装、主题贡献、Preview Webview 打开及卸载路径，不等于已完成全部视觉截图验收。
+
+### 全场景视觉矩阵
+
+详细矩阵见 [visual-audit-matrix.md](./visual-audit-matrix.md)。现有截图覆盖编辑器 YAML/Python、旧版 Markdown Preview、主题选择器、Problems、Find Focus 和内置 Dark 切换；截图集尚未覆盖 0.1.6 Preview 最终样式、High Contrast、Terminal、Diff、SCM、Quick Pick/Command Palette、Status Bar 可见画面及全部交互状态。旧截图仅作为历史证据，不得当作 0.1.6 最终视觉验收。
+
+### 对比度风险筛查（静态 Token 配对，不是完整 WCAG 合规结论）
+
+按当前主题 JSON 中的实际前景/背景 Token 配对计算：
+
+| 前景 / 背景 Token | 对比度 | 筛查 |
+| --- | ---: | --- |
+| `editorLineNumber.foreground` / `editor.background` | 2.37:1 | 弱对比，需结合实际字号/用途检查 |
+| `tab.inactiveForeground` / `tab.inactiveBackground` | 2.85:1 | 弱对比，建议人工复核 |
+| `breadcrumb.foreground` / `editor.background` | 2.95:1 | 弱对比，建议人工复核 |
+| `disabledForeground` / `input.background` | 2.67:1 | Disabled 语义允许弱化，但需确认仍可辨识 |
+| `descriptionForeground` / `editorWidget.background` | 4.17:1 | 接近 AA，普通文本需复核 |
+| `errorForeground` / `editor.background` | 4.10:1 | 普通文本场景略低；图标/非文本用途另判 |
+| `editorInfo.foreground` / `editor.background` | 4.35:1 | 普通文本场景略低 |
+| `focusBorder` / `editor.background` | 2.96:1 | 焦点指示器边界风险，需在实际控件边界检查 |
+| `textLink.foreground` / `editor.background` | 4.96:1 | 通过普通文本参考值 |
+| `statusBar.foreground` / `statusBar.background` | 8.24:1 | 通过普通文本参考值 |
+
+上述仅为静态配对筛查：不同组件可能使用不同真实背景、字号、粗细、透明度和非文本语义；不能直接据此改色或宣称整套主题通过/不通过 WCAG。后续只对真实可见且影响可读性的组件提出最小修正，不破坏旧版 134 项颜色逐字继承，任何变更需补真实 Host 对照。
+
+### 当前结论与后续动作
+
+1. PR #14 当前包版本为 0.1.6；此前 Host JSON 停留在 0.1.4，已校准。
+2. README、迁移矩阵及历史 Round 记录保留其当时版本事实；不得将历史数据改写成当前结果。
+3. 需要用户在实际 VS Code 窗口完成 0.1.6 的 Light / 内置 Dark / High Contrast、Preview 字体和 `markdown.styles` 覆盖、GFM 对齐、复制/链接、Status Bar 等人工检查。
+4. 自动化/视觉补测矩阵已单独建立；未执行的场景保持 `NOT_RUN` / `PARTIAL`。
+5. TH-02 仍 PARTIAL；TH-10 仍 PARTIAL。未发行 A Dark；不修改 B/C，不合并、不转 Ready、不打 Tag、不发布。
+
+本轮不调整 141 项颜色、16 条 TextMate 规则或 Preview CSS 色值；对比度筛查项作为待人工核验风险登记。
