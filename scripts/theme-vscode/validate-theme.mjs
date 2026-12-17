@@ -61,11 +61,14 @@ export const APPROVED_LEGACY_COLOR_OVERRIDES = Object.freeze({
   "sideBarSectionHeader.foreground": "#596F84",
   "panelTitle.inactiveForeground": "#596F84",
   "breadcrumb.foreground": "#596F84",
-  "textLink.activeForeground": "#286CA8",
   "terminal.ansiRed": "#B04D4F",
   "terminal.ansiBlue": "#286CA8",
   "terminal.ansiCyan": "#247987",
   "terminal.ansiWhite": "#596F84",
+});
+
+export const APPROVED_ADAPTED_COLOR_OVERRIDES = Object.freeze({
+  "textLink.activeForeground": "#286CA8",
 });
 
 export const BRIGHT_ANSI_COLOR_KEYS = Object.freeze([
@@ -739,7 +742,20 @@ function validateProvenance(theme, legacy, errors) {
     }
     const expected = APPROVED_LEGACY_COLOR_OVERRIDES[key] ?? value;
     if (currentColors[key] !== expected) {
-      errors.push(finding("THM-020", "theme", `legacy color "${key}" must be "${expected}" after approved contrast remediation (found "${currentColors[key]}")`));
+      errors.push(
+        finding(
+          "THM-020",
+          "theme",
+          `legacy color "${key}" must be "${expected}" after approved contrast remediation (found "${currentColors[key]}")`,
+        ),
+      );
+    }
+  }
+  for (const [key, value] of Object.entries(APPROVED_ADAPTED_COLOR_OVERRIDES)) {
+    if (currentColors[key] !== value) {
+      errors.push(
+        finding("THM-020", "theme", `adapted color "${key}" must be "${value}" after contrast remediation`),
+      );
     }
   }
   const added = Object.keys(currentColors).filter((key) => !Object.hasOwn(legacyColors, key));
@@ -903,6 +919,7 @@ export function validateThemeExtension(options = {}) {
       facts.adaptedColorKeys = [...ADAPTED_COLOR_KEYS];
       facts.brightAnsiColorKeys = [...BRIGHT_ANSI_COLOR_KEYS];
       facts.approvedLegacyColorOverrides = { ...APPROVED_LEGACY_COLOR_OVERRIDES };
+      facts.approvedAdaptedColorOverrides = { ...APPROVED_ADAPTED_COLOR_OVERRIDES };
       validateFileIntegrity(extensionDir, themes[0].resolved, errors);
     }
   }
