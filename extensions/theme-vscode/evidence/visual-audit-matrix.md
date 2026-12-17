@@ -101,3 +101,14 @@ Do not globally recolor tokens solely to satisfy these preliminary ratios. First
 - No changes to B DSH Theme or C integration are included in this audit.
 
 Completion requires: current-version real-host screenshots, user font/stylesheet override checks, actual GFM/copy/link interaction checks, Status Bar capture where available, and disposition of each NEEDS_REVIEW contrast item. Until then, retain PARTIAL/NOT_RUN rather than promoting the theme to visual PASS.
+
+## G. 0.1.7 remediation delta (implementation candidate; not yet host-verified)
+
+The tables above are the 0.1.6 before-state findings. They are intentionally retained as historical evidence. Candidate 0.1.7 changes the exact token values listed in `evidence/migration-matrix.md` and `evidence/contrast-remediation-0.1.7.md`.
+
+- 0.1.7 target contrast calculations are guarded by `tests/theme-vscode/theme.test.mjs`.
+- No 0.1.7 real-host screenshots exist yet. Re-capture the changed Workbench text, Activity Bar, focus, Python/JSON syntax and Terminal ANSI 16-colour grid before promoting any item to visual PASS.
+- Bright ANSI no longer relies on host fallback; actual rendered Bright ANSI colors still require a real VS Code 1.151.0 Terminal screenshot.
+- F-05 is addressed in source by adding explicit Bright ANSI roles. F-01 through F-04 and F-06 are implementation candidates pending host revalidation. F-07 remains unchanged as an intentional High Contrast host-surface exception.
+- TH-02 / TH-10 remain PARTIAL. Owner acceptance remains NOT_RUN.
+
