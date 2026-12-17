@@ -99,3 +99,19 @@ Manifest 适配：
 | Markdown Preview | 原生 Renderer + 旧 preview CSS | 原生 Renderer + 7 个原生 Token + 消费宿主 Token 的静态 Preview CSS |
 | 字体 / 圆角 | 不修改 | 不修改（与旧版一致） |
 | VS Code 版本 | `^1.88.0` | `^1.100.0`（本仓基线） |
+
+
+### ADAPT (0.1.7 · measured Light contrast remediation)
+
+| Area | Existing token / role | Before | 0.1.7 candidate | Reason |
+| --- | --- | --- | --- | --- |
+| UI text | `descriptionForeground`, `editorLineNumber.foreground`, `tab.inactiveForeground`, `breadcrumb.foreground`, `input.placeholderForeground`, `sideBarSectionHeader.foreground`, `panelTitle.inactiveForeground` | muted blue-gray values below 4.5:1 on measured Light surfaces | `#596F84` | Real VS Code 1.151.0 screenshots identified these as ordinary small text |
+| Activity Bar | `activityBar.inactiveForeground` | `#8FA0B4` | `#667788` | Non-text icon measured below 3:1 |
+| Focus | `focusBorder` | `#31A795` | `#1E8172` | Focus ring below 3:1 on white; remains green |
+| Link hover | `textLink.activeForeground` | `#317DC0` | `#286CA8` | Hover text measured 4.35:1 |
+| Terminal ANSI | Red / Blue / Cyan / White | 4.10 / 4.35 / 4.06 / 1.07:1 | `#B04D4F` / `#286CA8` / `#247987` / `#596F84` | Keep all normal ANSI foreground roles readable on Light terminal background |
+| Terminal Bright ANSI | Eight roles previously inherited from host | host-dependent | Explicit eight-role palette | Avoid host fallback; all roles target at least 4.5:1 on Light terminal background |
+| TextMate | Comment / Type / Punctuation | 2.67 / 4.35 / 3.64:1 | `#596F84` / `#27699F` / `#5D7287` | Preserve scopes and role distinction while correcting measured readability |
+| Semantic | Comment / Namespace / Type / Class / Property | comment/type family low contrast | explicit deeper foregrounds | Keep selectors and metadata; update only foreground values |
+
+These are candidate values computed against the measured Light surfaces. They do not replace the required 0.1.7 real-host re-capture and Owner review.
