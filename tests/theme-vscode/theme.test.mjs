@@ -439,7 +439,7 @@ test("fails when a validated legacy color is dropped or changed", (t) => {
   const report = validateThemeExtension({ root });
   assert.equal(report.ok, false);
   assert.ok(hasError(report, "THM-020", "legacy color token was dropped: terminal.ansiGreen"));
-  assert.ok(hasError(report, "THM-020", 'legacy color "statusBar.background" changed'));
+  assert.ok(hasError(report, "THM-020", 'legacy color "statusBar.background" must be'));
 });
 
 test("fails when an undocumented color token is added", (t) => {
@@ -449,7 +449,7 @@ test("fails when an undocumented color token is added", (t) => {
   });
   const report = validateThemeExtension({ root });
   assert.equal(report.ok, false);
-  assert.ok(hasError(report, "THM-021", "ADAPT set"));
+  assert.ok(hasError(report, "THM-021", "Preview ADAPT + Bright ANSI set"));
 });
 
 test("fails when a syntax token rule or semantic color is changed", (t) => {
@@ -460,8 +460,8 @@ test("fails when a syntax token rule or semantic color is changed", (t) => {
   });
   const report = validateThemeExtension({ root });
   assert.equal(report.ok, false);
-  assert.ok(hasError(report, "THM-020", "legacy tokenColors rules were changed"));
-  assert.ok(hasError(report, "THM-020", "legacy semanticTokenColors were changed"));
+  assert.ok(hasError(report, "THM-020", "legacy tokenColors changed outside approved contrast overrides"));
+  assert.ok(hasError(report, "THM-020", "legacy semanticTokenColors changed outside approved contrast overrides"));
 });
 
 test("fails when a syntax token rule uses an invalid foreground", (t) => {
