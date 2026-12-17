@@ -1,22 +1,29 @@
 {
-  "generatedAt": "2026-12-14T06:28:08.365Z",
+  "generatedAt": "2026-12-17T02:26:03Z",
   "vsCodeVersion": "1.150.0",
-  "vsixBytes": 6807,
+  "vsixBytes": 10186,
   "vsixEntries": [
-    "[Content_Types].xml",
     "extension.vsixmanifest",
+    "[Content_Types].xml",
     "extension/LICENSE.txt",
     "extension/package.json",
     "extension/readme.md",
+    "extension/styles/markdown-preview.css",
     "extension/themes/skill-studio-light-color-theme.json"
   ],
   "installedExtensions": [
-    "odango-chan.skill-studio-theme@0.1.0"
+    "odango-chan.skill-studio-theme@0.1.6"
   ],
   "installedThemeColorCount": 141,
   "installedThemeTokenRuleCount": 16,
+  "installedPreviewStyleBytes": 11924,
   "extensionHost": "PASS",
   "uninstalled": true,
   "installedDirectoryCleanup": "leftover-files-cleaned-by-vscode-on-next-start",
-  "extensionHostAfterUninstall": "PASS"
+  "extensionHostAfterUninstall": "PASS",
+  "workflowRunId": 49958945172,
+  "workflowJobId": 153989101762,
+  "vsixSha256": "279bb36563aebf24bb88884698d493bd68602fe8902453be1c003a54dc610ac3",
+  "artifactId": 17072412758,
+  "artifactZipSha256": "bc8ccf3788c9f45e9d4520baf615494616e65d516e89b55cdb11e83a26438343"
 }

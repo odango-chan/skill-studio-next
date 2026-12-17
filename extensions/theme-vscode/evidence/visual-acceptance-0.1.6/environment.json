@@ -1,0 +1,77 @@
+{
+    "generatedAt":  "2026-12-17T15:41:36.0142747+08:00",
+    "branch":  "feat/theme-vscode-markdown-preview-20261216",
+    "headCommit":  "26812bd88e66a3dfa2f37db9a52db538be292908",
+    "os":  "Microsoft Windows 11 专业版 10.0.26300",
+    "osVersion":  "Microsoft Windows NT 10.0.26300.0",
+    "vsCodeVersion":  "1.151.0",
+    "cliVsCodeVersion":  "1.151.0",
+    "vsCodeVersionConsistent":  true,
+    "vsCodeCommit":  "b0a88f1ae0e77a6c2f8c67a67ff4f514ab307a97",
+    "vsCodeArch":  "x64",
+    "extensionId":  "odango-chan.skill-studio-theme",
+    "extensionVersion":  "0.1.6",
+    "extensionDisplayName":  "SKILL Studio Theme",
+    "extensionInstalledPath":  "%TEMP%\\ssn-visualaccept-0.1.6\\extensions\\odango-chan.skill-studio-theme-0.1.6",
+    "vsixBytes":  10186,
+    "vsixEntryCount":  7,
+    "vsixEntries":  [
+                        "[Content_Types].xml",
+                        "extension.vsixmanifest",
+                        "extension/LICENSE.txt",
+                        "extension/package.json",
+                        "extension/readme.md",
+                        "extension/styles/markdown-preview.css",
+                        "extension/themes/skill-studio-light-color-theme.json"
+                    ],
+    "vsixSha256":  "e9f167da3a8730ee171ae99c1abb69a05004ba5b287b507032ee00d1326a2be1",
+    "vsixNote":  "Local VSIX is rebuilt from the committed working tree; ZIP timestamps make its SHA-256 differ from the CI artifact SHA-256 even though the entry content is identical.",
+    "installedPreviewCssBytes":  11924,
+    "installedPreviewCssSha256":  "a593c83d31499cd5532ee6fd2b6a47ba677cb2d0874bd0fc13447ab23531cf19",
+    "installedThemeJsonSha256":  "185dd1d96baac6ce8d85c7ef2701b68a1a79cb9144abd750a8bafdacd2717c11",
+    "driverVsixSha256":  "8ff457f0cd6fe55d9a19fc1d7fa305f2a9e93a0cccaed3a6156a09cfac0ff172",
+    "otherThemeExtensions":  [
+
+                             ],
+    "installedExtensions":  [
+                                "golang.go@0.58.0",
+                                "ms-python.debugpy@2026.6.0",
+                                "ms-python.python@2026.14.0",
+                                "ms-python.vscode-pylance@2026.4.1",
+                                "ms-python.vscode-python-envs@1.46.0",
+                                "ms-vscode.makefile-tools@0.12.17",
+                                "odango-chan.skill-studio-next-visual-acceptance-driver@0.0.0",
+                                "odango-chan.skill-studio-theme@0.1.6",
+                                "vue.volar@3.4.1"
+                            ],
+    "activeColorThemeKindAtEnd":  1,
+    "workspacePath":  "C:\\ssn-visualaccept-workspace",
+    "window":  {
+                   "width":  1875,
+                   "height":  1125,
+                   "scale":  "125% (physical 1875x1125; logical 1500x900)"
+               },
+    "display":  [
+                    {
+                        "device":  "\\\\.\\DISPLAY1",
+                        "bounds":  "1920x1200",
+                        "workingArea":  "1920x1140",
+                        "primary":  true
+                    },
+                    {
+                        "device":  "\\\\.\\DISPLAY2",
+                        "bounds":  "3200x1800",
+                        "workingArea":  "3200x1740",
+                        "primary":  false
+                    }
+                ],
+    "previewFontBaseline":  {
+                                "fontFamily":  "-apple-system, BlinkMacSystemFont, \u0027Segoe WPC\u0027, \u0027Segoe UI\u0027, system-ui, \u0027Ubuntu\u0027, \u0027Droid Sans\u0027, sans-serif",
+                                "fontSize":  14,
+                                "lineHeight":  1.6,
+                                "markdownStyles":  [
+
+                                                   ]
+                            },
+    "screenshots":  144
+}

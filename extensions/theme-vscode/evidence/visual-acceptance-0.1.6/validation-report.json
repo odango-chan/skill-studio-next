@@ -1,0 +1,13 @@
+﻿{
+  "manifestEntries": 144,
+  "pngFiles": 144,
+  "errors": [],
+  "warnings": [
+    "duplicate screenshot content: ['screenshots/dark/workbench-explorer-tabs-statusbar.png', 'screenshots/dark/statusbar-hover.png']",
+    "duplicate screenshot content: ['screenshots/dark/editor-json.png', 'screenshots/dark/editor-bracket-match.png']",
+    "duplicate screenshot content: ['screenshots/high-contrast/workbench-explorer-tabs-statusbar.png', 'screenshots/high-contrast/statusbar-hover.png']",
+    "duplicate screenshot content: ['screenshots/high-contrast/editor-json.png', 'screenshots/high-contrast/editor-bracket-match.png']",
+    "duplicate screenshot content: ['markdown-preview/high-contrast/headings-body.png', 'markdown-preview/high-contrast/link-hover.png']"
+  ],
+  "ok": true
+}

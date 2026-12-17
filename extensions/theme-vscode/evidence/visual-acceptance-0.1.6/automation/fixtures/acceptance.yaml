@@ -1,0 +1,21 @@
+# Visual acceptance fixture for YAML syntax highlighting.
+# Comments should be muted italic; keys, strings and numbers keep their tokens.
+procedure: skill-studio-light-visual-acceptance
+version: 1
+enabled: true
+retries: 3
+threshold: 0.75
+tags:
+  - theme
+  - vscode
+  - "standalone"
+phases:
+  precondition:
+    - name: profile_is_clean
+      expect: "no other theme extension installed"
+  operation:
+    - name: open_markdown_preview
+      shortcut: "Ctrl+K V"
+  postcondition:
+    - name: verdict
+      value: PENDING_VISUAL_CONFIRMATION
