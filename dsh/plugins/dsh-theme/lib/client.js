@@ -1341,6 +1341,7 @@ window.__ModuleLoader__.load({
           "instanceId",
           "revision",
           "enabled",
+          "ackToken",
           "resumeEpoch",
           "followFonts",
           "theme",
@@ -1351,6 +1352,8 @@ window.__ModuleLoader__.load({
       const FONTS_KEYS = new Set(["ui", "code", "terminal"]);
       /** A bounded, log-safe instance id. */
       const INSTANCE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
+      /** A per-revision ack capability. */
+      const ACK_TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,128}$/u;
       /** A VS Code colour id (dotted identifier), bounded. */
       const COLOR_ID_PATTERN = /^[A-Za-z][A-Za-z0-9.]{0,80}$/u;
       /** At most this many colour probes are accepted in one revision. */
@@ -1449,6 +1452,9 @@ window.__ModuleLoader__.load({
               return { ok: false, reason: "revision" };
           if (typeof raw.enabled !== "boolean")
               return { ok: false, reason: "enabled" };
+          if (typeof raw.ackToken !== "string" || !ACK_TOKEN_PATTERN.test(raw.ackToken)) {
+              return { ok: false, reason: "ack-token" };
+          }
           if (!isIntegerAtLeast(raw.resumeEpoch, 0))
               return { ok: false, reason: "resume-epoch" };
           if (typeof raw.followFonts !== "boolean")
@@ -1492,6 +1498,7 @@ window.__ModuleLoader__.load({
                   instanceId: raw.instanceId,
                   revision: raw.revision,
                   enabled: raw.enabled,
+                  ackToken: raw.ackToken,
                   resumeEpoch: raw.resumeEpoch,
                   followFonts: raw.followFonts,
                   theme: {
@@ -1687,6 +1694,7 @@ window.__ModuleLoader__.load({
               source: exports.MANAGED_ACK_SOURCE,
               instanceId: input.state.instanceId,
               revision: input.state.revision,
+              ackToken: input.state.ackToken,
               status: input.status,
               mode: "managed",
               tokens: { applied: input.tokenCount, dropped: [...(input.dropped ?? [])] },
@@ -1753,7 +1761,6 @@ window.__ModuleLoader__.load({
           managed = false;
           enabled = true;
           revision = 0;
-          lastAckedRevision = 0;
           instanceId = null;
           resumeEpoch = -1;
           lastStatus = null;
@@ -1772,6 +1779,7 @@ window.__ModuleLoader__.load({
           tokensApplied = 0;
           lastState = null;
           ackDelivered = false;
+          inFlight = false;
           constructor(environment) {
               this.env = environment;
           }
@@ -1836,11 +1844,13 @@ window.__ModuleLoader__.load({
           }
           /** Fetch and apply the current managed revision once. Never throws. */
           async poll() {
-              if (this.stopped || this.standaloneSettled || this.env.stateUrl === "")
+              if (this.stopped || this.standaloneSettled || this.env.stateUrl === "" || this.inFlight) {
                   return;
+              }
+              this.inFlight = true;
               let response;
               try {
-                  response = await this.env.fetch(this.env.stateUrl, {
+                  response = await this.fetchWithTimeout(this.env.stateUrl, {
                       method: "GET",
                       cache: "no-store",
                       credentials: "same-origin",
@@ -1851,6 +1861,11 @@ window.__ModuleLoader__.load({
                   this.noteTransportFailure(errorText(error));
                   return;
               }
+              finally {
+                  this.inFlight = false;
+              }
+              if (this.stopped)
+                  return;
               if (response.status === 404) {
                   // Not served through the C-line bridge: plain DSH, now and until reload.
                   this.log("managed.state.absent");
@@ -1876,6 +1891,8 @@ window.__ModuleLoader__.load({
                   this.noteTransportFailure(`json:${errorText(error)}`);
                   return;
               }
+              if (this.stopped)
+                  return;
               this.transportFailures = 0;
               const parsed = (0, managed_js_1.parseManagedState)(payload);
               if (!parsed.ok) {
@@ -1886,6 +1903,36 @@ window.__ModuleLoader__.load({
               }
               this.applyState(parsed.state);
           }
+          /**
+           * Fetch with the declared timeout and an abort signal.
+           *
+           * The in-flight guard plus this timeout bound managed discovery to one request
+           * at a time, so a wedged bridge cannot stack requests.
+           */
+          async fetchWithTimeout(url, init) {
+              const Abort = typeof globalThis.AbortController === "function" ? globalThis.AbortController : null;
+              if (Abort === null || this.env.setTimeout === undefined) {
+                  return await this.env.fetch(url, init);
+              }
+              const controller = new Abort();
+              let timedOut = false;
+              const timer = this.env.setTimeout(() => {
+                  timedOut = true;
+                  controller.abort();
+              }, exports.MANAGED_REQUEST_TIMEOUT_MS);
+              try {
+                  return await this.env.fetch(url, { ...init, signal: controller.signal });
+              }
+              catch (error) {
+                  if (timedOut)
+                      throw new Error("request-timeout");
+                  throw error;
+              }
+              finally {
+                  if (this.env.clearTimeout !== undefined)
+                      this.env.clearTimeout(timer);
+              }
+          }
           noteTransportFailure(reason) {
               this.transportFailures += 1;
               this.lastError = reason;
@@ -1895,7 +1942,7 @@ window.__ModuleLoader__.load({
           }
           async postAck(ack) {
               if (this.env.ackUrl === "")
-                  return;
+                  return false;
               try {
                   const response = await this.env.fetch(this.env.ackUrl, {
                       method: "POST",
@@ -1904,12 +1951,23 @@ window.__ModuleLoader__.load({
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify(ack),
                   });
-                  if (!response.ok)
+                  if (!response.ok) {
                       this.log("managed.ack.refused", { status: response.status });
+                      return false;
+                  }
+                  return true;
               }
               catch (error) {
                   // The ack is diagnostic; a failed post must not break the Chat.
                   this.log("managed.ack.failed", { error: errorText(error) });
+                  return false;
+              }
+          }
+          /** Post one ack and record delivery only after the bridge accepted it. */
+          async deliverAck(ack, revision) {
+              const delivered = await this.postAck(ack);
+              if (delivered && this.revision === revision && !this.stopped) {
+                  this.ackDelivered = true;
               }
           }
           // ------------------------------------------------------------------- apply
@@ -1919,8 +1977,13 @@ window.__ModuleLoader__.load({
                   return;
               if (state.revision < this.revision)
                   return;
-              if (state.revision === this.revision && this.ackDelivered)
+              if (state.revision === this.revision) {
+                  // Already applied. If the bridge never accepted the ack, re-post it on this
+                  // poll instead of re-applying the appearance.
+                  if (!this.ackDelivered)
+                      this.ackCurrent();
                   return;
+              }
               this.managed = true;
               this.enabled = state.enabled;
               this.instanceId = state.instanceId;
@@ -1930,15 +1993,13 @@ window.__ModuleLoader__.load({
                   this.clearManagedWrites();
                   this.applyStandaloneLayer();
                   this.lastStatus = managed_js_1.MANAGED_STATUS.DISABLED;
-                  this.lastAckedRevision = state.revision;
                   this.ackDelivered = false;
-                  void this.postAck((0, managed_js_1.buildAck)({
+                  void this.deliverAck((0, managed_js_1.buildAck)({
                       state,
                       status: managed_js_1.MANAGED_STATUS.DISABLED,
                       tokenCount: 0,
                       pluginVersion: this.env.pluginVersion,
-                  }));
-                  this.ackDelivered = true;
+                  }), state.revision);
                   return;
               }
               if (state.resumeEpoch > this.resumeEpoch) {
@@ -1980,10 +2041,9 @@ window.__ModuleLoader__.load({
               this.clamped = typography.clamped;
               const status = this.statusFor(state, errors, dropped, typography);
               this.lastStatus = status;
-              this.lastAckedRevision = state.revision;
               this.ackDelivered = false;
               this.lastError = errors.length > 0 ? (errors[0] ?? null) : null;
-              void this.postAck((0, managed_js_1.buildAck)({
+              void this.deliverAck((0, managed_js_1.buildAck)({
                   state,
                   status,
                   tokenCount: tokensApplied,
@@ -1995,8 +2055,7 @@ window.__ModuleLoader__.load({
                   },
                   errors,
                   pluginVersion: this.env.pluginVersion,
-              }));
-              this.ackDelivered = true;
+              }), state.revision);
               this.log("managed.applied", {
                   revision: state.revision,
                   status,
@@ -2137,33 +2196,51 @@ window.__ModuleLoader__.load({
           }
           restorePreference() {
               const setTheme = this.env.theme.setTheme;
-              if (setTheme === undefined || this.preferenceBaseline === null) {
-                  this.preferenceBaseline = null;
-                  this.appliedPreference = null;
+              const baseline = this.preferenceBaseline;
+              const applied = this.appliedPreference;
+              this.preferenceBaseline = null;
+              this.appliedPreference = null;
+              this.preferenceBaselineCaptured = false;
+              if (setTheme === undefined || baseline === null)
+                  return;
+              // Never overwrite a preference the user chose after B took over: a newer
+              // manual choice wins over B's snapshot.
+              let current = null;
+              try {
+                  const snapshot = this.env.theme.getTheme();
+                  current = typeof snapshot.preference === "string" ? snapshot.preference : null;
+              }
+              catch {
+                  current = null;
+              }
+              if (current !== null && applied !== null && current !== applied) {
+                  this.log("managed.preference.user-kept", { current });
                   return;
               }
               try {
                   this.writingPreference = true;
-                  setTheme.call(this.env.theme, this.preferenceBaseline);
+                  setTheme.call(this.env.theme, baseline);
               }
               catch (error) {
                   this.log("managed.preference.restore-failed", { error: errorText(error) });
               }
               finally {
                   this.writingPreference = false;
-                  this.preferenceBaseline = null;
-                  this.appliedPreference = null;
               }
           }
           enterStandalone() {
+              if (this.stopped)
+                  return;
               this.clearManagedWrites();
               this.applyStandaloneLayer();
               this.lastStatus = null;
-              this.lastAckedRevision = 0;
+              this.ackDelivered = false;
               this.revision = 0;
               this.enabled = true;
           }
           applyStandaloneLayer() {
+              if (this.stopped)
+                  return;
               try {
                   const tokens = (0, managed_js_1.resolvedStandaloneTokens)();
                   const disposeNew = this.env.theme.overrideTokens(managed_js_1.MANAGED_LAYER_SOURCE, tokens);
@@ -2237,7 +2314,7 @@ window.__ModuleLoader__.load({
               if (this.lastState === null)
                   return;
               this.ackDelivered = false;
-              void this.postAck((0, managed_js_1.buildAck)({
+              void this.deliverAck((0, managed_js_1.buildAck)({
                   state: this.lastState,
                   status: this.lastStatus ?? managed_js_1.MANAGED_STATUS.OVERRIDDEN,
                   tokenCount: this.tokensApplied,
@@ -2246,8 +2323,7 @@ window.__ModuleLoader__.load({
                       typography: this.typographyOverridden,
                   },
                   pluginVersion: this.env.pluginVersion,
-              }));
-              this.ackDelivered = true;
+              }), this.lastState.revision);
           }
           log(event, data) {
               this.env.log?.(event, data);

@@ -95,6 +95,8 @@ export interface ManagedState {
   readonly instanceId: string;
   readonly revision: number;
   readonly enabled: boolean;
+  /** Per-revision capability echoed in the acknowledgement. */
+  readonly ackToken: string;
   /** Monotonic counter that clears a user's manual override when it changes. */
   readonly resumeEpoch: number;
   readonly followFonts: boolean;
@@ -105,6 +107,7 @@ export interface ManagedState {
 /** Stable rejection reasons for a malformed managed state. */
 export type ManagedStateReason =
   | "not-an-object"
+  | "ack-token"
   | "unknown-field"
   | "protocol-version"
   | "source"
@@ -132,6 +135,7 @@ const STATE_KEYS: ReadonlySet<string> = new Set([
   "instanceId",
   "revision",
   "enabled",
+  "ackToken",
   "resumeEpoch",
   "followFonts",
   "theme",
@@ -144,6 +148,8 @@ const FONTS_KEYS: ReadonlySet<string> = new Set(["ui", "code", "terminal"]);
 
 /** A bounded, log-safe instance id. */
 const INSTANCE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
+/** A per-revision ack capability. */
+const ACK_TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,128}$/u;
 /** A VS Code colour id (dotted identifier), bounded. */
 const COLOR_ID_PATTERN = /^[A-Za-z][A-Za-z0-9.]{0,80}$/u;
 /** At most this many colour probes are accepted in one revision. */
@@ -232,6 +238,9 @@ export function parseManagedState(raw: unknown): ParseManagedStateResult {
   }
   if (!isIntegerAtLeast(raw.revision, 1)) return { ok: false, reason: "revision" };
   if (typeof raw.enabled !== "boolean") return { ok: false, reason: "enabled" };
+  if (typeof raw.ackToken !== "string" || !ACK_TOKEN_PATTERN.test(raw.ackToken)) {
+    return { ok: false, reason: "ack-token" };
+  }
   if (!isIntegerAtLeast(raw.resumeEpoch, 0)) return { ok: false, reason: "resume-epoch" };
   if (typeof raw.followFonts !== "boolean") return { ok: false, reason: "follow-fonts" };
 
@@ -272,6 +281,7 @@ export function parseManagedState(raw: unknown): ParseManagedStateResult {
       instanceId: raw.instanceId,
       revision: raw.revision,
       enabled: raw.enabled,
+      ackToken: raw.ackToken,
       resumeEpoch: raw.resumeEpoch,
       followFonts: raw.followFonts,
       theme: {
@@ -528,6 +538,7 @@ export interface ManagedAck {
   readonly source: typeof MANAGED_ACK_SOURCE;
   readonly instanceId: string;
   readonly revision: number;
+  readonly ackToken: string;
   readonly status: ManagedStatus;
   readonly mode: "managed";
   readonly tokens: { readonly applied: number; readonly dropped: readonly string[] };
@@ -553,6 +564,7 @@ export function buildAck(input: {
     source: MANAGED_ACK_SOURCE,
     instanceId: input.state.instanceId,
     revision: input.state.revision,
+    ackToken: input.state.ackToken,
     status: input.status,
     mode: "managed",
     tokens: { applied: input.tokenCount, dropped: [...(input.dropped ?? [])] },

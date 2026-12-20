@@ -136,7 +136,6 @@ export class ManagedRuntime {
   private managed = false;
   private enabled = true;
   private revision = 0;
-  private lastAckedRevision = 0;
   private instanceId: string | null = null;
   private resumeEpoch = -1;
   private lastStatus: ManagedStatus | null = null;
@@ -158,6 +157,7 @@ export class ManagedRuntime {
   private tokensApplied = 0;
   private lastState: ManagedState | null = null;
   private ackDelivered = false;
+  private inFlight = false;
 
   constructor(environment: ManagedRuntimeEnvironment) {
     this.env = environment;
@@ -227,10 +227,13 @@ export class ManagedRuntime {
 
   /** Fetch and apply the current managed revision once. Never throws. */
   async poll(): Promise<void> {
-    if (this.stopped || this.standaloneSettled || this.env.stateUrl === "") return;
+    if (this.stopped || this.standaloneSettled || this.env.stateUrl === "" || this.inFlight) {
+      return;
+    }
+    this.inFlight = true;
     let response: ManagedFetchResponse;
     try {
-      response = await this.env.fetch(this.env.stateUrl, {
+      response = await this.fetchWithTimeout(this.env.stateUrl, {
         method: "GET",
         cache: "no-store",
         credentials: "same-origin",
@@ -239,7 +242,10 @@ export class ManagedRuntime {
     } catch (error) {
       this.noteTransportFailure(errorText(error));
       return;
+    } finally {
+      this.inFlight = false;
     }
+    if (this.stopped) return;
     if (response.status === 404) {
       // Not served through the C-line bridge: plain DSH, now and until reload.
       this.log("managed.state.absent");
@@ -264,6 +270,7 @@ export class ManagedRuntime {
       this.noteTransportFailure(`json:${errorText(error)}`);
       return;
     }
+    if (this.stopped) return;
     this.transportFailures = 0;
     const parsed = parseManagedState(payload);
     if (!parsed.ok) {
@@ -275,6 +282,37 @@ export class ManagedRuntime {
     this.applyState(parsed.state);
   }
 
+  /**
+   * Fetch with the declared timeout and an abort signal.
+   *
+   * The in-flight guard plus this timeout bound managed discovery to one request
+   * at a time, so a wedged bridge cannot stack requests.
+   */
+  private async fetchWithTimeout(
+    url: string,
+    init: Record<string, unknown>,
+  ): Promise<ManagedFetchResponse> {
+    const Abort =
+      typeof globalThis.AbortController === "function" ? globalThis.AbortController : null;
+    if (Abort === null || this.env.setTimeout === undefined) {
+      return await this.env.fetch(url, init);
+    }
+    const controller = new Abort();
+    let timedOut = false;
+    const timer = this.env.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, MANAGED_REQUEST_TIMEOUT_MS);
+    try {
+      return await this.env.fetch(url, { ...init, signal: controller.signal });
+    } catch (error) {
+      if (timedOut) throw new Error("request-timeout");
+      throw error;
+    } finally {
+      if (this.env.clearTimeout !== undefined) this.env.clearTimeout(timer);
+    }
+  }
+
   private noteTransportFailure(reason: string): void {
     this.transportFailures += 1;
     this.lastError = reason;
@@ -283,8 +321,8 @@ export class ManagedRuntime {
     }
   }
 
-  private async postAck(ack: ManagedAck): Promise<void> {
-    if (this.env.ackUrl === "") return;
+  private async postAck(ack: ManagedAck): Promise<boolean> {
+    if (this.env.ackUrl === "") return false;
     try {
       const response = await this.env.fetch(this.env.ackUrl, {
         method: "POST",
@@ -293,10 +331,23 @@ export class ManagedRuntime {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(ack),
       });
-      if (!response.ok) this.log("managed.ack.refused", { status: response.status });
+      if (!response.ok) {
+        this.log("managed.ack.refused", { status: response.status });
+        return false;
+      }
+      return true;
     } catch (error) {
       // The ack is diagnostic; a failed post must not break the Chat.
       this.log("managed.ack.failed", { error: errorText(error) });
+      return false;
+    }
+  }
+
+  /** Post one ack and record delivery only after the bridge accepted it. */
+  private async deliverAck(ack: ManagedAck, revision: number): Promise<void> {
+    const delivered = await this.postAck(ack);
+    if (delivered && this.revision === revision && !this.stopped) {
+      this.ackDelivered = true;
     }
   }
 
@@ -306,7 +357,12 @@ export class ManagedRuntime {
   applyState(state: ManagedState): void {
     if (this.stopped) return;
     if (state.revision < this.revision) return;
-    if (state.revision === this.revision && this.ackDelivered) return;
+    if (state.revision === this.revision) {
+      // Already applied. If the bridge never accepted the ack, re-post it on this
+      // poll instead of re-applying the appearance.
+      if (!this.ackDelivered) this.ackCurrent();
+      return;
+    }
     this.managed = true;
     this.enabled = state.enabled;
     this.instanceId = state.instanceId;
@@ -317,17 +373,16 @@ export class ManagedRuntime {
       this.clearManagedWrites();
       this.applyStandaloneLayer();
       this.lastStatus = MANAGED_STATUS.DISABLED;
-      this.lastAckedRevision = state.revision;
       this.ackDelivered = false;
-      void this.postAck(
+      void this.deliverAck(
         buildAck({
           state,
           status: MANAGED_STATUS.DISABLED,
           tokenCount: 0,
           pluginVersion: this.env.pluginVersion,
         }),
+        state.revision,
       );
-      this.ackDelivered = true;
       return;
     }
 
@@ -370,10 +425,9 @@ export class ManagedRuntime {
     this.clamped = typography.clamped;
     const status = this.statusFor(state, errors, dropped, typography);
     this.lastStatus = status;
-    this.lastAckedRevision = state.revision;
     this.ackDelivered = false;
     this.lastError = errors.length > 0 ? (errors[0] ?? null) : null;
-    void this.postAck(
+    void this.deliverAck(
       buildAck({
         state,
         status,
@@ -387,8 +441,8 @@ export class ManagedRuntime {
         errors,
         pluginVersion: this.env.pluginVersion,
       }),
+      state.revision,
     );
-    this.ackDelivered = true;
     this.log("managed.applied", {
       revision: state.revision,
       status,
@@ -523,33 +577,47 @@ export class ManagedRuntime {
 
   private restorePreference(): void {
     const setTheme = this.env.theme.setTheme;
-    if (setTheme === undefined || this.preferenceBaseline === null) {
-      this.preferenceBaseline = null;
-      this.appliedPreference = null;
+    const baseline = this.preferenceBaseline;
+    const applied = this.appliedPreference;
+    this.preferenceBaseline = null;
+    this.appliedPreference = null;
+    this.preferenceBaselineCaptured = false;
+    if (setTheme === undefined || baseline === null) return;
+    // Never overwrite a preference the user chose after B took over: a newer
+    // manual choice wins over B's snapshot.
+    let current: string | null = null;
+    try {
+      const snapshot = this.env.theme.getTheme();
+      current = typeof snapshot.preference === "string" ? snapshot.preference : null;
+    } catch {
+      current = null;
+    }
+    if (current !== null && applied !== null && current !== applied) {
+      this.log("managed.preference.user-kept", { current });
       return;
     }
     try {
       this.writingPreference = true;
-      setTheme.call(this.env.theme, this.preferenceBaseline);
+      setTheme.call(this.env.theme, baseline);
     } catch (error) {
       this.log("managed.preference.restore-failed", { error: errorText(error) });
     } finally {
       this.writingPreference = false;
-      this.preferenceBaseline = null;
-      this.appliedPreference = null;
     }
   }
 
   private enterStandalone(): void {
+    if (this.stopped) return;
     this.clearManagedWrites();
     this.applyStandaloneLayer();
     this.lastStatus = null;
-    this.lastAckedRevision = 0;
+    this.ackDelivered = false;
     this.revision = 0;
     this.enabled = true;
   }
 
   private applyStandaloneLayer(): void {
+    if (this.stopped) return;
     try {
       const tokens = resolvedStandaloneTokens();
       const disposeNew = this.env.theme.overrideTokens(MANAGED_LAYER_SOURCE, tokens);
@@ -624,7 +692,7 @@ export class ManagedRuntime {
   private ackCurrent(): void {
     if (this.lastState === null) return;
     this.ackDelivered = false;
-    void this.postAck(
+    void this.deliverAck(
       buildAck({
         state: this.lastState,
         status: this.lastStatus ?? MANAGED_STATUS.OVERRIDDEN,
@@ -635,8 +703,8 @@ export class ManagedRuntime {
         },
         pluginVersion: this.env.pluginVersion,
       }),
+      this.lastState.revision,
     );
-    this.ackDelivered = true;
   }
 
   private log(event: string, data?: Record<string, unknown>): void {

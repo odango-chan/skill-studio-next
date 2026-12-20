@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { ThemeClientContext, ThemeService } from "../src/client.js";
-import plugin from "../src/client.js";
+import plugin, { CLIENT_PLUGIN_VERSION } from "../src/client.js";
 import { standaloneOverrides, THEME_LAYER_SOURCE, type TokenMap } from "../src/contract.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +52,13 @@ function createHarness(): Harness {
 }
 
 describe("standalone theme plugin", () => {
+  it("reports the same version the package ships", () => {
+    const manifest = JSON.parse(readFileSync(resolve(here, "..", "package.json"), "utf8")) as {
+      version: string;
+    };
+    expect(CLIENT_PLUGIN_VERSION).toBe(manifest.version);
+  });
+
   it("declares the official theme service dependency", () => {
     expect(plugin.name).toBe("skill-studio-theme");
     expect(plugin.inject).toEqual(["theme"]);

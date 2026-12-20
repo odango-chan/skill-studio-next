@@ -23,8 +23,8 @@
  */
 
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import os from "node:os";
@@ -36,6 +36,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const extensionDir = path.join(root, "extensions", "dsh-for-vscode");
 const pluginDir = path.join(root, "dsh/plugins/dsh-theme");
 const evidenceDir = path.join(extensionDir, "evidence");
+const evidenceName = process.env.SSN_THEME_EVIDENCE ?? "theme-managed.json";
 const packageName = "@skill-studio-next/dsh-theme";
 const dshInstallDir = process.env.DSH_INSTALL_DIR;
 const dshNode = process.env.DSH_NODE_EXECUTABLE ?? process.execPath;
@@ -47,6 +48,10 @@ if (!dshInstallDir) {
   console.error("DSH_INSTALL_DIR is required");
   process.exit(2);
 }
+if (!existsSync(chrome)) {
+  console.error(`Chrome was not found at ${chrome}; set CHROME_PATH to a Chromium executable`);
+  process.exit(2);
+}
 const dshBin = path.join(dshInstallDir, "lib", "bin.js");
 const { startLocalAdapter } = require(
   path.join(extensionDir, "dist", "src", "transport", "local-adapter.js"),
@@ -54,6 +59,13 @@ const { startLocalAdapter } = require(
 const { authenticateWithLaunchUrl } = require(
   path.join(extensionDir, "dist", "src", "transport", "dsh-auth.js"),
 );
+// Use C's real wire constants and ack validator so the harness cannot drift
+// from the product contract; B's parser is exercised by the real bundle.
+const {
+  parseThemeAck,
+  THEME_BRIDGE_PROTOCOL_VERSION: C_PROTOCOL_VERSION,
+  THEME_BRIDGE_SOURCE: C_BRIDGE_SOURCE,
+} = require(path.join(extensionDir, "dist", "src", "theme", "protocol.js"));
 
 const results = [];
 let tempRoot = "";
@@ -377,20 +389,38 @@ function fonts(uiFamily, uiSize, codeFamily, codeSize) {
   };
 }
 
-function wireState({ revision, kind, colors, fontBlock, enabled = true, resumeEpoch = 0 }) {
+function wireState({
+  revision,
+  ackToken,
+  kind,
+  colors,
+  fontBlock,
+  enabled = true,
+  resumeEpoch = 0,
+}) {
   const dark = kind === "dark" || kind === "high-contrast";
   const highContrast = kind === "high-contrast" || kind === "high-contrast-light";
   return {
-    protocolVersion: "1.0",
-    source: "skill-studio-vscode",
+    protocolVersion: C_PROTOCOL_VERSION,
+    source: C_BRIDGE_SOURCE,
     instanceId: "instance-managed-01",
     revision,
+    ackToken,
     enabled,
     resumeEpoch,
     followFonts: true,
     theme: { kind, dark, highContrast, colors },
     fonts: enabled ? fontBlock : null,
   };
+}
+
+/** Read the measured DSH version; ASAR paths need the env override. */
+function readDshVersion() {
+  try {
+    return JSON.parse(readFileSync(path.join(dshInstallDir, "package.json"), "utf8")).version;
+  } catch {
+    return null;
+  }
 }
 
 async function main() {
@@ -401,6 +431,7 @@ async function main() {
   const served = [];
   const state = {
     revision: 1,
+    ackToken: randomBytes(16).toString("hex"),
     enabled: true,
     kind: "light",
     colors: lightColors(),
@@ -416,6 +447,7 @@ async function main() {
             status: 200,
             body: wireState({
               revision: state.revision,
+              ackToken: state.ackToken,
               kind: state.kind,
               colors: state.colors,
               fontBlock: state.fontBlock,
@@ -425,8 +457,17 @@ async function main() {
           },
     ack: (raw) => {
       acks.push(raw);
-      if (raw?.instanceId !== state.instanceId || raw?.revision !== state.revision) {
-        return { status: 409, body: { error: "stale-revision" } };
+      const parsed = parseThemeAck(raw, {
+        instanceId: state.instanceId,
+        revision: state.revision,
+        ackToken: state.ackToken,
+      });
+      if (!parsed.ok) {
+        return {
+          status:
+            parsed.reason === "stale-revision" || parsed.reason === "instance-mismatch" ? 409 : 400,
+          body: { error: parsed.reason },
+        };
       }
       return { status: 204, body: null };
     },
@@ -512,6 +553,7 @@ async function main() {
 
   // M.05: live Light → Dark without reload.
   state.revision = 2;
+  state.ackToken = randomBytes(16).toString("hex");
   state.kind = "dark";
   state.colors = darkColors();
   const dark = await page.waitFor(SAMPLE, (sample) => sample?.bgLayer2 === "#101418");
@@ -525,6 +567,7 @@ async function main() {
 
   // M.06: live font change without reload.
   state.revision = 3;
+  state.ackToken = randomBytes(16).toString("hex");
   state.fontBlock = fonts("Iosevka Aile, system-ui", 16, "Iosevka, monospace", 12);
   const fonted = await page.waitFor(SAMPLE, (sample) => sample?.codeFontSize === "12px");
   record(
@@ -538,7 +581,13 @@ async function main() {
 
   // M.07: invalid state from the bridge is refused (stays on revision 3).
   const invalid = {
-    ...wireState({ revision: 4, kind: "light", colors: lightColors(), fontBlock: state.fontBlock }),
+    ...wireState({
+      revision: 4,
+      ackToken: randomBytes(16).toString("hex"),
+      kind: "light",
+      colors: lightColors(),
+      fontBlock: state.fontBlock,
+    }),
     unexpected: true,
   };
   const originalState = bridge.state;
@@ -557,6 +606,7 @@ async function main() {
   const acksBeforeStale = acks.length;
   const stale = wireState({
     revision: 2,
+    ackToken: randomBytes(16).toString("hex"),
     kind: "light",
     colors: lightColors(),
     fontBlock: state.fontBlock,
@@ -574,6 +624,7 @@ async function main() {
 
   // M.09: sync-off restores typography and the standalone brand layer.
   state.revision = 4;
+  state.ackToken = randomBytes(16).toString("hex");
   state.enabled = false;
   const disabled = await page.waitFor(
     SAMPLE,
@@ -594,6 +645,7 @@ async function main() {
 
   // M.10: re-enable re-applies the current VS Code appearance.
   state.revision = 5;
+  state.ackToken = randomBytes(16).toString("hex");
   state.enabled = true;
   state.kind = "dark";
   state.colors = darkColors();
@@ -611,6 +663,7 @@ async function main() {
 
   // M.11: high contrast defers every managed rule to the host contrast colours.
   state.revision = 6;
+  state.ackToken = randomBytes(16).toString("hex");
   state.kind = "high-contrast";
   state.colors = {
     "editor.background": "#000000",
@@ -638,6 +691,7 @@ async function main() {
 
   // M.12: a direct (unbridged) DSH page stays standalone.
   state.revision = 7;
+  state.ackToken = randomBytes(16).toString("hex");
   state.kind = "light";
   state.colors = lightColors();
   await page.waitFor(SAMPLE, (sample) => sameColor(sample?.brandPrimary, "#087e72"), 10000);
@@ -671,6 +725,7 @@ async function main() {
         status: 200,
         body: wireState({
           revision: 1,
+          ackToken: randomBytes(16).toString("hex"),
           kind: "light",
           colors: { ...lightColors(), "editorWidget.background": "#222222" },
           fontBlock: fonts("Georgia, serif", 14, "Source Code Pro, monospace", 13),
@@ -704,7 +759,7 @@ async function main() {
   );
 
   return {
-    dshVersion: JSON.parse(readFileSync(path.join(dshInstallDir, "package.json"), "utf8")).version,
+    dshVersion: process.env.SSN_DSH_VERSION ?? readDshVersion(),
     servedRevisions: [...new Set(served)],
     ackRevisions: acks.map((ack) => ({
       revision: ack?.revision,
@@ -740,22 +795,23 @@ const evidence = {
     node: process.version,
     dsh: summary?.dshVersion ?? null,
     chrome: path.basename(chrome),
-    layer: "real DSH 0.2.2-rc.5 + real Local Bridge + real B bundle + headless Chrome",
+    layer: `real DSH ${summary?.dshVersion ?? "unknown"} + real Local Bridge + real B bundle + headless Chrome`,
   },
   summary: { passed, failed, status: failed === 0 ? "PASS" : "FAIL" },
   results,
   ackRevisions: summary?.ackRevisions ?? [],
-  evidenceSha256: null,
 };
 mkdirSync(evidenceDir, { recursive: true });
+const target = path.join(evidenceDir, evidenceName);
 const serialized = `${JSON.stringify(evidence, null, 2)}\n`;
-const sha = createHash("sha256").update(serialized).digest("hex");
-evidence.evidenceSha256 = sha;
-const target = path.join(evidenceDir, "theme-managed.json");
-writeFileSync(target, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
+writeFileSync(target, serialized, "utf8");
+// Hash the FINAL bytes (the digest is a sidecar, so there is no circularity)
+// and publish it next to the artifact for independent verification.
+const sha = createHash("sha256").update(readFileSync(target)).digest("hex");
+writeFileSync(`${target}.sha256`, `${sha}  ${path.basename(target)}\n`, "utf8");
 console.log("");
 console.log(
   `Theme managed acceptance: ${passed} passed, ${failed} failed -> ${evidence.summary.status}`,
 );
-console.log(`Evidence: ${path.relative(root, target)}`);
+console.log(`Evidence: ${path.relative(root, target)} sha256=${sha}`);
 if (failed > 0) process.exitCode = 1;

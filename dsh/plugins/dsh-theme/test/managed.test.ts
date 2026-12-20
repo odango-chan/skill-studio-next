@@ -22,6 +22,7 @@ function validState(overrides: Record<string, unknown> = {}): Record<string, unk
     instanceId: "instance-01",
     revision: 3,
     enabled: true,
+    ackToken: "ack-token-0001",
     resumeEpoch: 0,
     followFonts: true,
     theme: {

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-20T14:24:18.654Z",
+  "generatedAt": "2026-12-20T15:03:14.418Z",
   "environment": {
     "platform": "darwin-arm64",
     "node": "v26.10.0",
@@ -262,6 +262,5 @@
       "status": "applied",
       "tokens": 88
     }
-  ],
-  "evidenceSha256": "56111e1513bdf38a165908a42bc95545c3d2c343722e92dd9a481bea20db5eea"
+  ]
 }

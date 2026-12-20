@@ -94,6 +94,7 @@ function ack(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     source: THEME_ACK_SOURCE,
     instanceId: "instance-01",
     revision: 5,
+    ackToken: "ack-token-0001",
     status: "applied",
     mode: "managed",
     tokens: { applied: 88, dropped: [] },
@@ -110,7 +111,7 @@ function ack(overrides: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 describe("theme acknowledgement validation", () => {
-  const expected = { instanceId: "instance-01", revision: 5 };
+  const expected = { instanceId: "instance-01", revision: 5, ackToken: "ack-token-0001" };
 
   it("accepts the exact revision and instance", () => {
     const parsed = parseThemeAck(ack(), expected);

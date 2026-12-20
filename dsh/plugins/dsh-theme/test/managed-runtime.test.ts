@@ -18,6 +18,7 @@ function state(overrides: Partial<Record<string, unknown>> = {}): ManagedState {
     instanceId: "instance-01",
     revision: 2,
     enabled: true,
+    ackToken: "ack-token-0001",
     resumeEpoch: 0,
     followFonts: true,
     theme: {
@@ -121,6 +122,7 @@ interface Harness {
   requests: Array<{ url: string; init: Record<string, unknown> }>;
   acks: Array<Record<string, unknown>>;
   queue: Array<ManagedFetchResponse | (() => Promise<ManagedFetchResponse>)>;
+  failNextPost: () => void;
   dispose: () => void;
 }
 
@@ -137,6 +139,7 @@ function harness(options: { stateUrl?: string } = {}): Harness {
   const style = new FakeStyle();
   const requests: Array<{ url: string; init: Record<string, unknown> }> = [];
   const acks: Array<Record<string, unknown>> = [];
+  let failPost = false;
   const queue: Array<ManagedFetchResponse | (() => Promise<ManagedFetchResponse>)> = [];
   const environment: ManagedRuntimeEnvironment = {
     theme,
@@ -148,6 +151,10 @@ function harness(options: { stateUrl?: string } = {}): Harness {
       requests.push({ url, init });
       if (init.method === "POST") {
         acks.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        if (failPost) {
+          failPost = false;
+          return response(500, { error: "test" });
+        }
         return response(204, null);
       }
       const next = queue.shift();
@@ -162,7 +169,18 @@ function harness(options: { stateUrl?: string } = {}): Harness {
   };
   const runtime = new ManagedRuntime(environment);
   const dispose = runtime.start();
-  return { runtime, theme, style, requests, acks, queue, dispose };
+  return {
+    runtime,
+    theme,
+    style,
+    requests,
+    acks,
+    queue,
+    failNextPost: () => {
+      failPost = true;
+    },
+    dispose,
+  };
 }
 
 /** Let queued promise callbacks run. */
@@ -224,6 +242,87 @@ describe("managed runtime lifecycle", () => {
     expect(test.theme.calls.setTheme).toEqual(["dark", "system"]);
   });
 
+  it("restores the preference across a sync-off/on cycle and dispose", () => {
+    const test = harness();
+    test.runtime.applyState(state({ revision: 2 }));
+    test.runtime.applyState(
+      state({ revision: 3, enabled: false, followFonts: false, fonts: null }),
+    );
+    test.runtime.applyState(state({ revision: 4 }));
+    test.dispose();
+    expect(test.theme.calls.setTheme).toEqual(["dark", "system", "dark", "system"]);
+    expect(test.theme.snapshot.preference).toBe("system");
+  });
+
+  it("keeps a user preference chosen after B took over", () => {
+    const test = harness();
+    test.runtime.applyState(state({ revision: 2 }));
+    test.theme.userSetTheme("light");
+    test.dispose();
+    expect(test.theme.calls.setTheme).toEqual(["dark"]);
+    expect(test.theme.snapshot.preference).toBe("light");
+  });
+
+  it("re-acks the same revision when the bridge rejected the first ack", async () => {
+    const test = harness();
+    test.failNextPost();
+    test.runtime.applyState(state({ revision: 2 }));
+    await flush();
+    test.runtime.applyState(state({ revision: 2 }));
+    await flush();
+    expect(test.acks).toHaveLength(2);
+    expect(test.acks[0]?.["revision"]).toBe(2);
+    expect(test.acks[1]?.["revision"]).toBe(2);
+    expect(test.acks[0]?.["ackToken"]).toBe("ack-token-0001");
+    test.dispose();
+  });
+
+  it("never overlaps two polls", async () => {
+    const test = harness({
+      stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
+    });
+    await flush();
+    const deferred: { resolve: (value: ManagedFetchResponse) => void } = {
+      resolve: () => {},
+    };
+    test.queue.push(
+      () =>
+        new Promise<ManagedFetchResponse>((done) => {
+          deferred.resolve = done;
+        }),
+    );
+    const before = test.requests.filter((entry) => entry.init.method === "GET").length;
+    const first = test.runtime.poll();
+    const second = test.runtime.poll();
+    await flush();
+    expect(test.requests.filter((entry) => entry.init.method === "GET")).toHaveLength(before + 1);
+    deferred.resolve(response(503, { status: "waiting" }));
+    await Promise.all([first, second]);
+    test.dispose();
+  });
+
+  it("does not install a layer when a poll resolves after dispose", async () => {
+    const test = harness({
+      stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
+    });
+    await flush();
+    const deferred: { resolve: (value: ManagedFetchResponse) => void } = {
+      resolve: () => {},
+    };
+    test.queue.push(
+      () =>
+        new Promise<ManagedFetchResponse>((done) => {
+          deferred.resolve = done;
+        }),
+    );
+    const pending = test.runtime.poll();
+    await flush();
+    test.dispose();
+    deferred.resolve(response(404, null));
+    await pending;
+    expect(test.theme.layers.size).toBe(0);
+  });
+
   it("restores every write on a disabled revision", () => {
     const test = harness();
     test.runtime.applyState(state());
@@ -266,6 +365,7 @@ describe("managed runtime lifecycle", () => {
     const test = harness({
       stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
     });
+    await flush();
     test.queue.push(response(404, null));
     await test.runtime.poll();
     expect(test.runtime.status().mode).toBe("standalone");
@@ -281,6 +381,7 @@ describe("managed runtime lifecycle", () => {
     const test = harness({
       stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
     });
+    await flush();
     test.queue.push(response(200, state({ revision: 7 })));
     await test.runtime.poll();
     await flush();
@@ -295,6 +396,7 @@ describe("managed runtime lifecycle", () => {
     const test = harness({
       stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
     });
+    await flush();
     const invalid = { ...state({ revision: 8 }), unexpected: true };
     test.queue.push(response(200, invalid));
     await test.runtime.poll();
@@ -308,6 +410,7 @@ describe("managed runtime lifecycle", () => {
     const test = harness({
       stateUrl: "http://127.0.0.1:1/dsh-abcdefgh/__skill-studio/theme-state",
     });
+    await flush();
     test.queue.push(response(200, state({ revision: 9 })));
     await test.runtime.poll();
     test.queue.push(async () => {

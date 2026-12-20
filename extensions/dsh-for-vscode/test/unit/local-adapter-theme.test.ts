@@ -154,6 +154,26 @@ describe("local bridge theme channel", () => {
     expect(response.status).toBe(403);
   });
 
+  it("refuses a foreign origin, a cross-site fetch and a wrong adapter secret", async () => {
+    const adapter = await adapterWithBridge({
+      state: () => ({ status: 200, body: state }),
+      ack: () => ({ status: 204, body: null }),
+      noteServed: () => {},
+    });
+    const foreign = await request(route(adapter, THEME_STATE_PATH), {
+      headers: { ...BROWSER_FETCH_METADATA, origin: "http://evil.example" },
+    });
+    expect(foreign.status).toBe(403);
+    const crossSite = await request(route(adapter, THEME_STATE_PATH), {
+      headers: { ...BROWSER_FETCH_METADATA, "sec-fetch-site": "cross-site" },
+    });
+    expect(crossSite.status).toBe(403);
+    const wrongSecret = await request(route(adapter, THEME_STATE_PATH), {
+      headers: { "x-skill-studio-adapter": "not-the-secret" },
+    });
+    expect(wrongSecret.status).toBe(403);
+  });
+
   it("passes an ack to the bridge and never proxies it to DSH", async () => {
     const host = await upstream();
     track(() => host.close());

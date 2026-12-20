@@ -16,6 +16,7 @@
  * This module is `vscode`-free; the extension passes real API accessors in.
  */
 
+import { randomBytes } from "node:crypto";
 import type {
   ThemeAck,
   ThemeAckStatus,
@@ -139,6 +140,7 @@ export class ThemeSync {
   private bridgeConnected = false;
   private instanceId: string | null = null;
   private revision = 1;
+  private ackToken = newAckToken();
   private resumeEpoch = 0;
   private lastAck: { ack: ThemeAck; receivedAt: number } | null = null;
   private lastServed: { revision: number; at: number } | null = null;
@@ -260,6 +262,7 @@ export class ThemeSync {
       source: THEME_BRIDGE_SOURCE,
       instanceId,
       revision: this.revision,
+      ackToken: this.ackToken,
       enabled: this.enabled,
       resumeEpoch: this.resumeEpoch,
       followFonts: this.followFonts,
@@ -284,7 +287,11 @@ export class ThemeSync {
   acceptAck(raw: unknown): ThemeAckAnswer {
     const instanceId = this.deps.getInstanceId();
     if (instanceId === null) return { status: 409, body: { error: "no-instance" } };
-    const parsed = parseThemeAck(raw, { instanceId, revision: this.revision });
+    const parsed = parseThemeAck(raw, {
+      instanceId,
+      revision: this.revision,
+      ackToken: this.ackToken,
+    });
     if (!parsed.ok) {
       this.log("themeSync.ack.refused", { reason: parsed.reason });
       const stale = parsed.reason === "stale-revision" || parsed.reason === "instance-mismatch";
@@ -412,6 +419,7 @@ export class ThemeSync {
   private bump(reason: string): void {
     if (this.disposed) return;
     this.revision += 1;
+    this.ackToken = newAckToken();
     // A superseded revision's ack is no longer the current truth.
     this.lastAck = null;
     this.lastServed = null;
@@ -421,6 +429,11 @@ export class ThemeSync {
   private log(event: string, data?: Record<string, unknown>): void {
     this.deps.log?.(event, data);
   }
+}
+
+/** Mint one per-revision ack capability. */
+function newAckToken(): string {
+  return randomBytes(16).toString("hex");
 }
 
 /** Map B's application status onto C's public status. */

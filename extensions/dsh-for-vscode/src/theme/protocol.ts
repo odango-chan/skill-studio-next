@@ -204,6 +204,8 @@ export interface ThemeSyncState {
   readonly source: typeof THEME_BRIDGE_SOURCE;
   readonly instanceId: string;
   readonly revision: number;
+  /** Per-revision capability B must echo in its acknowledgement. */
+  readonly ackToken: string;
   readonly enabled: boolean;
   readonly resumeEpoch: number;
   readonly followFonts: boolean;
@@ -255,6 +257,7 @@ export interface ThemeAck {
   readonly source: typeof THEME_ACK_SOURCE;
   readonly instanceId: string;
   readonly revision: number;
+  readonly ackToken: string;
   readonly status: ThemeAckStatus;
   readonly mode: "managed";
   readonly tokens: { readonly applied: number; readonly dropped: readonly string[] };
@@ -280,6 +283,7 @@ const ACK_KEYS: ReadonlySet<string> = new Set([
   "source",
   "instanceId",
   "revision",
+  "ackToken",
   "status",
   "mode",
   "tokens",
@@ -305,7 +309,7 @@ function stringArray(value: unknown, max: number): value is readonly string[] {
  */
 export function parseThemeAck(
   raw: unknown,
-  expected: { instanceId: string; revision: number },
+  expected: { instanceId: string; revision: number; ackToken: string },
 ): ParseThemeAckResult {
   if (!isRecord(raw)) return { ok: false, reason: "not-an-object" };
   for (const key of Object.keys(raw)) {
@@ -317,6 +321,9 @@ export function parseThemeAck(
   if (raw.source !== THEME_ACK_SOURCE) return { ok: false, reason: "source" };
   if (raw.instanceId !== expected.instanceId) return { ok: false, reason: "instance-mismatch" };
   if (raw.revision !== expected.revision) return { ok: false, reason: "stale-revision" };
+  if (typeof raw.ackToken !== "string" || raw.ackToken !== expected.ackToken) {
+    return { ok: false, reason: "ack-token" };
+  }
   if (
     typeof raw.status !== "string" ||
     !(THEME_ACK_STATUS as readonly string[]).includes(raw.status)
@@ -382,6 +389,7 @@ export function parseThemeAck(
       source: THEME_ACK_SOURCE,
       instanceId: raw.instanceId,
       revision: raw.revision,
+      ackToken: raw.ackToken,
       status: raw.status as ThemeAckStatus,
       mode: "managed",
       tokens: { applied: tokens.applied, dropped: [...tokens.dropped] },

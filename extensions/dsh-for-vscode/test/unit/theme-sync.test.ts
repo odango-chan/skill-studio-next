@@ -88,6 +88,7 @@ function ack(harnessValue: Harness, status = "applied"): Record<string, unknown>
     source: THEME_ACK_SOURCE,
     instanceId: harnessValue.state.instanceId,
     revision: harnessValue.sync.currentRevision(),
+    ackToken: (harnessValue.sync.state().body as { ackToken?: string })?.ackToken ?? "",
     status,
     mode: "managed",
     tokens: { applied: 88, dropped: [] },
