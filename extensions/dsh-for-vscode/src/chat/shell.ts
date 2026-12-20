@@ -422,6 +422,16 @@ export function renderShell(options: ShellOptions): string {
         attributeFilter: ["class", "style", "data-vscode-theme-kind"],
       });
     }
+    // VS Code may re-resolve its theme variables by updating a stylesheet in
+    // <head> without touching a body attribute; observe the head text too so a
+    // live colour change is not missed.
+    if (document.head) {
+      observer.observe(document.head, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
     if (typeof matchMedia === "function") {
       const media = matchMedia("(forced-colors: active)");
       if (typeof media.addEventListener === "function") media.addEventListener("change", scheduleThemeMetrics);

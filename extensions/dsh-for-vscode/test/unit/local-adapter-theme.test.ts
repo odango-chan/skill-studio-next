@@ -234,4 +234,28 @@ describe("local bridge theme channel", () => {
     expect(response.status).toBe(503);
     expect(JSON.parse(response.body)).toEqual({ status: "waiting" });
   });
+
+  it("answers a bridge failure instead of taking the Chat proxy down", async () => {
+    const adapter = await adapterWithBridge({
+      state: () => {
+        throw new Error("boom");
+      },
+      ack: () => {
+        throw new Error("boom");
+      },
+      noteServed: () => {},
+    });
+    const state = await request(route(adapter, THEME_STATE_PATH), {
+      headers: BROWSER_FETCH_METADATA,
+    });
+    expect(state.status).toBe(500);
+    expect(JSON.parse(state.body)).toEqual({ error: "theme-state-failed" });
+    const ack = await request(route(adapter, THEME_ACK_PATH), {
+      method: "POST",
+      headers: { ...BROWSER_FETCH_METADATA, "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(ack.status).toBe(500);
+    expect(JSON.parse(ack.body)).toEqual({ error: "ack-failed" });
+  });
 });

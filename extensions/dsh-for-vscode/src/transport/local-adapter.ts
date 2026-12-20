@@ -443,7 +443,16 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         response.end(JSON.stringify({ error: "method-not-allowed" }));
         return;
       }
-      const answer = themeBridge.state();
+      let answer: { status: number; body: unknown };
+      try {
+        answer = themeBridge.state();
+      } catch (error) {
+        // A theme-state failure must never take the Chat proxy down.
+        log("adapter.theme-state-error", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+        answer = { status: 500, body: { error: "theme-state-failed" } };
+      }
       const body = answer.body === null ? null : JSON.stringify(answer.body);
       response.writeHead(answer.status, {
         "content-type": "application/json; charset=utf-8",
@@ -722,7 +731,13 @@ function handleThemeAck(
       answer(400, { error: "invalid-json" });
       return;
     }
-    const decision = bridge.ack(raw);
+    let decision: { status: number; body: unknown };
+    try {
+      decision = bridge.ack(raw);
+    } catch {
+      // An ack is diagnostic; a handler failure is answered, never thrown.
+      decision = { status: 500, body: { error: "ack-failed" } };
+    }
     answer(decision.status, decision.body);
   });
 }
