@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { THEME_ACK_SOURCE, THEME_BRIDGE_PROTOCOL_VERSION } from "../../src/theme/protocol.js";
-import { ACK_TIMEOUT_MS, ThemeSync } from "../../src/theme/sync.js";
+import {
+  ACK_TIMEOUT_MS,
+  B_SILENCE_DISCONNECTED_MS,
+  B_SILENCE_RECONNECT_MS,
+  ThemeSync,
+} from "../../src/theme/sync.js";
 
 interface FakeConfig {
   values: Record<string, unknown>;
@@ -301,5 +306,54 @@ describe("C ThemeSync", () => {
     expect(body.enabled).toBe(false);
     expect(body.theme.colors).toEqual({});
     expect(body.fonts).toBeNull();
+  });
+
+  it("refreshes the liveness timestamp when B re-fetches the same revision", () => {
+    const test = harness();
+    connect(test);
+    const revision = test.sync.currentRevision();
+    test.sync.noteServed(revision);
+    const firstAt = test.sync.diagnostics().lastServed?.at ?? 0;
+    test.state.now += 5_000;
+    test.sync.noteServed(revision);
+    expect(test.sync.diagnostics().lastServed).toEqual({ revision, at: firstAt + 5_000 });
+    expect(test.sync.status()).toBe("following");
+  });
+
+  it("reports reconnecting across a bridge reconnect until B serves and acks", () => {
+    const test = harness();
+    connect(test);
+    test.sync.noteServed(test.sync.currentRevision());
+    test.sync.acceptAck(ack(test));
+    expect(test.sync.status()).toBe("applied");
+
+    test.sync.setBridge(false, null);
+    expect(test.sync.status()).toBe("disconnected");
+    test.sync.setBridge(true, "instance-01");
+    expect(test.sync.status()).toBe("reconnecting");
+    expect(test.sync.diagnostics().reason).toBe("reconnecting");
+
+    test.sync.noteServed(test.sync.currentRevision());
+    expect(test.sync.status()).toBe("following");
+    test.sync.acceptAck(ack(test));
+    expect(test.sync.status()).toBe("applied");
+  });
+
+  it("stops reporting applied when B stops polling, then recovers when it returns", () => {
+    const test = harness();
+    connect(test);
+    test.sync.noteServed(test.sync.currentRevision());
+    test.sync.acceptAck(ack(test));
+    expect(test.sync.status()).toBe("applied");
+
+    test.state.now += B_SILENCE_RECONNECT_MS + 1;
+    expect(test.sync.status()).toBe("reconnecting");
+    expect(test.sync.diagnostics().reason).toBe("b-silent");
+
+    test.state.now += B_SILENCE_DISCONNECTED_MS;
+    expect(test.sync.status()).toBe("disconnected");
+
+    test.sync.noteServed(test.sync.currentRevision());
+    expect(test.sync.status()).toBe("applied");
   });
 });

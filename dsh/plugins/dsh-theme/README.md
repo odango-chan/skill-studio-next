@@ -62,10 +62,18 @@ preference or font change wins over automatic following until a resume.
 - No new port, companion plugin, Theme Manager or shared runtime.
 - The bridge state is untrusted input: strict field/colour/font validation,
   monotonic revisions and a per-revision ack token.
+- The ack reports observed results only: a missing, refused or no-op
+  `setTheme` makes the revision `partial`, never `applied`. A failed ack post is
+  retried with the exact original payload (token, typography, dropped tokens,
+  errors and override flags).
 - The DSH preference is durable settings data owned by the managed instance;
   the plugin records the original value and restores it on sync-off/dispose
   unless the user chose a newer value.
-- Plain DSH stays standalone: no bridge route means the brand layer only.
+- A property whose inline value was changed after B wrote it has been handed to
+  DSH Presenter or the user; B releases it instead of restoring over it.
+- Plain DSH stays standalone: no bridge route means the brand layer only. A
+  bridge-prefixed page whose route temporarily 404s keeps a slow discovery poll,
+  so the bridge can come back without a reload.
 
 ## Scope
 

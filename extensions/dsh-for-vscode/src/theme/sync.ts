@@ -35,6 +35,15 @@ import {
 
 /** How long C waits for B's ack for the current revision. */
 export const ACK_TIMEOUT_MS = 8000;
+/**
+ * How long B may stay silent on the state route before C stops trusting the
+ * last ack. B polls every 1.2 s while visible; the generous thresholds tolerate
+ * Chromium's timer throttling for a hidden Webview (about one poll per minute)
+ * while still bounding a stale `applied`.
+ */
+export const B_SILENCE_RECONNECT_MS = 90_000;
+/** Upper bound after which the managed side is reported disconnected. */
+export const B_SILENCE_DISCONNECTED_MS = 300_000;
 
 /** VS Code's default workbench body font size; `window.zoomLevel` scales it. */
 const WORKBENCH_BODY_PX = 13;
@@ -60,6 +69,7 @@ export interface ThemeSyncDeps {
 export const THEME_SYNC_STATUS = Object.freeze({
   DISABLED: "disabled",
   DISCONNECTED: "disconnected",
+  RECONNECTING: "reconnecting",
   WAITING: "waiting",
   FOLLOWING: "following",
   APPLIED: "applied",
@@ -144,6 +154,10 @@ export class ThemeSync {
   private resumeEpoch = 0;
   private lastAck: { ack: ThemeAck; receivedAt: number } | null = null;
   private lastServed: { revision: number; at: number } | null = null;
+  /** Set while a reconnected bridge has not yet served/acked the new revision. */
+  private reconnecting = false;
+  private reconnectingSince: number | null = null;
+  private hadConnection = false;
   private disposed = false;
 
   constructor(deps: ThemeSyncDeps) {
@@ -210,6 +224,8 @@ export class ThemeSync {
 
   /** Record whether the local bridge is up and which instance it fronts. */
   setBridge(connected: boolean, instanceId: string | null): void {
+    const wasConnected = this.bridgeConnected;
+    const hadConnection = this.hadConnection;
     const instanceChanged = instanceId !== this.instanceId;
     const connectionChanged = connected !== this.bridgeConnected;
     this.bridgeConnected = connected;
@@ -219,10 +235,25 @@ export class ThemeSync {
       // monotonic for this window so a stale ack can never match a new state.
       this.lastAck = null;
       this.lastServed = null;
+      this.reconnecting = connected && !wasConnected && hadConnection;
+      this.reconnectingSince = this.reconnecting ? this.now() : null;
       this.bump("instance");
+      if (connected) this.hadConnection = true;
       return;
     }
-    if (connectionChanged) this.log("themeSync.bridge", { connected, instanceId });
+    if (connectionChanged) {
+      if (!connected) {
+        this.reconnecting = false;
+        this.reconnectingSince = null;
+      } else if (!wasConnected && hadConnection) {
+        // The same window reconnected: do not trust the old ack until the new
+        // revision is actually served/acknowledged by B.
+        this.reconnecting = true;
+        this.reconnectingSince = this.now();
+      }
+      this.log("themeSync.bridge", { connected, instanceId });
+    }
+    if (connected) this.hadConnection = true;
   }
 
   /** Explicit user action: re-apply the current VS Code appearance to B. */
@@ -279,8 +310,11 @@ export class ThemeSync {
 
   /** Record that the bridge served `revision` (used for the ack timeout). */
   noteServed(revision: number): void {
-    if (this.lastServed?.revision === revision) return;
+    // Refresh the timestamp even for an unchanged revision: this is also the
+    // liveness signal that lets C detect B going away and recover afterwards.
     this.lastServed = { revision, at: this.now() };
+    this.reconnecting = false;
+    this.reconnectingSince = null;
   }
 
   /** Validate and record one acknowledgement. */
@@ -298,6 +332,8 @@ export class ThemeSync {
       return { status: stale ? 409 : 400, body: { error: parsed.reason } };
     }
     this.lastAck = { ack: parsed.ack, receivedAt: this.now() };
+    this.reconnecting = false;
+    this.reconnectingSince = null;
     this.log("themeSync.ack", {
       status: parsed.ack.status,
       revision: parsed.ack.revision,
@@ -314,7 +350,17 @@ export class ThemeSync {
     }
     if (this.metrics === null) return THEME_SYNC_STATUS.WAITING;
     if (this.lastAck !== null && this.lastAck.ack.revision === this.revision) {
+      const silence = this.servedSilence();
+      if (silence !== null) {
+        if (silence > B_SILENCE_DISCONNECTED_MS) return THEME_SYNC_STATUS.DISCONNECTED;
+        if (silence > B_SILENCE_RECONNECT_MS) return THEME_SYNC_STATUS.RECONNECTING;
+      }
       return mapAckStatus(this.lastAck.ack.status);
+    }
+    if (this.reconnecting) {
+      const silence = this.reconnectingSince === null ? 0 : this.now() - this.reconnectingSince;
+      if (silence > B_SILENCE_DISCONNECTED_MS) return THEME_SYNC_STATUS.DISCONNECTED;
+      return THEME_SYNC_STATUS.RECONNECTING;
     }
     if (
       this.lastServed !== null &&
@@ -326,6 +372,12 @@ export class ThemeSync {
     return THEME_SYNC_STATUS.FOLLOWING;
   }
 
+  /** Milliseconds since B last fetched the current revision, when known. */
+  private servedSilence(): number | null {
+    if (this.lastServed === null || this.lastServed.revision !== this.revision) return null;
+    return this.now() - this.lastServed.at;
+  }
+
   /** One status reason for diagnostics, or null. */
   private reason(): string | null {
     if (!this.enabled) return "theme-sync-disabled";
@@ -333,11 +385,14 @@ export class ThemeSync {
     if (this.deps.getInstanceId() === null) return "no-instance";
     if (this.metrics === null) return "no-theme-metrics";
     if (this.lastAck !== null && this.lastAck.ack.revision === this.revision) {
+      const silence = this.servedSilence();
+      if (silence !== null && silence > B_SILENCE_RECONNECT_MS) return "b-silent";
       if (this.lastAck.ack.errors.length > 0) return this.lastAck.ack.errors[0] ?? "apply-error";
       if (this.lastAck.ack.status === "overridden") return "manual-override";
       if (this.lastAck.ack.status === "partial") return "partial-mapping";
       if (this.lastAck.ack.status === "failed") return "apply-failed";
     }
+    if (this.reconnecting) return "reconnecting";
     if (this.status() === THEME_SYNC_STATUS.FAILED) return "ack-timeout";
     return null;
   }
@@ -391,6 +446,8 @@ export class ThemeSync {
     this.bridgeConnected = false;
     this.lastAck = null;
     this.lastServed = null;
+    this.reconnecting = false;
+    this.reconnectingSince = null;
   }
 
   private buildFonts(): {

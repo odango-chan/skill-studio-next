@@ -1726,29 +1726,42 @@ window.__ModuleLoader__.load({
        *     any network call. A page that is not framed by the C-line bridge never
        *     becomes managed.
        *  2. **Managed is discovered, not configured.** A 200 from the bridge state
-       *     route enters managed mode; 404 means "not managed" and permanently returns
-       *     to standalone polling only being stopped. A transient failure keeps the
-       *     last applied layer (the page itself is usually reloading).
+       *     route enters managed mode; 503 means the bridge is alive but C has no
+       *     captured appearance yet. A 404 is retried with a slower discovery interval
+       *     instead of disabling synchronisation until reload, so a bridge restart
+       *     recovers. Standalone pages (no bridge prefix) never poll.
        *  3. **One layer, replace not stack.** Every managed revision replaces B's own
        *     override layer, so repeated pushes cannot pile up partial palettes.
        *  4. **Revisions are idempotent and ordered.** A revision at or below the last
-       *     applied one is ignored, except that an unacknowledged revision is retried.
+       *     applied one is ignored, except that an unacknowledged revision re-posts
+       *     the exact acknowledgement that was built when it was applied.
        *  5. **Owned writes are restored.** Typography variables and the colour-scheme
        *     preference are snapshotted before the first write and restored when the
-       *     role/preference is no longer managed or the plugin disposes.
+       *     role/preference is no longer managed or the plugin disposes. A property
+       *     whose inline value no longer equals B's last write has been taken over by
+       *     the presenter or the user; B releases it without overwriting that value.
        *  6. **Manual choices win.** A user change to the DSH preference or to DSH's
        *     durable font settings marks that aspect `overridden`; automatic following
        *     stops for it until C publishes a new `resumeEpoch`.
+       *  7. **Only observed results are acknowledged.** `applied` requires the DSH
+       *     preference read-back to match the requested scheme; a missing or no-op
+       *     `setTheme` is reported as a partial application, never as applied.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.ManagedRuntime = exports.MANAGED_FAILURE_THRESHOLD = exports.MANAGED_REQUEST_TIMEOUT_MS = exports.MANAGED_POLL_INTERVAL_MS = void 0;
+      exports.ManagedRuntime = exports.MANAGED_REDISCOVERY_INTERVAL_MS = exports.MANAGED_ABSENT_THRESHOLD = exports.MANAGED_FAILURE_THRESHOLD = exports.MANAGED_ACK_TIMEOUT_MS = exports.MANAGED_REQUEST_TIMEOUT_MS = exports.MANAGED_POLL_INTERVAL_MS = void 0;
       const managed_js_1 = require("./managed.js");
       /** Default poll interval; one cheap same-origin JSON request. */
       exports.MANAGED_POLL_INTERVAL_MS = 1200;
       /** A request that takes longer than this is abandoned; the next poll retries. */
       exports.MANAGED_REQUEST_TIMEOUT_MS = 4000;
-      /** Consecutive transport failures before the runtime reports a disconnected state. */
+      /** An acknowledgement that takes longer than this is abandoned. */
+      exports.MANAGED_ACK_TIMEOUT_MS = 3000;
+      /** Consecutive failures before the runtime reports a disconnected state. */
       exports.MANAGED_FAILURE_THRESHOLD = 3;
+      /** Consecutive 404s before a bridge-prefixed page falls back to standalone. */
+      exports.MANAGED_ABSENT_THRESHOLD = 3;
+      /** Slow re-discovery interval after the bridge route disappeared. */
+      exports.MANAGED_REDISCOVERY_INTERVAL_MS = 5000;
       /** The browser-half managed controller. */
       class ManagedRuntime {
           env;
@@ -1756,9 +1769,11 @@ window.__ModuleLoader__.load({
           owned = new Map();
           lastWritten = new Map();
           pollTimer = null;
+          pollDelay = exports.MANAGED_POLL_INTERVAL_MS;
           unsubscribeTheme = null;
           stopped = false;
           managed = false;
+          link = "standalone";
           enabled = true;
           revision = 0;
           instanceId = null;
@@ -1766,8 +1781,7 @@ window.__ModuleLoader__.load({
           lastStatus = null;
           lastError = null;
           transportFailures = 0;
-          /** Set once the bridge route answered 404: this page is plain DSH. */
-          standaloneSettled = false;
+          absentStreak = 0;
           preferenceOverridden = false;
           typographyOverridden = false;
           preferenceBaseline = null;
@@ -1778,8 +1792,14 @@ window.__ModuleLoader__.load({
           clamped = [];
           tokensApplied = 0;
           lastState = null;
+          appliedEvidence = null;
+          lastAckPayload = null;
           ackDelivered = false;
           inFlight = false;
+          inFlightController = null;
+          ackInFlight = false;
+          queuedAck = null;
+          ackController = null;
           constructor(environment) {
               this.env = environment;
           }
@@ -1806,19 +1826,42 @@ window.__ModuleLoader__.load({
                   // listener disposal is best effort
               }
               this.unsubscribeTheme = null;
+              // Stop an in-flight state/ack request; the post-await `stopped` checks then
+              // discard whatever it would have installed.
+              try {
+                  this.inFlightController?.abort();
+              }
+              catch {
+                  // Abort is best effort.
+              }
+              try {
+                  this.ackController?.abort();
+              }
+              catch {
+                  // Abort is best effort.
+              }
+              this.inFlightController = null;
+              this.ackController = null;
+              this.queuedAck = null;
               this.clearManagedWrites();
               this.clearLayer();
+              this.managed = false;
+              this.link = "standalone";
+              this.appliedEvidence = null;
+              this.lastAckPayload = null;
           }
           /** Current diagnostics (no credentials, no raw colours). */
           status() {
               return {
                   mode: this.managed ? "managed" : "standalone",
+                  link: this.link,
                   enabled: this.enabled,
                   revision: this.revision,
                   instanceId: this.instanceId,
                   lastStatus: this.lastStatus,
                   lastError: this.lastError,
                   transportFailures: this.transportFailures,
+                  absentResponses: this.absentStreak,
                   preferenceOverridden: this.preferenceOverridden,
                   typographyOverridden: this.typographyOverridden,
                   ownedVariables: this.owned.size,
@@ -1832,6 +1875,7 @@ window.__ModuleLoader__.load({
               if (setIntervalFn === undefined || this.stopped)
                   return;
               this.stopPoll();
+              this.pollDelay = delay;
               this.pollTimer = setIntervalFn(() => {
                   void this.poll();
               }, delay);
@@ -1842,107 +1886,198 @@ window.__ModuleLoader__.load({
               }
               this.pollTimer = null;
           }
+          /** Change the discovery cadence; a no-op when the interval already matches. */
+          setPollInterval(delay) {
+              if (this.pollDelay === delay)
+                  return;
+              this.schedulePoll(delay);
+          }
           /** Fetch and apply the current managed revision once. Never throws. */
           async poll() {
-              if (this.stopped || this.standaloneSettled || this.env.stateUrl === "" || this.inFlight) {
+              if (this.stopped || this.env.stateUrl === "" || this.inFlight)
                   return;
-              }
               this.inFlight = true;
-              let response;
               try {
-                  response = await this.fetchWithTimeout(this.env.stateUrl, {
-                      method: "GET",
-                      cache: "no-store",
-                      credentials: "same-origin",
-                      headers: { accept: "application/json" },
-                  });
-              }
-              catch (error) {
-                  this.noteTransportFailure(errorText(error));
-                  return;
+                  // The in-flight guard covers the full cycle: request, body read and apply.
+                  // A new poll can therefore never overlap a slow JSON body with an apply.
+                  const outcome = await this.fetchState();
+                  if (this.stopped)
+                      return;
+                  if (outcome.kind === "failure") {
+                      this.noteTransportFailure(outcome.reason);
+                      return;
+                  }
+                  if (outcome.status === 404) {
+                      this.noteAbsent();
+                      return;
+                  }
+                  if (outcome.status === 503) {
+                      // The bridge is alive but C has no captured VS Code appearance yet.
+                      this.noteReachable();
+                      return;
+                  }
+                  if (outcome.kind !== "state") {
+                      this.noteTransportFailure(`http-${outcome.status}`);
+                      return;
+                  }
+                  this.noteReachable();
+                  this.lastError = null;
+                  const parsed = (0, managed_js_1.parseManagedState)(outcome.payload);
+                  if (!parsed.ok) {
+                      // Fail closed: an invalid revision must not touch the applied theme.
+                      this.lastError = `invalid-state:${parsed.reason}`;
+                      this.log("managed.state.invalid", { reason: parsed.reason });
+                      return;
+                  }
+                  this.applyState(parsed.state);
               }
               finally {
                   this.inFlight = false;
               }
-              if (this.stopped)
-                  return;
-              if (response.status === 404) {
-                  // Not served through the C-line bridge: plain DSH, now and until reload.
-                  this.log("managed.state.absent");
-                  this.standaloneSettled = true;
-                  this.enterStandalone();
-                  this.stopPoll();
-                  return;
-              }
-              if (response.status === 503) {
-                  // The bridge is alive but C has no captured VS Code appearance yet.
-                  this.transportFailures = 0;
-                  return;
-              }
-              if (!response.ok) {
-                  this.noteTransportFailure(`http-${response.status}`);
-                  return;
-              }
-              let payload;
-              try {
-                  payload = await response.json();
-              }
-              catch (error) {
-                  this.noteTransportFailure(`json:${errorText(error)}`);
-                  return;
-              }
-              if (this.stopped)
-                  return;
-              this.transportFailures = 0;
-              const parsed = (0, managed_js_1.parseManagedState)(payload);
-              if (!parsed.ok) {
-                  // Fail closed: an invalid revision must not touch the applied theme.
-                  this.lastError = `invalid-state:${parsed.reason}`;
-                  this.log("managed.state.invalid", { reason: parsed.reason });
-                  return;
-              }
-              this.applyState(parsed.state);
           }
           /**
-           * Fetch with the declared timeout and an abort signal.
+           * Fetch one state response, reading the JSON body inside the timeout window.
            *
            * The in-flight guard plus this timeout bound managed discovery to one request
-           * at a time, so a wedged bridge cannot stack requests.
+           * at a time, so a wedged bridge cannot stack requests or leave a half-read
+           * response racing the next revision.
            */
-          async fetchWithTimeout(url, init) {
+          async fetchState() {
+              const timeout = this.beginTimeout(exports.MANAGED_REQUEST_TIMEOUT_MS);
+              this.inFlightController = timeout.controller;
+              try {
+                  const response = await this.env.fetch(this.env.stateUrl, {
+                      method: "GET",
+                      cache: "no-store",
+                      credentials: "same-origin",
+                      headers: { accept: "application/json" },
+                      ...(timeout.controller === null ? {} : { signal: timeout.controller.signal }),
+                  });
+                  if (!response.ok)
+                      return { kind: "status", status: response.status };
+                  const payload = await response.json();
+                  return { kind: "state", status: response.status, payload };
+              }
+              catch (error) {
+                  return {
+                      kind: "failure",
+                      reason: timeout.timedOut() ? "request-timeout" : errorText(error),
+                  };
+              }
+              finally {
+                  timeout.finish();
+                  this.inFlightController = null;
+              }
+          }
+          /**
+           * Arm the per-request abort timer.
+           *
+           * A runtime without `AbortController`/timer support keeps the historical
+           * unbounded request, but the in-flight guard still prevents overlap.
+           */
+          beginTimeout(ms) {
               const Abort = typeof globalThis.AbortController === "function" ? globalThis.AbortController : null;
               if (Abort === null || this.env.setTimeout === undefined) {
-                  return await this.env.fetch(url, init);
+                  return { controller: null, timedOut: () => false, finish: () => { } };
               }
               const controller = new Abort();
               let timedOut = false;
               const timer = this.env.setTimeout(() => {
                   timedOut = true;
                   controller.abort();
-              }, exports.MANAGED_REQUEST_TIMEOUT_MS);
-              try {
-                  return await this.env.fetch(url, { ...init, signal: controller.signal });
+              }, ms);
+              return {
+                  controller,
+                  timedOut: () => timedOut,
+                  finish: () => {
+                      if (this.env.clearTimeout !== undefined)
+                          this.env.clearTimeout(timer);
+                  },
+              };
+          }
+          noteReachable() {
+              this.transportFailures = 0;
+              this.absentStreak = 0;
+              this.link = this.managed ? "managed" : "reconnecting";
+              this.setPollInterval(exports.MANAGED_POLL_INTERVAL_MS);
+          }
+          noteAbsent() {
+              this.absentStreak += 1;
+              this.lastError = "http-404";
+              if (!this.managed) {
+                  // A bridge-prefixed page whose route is missing is not managed. Keep a slow
+                  // discovery poll so a bridge that starts later is picked up without reload.
+                  this.link = "standalone";
+                  if (this.absentStreak >= exports.MANAGED_ABSENT_THRESHOLD) {
+                      this.log("managed.state.absent", { managed: false, attempts: this.absentStreak });
+                      // Leave managed writes once; later 404s stay in the slow discovery loop
+                      // without re-creating the standalone layer on every attempt.
+                      if (this.absentStreak === exports.MANAGED_ABSENT_THRESHOLD)
+                          this.enterStandalone();
+                      this.setPollInterval(exports.MANAGED_REDISCOVERY_INTERVAL_MS);
+                  }
+                  return;
               }
-              catch (error) {
-                  if (timedOut)
-                      throw new Error("request-timeout");
-                  throw error;
-              }
-              finally {
-                  if (this.env.clearTimeout !== undefined)
-                      this.env.clearTimeout(timer);
+              this.link = this.absentStreak >= exports.MANAGED_ABSENT_THRESHOLD ? "disconnected" : "reconnecting";
+              if (this.absentStreak === exports.MANAGED_ABSENT_THRESHOLD) {
+                  this.log("managed.state.absent", { managed: true, attempts: this.absentStreak });
+                  this.setPollInterval(exports.MANAGED_REDISCOVERY_INTERVAL_MS);
               }
           }
           noteTransportFailure(reason) {
               this.transportFailures += 1;
               this.lastError = reason;
+              this.link =
+                  this.transportFailures >= exports.MANAGED_FAILURE_THRESHOLD ? "disconnected" : "reconnecting";
               if (this.transportFailures === exports.MANAGED_FAILURE_THRESHOLD) {
                   this.log("managed.transport.failing", { failures: this.transportFailures, reason });
+              }
+          }
+          /**
+           * Post one acknowledgement with a timeout and a single in-flight request.
+           *
+           * Acks are diagnostic: a failed post must not break the Chat or block a newer
+           * revision. Only the newest queued ack is sent, so retries can never reorder or
+           * pile up. The full payload (token, typography, dropped tokens, errors and
+           * override flags) is reused verbatim by retries.
+           */
+          queueAck(ack) {
+              this.lastAckPayload = ack;
+              this.queuedAck = ack;
+              void this.flushAcks();
+          }
+          async flushAcks() {
+              if (this.ackInFlight)
+                  return;
+              this.ackInFlight = true;
+              try {
+                  while (this.queuedAck !== null && !this.stopped) {
+                      const ack = this.queuedAck;
+                      this.queuedAck = null;
+                      const delivered = await this.postAck(ack);
+                      // Only the newest payload may mark delivery: an older in-flight ack that
+                      // lands after an override was queued must not suppress the retry of the
+                      // newer evidence.
+                      if (delivered &&
+                          !this.stopped &&
+                          this.revision === ack.revision &&
+                          this.lastAckPayload === ack) {
+                          this.ackDelivered = true;
+                      }
+                  }
+              }
+              finally {
+                  this.ackInFlight = false;
+                  // The queued ack may have arrived after the loop condition was checked.
+                  if (this.queuedAck !== null && !this.stopped)
+                      void this.flushAcks();
               }
           }
           async postAck(ack) {
               if (this.env.ackUrl === "")
                   return false;
+              const timeout = this.beginTimeout(exports.MANAGED_ACK_TIMEOUT_MS);
+              this.ackController = timeout.controller;
               try {
                   const response = await this.env.fetch(this.env.ackUrl, {
                       method: "POST",
@@ -1950,6 +2085,7 @@ window.__ModuleLoader__.load({
                       credentials: "same-origin",
                       headers: { "content-type": "application/json" },
                       body: JSON.stringify(ack),
+                      ...(timeout.controller === null ? {} : { signal: timeout.controller.signal }),
                   });
                   if (!response.ok) {
                       this.log("managed.ack.refused", { status: response.status });
@@ -1959,15 +2095,15 @@ window.__ModuleLoader__.load({
               }
               catch (error) {
                   // The ack is diagnostic; a failed post must not break the Chat.
-                  this.log("managed.ack.failed", { error: errorText(error) });
+                  this.log("managed.ack.failed", {
+                      error: timeout.timedOut() ? "request-timeout" : errorText(error),
+                  });
                   return false;
               }
-          }
-          /** Post one ack and record delivery only after the bridge accepted it. */
-          async deliverAck(ack, revision) {
-              const delivered = await this.postAck(ack);
-              if (delivered && this.revision === revision && !this.stopped) {
-                  this.ackDelivered = true;
+              finally {
+                  timeout.finish();
+                  if (this.ackController === timeout.controller)
+                      this.ackController = null;
               }
           }
           // ------------------------------------------------------------------- apply
@@ -1978,13 +2114,14 @@ window.__ModuleLoader__.load({
               if (state.revision < this.revision)
                   return;
               if (state.revision === this.revision) {
-                  // Already applied. If the bridge never accepted the ack, re-post it on this
-                  // poll instead of re-applying the appearance.
+                  // Already applied. If the bridge never accepted the ack, re-post the exact
+                  // recorded payload on this poll instead of re-applying the appearance.
                   if (!this.ackDelivered)
-                      this.ackCurrent();
+                      this.repostAck();
                   return;
               }
               this.managed = true;
+              this.link = "managed";
               this.enabled = state.enabled;
               this.instanceId = state.instanceId;
               this.revision = state.revision;
@@ -1992,14 +2129,22 @@ window.__ModuleLoader__.load({
               if (!state.enabled) {
                   this.clearManagedWrites();
                   this.applyStandaloneLayer();
+                  // Still a managed context: C owns the channel, sync is just off. Keeping
+                  // `managed` set makes the link state and later polls consistent.
+                  this.managed = true;
+                  this.link = "managed";
                   this.lastStatus = managed_js_1.MANAGED_STATUS.DISABLED;
                   this.ackDelivered = false;
-                  void this.deliverAck((0, managed_js_1.buildAck)({
+                  const evidence = {
                       state,
                       status: managed_js_1.MANAGED_STATUS.DISABLED,
                       tokenCount: 0,
-                      pluginVersion: this.env.pluginVersion,
-                  }), state.revision);
+                      dropped: [],
+                      typography: { applied: { sizes: [], families: [] }, restored: [], clamped: [] },
+                      errors: [],
+                  };
+                  this.appliedEvidence = evidence;
+                  this.queueAck(this.buildAckFor(evidence));
                   return;
               }
               if (state.resumeEpoch > this.resumeEpoch) {
@@ -2017,7 +2162,8 @@ window.__ModuleLoader__.load({
                   this.resumeEpoch = state.resumeEpoch;
               }
               this.captureBaseline();
-              const errors = [];
+              const failures = [];
+              const preferenceErrors = [];
               let tokensApplied = 0;
               let dropped = [];
               try {
@@ -2032,30 +2178,30 @@ window.__ModuleLoader__.load({
                   tokensApplied = Object.keys(tokens).length;
               }
               catch (error) {
-                  errors.push(`tokens:${errorText(error)}`);
+                  failures.push(`tokens:${errorText(error)}`);
               }
-              if (!this.preferenceOverridden)
-                  this.applyPreference(state);
-              const typography = this.applyTypography(state, errors);
+              if (!this.preferenceOverridden) {
+                  const preference = this.applyPreference(state);
+                  if (!preference.ok)
+                      preferenceErrors.push(`preference:${preference.reason}`);
+              }
+              const typography = this.applyTypography(state, failures);
               this.tokensApplied = tokensApplied;
               this.clamped = typography.clamped;
-              const status = this.statusFor(state, errors, dropped, typography);
+              const status = this.statusFor(state, failures, preferenceErrors, dropped, typography);
               this.lastStatus = status;
               this.ackDelivered = false;
-              this.lastError = errors.length > 0 ? (errors[0] ?? null) : null;
-              void this.deliverAck((0, managed_js_1.buildAck)({
+              this.lastError = failures[0] ?? preferenceErrors[0] ?? null;
+              const evidence = {
                   state,
                   status,
                   tokenCount: tokensApplied,
                   dropped,
                   typography,
-                  overridden: {
-                      preference: this.preferenceOverridden,
-                      typography: this.typographyOverridden,
-                  },
-                  errors,
-                  pluginVersion: this.env.pluginVersion,
-              }), state.revision);
+                  errors: [...failures, ...preferenceErrors],
+              };
+              this.appliedEvidence = evidence;
+              this.queueAck(this.buildAckFor(evidence));
               this.log("managed.applied", {
                   revision: state.revision,
                   status,
@@ -2064,14 +2210,35 @@ window.__ModuleLoader__.load({
                       sizes: typography.applied.sizes.length,
                       families: typography.applied.families.length,
                   },
+                  preferenceErrors: preferenceErrors.length,
               });
           }
-          statusFor(state, errors, dropped, typography) {
-              if (errors.length > 0)
+          buildAckFor(evidence) {
+              return (0, managed_js_1.buildAck)({
+                  state: evidence.state,
+                  status: evidence.status,
+                  tokenCount: evidence.tokenCount,
+                  dropped: evidence.dropped,
+                  typography: evidence.typography,
+                  overridden: {
+                      preference: this.preferenceOverridden,
+                      typography: this.typographyOverridden,
+                  },
+                  errors: evidence.errors,
+                  pluginVersion: this.env.pluginVersion,
+              });
+          }
+          statusFor(state, failures, preferenceErrors, dropped, typography) {
+              if (failures.length > 0)
                   return managed_js_1.MANAGED_STATUS.FAILED;
               if (this.preferenceOverridden || this.typographyOverridden) {
                   return managed_js_1.MANAGED_STATUS.OVERRIDDEN;
               }
+              // Tokens and typography may be correct while the DSH scheme did not follow
+              // (missing API, a refused theme id or a no-op implementation). That is a
+              // partial result, never `applied`.
+              if (preferenceErrors.length > 0)
+                  return managed_js_1.MANAGED_STATUS.PARTIAL;
               if (dropped.length > 0 || typography.clamped.length > 0)
                   return managed_js_1.MANAGED_STATUS.PARTIAL;
               if (state.theme.colors["editor.background"] === undefined)
@@ -2080,22 +2247,40 @@ window.__ModuleLoader__.load({
           }
           applyPreference(state) {
               const setTheme = this.env.theme.setTheme;
-              if (setTheme === undefined)
-                  return;
+              if (setTheme === undefined) {
+                  this.log("managed.preference.unavailable");
+                  return { ok: false, reason: "unavailable" };
+              }
               const desired = (0, managed_js_1.preferenceFor)(state);
               if (this.appliedPreference === desired)
-                  return;
+                  return { ok: true };
               try {
                   this.writingPreference = true;
                   setTheme.call(this.env.theme, desired);
-                  this.appliedPreference = desired;
               }
               catch (error) {
-                  this.lastError = `preference:${errorText(error)}`;
+                  this.log("managed.preference.failed", { error: errorText(error) });
+                  return { ok: false, reason: errorText(error) };
               }
               finally {
                   this.writingPreference = false;
               }
+              // Verify the service really switched. A missing/no-op/async implementation
+              // must not be reported as applied.
+              let current = null;
+              try {
+                  const snapshot = this.env.theme.getTheme();
+                  current = typeof snapshot.preference === "string" ? snapshot.preference : null;
+              }
+              catch {
+                  current = null;
+              }
+              if (current !== desired) {
+                  this.log("managed.preference.not-effective", { desired, current });
+                  return { ok: false, reason: "not-effective" };
+              }
+              this.appliedPreference = desired;
+              return { ok: true };
           }
           /** Snapshot the user's preference and durable font settings before first write. */
           captureBaseline() {
@@ -2167,10 +2352,32 @@ window.__ModuleLoader__.load({
               }
               return { applied: report, restored, clamped: plan.clamped };
           }
+          /**
+           * Restore one snapshot only while the inline value is still B's own write.
+           *
+           * If the presenter or the user changed the property after B wrote it, the
+           * property has been handed over: release ownership and leave the newer value
+           * untouched. This is what keeps a dispose from clobbering DSH Presenter or a
+           * later user adjustment.
+           */
           restoreOwned(style, variable) {
               const original = this.owned.get(variable);
               if (original === undefined)
                   return false;
+              const written = this.lastWritten.get(variable);
+              let current = null;
+              try {
+                  current = style.getPropertyValue(variable);
+              }
+              catch {
+                  current = null;
+              }
+              if (written !== undefined && current !== null && current !== written) {
+                  this.owned.delete(variable);
+                  this.lastWritten.delete(variable);
+                  this.log("managed.typography.released", { variable });
+                  return false;
+              }
               try {
                   if (original.existed)
                       style.setProperty(variable, original.value, original.priority);
@@ -2237,6 +2444,10 @@ window.__ModuleLoader__.load({
               this.ackDelivered = false;
               this.revision = 0;
               this.enabled = true;
+              this.link = "standalone";
+              this.appliedEvidence = null;
+              this.lastAckPayload = null;
+              this.queuedAck = null;
           }
           applyStandaloneLayer() {
               if (this.stopped)
@@ -2266,7 +2477,7 @@ window.__ModuleLoader__.load({
           }
           // ---------------------------------------------------------- manual override
           handleThemeChange() {
-              if (this.stopped || !this.managed || this.writingPreference)
+              if (this.stopped || !this.managed || !this.enabled || this.writingPreference)
                   return;
               let snapshot;
               try {
@@ -2311,19 +2522,22 @@ window.__ModuleLoader__.load({
           }
           /** Re-send the ack for the current revision (override/status change). */
           ackCurrent() {
-              if (this.lastState === null)
+              if (this.appliedEvidence === null || this.stopped)
                   return;
               this.ackDelivered = false;
-              void this.deliverAck((0, managed_js_1.buildAck)({
-                  state: this.lastState,
-                  status: this.lastStatus ?? managed_js_1.MANAGED_STATUS.OVERRIDDEN,
-                  tokenCount: this.tokensApplied,
-                  overridden: {
-                      preference: this.preferenceOverridden,
-                      typography: this.typographyOverridden,
-                  },
-                  pluginVersion: this.env.pluginVersion,
-              }), this.lastState.revision);
+              const evidence = {
+                  ...this.appliedEvidence,
+                  status: this.lastStatus ?? this.appliedEvidence.status,
+              };
+              this.queueAck(this.buildAckFor(evidence));
+          }
+          /** Re-post the recorded ack byte-for-byte for a retry of the same revision. */
+          repostAck() {
+              if (this.lastAckPayload === null) {
+                  this.ackCurrent();
+                  return;
+              }
+              this.queueAck(this.lastAckPayload);
           }
           log(event, data) {
               this.env.log?.(event, data);

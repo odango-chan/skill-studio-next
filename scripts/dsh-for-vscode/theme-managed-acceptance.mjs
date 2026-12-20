@@ -428,6 +428,8 @@ async function main() {
   const home = path.join(tempRoot, "home");
   mkdirSync(home, { recursive: true });
   const acks = [];
+  const ackAttempts = [];
+  let failNextAck = false;
   const served = [];
   const state = {
     revision: 1,
@@ -456,6 +458,11 @@ async function main() {
             }),
           },
     ack: (raw) => {
+      ackAttempts.push(raw);
+      if (failNextAck) {
+        failNextAck = false;
+        return { status: 500, body: { error: "transient-ack-failure" } };
+      }
       acks.push(raw);
       const parsed = parseThemeAck(raw, {
         instanceId: state.instanceId,
@@ -758,10 +765,72 @@ async function main() {
     { second: secondSample, first: firstStill },
   );
 
+  // M.14: a temporary 404 must not disable synchronisation until reload. B
+  // retains the last good layer, keeps a slow discovery poll, and re-applies
+  // when the bridge route returns.
+  bridge.state = () => ({ status: 404, body: { error: "not-found" } });
+  await sleep(4500);
+  const absent = await page.evaluate(SAMPLE);
+  const absentMarker = absent.marker;
+  bridge.state = originalState;
+  state.revision = 8;
+  state.ackToken = randomBytes(16).toString("hex");
+  state.fontBlock = fonts("Inter, system-ui", 13, "Fira Code, monospace", 15);
+  const recovered = await page.waitFor(
+    SAMPLE,
+    (sample) => sample?.contentFontSize === "13px",
+    15000,
+  );
+  record(
+    "M.14",
+    "a temporary 404 keeps the last layer and recovers without reload",
+    absentMarker === "alive" &&
+      absent.contentFontSize === "16px" &&
+      recovered.marker === "alive" &&
+      recovered.codeFontSize === "15px" &&
+      ackFor(8)?.status === "applied",
+    { absent, recovered, ack8: ackFor(8)?.status },
+  );
+
+  // M.15: a failed ack post is retried on the next poll with the exact original
+  // payload (status, tokens, typography, errors and ack token).
+  state.revision = 9;
+  state.ackToken = randomBytes(16).toString("hex");
+  state.fontBlock = fonts("Inter, system-ui", 13, "Fira Code, monospace", 15);
+  failNextAck = true;
+  await page.waitFor(SAMPLE, (sample) => sample?.contentFontSize === "13px", 10000);
+  const ackDeadline = Date.now() + 10000;
+  while (Date.now() < ackDeadline && ackAttempts.filter((ack) => ack?.revision === 9).length < 2) {
+    await sleep(250);
+  }
+  const revision9Attempts = ackAttempts.filter((ack) => ack?.revision === 9);
+  const retriedAck = revision9Attempts[1];
+  record(
+    "M.15",
+    "an ack retry preserves the exact original application evidence",
+    revision9Attempts.length >= 2 &&
+      JSON.stringify(revision9Attempts[0]) === JSON.stringify(retriedAck) &&
+      retriedAck?.status === "applied" &&
+      retriedAck?.tokens?.applied > 80 &&
+      Array.isArray(retriedAck?.typography?.applied?.sizes),
+    {
+      attempts: revision9Attempts.length,
+      identical: JSON.stringify(revision9Attempts[0]) === JSON.stringify(retriedAck),
+      status: retriedAck?.status,
+      tokens: retriedAck?.tokens?.applied,
+      typography: retriedAck?.typography,
+    },
+  );
+
   return {
     dshVersion: process.env.SSN_DSH_VERSION ?? readDshVersion(),
     servedRevisions: [...new Set(served)],
     ackRevisions: acks.map((ack) => ({
+      revision: ack?.revision,
+      status: ack?.status,
+      tokens: ack?.tokens?.applied,
+    })),
+    ackAttempts: ackAttempts.map((ack) => ({
       revision: ack?.revision,
       status: ack?.status,
       tokens: ack?.tokens?.applied,
@@ -800,6 +869,7 @@ const evidence = {
   summary: { passed, failed, status: failed === 0 ? "PASS" : "FAIL" },
   results,
   ackRevisions: summary?.ackRevisions ?? [],
+  ackAttempts: summary?.ackAttempts ?? [],
 };
 mkdirSync(evidenceDir, { recursive: true });
 const target = path.join(evidenceDir, evidenceName);

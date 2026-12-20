@@ -25,9 +25,16 @@ DSH returns to its native theme.
   `editor.*` / `terminal.integrated.*` settings.
 - **Owned writes are restored.** Preference and typography values are
   snapshotted before the first write and restored on sync-off/dispose; a newer
-  user choice is never overwritten. No CSS is injected and no presenter
-  attribute (`data-ds-dark-theme`, `data-ds-theme-source`, `color-scheme`) is
-  written.
+  user choice is never overwritten. A typography variable whose inline value no
+  longer equals B's last write has been taken over by the presenter or the
+  user, so B releases ownership instead of restoring its old snapshot. No CSS is
+  injected and no presenter attribute (`data-ds-dark-theme`,
+  `data-ds-theme-source`, `color-scheme`) is written.
+- **Acks carry observed results.** The colour scheme is read back after
+  `setTheme`; a missing API, a refused id or a no-op write reports `partial` with
+  a `preference:*` error. Ack retries reuse the exact payload that was built when
+  the revision was applied, so dropped tokens, typography, clamping and errors
+  are never lost. At most one ack request is in flight.
 - **No VS Code dependency.** The plugin never imports `vscode`; managed mode is
   discovered from the page's same-origin bridge route and is inert in plain DSH.
 
@@ -43,6 +50,9 @@ brand values.
   only by the managed integration.
 - Managed mode requires the C-line local bridge route; it never scans ports,
   reads a global profile or calls the VS Code extension.
+- A 404 on that route is retried at a slower discovery interval rather than
+  disabling synchronisation until reload; `link` reports `managed`,
+  `reconnecting` or `disconnected` alongside the `standalone`/managed mode.
 - The DSH colour preference is durable settings data in the managed instance. The
   plugin restores its snapshot on sync-off/pagehide/dispose; a hard kill can
   leave the managed instance's preference at the last followed scheme (the
