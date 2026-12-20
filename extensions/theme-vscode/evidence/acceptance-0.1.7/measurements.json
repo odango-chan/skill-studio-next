@@ -1,0 +1,6093 @@
+{
+ "generatedAt": "2026-12-20",
+ "imageSize": [
+  2880,
+  1800
+ ],
+ "surfaces": {
+  "light-01-workbench-overview": {
+   "activityBar.background": {
+    "observed": "#FFFFFF",
+    "share": 0.983
+   },
+   "sideBar.background": {
+    "observed": "#FFFFFF",
+    "share": 1.0
+   },
+   "editor.background": {
+    "observed": "#FFFFFF",
+    "share": 0.845
+   },
+   "statusBar.background": {
+    "observed": "#F6F7FB",
+    "share": 0.998
+   }
+  },
+  "light-02-python-syntax": {
+   "editor.background": {
+    "observed": "#FFFFFF",
+    "share": 0.927
+   },
+   "editorGroupHeader.tabsBackground": {
+    "observed": "#F6F7FB",
+    "share": 0.993
+   },
+   "tab.activeBackground": {
+    "observed": "#F6F7FB",
+    "share": 0.681
+   }
+  },
+  "light-06-problems": {
+   "panel.background": {
+    "observed": "#FFFFFF",
+    "share": 1.0
+   },
+   "editor.background": {
+    "observed": "#FFFFFF",
+    "share": 0.935
+   }
+  },
+  "light-11-terminal-ansi": {
+   "terminal.background": {
+    "observed": "#FFFFFF",
+    "share": 1.0
+   }
+  },
+  "light-10-markdown-preview": {
+   "preview.background": {
+    "observed": "#FFFFFF",
+    "share": 0.72
+   }
+  },
+  "dark-01-workbench-fallback": {
+   "activityBar.background": {
+    "observed": "#191A1B",
+    "share": 0.983
+   },
+   "sideBar.background": {
+    "observed": "#191A1B",
+    "share": 1.0
+   },
+   "editor.background": {
+    "observed": "#121314",
+    "share": 0.91
+   },
+   "statusBar.background": {
+    "observed": "#191A1B",
+    "share": 0.998
+   }
+  },
+  "dark-02-markdown-preview": {
+   "preview.background": {
+    "observed": "#121314",
+    "share": 0.718
+   }
+  },
+  "hc-01-dark-high-contrast": {
+   "editor.background": {
+    "observed": "#000000",
+    "share": 0.975
+   }
+  },
+  "hc-02-light-high-contrast": {
+   "editor.background": {
+    "observed": "#FFFFFF",
+    "share": 0.975
+   }
+  }
+ },
+ "darkLeakageNearWhiteShare": {
+  "dark-01-workbench-fallback": {
+   "activity-bar": 0.0008,
+   "sidebar": 0.0,
+   "editor": 0.0,
+   "statusbar": 0.0
+  },
+  "dark-02-markdown-preview": {
+   "activity-bar": 0.0008,
+   "sidebar": 0.0,
+   "editor": 0.0,
+   "statusbar": 0.0
+  },
+  "hc-01-dark-high-contrast": {
+   "activity-bar": 0.0048,
+   "sidebar": 0.0,
+   "editor": 0.0007,
+   "statusbar": 0.0017
+  }
+ },
+ "tokenPresence": {
+  "selection": {
+   "editor.selectionBackground #CDEDE2": 208454
+  },
+  "focus": {
+   "list.focusOutline #31A795": 0,
+   "focusBorder #1E8172": 0
+  },
+  "indentGuides": {
+   "editorIndentGuide.background1 #E7ECF3": 2743,
+   "editorIndentGuide.activeBackground1 #B7D9D2": 113
+  },
+  "hover": {
+   "editorHoverWidget.background #FFFFFF": "#FEFEFE",
+   "editorHoverWidget.border #DCE5EE": 300
+  },
+  "terminal": {
+   "terminal.background #FFFFFF": "#FFFFFF"
+  }
+ },
+ "textMeasurements": [
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 200,
+   "x": 128
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "@ README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "\u2022 sample.py",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 378,
+   "x": 129
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "(} warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 125
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Tab label",
+   "text": "& sample.py X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 728
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Tab label",
+   "text": "! config.yaml",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 86,
+   "x": 965
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Breadcrumb",
+   "text": "@ sample.py",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 147,
+   "x": 744
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Breadcrumb",
+   "text": "@dataclass(frozen=True)",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 188,
+   "x": 845
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 230,
+   "x": 761
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "class Step:",
+   "bg": "#FFFFFF",
+   "ink": "#3A689B",
+   "contrast": 5.78,
+   "y": 226,
+   "x": 849
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 272,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "''''\"One pipeline step.''''\"",
+   "bg": "#FFFFFF",
+   "ink": "#4F797A",
+   "contrast": 4.83,
+   "y": 263,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 313,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 355,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 397,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "15",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 439,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "name: str",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 359,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "timeout_ms: int = 5_000",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 397,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "tags: tuple[str, ...] = ()",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 439,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "16",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 481,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "17",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 523,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "18",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 565,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 648,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 690,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 774,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 858,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1025,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1071,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1155,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1197,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "34",
+   "bg": "#FFFFFF",
+   "ink": "#4F647B",
+   "contrast": 6.1,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "35",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "36",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "37",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "38",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "39",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor line number",
+   "text": "40",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2097
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "def summarize(steps: list[Stepl, *, verbose: bool = False) >",
+   "bg": "#FFFFFF",
+   "ink": "#25344B",
+   "contrast": 12.56,
+   "y": 564,
+   "x": 849
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "# comment: comment foreground must stay readable on white",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "total = sum(step.timeout_ms for step in steps) # punctuation",
+   "bg": "#FFFFFF",
+   "ink": "#365C8A",
+   "contrast": 6.87,
+   "y": 648,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "labels = Istep.name.upper() for step in steps if step.name]",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 690,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "result: dict [str, object] = {",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 732,
+   "x": 912
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"count\": len(steps),",
+   "bg": "#FFFFFF",
+   "ink": "#3B6BA4",
+   "contrast": 5.49,
+   "y": 770,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"total_ms\": total,",
+   "bg": "#FFFFFF",
+   "ink": "#2A3B51",
+   "contrast": 11.4,
+   "y": 815,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"labels\": labels,",
+   "bg": "#FFFFFF",
+   "ink": "#293A51",
+   "contrast": 11.55,
+   "y": 849,
+   "x": 978
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"note\": \"string literal: quotes, commas, punctuation\",",
+   "bg": "#FFFFFF",
+   "ink": "#437F73",
+   "contrast": 4.64,
+   "y": 894,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"ratio\": 0.75, # constant.numeric",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 937,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"active\": verbose and True, # constant.language",
+   "bg": "#FFFFFF",
+   "ink": "#444A6D",
+   "contrast": 8.59,
+   "y": 983,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"pattern\": r\"^la-z_]+$\", # raw string",
+   "bg": "#FFFFFF",
+   "ink": "#616C86",
+   "contrast": 5.25,
+   "y": 1025,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "\"escaped\": \"tab\\tnewline\\nunicode \\u2713\",",
+   "bg": "#FFFFFF",
+   "ink": "#866E48",
+   "contrast": 4.84,
+   "y": 1066,
+   "x": 979
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Editor text",
+   "text": "if not steps:",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1150,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Panel/Problems row",
+   "text": "raise ValueError(\"no steps: error message string\")",
+   "bg": "#FFFFFF",
+   "ink": "#4A649D",
+   "contrast": 5.83,
+   "y": 1192,
+   "x": 983
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Panel/Problems row",
+   "text": "print(json.dumps(result, indent=2)] # function call in blue",
+   "bg": "#F8FAFC",
+   "ink": "#355885",
+   "contrast": 6.95,
+   "y": 1230,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Panel/Problems row",
+   "text": "return result",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1280,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Panel/Problems row",
+   "text": "if _name_ == \"_main_\":",
+   "bg": "#FFFFFF",
+   "ink": "#2F3F56",
+   "contrast": 10.68,
+   "y": 1402,
+   "x": 849
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Panel/Problems row",
+   "text": "summarize(IStep(\"build\", 1_200), Step(\"verify\")], verbose=Tr",
+   "bg": "#FFFFFF",
+   "ink": "#33547F",
+   "contrast": 7.73,
+   "y": 1443,
+   "x": 916
+  },
+  {
+   "screenshot": "light-01-workbench-overview",
+   "kind": "Status Bar text",
+   "text": "Ln 34, Col 13 Spaces: 4 UTF-8 LF (} Python 89 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1753,
+   "x": 2097
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 200,
+   "x": 128
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "@ README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 377,
+   "x": 129
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 125
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Tab label",
+   "text": "& sample.py X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 728
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Breadcrumb",
+   "text": "@ sample.py",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 147,
+   "x": 744
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Breadcrumb",
+   "text": "@dataclass(frozen=True)",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 188,
+   "x": 845
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 230,
+   "x": 761
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "class Step:",
+   "bg": "#FFFFFF",
+   "ink": "#3A689B",
+   "contrast": 5.78,
+   "y": 226,
+   "x": 849
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 272,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "''''\"One pipeline step.''''\"",
+   "bg": "#FFFFFF",
+   "ink": "#4F797A",
+   "contrast": 4.83,
+   "y": 263,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 313,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 355,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 397,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "15",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 439,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "name: str",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 359,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "timeout_ms: int = 5_000",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 397,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "tags: tuple[str, ...] = ()",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 439,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "16",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 481,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "17",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 523,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "18",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 565,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 648,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 690,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 774,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 858,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1025,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1071,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1155,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1197,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "34",
+   "bg": "#FFFFFF",
+   "ink": "#4F647B",
+   "contrast": 6.1,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "35",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "36",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "37",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "38",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "39",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor line number",
+   "text": "40",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2097
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "def summarize(steps: list[Stepl, *, verbose: bool = False) >",
+   "bg": "#FFFFFF",
+   "ink": "#25344B",
+   "contrast": 12.56,
+   "y": 564,
+   "x": 849
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "# comment: comment foreground must stay readable on white",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "total = sum(step.timeout_ms for step in steps) # punctuation",
+   "bg": "#FFFFFF",
+   "ink": "#365C8A",
+   "contrast": 6.87,
+   "y": 648,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "labels = Istep.name.upper() for step in steps if step.name]",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 690,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "result: dict [str, object] = {",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 732,
+   "x": 912
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"count\": len(steps),",
+   "bg": "#FFFFFF",
+   "ink": "#3B6BA4",
+   "contrast": 5.49,
+   "y": 770,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"total_ms\": total,",
+   "bg": "#FFFFFF",
+   "ink": "#2A3B51",
+   "contrast": 11.4,
+   "y": 815,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"labels\": labels,",
+   "bg": "#FFFFFF",
+   "ink": "#293A51",
+   "contrast": 11.55,
+   "y": 849,
+   "x": 978
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"note\": \"string literal: quotes, commas, punctuation\",",
+   "bg": "#FFFFFF",
+   "ink": "#437F73",
+   "contrast": 4.64,
+   "y": 894,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"ratio\": 0.75, # constant.numeric",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 937,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"active\": verbose and True, # constant.language",
+   "bg": "#FFFFFF",
+   "ink": "#444A6D",
+   "contrast": 8.59,
+   "y": 983,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"pattern\": r\"^la-z_]+$\", # raw string",
+   "bg": "#FFFFFF",
+   "ink": "#616C86",
+   "contrast": 5.25,
+   "y": 1025,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "\"escaped\": \"tab\\tnewline\\nunicode \\u2713\",",
+   "bg": "#FFFFFF",
+   "ink": "#866E48",
+   "contrast": 4.84,
+   "y": 1066,
+   "x": 979
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Editor text",
+   "text": "if not steps:",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1150,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Panel/Problems row",
+   "text": "raise ValueError(\"no steps: error message string\")",
+   "bg": "#FFFFFF",
+   "ink": "#4A649D",
+   "contrast": 5.83,
+   "y": 1192,
+   "x": 983
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Panel/Problems row",
+   "text": "print(json.dumps(result, indent=2)] # function call in blue",
+   "bg": "#F8FAFC",
+   "ink": "#355885",
+   "contrast": 6.95,
+   "y": 1230,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Panel/Problems row",
+   "text": "return result",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1280,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Panel/Problems row",
+   "text": "if _name_ == \"_main_\":",
+   "bg": "#FFFFFF",
+   "ink": "#2F3F56",
+   "contrast": 10.68,
+   "y": 1402,
+   "x": 849
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Panel/Problems row",
+   "text": "summarize(IStep(\"build\", 1_200), Step(\"verify\")], verbose=Tr",
+   "bg": "#FFFFFF",
+   "ink": "#33547F",
+   "contrast": 7.73,
+   "y": 1443,
+   "x": 916
+  },
+  {
+   "screenshot": "light-02-python-syntax",
+   "kind": "Status Bar text",
+   "text": "Ln 34, Col 13 Spaces: 4 UTF-8 LF (} Python 89 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1753,
+   "x": 2097
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#F1F6F4",
+   "ink": "#A2261E",
+   "contrast": 6.79,
+   "y": 200,
+   "x": 129
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "@ README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "* sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 376,
+   "x": 129
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#80611D",
+   "contrast": 5.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1636,
+   "x": 117
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "53 > Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1666,
+   "x": 22
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Status Bar text",
+   "text": "> 8142",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 33
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 23,
+   "x": 953
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Tab label",
+   "text": "\u20b4 sample.py",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 91,
+   "x": 727
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Breadcrumb",
+   "text": "{} broken.json \u203a ...",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 146,
+   "x": 745
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Tab label",
+   "text": "{}_broken.json 1 X",
+   "bg": "#FFFFFF",
+   "ink": "#852A29",
+   "contrast": 8.9,
+   "y": 91,
+   "x": 933
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Tab label",
+   "text": "{} warn.json 2. config.yaml",
+   "bg": "#F6F7FB",
+   "ink": "#80611D",
+   "contrast": 5.38,
+   "y": 91,
+   "x": 1222
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "\"name\" : \"broken\",",
+   "bg": "#FFFFFF",
+   "ink": "#406998",
+   "contrast": 5.69,
+   "y": 226,
+   "x": 879
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "\"retries\": 3,",
+   "bg": "#FFFFFF",
+   "ink": "#3A689B",
+   "contrast": 5.78,
+   "y": 266,
+   "x": 882
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "\"enabled\": true",
+   "bg": "#FFFFFF",
+   "ink": "#3A689B",
+   "contrast": 5.78,
+   "y": 309,
+   "x": 883
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2109
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "Problems &",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 1171,
+   "x": 732
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "Output",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 1171,
+   "x": 929
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "Debug Console",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 1175,
+   "x": 1063
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "Terminal Ports",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 1175,
+   "x": 1310
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "v {} broken.json 1",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 1226,
+   "x": 740
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "x Expected comma json(514) [Ln 5, Col 3]",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 1272,
+   "x": 791
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "v {} warn.json 2",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 1312,
+   "x": 736
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "A Duplicate object key json(520) [Ln 2, Col 3]",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 1356,
+   "x": 811
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "A Duplicate object key json(520) [Ln 3, Col 3]|",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 1402,
+   "x": 820
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Panel/Problems row",
+   "text": "Filter (e.g. text, **/*.ts, !**/n... 7 D = | ] X",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1167,
+   "x": 2239
+  },
+  {
+   "screenshot": "light-06-problems",
+   "kind": "Status Bar text",
+   "text": "Ln 1, Col 1 Spaces: 2 UTF-8 LF (} JSON 89 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1753,
+   "x": 2139
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#A2261E",
+   "contrast": 7.41,
+   "y": 200,
+   "x": 129
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 245,
+   "x": 133
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "\u00a9 README.md",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 375,
+   "x": 128
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#80611D",
+   "contrast": 5.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 125
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "< \u2192",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 24,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Tab label",
+   "text": "\u20b4 sample.py",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 91,
+   "x": 727
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Tab label",
+   "text": "{} broken.json 1",
+   "bg": "#F6F7FB",
+   "ink": "#A2261E",
+   "contrast": 6.93,
+   "y": 91,
+   "x": 958
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Tab label",
+   "text": "@ README.md X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 1243
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Breadcrumb",
+   "text": "\u2022 README.md > abc # SKILL Studio Light - Markdown fixture",
+   "bg": "#FCFDFF",
+   "ink": "#56667A",
+   "contrast": 5.77,
+   "y": 146,
+   "x": 745
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Breadcrumb",
+   "text": "# SKILL Studio Light - Markdown fixture",
+   "bg": "#F8FAFC",
+   "ink": "#326E64",
+   "contrast": 5.65,
+   "y": 183,
+   "x": 833
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Breadcrumb",
+   "text": "Text Editor v",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 150,
+   "x": 1636
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 648,
+   "x": 761
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 694,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 774,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "15",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "16",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "17",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "18",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1025,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1071,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1155,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1197,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1532,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1573,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1615,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1699,
+   "x": 757
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Intro paragraph with **bold text**, *italic",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 271,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "text*,",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 309,
+   "x": 848
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "'inline code', and a [link to examplel",
+   "bg": "#FFFFFF",
+   "ink": "#3E5D75",
+   "contrast": 6.94,
+   "y": 305,
+   "x": 958
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "(https://example.com/docs/theme).",
+   "bg": "#FFFFFF",
+   "ink": "#467792",
+   "contrast": 4.87,
+   "y": 351,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "## Headings",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 439,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "### Third level heading with 'code'",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 519,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "## Table",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 600,
+   "x": 845
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "| Surface | Token | Expected |",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 690,
+   "x": 853
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "| Editor | 'editor.background' | '#FFFFFF'",
+   "bg": "#FFFFFF",
+   "ink": "#3D5464",
+   "contrast": 7.92,
+   "y": 770,
+   "x": 853
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "| Selection | 'editor.selectionBackground'",
+   "bg": "#FFFFFF",
+   "ink": "#324359",
+   "contrast": 10.08,
+   "y": 811,
+   "x": 853
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "'#CDEDE2' |",
+   "bg": "#FFFFFF",
+   "ink": "#447F73",
+   "contrast": 4.64,
+   "y": 852,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "| Link | 'textLink.foreground' | '#087E72'",
+   "bg": "#FFFFFF",
+   "ink": "#3E6B6A",
+   "contrast": 5.97,
+   "y": 890,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "## Code block",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 983,
+   "x": 845
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "'''yaml",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1063,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "service:",
+   "bg": "#FFFFFF",
+   "ink": "#48857E",
+   "contrast": 4.26,
+   "y": 1113,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "name: \"theme-preview\"",
+   "bg": "#FFFFFF",
+   "ink": "#487D76",
+   "contrast": 4.7,
+   "y": 1151,
+   "x": 879
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "retries: 3",
+   "bg": "#FFFFFF",
+   "ink": "#876F4B",
+   "contrast": 4.77,
+   "y": 1197,
+   "x": 883
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "..",
+   "bg": "#FFFFFF",
+   "ink": "#6A798C",
+   "contrast": 4.44,
+   "y": 1230,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "'''python",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1318,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "def summarize(steps):",
+   "bg": "#FFFFFF",
+   "ink": "#29374E",
+   "contrast": 11.99,
+   "y": 1359,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "# comment",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 1213
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "return {\"count\": len(steps)}",
+   "bg": "#FFFFFF",
+   "ink": "#3B6BA4",
+   "contrast": 5.49,
+   "y": 1402,
+   "x": 916
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "## Blockquote",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 1531,
+   "x": 845
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "> Blockquotes must keep the green border and",
+   "bg": "#FFFFFF",
+   "ink": "#6C7D93",
+   "contrast": 4.21,
+   "y": 1615,
+   "x": 845
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "readable body text.",
+   "bg": "#FFFFFF",
+   "ink": "#6D7E95",
+   "contrast": 4.14,
+   "y": 1657,
+   "x": 849
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "> Second line of the same quote.",
+   "bg": "#FFFFFF",
+   "ink": "#6C7D93",
+   "contrast": 4.21,
+   "y": 1695,
+   "x": 845
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2113
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Tab label",
+   "text": "E Preview README.md X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 1800
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "SKILL Studio Light - Markdown fixture",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 209,
+   "x": 1816
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Intro paragraph with bold text, italic text, inline code, an",
+   "bg": "#FFFFFF",
+   "ink": "#25344B",
+   "contrast": 12.56,
+   "y": 324,
+   "x": 1816
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "example.",
+   "bg": "#FFFFFF",
+   "ink": "#37776F",
+   "contrast": 5.21,
+   "y": 376,
+   "x": 1820
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Headings",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 467,
+   "x": 1820
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Third level heading with code",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 581,
+   "x": 1825
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Table",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 678,
+   "x": 1816
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Surface",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 795,
+   "x": 1837
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Token",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 795,
+   "x": 2080
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Editor",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 874,
+   "x": 1841
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "editor.background",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 874,
+   "x": 2088
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Selection",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 954,
+   "x": 1841
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "editor.selectionBackground",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 954,
+   "x": 2088
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Link",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1033,
+   "x": 1841
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "textLink.foreground",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 1033,
+   "x": 2093
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Code block",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 1146,
+   "x": 1816
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "service:",
+   "bg": "#F6F7FB",
+   "ink": "#3E7885",
+   "contrast": 4.64,
+   "y": 1272,
+   "x": 1854
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "name: \"theme-preview\"",
+   "bg": "#F6F7FB",
+   "ink": "#3E7981",
+   "contrast": 4.61,
+   "y": 1306,
+   "x": 1871
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "retries: 3",
+   "bg": "#F6F7FB",
+   "ink": "#3E7885",
+   "contrast": 4.64,
+   "y": 1347,
+   "x": 1871
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "Expected",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 795,
+   "x": 2616
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "#FFFFFF",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 874,
+   "x": 2624
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "#CDEDE2",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 954,
+   "x": 2620
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Editor text",
+   "text": "#087E72",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 1033,
+   "x": 2620
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "def summarize(steps):",
+   "bg": "#F6F7FB",
+   "ink": "#27384F",
+   "contrast": 11.11,
+   "y": 1498,
+   "x": 1854
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "# comment",
+   "bg": "#F6F7FB",
+   "ink": "#92A0B2",
+   "contrast": 2.49,
+   "y": 1498,
+   "x": 2222
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "return {\"count\": len(steps)}",
+   "bg": "#F6F7FB",
+   "ink": "#27384F",
+   "contrast": 11.11,
+   "y": 1530,
+   "x": 1916
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Panel/Problems row",
+   "text": "Blockquote",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 1664,
+   "x": 1816
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Status Bar text",
+   "text": "Ln 1, Col 1",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1761,
+   "x": 2092
+  },
+  {
+   "screenshot": "light-10-markdown-preview",
+   "kind": "Status Bar text",
+   "text": "Spaces: 2 UTF-8 LF (} Markdown",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 2235
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Tab label",
+   "text": "@ README.md",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 91,
+   "x": 715
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 24,
+   "x": 2105
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 121
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 125
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 200,
+   "x": 128
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "\u00ae README.md",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 377,
+   "x": 129
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "...",
+   "bg": "#FFFFFF",
+   "ink": "#6B7D93",
+   "contrast": 4.22,
+   "y": 96,
+   "x": 648
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Tab label",
+   "text": "E Preview README.md X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 983
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "SKILL Studio Light - Markdown fixture",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 217,
+   "x": 891
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Intro paragraph with bold text, italic text, inline code, an",
+   "bg": "#FFFFFF",
+   "ink": "#25344B",
+   "contrast": 12.56,
+   "y": 339,
+   "x": 891
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Headings",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 434,
+   "x": 891
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Third level heading with code",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 544,
+   "x": 887
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Table",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 644,
+   "x": 891
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Surface",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 765,
+   "x": 920
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Editor",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 848,
+   "x": 916
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Selection",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 937,
+   "x": 920
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Link",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1025,
+   "x": 916
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Token",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 769,
+   "x": 1414
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "editor.background",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 853,
+   "x": 1419
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "editor.selectionBackground",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 937,
+   "x": 1418
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "textLink. foreground",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 1025,
+   "x": 1419
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Expected",
+   "bg": "#F3F7F7",
+   "ink": "#27384F",
+   "contrast": 11.03,
+   "y": 763,
+   "x": 2201
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "#FFFFFF",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 849,
+   "x": 2210
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "#CDEDE2",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 937,
+   "x": 2210
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "#087E72",
+   "bg": "#F6F7FB",
+   "ink": "#243148",
+   "contrast": 12.2,
+   "y": 1024,
+   "x": 2209
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Editor text",
+   "text": "Code block",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 1142,
+   "x": 891
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "service:",
+   "bg": "#F6F7FB",
+   "ink": "#3E7885",
+   "contrast": 4.64,
+   "y": 1272,
+   "x": 929
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "name: \"theme-preview\"",
+   "bg": "#F6F7FB",
+   "ink": "#3E7B7D",
+   "contrast": 4.53,
+   "y": 1297,
+   "x": 958
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "retries: 3",
+   "bg": "#F6F7FB",
+   "ink": "#3E7885",
+   "contrast": 4.64,
+   "y": 1348,
+   "x": 958
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "def summarize(steps): # comment",
+   "bg": "#F6F7FB",
+   "ink": "#2F4766",
+   "contrast": 8.86,
+   "y": 1491,
+   "x": 924
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "return (\"count\": len(steps)}",
+   "bg": "#F6F7FB",
+   "ink": "#27384F",
+   "contrast": 11.11,
+   "y": 1531,
+   "x": 983
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 121
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 117
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Status Bar text",
+   "text": "> \u0414\u041e\u0414\u041e",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 33
+  },
+  {
+   "screenshot": "light-12-markdown-preview-full",
+   "kind": "Panel/Problems row",
+   "text": "Blockquote",
+   "bg": "#FFFFFF",
+   "ink": "#387C72",
+   "contrast": 4.89,
+   "y": 1664,
+   "x": 891
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 125
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#F1F6F4",
+   "ink": "#A2261E",
+   "contrast": 6.79,
+   "y": 200,
+   "x": 128
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "f README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 129
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "* sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 375,
+   "x": 129
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "1\u203a warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#80611D",
+   "contrast": 5.76,
+   "y": 423,
+   "x": 129
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1632,
+   "x": 100
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "{&3 > Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5F6F82",
+   "contrast": 5.14,
+   "y": 1666,
+   "x": 21
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Status Bar text",
+   "text": "> \u00ae142",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1757,
+   "x": 33
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Tab label",
+   "text": "\u20b4 sampl\u2039",
+   "bg": "#F6F7FB",
+   "ink": "#596A7C",
+   "contrast": 5.19,
+   "y": 91,
+   "x": 728
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Breadcrumb",
+   "text": "{} brok\u0131",
+   "bg": "#FCFDFF",
+   "ink": "#596A7C",
+   "contrast": 5.46,
+   "y": 146,
+   "x": 744
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "Search files by name (append : to go to line or @ to go to s",
+   "bg": "#FFFFFF",
+   "ink": "#5B6B7F",
+   "contrast": 5.45,
+   "y": 33,
+   "x": 862
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Tab label",
+   "text": "{} broken.json",
+   "bg": "#E8F6F0",
+   "ink": "#326F65",
+   "contrast": 5.25,
+   "y": 93,
+   "x": 874
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Breadcrumb",
+   "text": "{} warn.json",
+   "bg": "#FEFEFE",
+   "ink": "#243148",
+   "contrast": 12.95,
+   "y": 141,
+   "x": 874
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Breadcrumb",
+   "text": "sample.py",
+   "bg": "#FDFDFE",
+   "ink": "#243148",
+   "contrast": 12.85,
+   "y": 187,
+   "x": 908
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": ". config.yaml",
+   "bg": "#FCFDFD",
+   "ink": "#243148",
+   "contrast": 12.82,
+   "y": 227,
+   "x": 882
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "TS hover.ts",
+   "bg": "#FAFBFC",
+   "ink": "#243148",
+   "contrast": 12.61,
+   "y": 275,
+   "x": 879
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "i README.md",
+   "bg": "#F0F5F8",
+   "ink": "#243148",
+   "contrast": 11.89,
+   "y": 317,
+   "x": 879
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "m\u0131551nglomar: true",
+   "bg": "#FDFDFD",
+   "ink": "#537358",
+   "contrast": 5.21,
+   "y": 359,
+   "x": 891
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2105
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Tab label",
+   "text": "recently opened \u0425",
+   "bg": "#E8F6F0",
+   "ink": "#326F65",
+   "contrast": 5.25,
+   "y": 91,
+   "x": 1749
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Editor text",
+   "text": "\u2022 \u0425",
+   "bg": "#F0F5F8",
+   "ink": "#5D7189",
+   "contrast": 4.57,
+   "y": 313,
+   "x": 1929
+  },
+  {
+   "screenshot": "light-07-quick-open",
+   "kind": "Status Bar text",
+   "text": "Ln 1, Col 1 Spaces: 2 UTF-8 LF (} JSON 8 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 2143
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 200,
+   "x": 128
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 242,
+   "x": 132
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "@ README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 377,
+   "x": 129
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 125
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Tab label",
+   "text": "& sample.py X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 728
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Breadcrumb",
+   "text": "@ sample.py",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 147,
+   "x": 744
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Breadcrumb",
+   "text": "@dataclass(frozen=True)",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 188,
+   "x": 845
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 230,
+   "x": 761
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "class Step:",
+   "bg": "#FFFFFF",
+   "ink": "#3A689B",
+   "contrast": 5.78,
+   "y": 226,
+   "x": 849
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 272,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "''''\"One pipeline step.''''\"",
+   "bg": "#FFFFFF",
+   "ink": "#4F797A",
+   "contrast": 4.83,
+   "y": 263,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 313,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 355,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 397,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "15",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 439,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "name: str",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 359,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "timeout_ms: int = 5_000",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 397,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "tags: tuple[str, ...] = ()",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 439,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "16",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 481,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "17",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 523,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "18",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 565,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 648,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 690,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 774,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 858,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1025,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1071,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1155,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1197,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "34",
+   "bg": "#FFFFFF",
+   "ink": "#4F647B",
+   "contrast": 6.1,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "35",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "36",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "37",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "38",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "39",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor line number",
+   "text": "40",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 25,
+   "x": 2109
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "json",
+   "bg": "#D3ECE3",
+   "ink": "#243148",
+   "contrast": 10.5,
+   "y": 213,
+   "x": 1812
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "Aa ab * 2 of 2",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 205,
+   "x": 2109
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "TV=X",
+   "bg": "#FFFFFF",
+   "ink": "#60748B",
+   "contrast": 4.81,
+   "y": 205,
+   "x": 2394
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "def summarize(steps: list[Stepl, *, verbose: bool = False) >",
+   "bg": "#FFFFFF",
+   "ink": "#25344B",
+   "contrast": 12.56,
+   "y": 564,
+   "x": 849
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "# comment: comment foreground must stay readable on white",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "total = sum(step.timeout_ms for step in steps) # punctuation",
+   "bg": "#FFFFFF",
+   "ink": "#365C8A",
+   "contrast": 6.87,
+   "y": 648,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "labels = Istep.name.upper() for step in steps if step.name]",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 690,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "result: dict [str, object] = {",
+   "bg": "#FFFFFF",
+   "ink": "#2B3E58",
+   "contrast": 10.87,
+   "y": 728,
+   "x": 912
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"count\": len(steps),",
+   "bg": "#FFFFFF",
+   "ink": "#3B6BA4",
+   "contrast": 5.49,
+   "y": 770,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"total_ms\": total,",
+   "bg": "#FFFFFF",
+   "ink": "#2A3B51",
+   "contrast": 11.4,
+   "y": 815,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"labels\": labels,",
+   "bg": "#FFFFFF",
+   "ink": "#293A51",
+   "contrast": 11.55,
+   "y": 849,
+   "x": 978
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"note\": \"string literal: quotes, commas, punctuation\",",
+   "bg": "#FFFFFF",
+   "ink": "#447F73",
+   "contrast": 4.64,
+   "y": 899,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"ratio\": 0.75, # constant.numeric",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 937,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"active\": verbose and True, # constant.language",
+   "bg": "#FFFFFF",
+   "ink": "#444A6D",
+   "contrast": 8.59,
+   "y": 983,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"pattern\": r\"^la-z_]+$\", # raw string",
+   "bg": "#FFFFFF",
+   "ink": "#616C86",
+   "contrast": 5.25,
+   "y": 1025,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "\"escaped\": \"tab\\tnewline\\nunicode \\u2713\",",
+   "bg": "#FFFFFF",
+   "ink": "#866E48",
+   "contrast": 4.84,
+   "y": 1066,
+   "x": 979
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Editor text",
+   "text": "if not steps:",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1150,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Panel/Problems row",
+   "text": "raise ValueError(\"no steps: error message string\")",
+   "bg": "#FFFFFF",
+   "ink": "#49659D",
+   "contrast": 5.78,
+   "y": 1192,
+   "x": 983
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Panel/Problems row",
+   "text": "print(json.dumps(result, indent=2)] # function call in blue",
+   "bg": "#F8FAFC",
+   "ink": "#365A88",
+   "contrast": 6.75,
+   "y": 1226,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Panel/Problems row",
+   "text": "return result",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1280,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Panel/Problems row",
+   "text": "if _name_ == \"_main_\":",
+   "bg": "#FFFFFF",
+   "ink": "#2F3F56",
+   "contrast": 10.68,
+   "y": 1402,
+   "x": 849
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Panel/Problems row",
+   "text": "summarize(IStep(\"build\", 1_200), Step(\"verify\")], verbose=Tr",
+   "bg": "#FFFFFF",
+   "ink": "#33547F",
+   "contrast": 7.73,
+   "y": 1443,
+   "x": 916
+  },
+  {
+   "screenshot": "light-08-find-widget",
+   "kind": "Status Bar text",
+   "text": "Ln 34, Col 13 Spaces: 4 UTF-8 LF (} Python 89 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1753,
+   "x": 2097
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 121
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 121
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 200,
+   "x": 129
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 245,
+   "x": 133
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "@ README.md",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 377,
+   "x": 129
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "1\u203a warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 423,
+   "x": 129
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#4F647B",
+   "contrast": 6.1,
+   "y": 565,
+   "x": 757
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 757
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "const selection: ThemeToken = { name: \"selection\", light: \"D",
+   "bg": "#FFFFFF",
+   "ink": "#29415F",
+   "contrast": 10.42,
+   "y": 518,
+   "x": 849
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "console.log(pickColor(selection, \"light\"));",
+   "bg": "#F8FAFC",
+   "ink": "#243148",
+   "contrast": 12.48,
+   "y": 560,
+   "x": 845
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1632,
+   "x": 100
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "{&3 > Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5F6F82",
+   "contrast": 5.14,
+   "y": 1666,
+   "x": 21
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 954
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 24,
+   "x": 2109
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Tab label",
+   "text": "\u2022 sample.py",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 93,
+   "x": 723
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Tab label",
+   "text": "TShover.ts \u0425",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 958
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Breadcrumb",
+   "text": "TS hover.ts > ...",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 137,
+   "x": 743
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Breadcrumb",
+   "text": "/ Hover fixture: the built-in TypeScript language service pr",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F81",
+   "contrast": 5.16,
+   "y": 184,
+   "x": 837
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "type ThemeToken = \u2039 nama ctrina. linht. ctrina. dark. ctrina",
+   "bg": "#FFFFFF",
+   "ink": "#386496",
+   "contrast": 6.12,
+   "y": 219,
+   "x": 849
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "\u2021 function pickColor(token: ThemeToken, mode: \"light\" | \"dar",
+   "bg": "#FFFFFF",
+   "ink": "#315076",
+   "contrast": 8.27,
+   "y": 253,
+   "x": 1130
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "export function pickColor(token: ThemeToken, mode: \"light\" |",
+   "bg": "#FFFFFF",
+   "ink": "#3E679D",
+   "contrast": 5.78,
+   "y": 307,
+   "x": 849
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "const value = mode === \"light\" ? token.light : token.dark;",
+   "bg": "#FFFFFF",
+   "ink": "#39557F",
+   "contrast": 7.55,
+   "y": 351,
+   "x": 883
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Editor text",
+   "text": "return value.toUpperCase();",
+   "bg": "#FFFFFF",
+   "ink": "#2C3E5A",
+   "contrast": 10.8,
+   "y": 397,
+   "x": 883
+  },
+  {
+   "screenshot": "light-04-hover",
+   "kind": "Status Bar text",
+   "text": "Ln 10, Col 14 Spaces: 2 UTF-8 LF () TypeScript 9 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 2051
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "v fixture",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 154,
+   "x": 125
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#FFFFFF",
+   "ink": "#A2261E",
+   "contrast": 7.41,
+   "y": 200,
+   "x": 129
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "! config.yaml",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 245,
+   "x": 133
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "\u00a9 README.md",
+   "bg": "#F1F6F4",
+   "ink": "#3A4C64",
+   "contrast": 8.02,
+   "y": 334,
+   "x": 125
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "@ sample.py",
+   "bg": "#FFFFFF",
+   "ink": "#3A4C64",
+   "contrast": 8.76,
+   "y": 375,
+   "x": 128
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "( warn.json",
+   "bg": "#FFFFFF",
+   "ink": "#80611D",
+   "contrast": 5.76,
+   "y": 424,
+   "x": 129
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1640,
+   "x": 125
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Status Bar text",
+   "text": "8142",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1758,
+   "x": 92
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#FFFFFF",
+   "ink": "#7C8391",
+   "contrast": 3.81,
+   "y": 25,
+   "x": 958
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#387C72",
+   "ink": "#FFFFFF",
+   "contrast": 4.89,
+   "y": 24,
+   "x": 2118
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Tab label",
+   "text": "\u20b4 sample.py",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 91,
+   "x": 727
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Tab label",
+   "text": "{} broken.json 1",
+   "bg": "#F6F7FB",
+   "ink": "#A2261E",
+   "contrast": 6.93,
+   "y": 91,
+   "x": 958
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Tab label",
+   "text": "f README.md X",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 91,
+   "x": 1243
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Breadcrumb",
+   "text": "\u2022 README.md > abc # SKILL Studio Light - Markdown fixture",
+   "bg": "#FCFDFF",
+   "ink": "#56667A",
+   "contrast": 5.77,
+   "y": 146,
+   "x": 745
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Breadcrumb",
+   "text": "# SKILL Studio Light - Markdown fixture",
+   "bg": "#F8FAFC",
+   "ink": "#326F65",
+   "contrast": 5.58,
+   "y": 183,
+   "x": 837
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Tab label",
+   "text": "(} warn.json 2",
+   "bg": "#F6F7FB",
+   "ink": "#80611D",
+   "contrast": 5.38,
+   "y": 91,
+   "x": 1511
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Tab label",
+   "text": "! config.yaml",
+   "bg": "#F6F7FB",
+   "ink": "#5E6F82",
+   "contrast": 4.82,
+   "y": 91,
+   "x": 1774
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 606,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 653,
+   "x": 761
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 690,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 778,
+   "x": 761
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "15",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "16",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 858,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "17",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "18",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1029,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1067,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1155,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1193,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1532,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1573,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Intro paragraph with **bold text**, *italic text*, 'inline c",
+   "bg": "#FFFFFF",
+   "ink": "#25354C",
+   "contrast": 12.41,
+   "y": 263,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "example.com/docs/theme).",
+   "bg": "#FFFFFF",
+   "ink": "#447490",
+   "contrast": 5.06,
+   "y": 313,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "## Headings",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 397,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "### Third level heading with 'code'",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 477,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "## Table",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 562,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Surface | Token | Expected |",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 648,
+   "x": 874
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Editor | 'editor.background' | '#FFFFFF'",
+   "bg": "#FFFFFF",
+   "ink": "#3A5462",
+   "contrast": 8.0,
+   "y": 727,
+   "x": 883
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "Selection | 'editor.selectionBackground",
+   "bg": "#FFFFFF",
+   "ink": "#304056",
+   "contrast": 10.53,
+   "y": 769,
+   "x": 879
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "| Link | 'textLink.foreground' | '#087E72' |",
+   "bg": "#FFFFFF",
+   "ink": "#40656B",
+   "contrast": 6.38,
+   "y": 811,
+   "x": 853
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "'#CDEDE2'",
+   "bg": "#FFFFFF",
+   "ink": "#418072",
+   "contrast": 4.61,
+   "y": 770,
+   "x": 1607
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "## Code block",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 899,
+   "x": 845
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "'''yaml",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 979,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "service:",
+   "bg": "#FFFFFF",
+   "ink": "#48857E",
+   "contrast": 4.26,
+   "y": 1028,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "name: \"theme-preview\"\"",
+   "bg": "#FFFFFF",
+   "ink": "#477D75",
+   "contrast": 4.71,
+   "y": 1062,
+   "x": 879
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "retries: 3",
+   "bg": "#FFFFFF",
+   "ink": "#876F4B",
+   "contrast": 4.77,
+   "y": 1112,
+   "x": 883
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "..",
+   "bg": "#FFFFFF",
+   "ink": "#6A798C",
+   "contrast": 4.44,
+   "y": 1146,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "\u2022'python",
+   "bg": "#FFFFFF",
+   "ink": "#27384F",
+   "contrast": 11.9,
+   "y": 1229,
+   "x": 847
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "def summarize(steps): # comment",
+   "bg": "#FFFFFF",
+   "ink": "#2C3E5A",
+   "contrast": 10.8,
+   "y": 1280,
+   "x": 849
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "return {\"count\": len(steps)}",
+   "bg": "#FFFFFF",
+   "ink": "#3B6BA4",
+   "contrast": 5.49,
+   "y": 1318,
+   "x": 916
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "## Blockquote",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 1447,
+   "x": 841
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "> Blockquotes must keep the green border and readable body t",
+   "bg": "#FFFFFF",
+   "ink": "#6C7D94",
+   "contrast": 4.2,
+   "y": 1531,
+   "x": 845
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "> Second line of the same quote.",
+   "bg": "#FFFFFF",
+   "ink": "#6C7D93",
+   "contrast": 4.21,
+   "y": 1569,
+   "x": 845
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Panel/Problems row",
+   "text": "## Lists",
+   "bg": "#FFFFFF",
+   "ink": "#326F65",
+   "contrast": 5.84,
+   "y": 1652,
+   "x": 841
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor text",
+   "text": "08 \u2022",
+   "bg": "#FFFFFF",
+   "ink": "#243148",
+   "contrast": 13.06,
+   "y": 20,
+   "x": 2658
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Breadcrumb",
+   "text": "Text Editor v",
+   "bg": "#FCFDFF",
+   "ink": "#5E6F82",
+   "contrast": 5.07,
+   "y": 146,
+   "x": 2712
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Editor line number",
+   "text": "36",
+   "bg": "#FFFFFF",
+   "ink": "#5E6F82",
+   "contrast": 5.16,
+   "y": 1699,
+   "x": 757
+  },
+  {
+   "screenshot": "light-09-markdown-editor",
+   "kind": "Status Bar text",
+   "text": "Ln 1, Col 1 Spaces: 2 UTF-8 LF (} Markdown 09 Q",
+   "bg": "#F6F7FB",
+   "ink": "#3A4C64",
+   "contrast": 8.18,
+   "y": 1753,
+   "x": 2088
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "Explorer",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 92,
+   "x": 121
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "v fixture",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 149,
+   "x": 121
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "{} broken.json",
+   "bg": "#191A1B",
+   "ink": "#C5C583",
+   "contrast": 9.7,
+   "y": 200,
+   "x": 125
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "config.yaml",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 246,
+   "x": 163
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "TS hover.ts",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 293,
+   "x": 125
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "README.md",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 334,
+   "x": 159
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "sample.py",
+   "bg": "#2C2D2E",
+   "ink": "#EDEDED",
+   "contrast": 11.79,
+   "y": 380,
+   "x": 163
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "(} warn.json",
+   "bg": "#191A1B",
+   "ink": "#C7C777",
+   "contrast": 9.85,
+   "y": 418,
+   "x": 129
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "> Outline",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 1635,
+   "x": 125
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Side Bar row",
+   "text": "> Timeline",
+   "bg": "#191A1B",
+   "ink": "#BFBFBF",
+   "contrast": 9.48,
+   "y": 1694,
+   "x": 125
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Status Bar text",
+   "text": "\u0414\u041e\u0414\u041e",
+   "bg": "#191A1B",
+   "ink": "#8C8C8C",
+   "contrast": 5.18,
+   "y": 1752,
+   "x": 91
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "fixture",
+   "bg": "#191A1B",
+   "ink": "#7D7D7D",
+   "contrast": 4.23,
+   "y": 23,
+   "x": 962
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "Sign In",
+   "bg": "#41799D",
+   "ink": "#FFFFFF",
+   "contrast": 4.72,
+   "y": 24,
+   "x": 2118
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "08",
+   "bg": "#191A1B",
+   "ink": "#8C8C8C",
+   "contrast": 5.18,
+   "y": 20,
+   "x": 2658
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Tab label",
+   "text": "\u20b4 sample.py x",
+   "bg": "#121314",
+   "ink": "#EDEDED",
+   "contrast": 15.89,
+   "y": 89,
+   "x": 728
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Breadcrumb",
+   "text": "sample.py",
+   "bg": "#121314",
+   "ink": "#838E95",
+   "contrast": 5.55,
+   "y": 150,
+   "x": 766
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Breadcrumb",
+   "text": "@dataclass(frozen=True)",
+   "bg": "#121314",
+   "ink": "#EFC06B",
+   "contrast": 11.0,
+   "y": 184,
+   "x": 845
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "10",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 230,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "class Step:",
+   "bg": "#121314",
+   "ink": "#7BC5B2",
+   "contrast": 9.28,
+   "y": 226,
+   "x": 849
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "11",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 272,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "''''\"One pipeline step.\"'''",
+   "bg": "#121314",
+   "ink": "#AFD5FB",
+   "contrast": 12.16,
+   "y": 267,
+   "x": 912
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "12",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 313,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "13",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 355,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "14",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 397,
+   "x": 761
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "name: str",
+   "bg": "#121314",
+   "ink": "#BCBEBF",
+   "contrast": 9.97,
+   "y": 355,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "timeout_ms: int = 5_000",
+   "bg": "#121314",
+   "ink": "#BDCDB0",
+   "contrast": 11.09,
+   "y": 393,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "tags: tuple[str,",
+   "bg": "#121314",
+   "ink": "#C6C2AA",
+   "contrast": 10.36,
+   "y": 431,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "...] = (",
+   "bg": "#121314",
+   "ink": "#F8D849",
+   "contrast": 13.21,
+   "y": 439,
+   "x": 1188
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "19",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 606,
+   "x": 761
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "20",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 648,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "21",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 690,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "22",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 732,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "23",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 774,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "24",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 816,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "25",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 858,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "26",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 899,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "27",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 941,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "28",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 983,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "29",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1025,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "30",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1071,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "31",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1113,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "32",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1151,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "33",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1197,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "34",
+   "bg": "#121314",
+   "ink": "#BCBEBF",
+   "contrast": 9.97,
+   "y": 1239,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "35",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1280,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "36",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1322,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "37",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1364,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "38",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1406,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "39",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1448,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor line number",
+   "text": "40",
+   "bg": "#121314",
+   "ink": "#868889",
+   "contrast": 5.22,
+   "y": 1490,
+   "x": 757
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "def",
+   "bg": "#121314",
+   "ink": "#EF8377",
+   "contrast": 7.25,
+   "y": 560,
+   "x": 845
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "summarize(steps: list[Stepl, *, verbose: bool = False)",
+   "bg": "#121314",
+   "ink": "#CED0C8",
+   "contrast": 11.94,
+   "y": 556,
+   "x": 912
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "> dict[str, object]:",
+   "bg": "#121314",
+   "ink": "#D5C88A",
+   "contrast": 11.03,
+   "y": 564,
+   "x": 1833
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "comment: comment foreground must stay readable on white",
+   "bg": "#121314",
+   "ink": "#8D949D",
+   "contrast": 6.07,
+   "y": 606,
+   "x": 937
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "total = sum(step.timeout_ms for step in steps)",
+   "bg": "#121314",
+   "ink": "#D1CDA6",
+   "contrast": 11.51,
+   "y": 648,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "# punctuation ( ) , :",
+   "bg": "#121314",
+   "ink": "#8D949D",
+   "contrast": 6.07,
+   "y": 644,
+   "x": 1720
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "labels = Istep.name.upper() for step in steps if step.name]",
+   "bg": "#121314",
+   "ink": "#C6C3AF",
+   "contrast": 10.48,
+   "y": 690,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "result: dict[str, object] = {",
+   "bg": "#121314",
+   "ink": "#DBCC85",
+   "contrast": 11.5,
+   "y": 732,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"count\": len(steps),",
+   "bg": "#121314",
+   "ink": "#C6D8D3",
+   "contrast": 12.55,
+   "y": 768,
+   "x": 979
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"total_ms\": total,",
+   "bg": "#121314",
+   "ink": "#AFD5FB",
+   "contrast": 12.16,
+   "y": 811,
+   "x": 979
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"labels\": labels,",
+   "bg": "#121314",
+   "ink": "#AFD5FB",
+   "contrast": 12.16,
+   "y": 851,
+   "x": 979
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"note\": \"string literal: quotes, commas, punctuation\",",
+   "bg": "#121314",
+   "ink": "#AFD5FB",
+   "contrast": 12.16,
+   "y": 895,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"ratio\": 0.75, # constant.numeric",
+   "bg": "#121314",
+   "ink": "#B2D0DA",
+   "contrast": 11.45,
+   "y": 936,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"active\": verbose and True,",
+   "bg": "#121314",
+   "ink": "#AED3F9",
+   "contrast": 11.94,
+   "y": 978,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "# constant.language",
+   "bg": "#121314",
+   "ink": "#8D949D",
+   "contrast": 6.07,
+   "y": 979,
+   "x": 1456
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"pattern\": r\"^[a-z_]+$\", # raw string",
+   "bg": "#121314",
+   "ink": "#AED3F9",
+   "contrast": 11.94,
+   "y": 1021,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "\"escaped\": \"tab\\tnewline\\nunicode \\u2713\",",
+   "bg": "#121314",
+   "ink": "#AFD5FB",
+   "contrast": 12.16,
+   "y": 1062,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Editor text",
+   "text": "if not steps:",
+   "bg": "#121314",
+   "ink": "#BCBEBF",
+   "contrast": 9.97,
+   "y": 1150,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "raise ValueError(\"no steps: error message string\")",
+   "bg": "#121314",
+   "ink": "#B8D5E3",
+   "contrast": 12.1,
+   "y": 1192,
+   "x": 983
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "print (json.dumps(result, indent=2))",
+   "bg": "#242526",
+   "ink": "#D9D69D",
+   "contrast": 10.28,
+   "y": 1234,
+   "x": 912
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "# function call in blue",
+   "bg": "#242526",
+   "ink": "#8D949D",
+   "contrast": 5.01,
+   "y": 1234,
+   "x": 1536
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "return result",
+   "bg": "#121314",
+   "ink": "#BCBEBF",
+   "contrast": 9.97,
+   "y": 1280,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "if _name_ == \"_main \":",
+   "bg": "#121314",
+   "ink": "#B6D4F3",
+   "contrast": 12.14,
+   "y": 1399,
+   "x": 849
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Panel/Problems row",
+   "text": "summarize(IStep(\"build\", 1_200), Step(\"verify\")], verbose=Tr",
+   "bg": "#121314",
+   "ink": "#B8D5E6",
+   "contrast": 12.13,
+   "y": 1443,
+   "x": 916
+  },
+  {
+   "screenshot": "dark-01-workbench-fallback",
+   "kind": "Status Bar text",
+   "text": "Ln 34, Col 13 Spaces: 4 UTF-8 LF (} Python 8 Q",
+   "bg": "#191A1B",
+   "ink": "#8C8C8C",
+   "contrast": 5.18,
+   "y": 1753,
+   "x": 2101
+  }
+ ],
+ "terminalAnsi": [
+  {
+   "ansi": "30",
+   "expected": "#20314A",
+   "observed_ink": "#243148",
+   "delta_max": 4,
+   "contrast_vs_bg": 13.06,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "31",
+   "expected": "#B04D4F",
+   "observed_ink": "#A45352",
+   "delta_max": 12,
+   "contrast_vs_bg": 5.33,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "32",
+   "expected": "#16846F",
+   "observed_ink": "#3E8270",
+   "delta_max": 40,
+   "contrast_vs_bg": 4.53,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "33",
+   "expected": "#AD6517",
+   "observed_ink": "#A3692B",
+   "delta_max": 20,
+   "contrast_vs_bg": 4.55,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "35",
+   "expected": "#7B5BA7",
+   "observed_ink": "#765DA3",
+   "delta_max": 5,
+   "contrast_vs_bg": 5.43,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "36",
+   "expected": "#247987",
+   "observed_ink": "#3E7885",
+   "delta_max": 26,
+   "contrast_vs_bg": 4.96,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "37",
+   "expected": "#596F84",
+   "observed_ink": "#5E6F82",
+   "delta_max": 5,
+   "contrast_vs_bg": 5.16,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "90",
+   "expected": "#667788",
+   "observed_ink": "#6A7787",
+   "delta_max": 4,
+   "contrast_vs_bg": 4.56,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "91",
+   "expected": "#A84B4E",
+   "observed_ink": "#9D5151",
+   "delta_max": 11,
+   "contrast_vs_bg": 5.63,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "92",
+   "expected": "#0B7665",
+   "observed_ink": "#357466",
+   "delta_max": 42,
+   "contrast_vs_bg": 5.47,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "93",
+   "expected": "#8B540B",
+   "observed_ink": "#84571F",
+   "delta_max": 20,
+   "contrast_vs_bg": 6.24,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "94",
+   "expected": "#27699F",
+   "observed_ink": "#3A689B",
+   "delta_max": 19,
+   "contrast_vs_bg": 5.78,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "95",
+   "expected": "#69458F",
+   "observed_ink": "#64478B",
+   "delta_max": 5,
+   "contrast_vs_bg": 7.46,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "96",
+   "expected": "#176D7A",
+   "observed_ink": "#346C78",
+   "delta_max": 29,
+   "contrast_vs_bg": 5.9,
+   "bg": "#FFFFFF"
+  },
+  {
+   "ansi": "97",
+   "expected": "#63788D",
+   "observed_ink": "#67788B",
+   "delta_max": 4,
+   "contrast_vs_bg": 4.53,
+   "bg": "#FFFFFF"
+  }
+ ]
+}
