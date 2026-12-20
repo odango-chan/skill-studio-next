@@ -1,0 +1,28 @@
+ WARNING  LICENSE, LICENSE.md, or LICENSE.txt not found
+ INFO  Files included in the VSIX:
+skill-studio-dsh-0.1.0-demo-5386214.vsix
+├─ [Content_Types].xml 
+├─ extension.vsixmanifest 
+└─ extension/
+   ├─ package.json [7.48 KB]
+   ├─ dist/
+   │  └─ src/
+   │     ├─ evidence-status.js [1.75 KB]
+   │     ├─ extension.js [26.93 KB]
+   │     ├─ bridge/ (2 files) [21.16 KB]
+   │     ├─ chat/ (3 files) [56 KB]
+   │     ├─ instance/ (11 files) [400.07 KB]
+   │     ├─ plugins/ (2 files) [43.85 KB]
+   │     ├─ theme/ (2 files) [29.03 KB]
+   │     ├─ transport/ (2 files) [37.12 KB]
+   │     └─ workspace/ (1 file) [11.96 KB]
+   └─ resources/
+      ├─ claim-instance.ps1 [2.51 KB]
+      ├─ dsh-chat.svg [0.36 KB]
+      ├─ reap-instance.ps1 [16.37 KB]
+      └─ b-plugins/
+         └─ dsh-theme/ (9 files) [126.37 KB]
+
+=> Run vsce ls --tree to see all included files.
+
+ DONE  Packaged: ../../artifacts/demo/skill-studio-dsh-0.1.0-demo-5386214.vsix (40 files, 205.16 KB)
