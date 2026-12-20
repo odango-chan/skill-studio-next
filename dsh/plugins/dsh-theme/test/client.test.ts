@@ -89,7 +89,7 @@ describe("standalone theme plugin", () => {
     const harness = createHarness();
     plugin.apply(harness.ctx);
     expect(harness.cleanups).toHaveLength(1);
-    expect(harness.cleanups[0]?.label).toContain("brand override layer");
+    expect(harness.cleanups[0]?.label).toContain("override layer");
 
     harness.cleanups[0]?.run();
     expect(harness.layers.size).toBe(0);

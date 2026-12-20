@@ -53,6 +53,10 @@ export const MESSAGE = Object.freeze({
   FRAME_ERROR: "frame-error",
   /** Host -> shell: connection state; may carry the loopback frame `url`. */
   STATE: "state",
+  /** Shell -> host: the measured VS Code colours and workbench UI font. */
+  THEME_METRICS: "theme-metrics",
+  /** Host -> shell: re-read and post the appearance facts now. */
+  THEME_METRICS_REQUEST: "theme-metrics-request",
   /** Shell -> host: the user asked to retry the connection. */
   RETRY: "retry",
   /** Frame -> shell -> host: the controlled DSH client asks to open a workspace file. */
@@ -85,6 +89,11 @@ export interface ShellOptions {
   error?: string;
   /** Whether the initial overlay shows the retry button. Defaults to false. */
   retryable?: boolean;
+  /**
+   * VS Code colour ids the shell probes from its own resolved `--vscode-*`
+   * variables. C owns this mapping; the shell never defines a palette.
+   */
+  colorIds?: readonly string[];
 }
 
 const DEFAULT_TITLE = "正在连接本机 DSH…";
@@ -241,6 +250,7 @@ export function renderShell(options: ShellOptions): string {
   const detail = typeof options.detail === "string" ? options.detail : DEFAULT_DETAIL;
   const error = typeof options.error === "string" ? options.error : "";
   const retryable = options.retryable === true;
+  const colorIds = Array.isArray(options.colorIds) ? options.colorIds : [];
 
   const csp = buildCsp(nonce, cspSource);
   const srcAttribute = frameUrl === "" ? "" : ` src="${escapeHtml(frameUrl)}"`;
@@ -347,6 +357,83 @@ export function renderShell(options: ShellOptions): string {
     }
   }
 
+  // ---- appearance facts (C ThemeSync input) ---------------------------------
+  // VS Code owns the theme and exposes it to this Webview as resolved
+  // --vscode-* custom properties. Reading them here is what makes a live
+  // switch correct: the values are re-resolved on every repaint. The shell does
+  // not know a single DSH token or SKILL Studio brand value; it only reports
+  // VS Code facts to the extension host, which serves them to the B plugin
+  // through the existing local bridge.
+  const THEME_COLOR_IDS = ${scriptLiteral(JSON.stringify(colorIds))};
+  let themeMetricsTimer = 0;
+
+  function readThemeMetrics() {
+    const style = getComputedStyle(document.body);
+    const colors = {};
+    for (const id of JSON.parse(THEME_COLOR_IDS)) {
+      const value = style.getPropertyValue("--vscode-" + String(id).replace(/\\./g, "-")).trim();
+      if (value !== "") colors[id] = value;
+    }
+    const family = style.getPropertyValue("--vscode-font-family").trim();
+    const sizeText = style.getPropertyValue("--vscode-font-size").trim();
+    const size = Number.parseFloat(sizeText);
+    const body = document.body;
+    const highContrastHint =
+      body.classList.contains("vscode-high-contrast") ||
+      body.classList.contains("vscode-high-contrast-light") ||
+      (typeof matchMedia === "function" && matchMedia("(forced-colors: active)").matches);
+    return {
+      colors: colors,
+      uiFontFamily: family,
+      uiFontSizePx: Number.isFinite(size) && size > 0 ? size : null,
+      highContrastHint: highContrastHint,
+    };
+  }
+
+  function postThemeMetrics() {
+    themeMetricsTimer = 0;
+    try {
+      vscode.postMessage({
+        type: ${scriptLiteral(MESSAGE.THEME_METRICS)},
+        metrics: readThemeMetrics(),
+      });
+    } catch (error) {
+      frameError("theme metrics failed: " + String(error));
+    }
+  }
+
+  function scheduleThemeMetrics() {
+    if (themeMetricsTimer !== 0) clearTimeout(themeMetricsTimer);
+    themeMetricsTimer = setTimeout(postThemeMetrics, 60);
+  }
+
+  // A theme or font change repaints this document, which re-resolves every
+  // --vscode-* value. Observe the attributes VS Code actually updates; the
+  // debounce collapses one repaint into one message.
+  try {
+    const observer = new MutationObserver(scheduleThemeMetrics);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-vscode-theme-kind"],
+    });
+    if (document.body) {
+      observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ["class", "style", "data-vscode-theme-kind"],
+      });
+    }
+    if (typeof matchMedia === "function") {
+      const media = matchMedia("(forced-colors: active)");
+      if (typeof media.addEventListener === "function") media.addEventListener("change", scheduleThemeMetrics);
+    }
+  } catch (error) {
+    frameError("theme observer failed: " + String(error));
+  }
+  window.addEventListener("focus", scheduleThemeMetrics);
+  window.addEventListener("resize", scheduleThemeMetrics);
+  // First paint: report once the document has its initial VS Code variables.
+  scheduleThemeMetrics();
+
   function showOverlay(title, detail, error, retryable) {
     overlay.dataset.visible = "true";
     overlayTitle.textContent = title || "";
@@ -388,6 +475,7 @@ export function renderShell(options: ShellOptions): string {
     if (src === "" || src === "about:blank") return;
     frameLoaded = true;
     hideOverlay();
+    scheduleThemeMetrics();
     vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_LOADED)} });
   });
 
@@ -432,6 +520,10 @@ export function renderShell(options: ShellOptions): string {
       if (currentFrameOrigin !== "" && frame.contentWindow) {
         frame.contentWindow.postMessage(message, currentFrameOrigin);
       }
+      return;
+    }
+    if (message.type === ${scriptLiteral(MESSAGE.THEME_METRICS_REQUEST)}) {
+      postThemeMetrics();
       return;
     }
     if (message.type !== ${scriptLiteral(MESSAGE.STATE)}) return;

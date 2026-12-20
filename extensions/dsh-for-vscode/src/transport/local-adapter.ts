@@ -44,6 +44,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import type { LogSink } from "../instance/contracts.js";
+import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -113,6 +114,19 @@ export interface LocalAdapterOptions {
   preferredPort?: number;
   preferredPortGraceMs?: number;
   log?: LogSink;
+  /**
+   * Optional same-origin theme bridge. The controlled DSH page asks for the
+   * current VS Code appearance here, and B's managed runtime posts its
+   * application ack back through the same route.
+   */
+  themeBridge?: ThemeBridge;
+}
+
+/** The theme bridge surface the adapter serves (kept `vscode`-free). */
+export interface ThemeBridge {
+  state(): { status: number; body: unknown };
+  ack(raw: unknown): { status: number; body: unknown };
+  noteServed(revision: number): void;
 }
 
 export interface AdapterAccessPolicy {
@@ -298,6 +312,7 @@ function rewriteResponseHeaders(headers: http.IncomingHttpHeaders): http.Outgoin
 export async function startLocalAdapter(options: LocalAdapterOptions): Promise<LocalAdapter> {
   const { host, token } = options;
   const log: LogSink = options.log ?? (() => {});
+  const themeBridge = options.themeBridge;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -413,6 +428,46 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         refuse(response, access.reason);
         return;
       }
+    }
+
+    // The controlled DSH page's own theme channel. It is same-origin with the
+    // page and rides the existing loopback listener; no second port, no CORS and
+    // no cross-frame postMessage are involved.
+    if (themeBridge !== undefined && suffix === `/${THEME_STATE_PATH}`) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      const answer = themeBridge.state();
+      const body = answer.body === null ? null : JSON.stringify(answer.body);
+      response.writeHead(answer.status, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(incoming.method === "HEAD" ? undefined : (body ?? "null"));
+      if (answer.status === 200) {
+        const revision = (answer.body as { revision?: unknown } | null)?.revision;
+        if (typeof revision === "number") themeBridge.noteServed(revision);
+      }
+      return;
+    }
+    if (themeBridge !== undefined && suffix === `/${THEME_ACK_PATH}`) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      void handleThemeAck(incoming, response, themeBridge);
+      return;
     }
 
     bump("requests");
@@ -610,6 +665,66 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       }
     },
   };
+}
+
+/** Largest ack body accepted; the real ack is a few hundred bytes. */
+const MAX_THEME_ACK_BYTES = 32 * 1024;
+
+/**
+ * Read one bounded JSON body and answer with the theme bridge's decision.
+ *
+ * The ack is diagnostic input, not a control channel: a malformed or oversized
+ * body is refused and can never change the theme.
+ */
+function handleThemeAck(
+  incoming: http.IncomingMessage,
+  response: http.ServerResponse,
+  bridge: ThemeBridge,
+): void {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  let finished = false;
+  const answer = (status: number, body: unknown): void => {
+    if (finished) return;
+    finished = true;
+    response.writeHead(status, {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    });
+    response.end(body === null ? "" : JSON.stringify(body));
+  };
+  incoming.on("data", (chunk: Buffer) => {
+    if (finished) return;
+    size += chunk.length;
+    if (size > MAX_THEME_ACK_BYTES) {
+      answer(413, { error: "body-too-large" });
+      incoming.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  incoming.on("error", () => {
+    if (!finished) {
+      finished = true;
+      try {
+        response.destroy();
+      } catch {
+        // already closed
+      }
+    }
+  });
+  incoming.on("end", () => {
+    if (finished) return;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      answer(400, { error: "invalid-json" });
+      return;
+    }
+    const decision = bridge.ack(raw);
+    answer(decision.status, decision.body);
+  });
 }
 
 /** Split a RAW request target into path and query without normalising the tail. */

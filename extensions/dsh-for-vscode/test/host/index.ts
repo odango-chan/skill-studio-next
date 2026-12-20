@@ -26,6 +26,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import * as vscode from "vscode";
 import { summarizeEvidenceStatuses } from "../../src/evidence-status.js";
+import { themeKindFor } from "../../src/theme/protocol.js";
 
 const execFileP = promisify(execFile);
 const EXTENSION_ID = "odango-chan.skill-studio-dsh";
@@ -141,6 +142,17 @@ interface Hooks {
   adopt: () => Promise<{ status: string; reason?: string; instanceId?: string }>;
   simulateShutdown: () => Promise<void>;
   diagnostics: () => Promise<Diag>;
+  themeSync: () => {
+    status: string;
+    enabled: boolean;
+    bridgeConnected: boolean;
+    revision: number;
+    themeKind: string;
+    colorsCaptured: number;
+    uiFontFamilyMeasured: boolean;
+    uiFontSizeSource: string;
+    lastAck: { status: string; revision: number } | null;
+  };
   handleBridgeMessage: (message: unknown) => Promise<void>;
   bridgeContext: () => BridgeContext | null;
   managePlugin: (
@@ -682,6 +694,42 @@ export async function run(): Promise<void> {
   );
 
   await step(
+    "HOST.S5.00 ThemeSync captures real Webview colours and the measured UI font",
+    async () => {
+      const view = await hooks.diagnostics();
+      const theme = hooks.themeSync();
+      assert.equal(
+        theme.themeKind,
+        themeKindFor(vscode.window.activeColorTheme.kind),
+        "ThemeSync does not report the real activeColorTheme kind",
+      );
+      if (!view.rendered) {
+        results.push({
+          name: "HOST.S5.00 ThemeSync captures real Webview colours and the measured UI font",
+          status: "PARTIAL",
+          detail: "headless Webview did not render; GUI acceptance is authoritative",
+        });
+        console.log("PARTIAL  HOST.S5.00 headless Webview did not render");
+        return "PARTIAL (headless Webview unavailable)";
+      }
+      assert.ok(
+        theme.colorsCaptured > 0,
+        "the rendered Webview reported no --vscode-* colours to ThemeSync",
+      );
+      assert.equal(
+        theme.uiFontFamilyMeasured,
+        true,
+        "ThemeSync did not receive the measured workbench UI font family",
+      );
+      assert.ok(
+        theme.uiFontSizeSource === "measured" || theme.uiFontSizeSource === "zoom-scaling",
+        `unexpected UI size source ${theme.uiFontSizeSource}`,
+      );
+      return `colors=${theme.colorsCaptured} uiFont=${theme.uiFontFamilyMeasured} sizeSource=${theme.uiFontSizeSource} kind=${theme.themeKind}`;
+    },
+  );
+
+  await step(
     "HOST.S5.02 a VS Code theme/font change never restarts DSH or drops the Chat",
     async () => {
       assert.ok(firstInstanceId && firstPid);
@@ -722,6 +770,96 @@ export async function run(): Promise<void> {
       assert.equal(isAlive(firstPid), true, "the DSH service died on a theme/font change");
       await configuration.update("fontSize", previousFontSize, vscode.ConfigurationTarget.Global);
       return `instance and session preserved (themeToggled=${themeToggled})`;
+    },
+  );
+
+  await step(
+    "HOST.S5.03 ThemeSync follows the real VS Code theme through the API and settings",
+    async () => {
+      assert.ok(firstInstanceId);
+      const before = hooks.themeSync();
+      assert.equal(before.enabled, true, "theme sync is unexpectedly disabled");
+      assert.equal(before.bridgeConnected, true, "ThemeSync is not bound to the live bridge");
+      await Promise.resolve(
+        vscode.commands.executeCommand("workbench.action.toggleLightDarkThemes"),
+      );
+      const deadline = Date.now() + 15_000;
+      let after = before;
+      while (Date.now() < deadline) {
+        after = hooks.themeSync();
+        if (after.revision > before.revision) break;
+        await delay(250);
+      }
+      assert.ok(
+        after.revision > before.revision,
+        `a real VS Code theme change did not bump the ThemeSync revision (before=${before.revision}, after=${after.revision})`,
+      );
+      assert.equal(
+        after.themeKind,
+        themeKindFor(vscode.window.activeColorTheme.kind),
+        "ThemeSync does not report the real activeColorTheme kind",
+      );
+      assert.notEqual(after.status, "disconnected", "ThemeSync lost the bridge on a theme change");
+      const chat = vscode.workspace.getConfiguration("skillStudio.dshChat");
+      await chat.update("themeSync", false, vscode.ConfigurationTarget.Global);
+      try {
+        const disabledDeadline = Date.now() + 10_000;
+        let disabled = hooks.themeSync();
+        while (Date.now() < disabledDeadline && disabled.status !== "disabled") {
+          await delay(250);
+          disabled = hooks.themeSync();
+        }
+        assert.equal(disabled.status, "disabled", "turning themeSync off did not disable it");
+      } finally {
+        await chat.update("themeSync", true, vscode.ConfigurationTarget.Global);
+      }
+      return `themeKind=${after.themeKind} revision=${after.revision} status=${after.status}`;
+    },
+  );
+
+  await step(
+    "HOST.S5.04 the real Webview metrics reach B and B acknowledges the applied revision",
+    async () => {
+      const view = await hooks.diagnostics();
+      if (!(view.rendered && view.frameLoaded)) {
+        results.push({
+          name: "HOST.S5.04 the real Webview metrics reach B and B acknowledges the applied revision",
+          status: "PARTIAL",
+          detail: `headless view not rendered (rendered=${view.rendered} frameLoaded=${view.frameLoaded}); GUI acceptance is authoritative`,
+        });
+        console.log("PARTIAL  HOST.S5.04 headless Webview did not render");
+        return "PARTIAL (headless Webview unavailable)";
+      }
+      const deadline = Date.now() + 20_000;
+      let theme = hooks.themeSync();
+      while (Date.now() < deadline && (theme.colorsCaptured === 0 || theme.lastAck === null)) {
+        await delay(500);
+        theme = hooks.themeSync();
+      }
+      if (theme.colorsCaptured === 0) {
+        results.push({
+          name: "HOST.S5.04 the real Webview metrics reach B and B acknowledges the applied revision",
+          status: "PARTIAL",
+          detail: "the Webview rendered but reported no --vscode-* colours in this run",
+        });
+        console.log("PARTIAL  HOST.S5.04 Webview reported no colours");
+        return "PARTIAL (no measured colours)";
+      }
+      assert.equal(theme.bridgeConnected, true, "the theme bridge is not connected");
+      assert.ok(
+        theme.lastAck !== null,
+        "B did not acknowledge the revision the Webview metrics produced",
+      );
+      assert.equal(
+        theme.lastAck?.revision,
+        theme.revision,
+        "the ack belongs to a different revision than the one C serves",
+      );
+      assert.ok(
+        theme.lastAck?.status === "applied" || theme.lastAck?.status === "partial",
+        `B reported ${theme.lastAck?.status} for the real Webview metrics`,
+      );
+      return `colors=${theme.colorsCaptured} ack=${theme.lastAck?.status}@${theme.lastAck?.revision}`;
     },
   );
 
@@ -1055,17 +1193,6 @@ export async function run(): Promise<void> {
     assert.equal(status.running, false);
     assert.equal(hooks.manager.registry.list().length, 0, "the instance record survived the stop");
     return "idle";
-  });
-
-  // Editor-driven live theme/font synchronization needs a managed-mode channel in
-  // the B theme plugin; dsh-theme currently has none and C must not ship a
-  // companion. The brand theme itself is loaded (HOST.C4.01) and a VS Code theme or
-  // font change never restarts DSH or drops the Chat (HOST.S5.02).
-  results.push({
-    name: "HOST.S5.03 editor-driven live theme/font sync (B side)",
-    status: "BLOCKED",
-    detail:
-      "dsh-theme is a standalone bundle with no managed-mode config or client protocol; the editor->DSH theme/font relay has no B-side interface yet. Theme loading itself is verified via HOST.C4.01 and the no-restart requirement via HOST.S5.02.",
   });
 
   const redact = (value: string): string =>

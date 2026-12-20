@@ -12,6 +12,7 @@
  * bridge must reject).
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -65,7 +66,15 @@ try {
     collectEvidenceMeta({ command: "pnpm run test:extension-host" }),
   );
 
-  const vscodeExecutablePath = await downloadAndUnzipVSCode({ version: "1.150.0", cachePath });
+  const downloadedExecutable = await downloadAndUnzipVSCode({
+    version: "1.150.0",
+    cachePath,
+  });
+  // `@vscode/test-electron` 2.4.1 assumes `Contents/MacOS/Electron` on macOS,
+  // while the VS Code 1.150.0 stable app declares `CFBundleExecutable=Code`.
+  // Resolve the real binary from the app bundle so the same harness runs on
+  // macOS instead of failing with ENOENT before any test starts.
+  const vscodeExecutablePath = resolveVscodeExecutable(downloadedExecutable);
   await runTests({
     vscodeExecutablePath,
     extensionDevelopmentPath,
@@ -79,6 +88,26 @@ try {
       workspace,
     ],
   });
+
+  /**
+   * Return an executable that actually exists for a downloaded VS Code app.
+   *
+   * On macOS the downloaded path may name `Contents/MacOS/Electron` while the
+   * bundle declares `Code` (or the reverse); every other platform already returns
+   * a real file. This never guesses a version: it only substitutes a sibling
+   * executable inside the same verified app bundle.
+   */
+  function resolveVscodeExecutable(candidate) {
+    if (existsSync(candidate)) return candidate;
+    const macMatch = /^(.*\/Contents\/MacOS)\/[^/]+$/u.exec(candidate);
+    if (macMatch === null) return candidate;
+    const directory = macMatch[1];
+    for (const name of ["Code", "Electron"]) {
+      const sibling = path.join(directory, name);
+      if (existsSync(sibling)) return sibling;
+    }
+    return candidate;
+  }
 } finally {
   if (previousElectronRunAsNode === undefined) {
     delete process.env.ELECTRON_RUN_AS_NODE;

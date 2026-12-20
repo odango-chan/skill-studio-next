@@ -18,6 +18,7 @@
     "test:extension-plugins": "pnpm run build:extension && node scripts/dsh-for-vscode/plugin-poc.mjs",
     "test:extension-installed-plugins": "pnpm run build:extension && node scripts/dsh-for-vscode/installed-plugin-acceptance.mjs",
     "test:extension-gui": "pnpm run build:extension && node scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
+    "test:theme-sync-host": "pnpm run build:extension && node scripts/dsh-for-vscode/run-theme-host.mjs",
     "test:extension-pack": "pnpm run build:extension && node scripts/dsh-for-vscode/pack-acceptance.mjs",
     "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
     "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",

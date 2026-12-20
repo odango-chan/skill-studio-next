@@ -1089,7 +1089,7 @@ function hasControlCharacter(value: string): boolean {
  * `overrideTokens` writes the value into a CSS custom property, so anything that
  * could escape a declaration (`;`, `}`, `url(`, quotes) is refused outright.
  */
-export function isCssColor(value: unknown): boolean {
+export function isCssColor(value: unknown): value is string {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if (trimmed === "" || trimmed.length > 96) return false;
