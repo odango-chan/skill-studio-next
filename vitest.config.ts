@@ -6,6 +6,7 @@ export default defineConfig({
       "tests/foundation/**/*.test.ts",
       "dsh/plugins/dsh-theme/test/**/*.test.ts",
       "extensions/dsh-for-vscode/test/unit/**/*.test.ts",
+      "tests/theme-sync/**/*.test.ts",
     ],
     environment: "node",
     // Some instance-manager tests deliberately exercise the real cross-process

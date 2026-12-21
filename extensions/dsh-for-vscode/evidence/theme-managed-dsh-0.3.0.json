@@ -1,0 +1,387 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-20T16:53:35.023Z",
+  "environment": {
+    "platform": "darwin-arm64",
+    "node": "v26.10.0",
+    "dsh": "0.3.0-rc.4",
+    "chrome": "Google Chrome",
+    "layer": "real DSH 0.3.0-rc.4 + real Local Bridge + real B bundle + headless Chrome"
+  },
+  "summary": {
+    "passed": 14,
+    "failed": 0,
+    "status": "PASS"
+  },
+  "results": [
+    {
+      "id": "M.02",
+      "name": "managed Light applies VS Code surface + brand through overrideTokens",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#087E72",
+        "bgBase": "#ffffff",
+        "bgLayer2": "#f7f9f8",
+        "labelPrimary": "#1f1f1f",
+        "contentFontSize": "13px",
+        "codeFontSize": "15px",
+        "textFontFamily": "\"Inter\", system-ui",
+        "codeFontFamily": "\"Fira Code\", monospace",
+        "preference": "light",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.03",
+      "name": "UI/code typography applied independently on DSH body variables",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#087E72",
+        "bgBase": "#ffffff",
+        "bgLayer2": "#f7f9f8",
+        "labelPrimary": "#1f1f1f",
+        "contentFontSize": "13px",
+        "codeFontSize": "15px",
+        "textFontFamily": "\"Inter\", system-ui",
+        "codeFontFamily": "\"Fira Code\", monospace",
+        "preference": "light",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.04",
+      "name": "B acknowledges the exact revision with a real token count",
+      "status": "PASS",
+      "detail": {
+        "status": "applied",
+        "tokens": 88,
+        "typography": {
+          "applied": {
+            "sizes": [
+              "--dsh-content-font-size",
+              "--dsh-code-font-size",
+              "--dsh-terminal-font-size"
+            ],
+            "families": [
+              "--dsh-font-family-text",
+              "--dsh-font-family-code",
+              "--dsh-font-family-terminal"
+            ]
+          },
+          "restored": [],
+          "clamped": []
+        }
+      }
+    },
+    {
+      "id": "M.05",
+      "name": "live Light→Dark updates the same document (no reload, marker survives)",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#2FB39C",
+        "bgBase": "#15171b",
+        "bgLayer2": "#101418",
+        "labelPrimary": "#e6ebf2",
+        "contentFontSize": "13px",
+        "codeFontSize": "15px",
+        "textFontFamily": "\"Inter\", system-ui",
+        "codeFontFamily": "\"Fira Code\", monospace",
+        "preference": "dark",
+        "marker": "alive",
+        "noReload": true
+      }
+    },
+    {
+      "id": "M.06",
+      "name": "live font family/size change applies without reload",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#2FB39C",
+        "bgBase": "#15171b",
+        "bgLayer2": "#101418",
+        "labelPrimary": "#e6ebf2",
+        "contentFontSize": "16px",
+        "codeFontSize": "12px",
+        "textFontFamily": "\"Iosevka Aile\", system-ui",
+        "codeFontFamily": "\"Iosevka\", monospace",
+        "preference": "dark",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.07",
+      "name": "invalid managed state is refused and the applied theme is untouched",
+      "status": "PASS",
+      "detail": {
+        "bgLayer2": "#101418",
+        "ackFor4": false
+      }
+    },
+    {
+      "id": "M.08",
+      "name": "a stale revision cannot roll the theme back or add an ack",
+      "status": "PASS",
+      "detail": {
+        "bgLayer2": "#101418",
+        "newAcks": 0
+      }
+    },
+    {
+      "id": "M.09",
+      "name": "sync-off restores the B-written typography and returns to the standalone brand layer",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#087E72",
+        "bgBase": "#fff",
+        "bgLayer2": "#fff",
+        "labelPrimary": "#0f1115",
+        "contentFontSize": "14px",
+        "codeFontSize": "11px",
+        "textFontFamily": "",
+        "codeFontFamily": "",
+        "preference": "system",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.10",
+      "name": "re-enabling sync re-applies the current revision",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#2FB39C",
+        "bgBase": "#15171b",
+        "bgLayer2": "#101418",
+        "labelPrimary": "#e6ebf2",
+        "contentFontSize": "16px",
+        "codeFontSize": "12px",
+        "textFontFamily": "\"Iosevka Aile\", system-ui",
+        "codeFontFamily": "\"Iosevka\", monospace",
+        "preference": "dark",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.11",
+      "name": "High Contrast Dark defers tokens to the host contrast colours",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#ffa500",
+        "bgBase": "#000000",
+        "bgLayer2": "#111111",
+        "labelPrimary": "#ffffff",
+        "contentFontSize": "16px",
+        "codeFontSize": "12px",
+        "textFontFamily": "\"Iosevka Aile\", system-ui",
+        "codeFontFamily": "\"Iosevka\", monospace",
+        "preference": "dark",
+        "marker": "alive"
+      }
+    },
+    {
+      "id": "M.12",
+      "name": "a direct DSH page is not managed: standalone brand only, no managed typography",
+      "status": "PASS",
+      "detail": {
+        "brandPrimary": "#087E72",
+        "bgBase": "#fff",
+        "bgLayer2": "#fff",
+        "labelPrimary": "#0f1115",
+        "contentFontSize": "14px",
+        "codeFontSize": "11px",
+        "textFontFamily": "",
+        "codeFontFamily": "",
+        "preference": "light",
+        "marker": null
+      }
+    },
+    {
+      "id": "M.13",
+      "name": "two controlled DSH pages keep independent managed state",
+      "status": "PASS",
+      "detail": {
+        "second": {
+          "brandPrimary": "#087E72",
+          "bgBase": "#ffffff",
+          "bgLayer2": "#222222",
+          "labelPrimary": "#1f1f1f",
+          "contentFontSize": "14px",
+          "codeFontSize": "13px",
+          "textFontFamily": "\"Georgia\", serif",
+          "codeFontFamily": "\"Source Code Pro\", monospace",
+          "preference": "light",
+          "marker": null
+        },
+        "first": {
+          "brandPrimary": "#087E72",
+          "bgBase": "#ffffff",
+          "bgLayer2": "#f7f9f8",
+          "labelPrimary": "#1f1f1f",
+          "contentFontSize": "16px",
+          "codeFontSize": "12px",
+          "textFontFamily": "\"Iosevka Aile\", system-ui",
+          "codeFontFamily": "\"Iosevka\", monospace",
+          "preference": "light",
+          "marker": "alive"
+        }
+      }
+    },
+    {
+      "id": "M.14",
+      "name": "a temporary 404 keeps the last layer and recovers without reload",
+      "status": "PASS",
+      "detail": {
+        "absent": {
+          "brandPrimary": "#087E72",
+          "bgBase": "#ffffff",
+          "bgLayer2": "#f7f9f8",
+          "labelPrimary": "#1f1f1f",
+          "contentFontSize": "16px",
+          "codeFontSize": "12px",
+          "textFontFamily": "\"Iosevka Aile\", system-ui",
+          "codeFontFamily": "\"Iosevka\", monospace",
+          "preference": "light",
+          "marker": "alive"
+        },
+        "recovered": {
+          "brandPrimary": "#087E72",
+          "bgBase": "#ffffff",
+          "bgLayer2": "#f7f9f8",
+          "labelPrimary": "#1f1f1f",
+          "contentFontSize": "13px",
+          "codeFontSize": "15px",
+          "textFontFamily": "\"Inter\", system-ui",
+          "codeFontFamily": "\"Fira Code\", monospace",
+          "preference": "light",
+          "marker": "alive"
+        },
+        "ack8": "applied"
+      }
+    },
+    {
+      "id": "M.15",
+      "name": "an ack retry preserves the exact original application evidence",
+      "status": "PASS",
+      "detail": {
+        "attempts": 2,
+        "identical": true,
+        "status": "applied",
+        "tokens": 88,
+        "typography": {
+          "applied": {
+            "sizes": [
+              "--dsh-content-font-size",
+              "--dsh-code-font-size",
+              "--dsh-terminal-font-size"
+            ],
+            "families": [
+              "--dsh-font-family-text",
+              "--dsh-font-family-code",
+              "--dsh-font-family-terminal"
+            ]
+          },
+          "restored": [],
+          "clamped": []
+        }
+      }
+    }
+  ],
+  "ackRevisions": [
+    {
+      "revision": 1,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 2,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 3,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 4,
+      "status": "disabled",
+      "tokens": 0
+    },
+    {
+      "revision": 5,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 6,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 7,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 8,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 9,
+      "status": "applied",
+      "tokens": 88
+    }
+  ],
+  "ackAttempts": [
+    {
+      "revision": 1,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 2,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 3,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 4,
+      "status": "disabled",
+      "tokens": 0
+    },
+    {
+      "revision": 5,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 6,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 7,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 8,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 9,
+      "status": "applied",
+      "tokens": 88
+    },
+    {
+      "revision": 9,
+      "status": "applied",
+      "tokens": 88
+    }
+  ]
+}

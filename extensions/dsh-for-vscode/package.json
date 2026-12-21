@@ -85,6 +85,21 @@
         "category": "SKILL Studio"
       },
       {
+        "command": "skillStudio.themeSyncStatus",
+        "title": "Show Theme & Font Sync Status",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.resumeThemeFollowing",
+        "title": "Resume Following the VS Code Theme and Fonts",
+        "category": "SKILL Studio"
+      },
+      {
+        "command": "skillStudio.toggleThemeSync",
+        "title": "Toggle DSH Theme & Font Sync",
+        "category": "SKILL Studio"
+      },
+      {
         "command": "skillStudio.installBPlugins",
         "title": "Install or Repair Managed B Plugins",
         "category": "SKILL Studio"
@@ -186,6 +201,16 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Stop the DSH instance this window started when the window really closes. Closing the Chat never stops it; an extension-host reload re-adopts it instead. A DSH the user started is never stopped."
+        },
+        "skillStudio.dshChat.themeSync": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Make the controlled DSH Chat follow this window's VS Code colour theme (Light, Dark, High Contrast Dark/Light). When off, the DSH Chat keeps its standalone SKILL Studio theme. Turning it off also restores the DSH theme and fonts the theme plugin wrote."
+        },
+        "skillStudio.dshChat.themeFollowFonts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Also map the VS Code UI font (measured from the Workbench) and the `editor.*` / `terminal.integrated.*` fonts to the DSH Chat. UI font and code font stay independent. Turning this off restores DSH's own typography."
         }
       }
     }

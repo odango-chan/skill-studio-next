@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit.
-// Source: dsh/plugins/dsh-theme/src/contract.ts + src/client.ts
+// Source: dsh/plugins/dsh-theme/src/{contract,managed,managed-runtime,client}.ts
 // Regenerate with: pnpm run build:theme-plugin
 window.__ModuleLoader__.load({
   id: "@skill-studio-next/dsh-theme",
@@ -1272,41 +1272,1433 @@ window.__ModuleLoader__.load({
       }
 
     };
+    __modules["./managed.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * Managed-mode contract for the SKILL Studio DSH theme.
+       *
+       * This module is pure TypeScript: no DOM, no Node built-ins, no side effects. It
+       * owns the managed wire format, validation, token resolution and typography plan
+       * so the browser runtime and the tests use exactly the same rules.
+       *
+       * ## Where managed state comes from
+       *
+       * The C-line VS Code integration (SKILL Studio for VS Code) serves the state from
+       * the **existing local bridge** it already runs in front of the managed DSH host.
+       * The DSH page is same-origin with that bridge, so this plugin fetches
+       * `<adapter-prefix>/__skill-studio/theme-state` with no new port, no global
+       * profile write and no companion plugin. When the route does not exist the page
+       * is not managed by C and the plugin stays in standalone mode.
+       *
+       * ## Ownership
+       *
+       *  - C sends VS Code facts only (theme kind, resolved `--vscode-*` colours and
+       *    the measured/configured fonts). It never sends SKILL Studio brand values or
+       *    DSH token names; the rules below stay the single source.
+       *  - B resolves the override layer with the verified contract rules and applies
+       *    it through the official `ctx.theme.overrideTokens` API.
+       *  - Typography is applied to the verified DSH body custom properties, with the
+       *    previous inline value snapshotted before the first write and restored when
+       *    the role is no longer managed. B never calls the durable `setFontSize` /
+       *    `setFontFamily` settings writers from managed mode.
+       *  - The colour-scheme preference follows VS Code through the official
+       *    `ctx.theme.setTheme` entry (snapshotted and restored), never by writing
+       *    presenter attributes or CSS on the DSH document element.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.MANAGED_STATUS = exports.FONT_ROLE_SPECS = exports.MANAGED_LAYER_SOURCE = exports.MANAGED_THEME_KINDS = exports.MANAGED_ACK_PATH = exports.MANAGED_STATE_PATH = exports.MANAGED_ACK_SOURCE = exports.MANAGED_SOURCE = exports.MANAGED_PROTOCOL_VERSION = void 0;
+      exports.parseManagedState = parseManagedState;
+      exports.resolveManagedTokens = resolveManagedTokens;
+      exports.resolvedStandaloneTokens = resolvedStandaloneTokens;
+      exports.brandAccent = brandAccent;
+      exports.normalizeFontFamily = normalizeFontFamily;
+      exports.clampFontSize = clampFontSize;
+      exports.planTypography = planTypography;
+      exports.preferenceFor = preferenceFor;
+      exports.buildAck = buildAck;
+      const contract_js_1 = require("./contract.js");
+      /** Version of the managed wire contract. */
+      exports.MANAGED_PROTOCOL_VERSION = "1.0";
+      /** Source marker the C-line state must carry. */
+      exports.MANAGED_SOURCE = "skill-studio-vscode";
+      /** Source marker this plugin echoes in an acknowledgement. */
+      exports.MANAGED_ACK_SOURCE = "dsh-theme";
+      /** Path (relative to the adapter prefix) that serves the managed state. */
+      exports.MANAGED_STATE_PATH = "__skill-studio/theme-state";
+      /** Path (relative to the adapter prefix) that receives the application ack. */
+      exports.MANAGED_ACK_PATH = "__skill-studio/theme-state/ack";
+      /** Theme kinds the wire contract accepts. */
+      exports.MANAGED_THEME_KINDS = [
+          "light",
+          "dark",
+          "high-contrast",
+          "high-contrast-light",
+      ];
+      /** Exact top-level keys; an unknown key is a protocol mismatch, not data. */
+      const STATE_KEYS = new Set([
+          "protocolVersion",
+          "source",
+          "instanceId",
+          "revision",
+          "enabled",
+          "ackToken",
+          "resumeEpoch",
+          "followFonts",
+          "theme",
+          "fonts",
+      ]);
+      const THEME_KEYS = new Set(["kind", "dark", "highContrast", "colors"]);
+      const FONT_ROLE_KEYS = new Set(["family", "size"]);
+      const FONTS_KEYS = new Set(["ui", "code", "terminal"]);
+      /** A bounded, log-safe instance id. */
+      const INSTANCE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
+      /** A per-revision ack capability. */
+      const ACK_TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,128}$/u;
+      /** A VS Code colour id (dotted identifier), bounded. */
+      const COLOR_ID_PATTERN = /^[A-Za-z][A-Za-z0-9.]{0,80}$/u;
+      /** At most this many colour probes are accepted in one revision. */
+      const MAX_COLORS = 200;
+      /** A font-family list is bounded; anything longer is refused, not truncated. */
+      const MAX_FAMILY_LENGTH = 512;
+      function isRecord(value) {
+          return typeof value === "object" && value !== null && !Array.isArray(value);
+      }
+      function hasOnlyKeys(value, allowed) {
+          for (const key of Object.keys(value)) {
+              if (!allowed.has(key))
+                  return false;
+          }
+          return true;
+      }
+      function isIntegerAtLeast(value, minimum) {
+          return typeof value === "number" && Number.isInteger(value) && value >= minimum;
+      }
+      /** Whether a value contains an ASCII control character. */
+      function hasControlCharacter(value) {
+          for (let index = 0; index < value.length; index += 1) {
+              const code = value.charCodeAt(index);
+              if (code < 0x20 || code === 0x7f)
+                  return true;
+          }
+          return false;
+      }
+      /** Validate one colour map: known-shape ids, safe CSS colours, bounded size. */
+      function parseColors(raw) {
+          if (!isRecord(raw))
+              return null;
+          const entries = Object.entries(raw);
+          if (entries.length === 0 || entries.length > MAX_COLORS)
+              return null;
+          const colors = {};
+          for (const [id, value] of entries) {
+              if (!COLOR_ID_PATTERN.test(id))
+                  return null;
+              if (!(0, contract_js_1.isCssColor)(value))
+                  return null;
+              colors[id] = value.trim();
+          }
+          return colors;
+      }
+      /** Validate one font role. */
+      function parseFontRole(raw) {
+          if (!isRecord(raw) || !hasOnlyKeys(raw, FONT_ROLE_KEYS))
+              return null;
+          const family = raw.family;
+          if (typeof family !== "string" || family.length > MAX_FAMILY_LENGTH)
+              return null;
+          if (hasControlCharacter(family))
+              return null;
+          const size = raw.size;
+          if (size !== null && (typeof size !== "number" || !Number.isFinite(size)))
+              return null;
+          return {
+              family,
+              size: typeof size === "number" ? size : null,
+          };
+      }
+      /** Validate the fonts block; `null` means "do not manage typography". */
+      function parseFonts(raw) {
+          if (raw === null || raw === undefined)
+              return null;
+          if (!isRecord(raw) || !hasOnlyKeys(raw, FONTS_KEYS))
+              return undefined;
+          const ui = parseFontRole(raw.ui);
+          const code = parseFontRole(raw.code);
+          const terminal = parseFontRole(raw.terminal);
+          if (ui === null || code === null || terminal === null)
+              return undefined;
+          return { ui, code, terminal };
+      }
+      /**
+       * Validate one raw managed state.
+       *
+       * Validation is fail-closed and ordered: envelope, identity, revision, control
+       * flags, theme, fonts. A rejected revision never touches the theme.
+       */
+      function parseManagedState(raw) {
+          if (!isRecord(raw))
+              return { ok: false, reason: "not-an-object" };
+          if (!hasOnlyKeys(raw, STATE_KEYS))
+              return { ok: false, reason: "unknown-field" };
+          if (raw.protocolVersion !== exports.MANAGED_PROTOCOL_VERSION) {
+              return { ok: false, reason: "protocol-version" };
+          }
+          if (raw.source !== exports.MANAGED_SOURCE)
+              return { ok: false, reason: "source" };
+          if (typeof raw.instanceId !== "string" || !INSTANCE_ID_PATTERN.test(raw.instanceId)) {
+              return { ok: false, reason: "instance-id" };
+          }
+          if (!isIntegerAtLeast(raw.revision, 1))
+              return { ok: false, reason: "revision" };
+          if (typeof raw.enabled !== "boolean")
+              return { ok: false, reason: "enabled" };
+          if (typeof raw.ackToken !== "string" || !ACK_TOKEN_PATTERN.test(raw.ackToken)) {
+              return { ok: false, reason: "ack-token" };
+          }
+          if (!isIntegerAtLeast(raw.resumeEpoch, 0))
+              return { ok: false, reason: "resume-epoch" };
+          if (typeof raw.followFonts !== "boolean")
+              return { ok: false, reason: "follow-fonts" };
+          const theme = raw.theme;
+          if (!isRecord(theme) || !hasOnlyKeys(theme, THEME_KEYS))
+              return { ok: false, reason: "theme" };
+          const kind = theme.kind;
+          if (typeof kind !== "string" || !exports.MANAGED_THEME_KINDS.includes(kind)) {
+              return { ok: false, reason: "theme-kind" };
+          }
+          if (typeof theme.dark !== "boolean" || typeof theme.highContrast !== "boolean") {
+              return { ok: false, reason: "theme-scheme" };
+          }
+          // The flags must agree with the kind; a mismatch would fold tokens onto the
+          // wrong DSH slot.
+          const expectedDark = kind === "dark" || kind === "high-contrast";
+          const expectedHighContrast = kind === "high-contrast" || kind === "high-contrast-light";
+          if (theme.dark !== expectedDark || theme.highContrast !== expectedHighContrast) {
+              return { ok: false, reason: "theme-scheme" };
+          }
+          let colors = parseColors(theme.colors);
+          if (colors === null) {
+              // A disabled state may legitimately carry no workbench colours yet; it only
+              // tells B to return to standalone. An enabled state must carry a real set.
+              if (!raw.enabled && isRecord(theme.colors) && Object.keys(theme.colors).length === 0) {
+                  colors = {};
+              }
+              else {
+                  return { ok: false, reason: "colors" };
+              }
+          }
+          const fonts = parseFonts(raw.fonts);
+          if (fonts === undefined)
+              return { ok: false, reason: "fonts" };
+          return {
+              ok: true,
+              state: {
+                  protocolVersion: exports.MANAGED_PROTOCOL_VERSION,
+                  source: exports.MANAGED_SOURCE,
+                  instanceId: raw.instanceId,
+                  revision: raw.revision,
+                  enabled: raw.enabled,
+                  ackToken: raw.ackToken,
+                  resumeEpoch: raw.resumeEpoch,
+                  followFonts: raw.followFonts,
+                  theme: {
+                      kind: kind,
+                      dark: theme.dark,
+                      highContrast: theme.highContrast,
+                      colors,
+                  },
+                  fonts,
+              },
+          };
+      }
+      /**
+       * Resolve the managed override layer with the verified contract.
+       *
+       * `resolveOverrides` is the single owner of the brand/neutral/context rules and
+       * of high-contrast precedence. The resulting pairs are folded onto the scheme VS
+       * Code actually renders, because DSH picks the slot for its own preference and
+       * the managed frame must match VS Code even if that preference is `system`.
+       */
+      function resolveManagedTokens(state) {
+          const resolved = (0, contract_js_1.resolveOverrides)({
+              highContrast: state.theme.highContrast,
+              dark: state.theme.dark,
+              colors: state.theme.colors,
+          });
+          const scheme = state.theme.dark ? "dark" : "light";
+          const tokens = {};
+          const dropped = [];
+          for (const [name, pair] of Object.entries(resolved.tokens)) {
+              const value = pair[scheme];
+              if (!(0, contract_js_1.isCssColor)(value)) {
+                  dropped.push(name);
+                  continue;
+              }
+              tokens[name] = { light: value, dark: value };
+          }
+          return {
+              tokens,
+              dropped,
+              highContrast: resolved.highContrast,
+          };
+      }
+      /** The standalone brand layer, re-exported so the runtime has one entry. */
+      function resolvedStandaloneTokens() {
+          return (0, contract_js_1.standaloneOverrides)();
+      }
+      /** Override-layer source used for both standalone and managed layers. */
+      exports.MANAGED_LAYER_SOURCE = contract_js_1.THEME_LAYER_SOURCE;
+      /** Fixed brand accents used only for display diagnostics, never applied alone. */
+      function brandAccent(dark) {
+          return dark ? contract_js_1.BRAND_PALETTE.dark.accent : contract_js_1.BRAND_PALETTE.light.accent;
+      }
+      /** CSS generic families that must stay unquoted. */
+      const GENERIC_FAMILIES = new Set([
+          "serif",
+          "sans-serif",
+          "monospace",
+          "cursive",
+          "fantasy",
+          "system-ui",
+          "ui-serif",
+          "ui-sans-serif",
+          "ui-monospace",
+          "ui-rounded",
+          "emoji",
+          "math",
+          "fangsong",
+          "-apple-system",
+          "blinkmacsystemfont",
+      ]);
+      /**
+       * Normalize a font list exactly like `@deepseek-ai/dsh-client-ui-theme`.
+       *
+       * Quotes, backslashes, angle brackets and control characters are dropped, every
+       * non-generic name is double quoted, and an empty result means "built-in stack".
+       */
+      function normalizeFontFamily(value) {
+          return value
+              .split(",")
+              .map((name) => stripUnsafeFamilyCharacters(name).replace(/\s+/gu, " ").trim())
+              .filter((name) => name !== "")
+              .map((name) => (GENERIC_FAMILIES.has(name.toLowerCase()) ? name : `"${name}"`))
+              .join(", ");
+      }
+      /** Drop CSS-unsafe characters from one family name (quotes, angles, controls). */
+      function stripUnsafeFamilyCharacters(value) {
+          let result = "";
+          for (const character of value) {
+              if (character === '"' ||
+                  character === "'" ||
+                  character === "\\" ||
+                  character === "<" ||
+                  character === ">") {
+                  continue;
+              }
+              const code = character.codePointAt(0) ?? 0;
+              if (code < 0x20 || code === 0x7f)
+                  continue;
+              result += character;
+          }
+          return result;
+      }
+      /**
+       * The verified DSH 0.2.2-rc.5 typography consumer variables.
+       *
+       * These are the same properties DSH's own presenter writes on `<body>`; managed
+       * mode writes the same names and restores the previous inline value.
+       */
+      exports.FONT_ROLE_SPECS = Object.freeze({
+          text: {
+              sizeVariable: "--dsh-content-font-size",
+              familyVariable: "--dsh-font-family-text",
+              min: 10,
+              max: 22,
+          },
+          code: {
+              sizeVariable: "--dsh-code-font-size",
+              familyVariable: "--dsh-font-family-code",
+              min: 10,
+              max: 16,
+          },
+          terminal: {
+              sizeVariable: "--dsh-terminal-font-size",
+              familyVariable: "--dsh-font-family-terminal",
+              min: 10,
+              max: 20,
+          },
+      });
+      /** Clamp one requested size into a role's accepted range. */
+      function clampFontSize(role, size) {
+          const spec = exports.FONT_ROLE_SPECS[role];
+          const rounded = Math.round(size);
+          const value = Math.max(spec.min, Math.min(spec.max, rounded));
+          return { value, clamped: value !== rounded };
+      }
+      /**
+       * Build the typography plan for one state.
+       *
+       * `followFonts: false`, a null `fonts` block or a role with neither a usable
+       * size nor a usable family contributes no variable, which makes the runtime
+       * restore that role to DSH's own value.
+       */
+      function planTypography(state) {
+          const variables = new Map();
+          const clamped = [];
+          const roles = [];
+          if (!state.enabled || !state.followFonts || state.fonts === null) {
+              return { variables, clamped, roles };
+          }
+          const mapping = [
+              { role: "text", source: state.fonts.ui },
+              { role: "code", source: state.fonts.code },
+              { role: "terminal", source: state.fonts.terminal },
+          ];
+          for (const { role, source } of mapping) {
+              const spec = exports.FONT_ROLE_SPECS[role];
+              let used = false;
+              if (typeof source.size === "number" && Number.isFinite(source.size)) {
+                  const { value, clamped: wasClamped } = clampFontSize(role, source.size);
+                  variables.set(spec.sizeVariable, `${value}px`);
+                  if (wasClamped) {
+                      clamped.push({ role, requested: source.size, applied: value });
+                  }
+                  used = true;
+              }
+              const family = normalizeFontFamily(source.family);
+              if (family !== "") {
+                  variables.set(spec.familyVariable, family);
+                  used = true;
+              }
+              if (used)
+                  roles.push(role);
+          }
+          return { variables, clamped, roles };
+      }
+      /** The DSH colour-scheme preference that follows one VS Code theme kind. */
+      function preferenceFor(state) {
+          return state.theme.dark ? "dark" : "light";
+      }
+      /** Stable application status reported in the acknowledgement. */
+      exports.MANAGED_STATUS = Object.freeze({
+          APPLIED: "applied",
+          PARTIAL: "partial",
+          OVERRIDDEN: "overridden",
+          FAILED: "failed",
+          DISABLED: "disabled",
+      });
+      /** Build the ack object; callers JSON-encode it unchanged. */
+      function buildAck(input) {
+          return {
+              protocolVersion: exports.MANAGED_PROTOCOL_VERSION,
+              source: exports.MANAGED_ACK_SOURCE,
+              instanceId: input.state.instanceId,
+              revision: input.state.revision,
+              ackToken: input.state.ackToken,
+              status: input.status,
+              mode: "managed",
+              tokens: { applied: input.tokenCount, dropped: [...(input.dropped ?? [])] },
+              typography: input.typography ?? {
+                  applied: { sizes: [], families: [] },
+                  restored: [],
+                  clamped: [],
+              },
+              overridden: input.overridden ?? { preference: false, typography: false },
+              errors: [...(input.errors ?? [])],
+              pluginVersion: input.pluginVersion,
+          };
+      }
+
+    };
+    __modules["./managed-runtime.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * Browser-side managed runtime.
+       *
+       * The runtime is deliberately environment-injected: the real client plugin passes
+       * the DSH theme service, `document.body.style`, `fetch` and timers, while tests
+       * pass fakes. It never touches the DOM directly, so every lifecycle rule below is
+       * unit-testable without a browser.
+       *
+       * Lifecycle rules:
+       *
+       *  1. **Standalone is the default.** Activation applies the brand layer before
+       *     any network call. A page that is not framed by the C-line bridge never
+       *     becomes managed.
+       *  2. **Managed is discovered, not configured.** A 200 from the bridge state
+       *     route enters managed mode; 503 means the bridge is alive but C has no
+       *     captured appearance yet. A 404 is retried with a slower discovery interval
+       *     instead of disabling synchronisation until reload, so a bridge restart
+       *     recovers. Standalone pages (no bridge prefix) never poll.
+       *  3. **One layer, replace not stack.** Every managed revision replaces B's own
+       *     override layer, so repeated pushes cannot pile up partial palettes.
+       *  4. **Revisions are idempotent and ordered.** A revision at or below the last
+       *     applied one is ignored, except that an unacknowledged revision re-posts
+       *     the exact acknowledgement that was built when it was applied.
+       *  5. **Owned writes are restored.** Typography variables and the colour-scheme
+       *     preference are snapshotted before the first write and restored when the
+       *     role/preference is no longer managed or the plugin disposes. A property
+       *     whose inline value no longer equals B's last write has been taken over by
+       *     the presenter or the user; B releases it without overwriting that value.
+       *  6. **Manual choices win.** A user change to the DSH preference or to DSH's
+       *     durable font settings marks that aspect `overridden`; automatic following
+       *     stops for it until C publishes a new `resumeEpoch`.
+       *  7. **Only observed results are acknowledged.** `applied` requires the DSH
+       *     preference read-back to match the requested scheme; a missing or no-op
+       *     `setTheme` is reported as a partial application, never as applied.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.ManagedRuntime = exports.MANAGED_REDISCOVERY_INTERVAL_MS = exports.MANAGED_ABSENT_THRESHOLD = exports.MANAGED_FAILURE_THRESHOLD = exports.MANAGED_ACK_TIMEOUT_MS = exports.MANAGED_REQUEST_TIMEOUT_MS = exports.MANAGED_POLL_INTERVAL_MS = void 0;
+      const managed_js_1 = require("./managed.js");
+      /** Default poll interval; one cheap same-origin JSON request. */
+      exports.MANAGED_POLL_INTERVAL_MS = 1200;
+      /** A request that takes longer than this is abandoned; the next poll retries. */
+      exports.MANAGED_REQUEST_TIMEOUT_MS = 4000;
+      /** An acknowledgement that takes longer than this is abandoned. */
+      exports.MANAGED_ACK_TIMEOUT_MS = 3000;
+      /** Consecutive failures before the runtime reports a disconnected state. */
+      exports.MANAGED_FAILURE_THRESHOLD = 3;
+      /** Consecutive 404s before a bridge-prefixed page falls back to standalone. */
+      exports.MANAGED_ABSENT_THRESHOLD = 3;
+      /** Slow re-discovery interval after the bridge route disappeared. */
+      exports.MANAGED_REDISCOVERY_INTERVAL_MS = 5000;
+      /** The browser-half managed controller. */
+      class ManagedRuntime {
+          env;
+          layerDispose = null;
+          owned = new Map();
+          lastWritten = new Map();
+          pollTimer = null;
+          pollDelay = exports.MANAGED_POLL_INTERVAL_MS;
+          unsubscribeTheme = null;
+          stopped = false;
+          managed = false;
+          link = "standalone";
+          enabled = true;
+          revision = 0;
+          instanceId = null;
+          resumeEpoch = -1;
+          lastStatus = null;
+          lastError = null;
+          transportFailures = 0;
+          absentStreak = 0;
+          preferenceOverridden = false;
+          typographyOverridden = false;
+          preferenceBaseline = null;
+          preferenceBaselineCaptured = false;
+          appliedPreference = null;
+          fontBaseline = null;
+          writingPreference = false;
+          clamped = [];
+          tokensApplied = 0;
+          lastState = null;
+          appliedEvidence = null;
+          lastAckPayload = null;
+          ackDelivered = false;
+          inFlight = false;
+          inFlightController = null;
+          ackInFlight = false;
+          queuedAck = null;
+          ackController = null;
+          constructor(environment) {
+              this.env = environment;
+          }
+          /** Apply the standalone layer and begin managed discovery. */
+          start() {
+              this.applyStandaloneLayer();
+              this.unsubscribeTheme = this.env.onThemeChange?.(() => this.handleThemeChange()) ?? null;
+              if (this.env.stateUrl !== "") {
+                  this.schedulePoll(exports.MANAGED_POLL_INTERVAL_MS);
+                  void this.poll();
+              }
+              return () => this.dispose();
+          }
+          /** Stop polling, restore owned writes and remove B's layer. */
+          dispose() {
+              if (this.stopped)
+                  return;
+              this.stopped = true;
+              this.stopPoll();
+              try {
+                  this.unsubscribeTheme?.();
+              }
+              catch {
+                  // listener disposal is best effort
+              }
+              this.unsubscribeTheme = null;
+              // Stop an in-flight state/ack request; the post-await `stopped` checks then
+              // discard whatever it would have installed.
+              try {
+                  this.inFlightController?.abort();
+              }
+              catch {
+                  // Abort is best effort.
+              }
+              try {
+                  this.ackController?.abort();
+              }
+              catch {
+                  // Abort is best effort.
+              }
+              this.inFlightController = null;
+              this.ackController = null;
+              this.queuedAck = null;
+              this.clearManagedWrites();
+              this.clearLayer();
+              this.managed = false;
+              this.link = "standalone";
+              this.appliedEvidence = null;
+              this.lastAckPayload = null;
+          }
+          /** Current diagnostics (no credentials, no raw colours). */
+          status() {
+              return {
+                  mode: this.managed ? "managed" : "standalone",
+                  link: this.link,
+                  enabled: this.enabled,
+                  revision: this.revision,
+                  instanceId: this.instanceId,
+                  lastStatus: this.lastStatus,
+                  lastError: this.lastError,
+                  transportFailures: this.transportFailures,
+                  absentResponses: this.absentStreak,
+                  preferenceOverridden: this.preferenceOverridden,
+                  typographyOverridden: this.typographyOverridden,
+                  ownedVariables: this.owned.size,
+                  clamped: this.clamped,
+                  tokensApplied: this.tokensApplied,
+              };
+          }
+          // ------------------------------------------------------------------ network
+          schedulePoll(delay) {
+              const setIntervalFn = this.env.setInterval;
+              if (setIntervalFn === undefined || this.stopped)
+                  return;
+              this.stopPoll();
+              this.pollDelay = delay;
+              this.pollTimer = setIntervalFn(() => {
+                  void this.poll();
+              }, delay);
+          }
+          stopPoll() {
+              if (this.pollTimer !== null && this.env.clearInterval !== undefined) {
+                  this.env.clearInterval(this.pollTimer);
+              }
+              this.pollTimer = null;
+          }
+          /** Change the discovery cadence; a no-op when the interval already matches. */
+          setPollInterval(delay) {
+              if (this.pollDelay === delay)
+                  return;
+              this.schedulePoll(delay);
+          }
+          /** Fetch and apply the current managed revision once. Never throws. */
+          async poll() {
+              if (this.stopped || this.env.stateUrl === "" || this.inFlight)
+                  return;
+              this.inFlight = true;
+              try {
+                  // The in-flight guard covers the full cycle: request, body read and apply.
+                  // A new poll can therefore never overlap a slow JSON body with an apply.
+                  const outcome = await this.fetchState();
+                  if (this.stopped)
+                      return;
+                  if (outcome.kind === "failure") {
+                      this.noteTransportFailure(outcome.reason);
+                      return;
+                  }
+                  if (outcome.status === 404) {
+                      this.noteAbsent();
+                      return;
+                  }
+                  if (outcome.status === 503) {
+                      // The bridge is alive but C has no captured VS Code appearance yet.
+                      this.noteReachable();
+                      return;
+                  }
+                  if (outcome.kind !== "state") {
+                      this.noteTransportFailure(`http-${outcome.status}`);
+                      return;
+                  }
+                  this.noteReachable();
+                  this.lastError = null;
+                  const parsed = (0, managed_js_1.parseManagedState)(outcome.payload);
+                  if (!parsed.ok) {
+                      // Fail closed: an invalid revision must not touch the applied theme.
+                      this.lastError = `invalid-state:${parsed.reason}`;
+                      this.log("managed.state.invalid", { reason: parsed.reason });
+                      return;
+                  }
+                  this.applyState(parsed.state);
+              }
+              finally {
+                  this.inFlight = false;
+              }
+          }
+          /**
+           * Fetch one state response, reading the JSON body inside the timeout window.
+           *
+           * The in-flight guard plus this timeout bound managed discovery to one request
+           * at a time, so a wedged bridge cannot stack requests or leave a half-read
+           * response racing the next revision.
+           */
+          async fetchState() {
+              const timeout = this.beginTimeout(exports.MANAGED_REQUEST_TIMEOUT_MS);
+              this.inFlightController = timeout.controller;
+              try {
+                  const response = await this.env.fetch(this.env.stateUrl, {
+                      method: "GET",
+                      cache: "no-store",
+                      credentials: "same-origin",
+                      headers: { accept: "application/json" },
+                      ...(timeout.controller === null ? {} : { signal: timeout.controller.signal }),
+                  });
+                  if (!response.ok)
+                      return { kind: "status", status: response.status };
+                  const payload = await response.json();
+                  return { kind: "state", status: response.status, payload };
+              }
+              catch (error) {
+                  return {
+                      kind: "failure",
+                      reason: timeout.timedOut() ? "request-timeout" : errorText(error),
+                  };
+              }
+              finally {
+                  timeout.finish();
+                  this.inFlightController = null;
+              }
+          }
+          /**
+           * Arm the per-request abort timer.
+           *
+           * A runtime without `AbortController`/timer support keeps the historical
+           * unbounded request, but the in-flight guard still prevents overlap.
+           */
+          beginTimeout(ms) {
+              const Abort = typeof globalThis.AbortController === "function" ? globalThis.AbortController : null;
+              if (Abort === null || this.env.setTimeout === undefined) {
+                  return { controller: null, timedOut: () => false, finish: () => { } };
+              }
+              const controller = new Abort();
+              let timedOut = false;
+              const timer = this.env.setTimeout(() => {
+                  timedOut = true;
+                  controller.abort();
+              }, ms);
+              return {
+                  controller,
+                  timedOut: () => timedOut,
+                  finish: () => {
+                      if (this.env.clearTimeout !== undefined)
+                          this.env.clearTimeout(timer);
+                  },
+              };
+          }
+          noteReachable() {
+              this.transportFailures = 0;
+              this.absentStreak = 0;
+              this.link = this.managed ? "managed" : "reconnecting";
+              this.setPollInterval(exports.MANAGED_POLL_INTERVAL_MS);
+          }
+          noteAbsent() {
+              this.absentStreak += 1;
+              this.lastError = "http-404";
+              if (!this.managed) {
+                  // A bridge-prefixed page whose route is missing is not managed. Keep a slow
+                  // discovery poll so a bridge that starts later is picked up without reload.
+                  this.link = "standalone";
+                  if (this.absentStreak >= exports.MANAGED_ABSENT_THRESHOLD) {
+                      this.log("managed.state.absent", { managed: false, attempts: this.absentStreak });
+                      // Leave managed writes once; later 404s stay in the slow discovery loop
+                      // without re-creating the standalone layer on every attempt.
+                      if (this.absentStreak === exports.MANAGED_ABSENT_THRESHOLD)
+                          this.enterStandalone();
+                      this.setPollInterval(exports.MANAGED_REDISCOVERY_INTERVAL_MS);
+                  }
+                  return;
+              }
+              this.link = this.absentStreak >= exports.MANAGED_ABSENT_THRESHOLD ? "disconnected" : "reconnecting";
+              if (this.absentStreak === exports.MANAGED_ABSENT_THRESHOLD) {
+                  this.log("managed.state.absent", { managed: true, attempts: this.absentStreak });
+                  this.setPollInterval(exports.MANAGED_REDISCOVERY_INTERVAL_MS);
+              }
+          }
+          noteTransportFailure(reason) {
+              this.transportFailures += 1;
+              this.lastError = reason;
+              this.link =
+                  this.transportFailures >= exports.MANAGED_FAILURE_THRESHOLD ? "disconnected" : "reconnecting";
+              if (this.transportFailures === exports.MANAGED_FAILURE_THRESHOLD) {
+                  this.log("managed.transport.failing", { failures: this.transportFailures, reason });
+              }
+          }
+          /**
+           * Post one acknowledgement with a timeout and a single in-flight request.
+           *
+           * Acks are diagnostic: a failed post must not break the Chat or block a newer
+           * revision. Only the newest queued ack is sent, so retries can never reorder or
+           * pile up. The full payload (token, typography, dropped tokens, errors and
+           * override flags) is reused verbatim by retries.
+           */
+          queueAck(ack) {
+              this.lastAckPayload = ack;
+              this.queuedAck = ack;
+              void this.flushAcks();
+          }
+          async flushAcks() {
+              if (this.ackInFlight)
+                  return;
+              this.ackInFlight = true;
+              try {
+                  while (this.queuedAck !== null && !this.stopped) {
+                      const ack = this.queuedAck;
+                      this.queuedAck = null;
+                      const delivered = await this.postAck(ack);
+                      // Only the newest payload may mark delivery: an older in-flight ack that
+                      // lands after an override was queued must not suppress the retry of the
+                      // newer evidence.
+                      if (delivered &&
+                          !this.stopped &&
+                          this.revision === ack.revision &&
+                          this.lastAckPayload === ack) {
+                          this.ackDelivered = true;
+                      }
+                  }
+              }
+              finally {
+                  this.ackInFlight = false;
+                  // The queued ack may have arrived after the loop condition was checked.
+                  if (this.queuedAck !== null && !this.stopped)
+                      void this.flushAcks();
+              }
+          }
+          async postAck(ack) {
+              if (this.env.ackUrl === "")
+                  return false;
+              const timeout = this.beginTimeout(exports.MANAGED_ACK_TIMEOUT_MS);
+              this.ackController = timeout.controller;
+              try {
+                  const response = await this.env.fetch(this.env.ackUrl, {
+                      method: "POST",
+                      cache: "no-store",
+                      credentials: "same-origin",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify(ack),
+                      ...(timeout.controller === null ? {} : { signal: timeout.controller.signal }),
+                  });
+                  if (!response.ok) {
+                      this.log("managed.ack.refused", { status: response.status });
+                      return false;
+                  }
+                  return true;
+              }
+              catch (error) {
+                  // The ack is diagnostic; a failed post must not break the Chat.
+                  this.log("managed.ack.failed", {
+                      error: timeout.timedOut() ? "request-timeout" : errorText(error),
+                  });
+                  return false;
+              }
+              finally {
+                  timeout.finish();
+                  if (this.ackController === timeout.controller)
+                      this.ackController = null;
+              }
+          }
+          // ------------------------------------------------------------------- apply
+          /** Apply one validated managed revision. */
+          applyState(state) {
+              if (this.stopped)
+                  return;
+              if (state.revision < this.revision)
+                  return;
+              if (state.revision === this.revision) {
+                  // Already applied. If the bridge never accepted the ack, re-post the exact
+                  // recorded payload on this poll instead of re-applying the appearance.
+                  if (!this.ackDelivered)
+                      this.repostAck();
+                  return;
+              }
+              this.managed = true;
+              this.link = "managed";
+              this.enabled = state.enabled;
+              this.instanceId = state.instanceId;
+              this.revision = state.revision;
+              this.lastState = state;
+              if (!state.enabled) {
+                  this.clearManagedWrites();
+                  this.applyStandaloneLayer();
+                  // Still a managed context: C owns the channel, sync is just off. Keeping
+                  // `managed` set makes the link state and later polls consistent.
+                  this.managed = true;
+                  this.link = "managed";
+                  this.lastStatus = managed_js_1.MANAGED_STATUS.DISABLED;
+                  this.ackDelivered = false;
+                  const evidence = {
+                      state,
+                      status: managed_js_1.MANAGED_STATUS.DISABLED,
+                      tokenCount: 0,
+                      dropped: [],
+                      typography: { applied: { sizes: [], families: [] }, restored: [], clamped: [] },
+                      errors: [],
+                  };
+                  this.appliedEvidence = evidence;
+                  this.queueAck(this.buildAckFor(evidence));
+                  return;
+              }
+              if (state.resumeEpoch > this.resumeEpoch) {
+                  this.resumeEpoch = state.resumeEpoch;
+                  this.preferenceOverridden = false;
+                  this.typographyOverridden = false;
+                  // Force the preference back onto the VS Code choice even though the
+                  // previous desired value may still be recorded.
+                  this.appliedPreference = null;
+                  // A resume starts a fresh baseline so only changes after it count.
+                  this.fontBaseline = null;
+                  this.captureFontBaseline();
+              }
+              else if (this.resumeEpoch < 0) {
+                  this.resumeEpoch = state.resumeEpoch;
+              }
+              this.captureBaseline();
+              const failures = [];
+              const preferenceErrors = [];
+              let tokensApplied = 0;
+              let dropped = [];
+              try {
+                  const resolution = (0, managed_js_1.resolveManagedTokens)(state);
+                  dropped = resolution.dropped;
+                  const tokens = resolution.tokens;
+                  // Build the new layer before disposing the previous one so a synchronous
+                  // rejection leaves the last good appearance in place.
+                  const disposeNew = this.env.theme.overrideTokens(managed_js_1.MANAGED_LAYER_SOURCE, tokens);
+                  this.clearLayer();
+                  this.layerDispose = disposeNew;
+                  tokensApplied = Object.keys(tokens).length;
+              }
+              catch (error) {
+                  failures.push(`tokens:${errorText(error)}`);
+              }
+              if (!this.preferenceOverridden) {
+                  const preference = this.applyPreference(state);
+                  if (!preference.ok)
+                      preferenceErrors.push(`preference:${preference.reason}`);
+              }
+              const typography = this.applyTypography(state, failures);
+              this.tokensApplied = tokensApplied;
+              this.clamped = typography.clamped;
+              const status = this.statusFor(state, failures, preferenceErrors, dropped, typography);
+              this.lastStatus = status;
+              this.ackDelivered = false;
+              this.lastError = failures[0] ?? preferenceErrors[0] ?? null;
+              const evidence = {
+                  state,
+                  status,
+                  tokenCount: tokensApplied,
+                  dropped,
+                  typography,
+                  errors: [...failures, ...preferenceErrors],
+              };
+              this.appliedEvidence = evidence;
+              this.queueAck(this.buildAckFor(evidence));
+              this.log("managed.applied", {
+                  revision: state.revision,
+                  status,
+                  tokens: tokensApplied,
+                  typography: {
+                      sizes: typography.applied.sizes.length,
+                      families: typography.applied.families.length,
+                  },
+                  preferenceErrors: preferenceErrors.length,
+              });
+          }
+          buildAckFor(evidence) {
+              return (0, managed_js_1.buildAck)({
+                  state: evidence.state,
+                  status: evidence.status,
+                  tokenCount: evidence.tokenCount,
+                  dropped: evidence.dropped,
+                  typography: evidence.typography,
+                  overridden: {
+                      preference: this.preferenceOverridden,
+                      typography: this.typographyOverridden,
+                  },
+                  errors: evidence.errors,
+                  pluginVersion: this.env.pluginVersion,
+              });
+          }
+          statusFor(state, failures, preferenceErrors, dropped, typography) {
+              if (failures.length > 0)
+                  return managed_js_1.MANAGED_STATUS.FAILED;
+              if (this.preferenceOverridden || this.typographyOverridden) {
+                  return managed_js_1.MANAGED_STATUS.OVERRIDDEN;
+              }
+              // Tokens and typography may be correct while the DSH scheme did not follow
+              // (missing API, a refused theme id or a no-op implementation). That is a
+              // partial result, never `applied`.
+              if (preferenceErrors.length > 0)
+                  return managed_js_1.MANAGED_STATUS.PARTIAL;
+              if (dropped.length > 0 || typography.clamped.length > 0)
+                  return managed_js_1.MANAGED_STATUS.PARTIAL;
+              if (state.theme.colors["editor.background"] === undefined)
+                  return managed_js_1.MANAGED_STATUS.PARTIAL;
+              return managed_js_1.MANAGED_STATUS.APPLIED;
+          }
+          applyPreference(state) {
+              const setTheme = this.env.theme.setTheme;
+              if (setTheme === undefined) {
+                  this.log("managed.preference.unavailable");
+                  return { ok: false, reason: "unavailable" };
+              }
+              const desired = (0, managed_js_1.preferenceFor)(state);
+              if (this.appliedPreference === desired)
+                  return { ok: true };
+              try {
+                  this.writingPreference = true;
+                  setTheme.call(this.env.theme, desired);
+              }
+              catch (error) {
+                  this.log("managed.preference.failed", { error: errorText(error) });
+                  return { ok: false, reason: errorText(error) };
+              }
+              finally {
+                  this.writingPreference = false;
+              }
+              // Verify the service really switched. A missing/no-op/async implementation
+              // must not be reported as applied.
+              let current = null;
+              try {
+                  const snapshot = this.env.theme.getTheme();
+                  current = typeof snapshot.preference === "string" ? snapshot.preference : null;
+              }
+              catch {
+                  current = null;
+              }
+              if (current !== desired) {
+                  this.log("managed.preference.not-effective", { desired, current });
+                  return { ok: false, reason: "not-effective" };
+              }
+              this.appliedPreference = desired;
+              return { ok: true };
+          }
+          /** Snapshot the user's preference and durable font settings before first write. */
+          captureBaseline() {
+              if (!this.preferenceBaselineCaptured) {
+                  try {
+                      const snapshot = this.env.theme.getTheme();
+                      if (typeof snapshot.preference === "string" && snapshot.preference !== "") {
+                          this.preferenceBaseline = snapshot.preference;
+                      }
+                  }
+                  catch {
+                      // Diagnostics only.
+                  }
+                  this.preferenceBaselineCaptured = true;
+              }
+              if (this.fontBaseline === null)
+                  this.captureFontBaseline();
+          }
+          captureFontBaseline() {
+              try {
+                  const snapshot = this.env.theme.getTheme();
+                  this.fontBaseline = {
+                      fontSizes: snapshot.fontSizes === undefined ? null : { ...snapshot.fontSizes },
+                      fontFamilies: snapshot.fontFamilies === undefined ? null : { ...snapshot.fontFamilies },
+                  };
+              }
+              catch {
+                  this.fontBaseline = null;
+              }
+          }
+          applyTypography(state, errors) {
+              const report = { sizes: [], families: [] };
+              const restored = [];
+              const style = this.env.bodyStyle;
+              if (style === null) {
+                  return { applied: report, restored, clamped: [] };
+              }
+              let plan = (0, managed_js_1.planTypography)(state);
+              if (this.typographyOverridden) {
+                  plan = { variables: new Map(), clamped: [], roles: [] };
+              }
+              const desired = plan.variables;
+              // Restore owned properties no longer planned.
+              for (const variable of [...this.owned.keys()]) {
+                  if (desired.has(variable))
+                      continue;
+                  if (this.restoreOwned(style, variable))
+                      restored.push(variable);
+              }
+              for (const [variable, value] of desired) {
+                  try {
+                      if (!this.owned.has(variable)) {
+                          this.owned.set(variable, {
+                              existed: style.getPropertyValue(variable) !== "",
+                              value: style.getPropertyValue(variable),
+                              priority: style.getPropertyPriority(variable),
+                          });
+                      }
+                      style.setProperty(variable, value);
+                      this.lastWritten.set(variable, value);
+                      if (variable.includes("font-family"))
+                          report.families.push(variable);
+                      else
+                          report.sizes.push(variable);
+                  }
+                  catch (error) {
+                      errors.push(`typography:${errorText(error)}`);
+                  }
+              }
+              return { applied: report, restored, clamped: plan.clamped };
+          }
+          /**
+           * Restore one snapshot only while the inline value is still B's own write.
+           *
+           * If the presenter or the user changed the property after B wrote it, the
+           * property has been handed over: release ownership and leave the newer value
+           * untouched. This is what keeps a dispose from clobbering DSH Presenter or a
+           * later user adjustment.
+           */
+          restoreOwned(style, variable) {
+              const original = this.owned.get(variable);
+              if (original === undefined)
+                  return false;
+              const written = this.lastWritten.get(variable);
+              let current = null;
+              try {
+                  current = style.getPropertyValue(variable);
+              }
+              catch {
+                  current = null;
+              }
+              if (written !== undefined && current !== null && current !== written) {
+                  this.owned.delete(variable);
+                  this.lastWritten.delete(variable);
+                  this.log("managed.typography.released", { variable });
+                  return false;
+              }
+              try {
+                  if (original.existed)
+                      style.setProperty(variable, original.value, original.priority);
+                  else
+                      style.removeProperty(variable);
+              }
+              catch {
+                  // Restoring is best effort; the snapshot must still be released.
+              }
+              this.owned.delete(variable);
+              this.lastWritten.delete(variable);
+              return true;
+          }
+          // -------------------------------------------------------------- lifecycle
+          clearManagedWrites() {
+              const style = this.env.bodyStyle;
+              if (style !== null) {
+                  for (const variable of [...this.owned.keys()])
+                      this.restoreOwned(style, variable);
+              }
+              this.restorePreference();
+              this.managed = false;
+          }
+          restorePreference() {
+              const setTheme = this.env.theme.setTheme;
+              const baseline = this.preferenceBaseline;
+              const applied = this.appliedPreference;
+              this.preferenceBaseline = null;
+              this.appliedPreference = null;
+              this.preferenceBaselineCaptured = false;
+              if (setTheme === undefined || baseline === null)
+                  return;
+              // Never overwrite a preference the user chose after B took over: a newer
+              // manual choice wins over B's snapshot.
+              let current = null;
+              try {
+                  const snapshot = this.env.theme.getTheme();
+                  current = typeof snapshot.preference === "string" ? snapshot.preference : null;
+              }
+              catch {
+                  current = null;
+              }
+              if (current !== null && applied !== null && current !== applied) {
+                  this.log("managed.preference.user-kept", { current });
+                  return;
+              }
+              try {
+                  this.writingPreference = true;
+                  setTheme.call(this.env.theme, baseline);
+              }
+              catch (error) {
+                  this.log("managed.preference.restore-failed", { error: errorText(error) });
+              }
+              finally {
+                  this.writingPreference = false;
+              }
+          }
+          enterStandalone() {
+              if (this.stopped)
+                  return;
+              this.clearManagedWrites();
+              this.applyStandaloneLayer();
+              this.lastStatus = null;
+              this.ackDelivered = false;
+              this.revision = 0;
+              this.enabled = true;
+              this.link = "standalone";
+              this.appliedEvidence = null;
+              this.lastAckPayload = null;
+              this.queuedAck = null;
+          }
+          applyStandaloneLayer() {
+              if (this.stopped)
+                  return;
+              try {
+                  const tokens = (0, managed_js_1.resolvedStandaloneTokens)();
+                  const disposeNew = this.env.theme.overrideTokens(managed_js_1.MANAGED_LAYER_SOURCE, tokens);
+                  this.clearLayer();
+                  this.layerDispose = disposeNew;
+                  this.tokensApplied = Object.keys(tokens).length;
+              }
+              catch (error) {
+                  this.lastError = `standalone:${errorText(error)}`;
+                  this.log("managed.standalone.failed", { error: errorText(error) });
+              }
+          }
+          clearLayer() {
+              if (this.layerDispose === null)
+                  return;
+              try {
+                  this.layerDispose();
+              }
+              catch {
+                  // Disposal is best effort; the layer is released by the service.
+              }
+              this.layerDispose = null;
+          }
+          // ---------------------------------------------------------- manual override
+          handleThemeChange() {
+              if (this.stopped || !this.managed || !this.enabled || this.writingPreference)
+                  return;
+              let snapshot;
+              try {
+                  snapshot = this.env.theme.getTheme();
+              }
+              catch {
+                  return;
+              }
+              // A preference change that B did not make is the user's own choice. Stop
+              // forcing the scheme; it is restored only by a resume or disposal.
+              if (!this.preferenceOverridden &&
+                  this.appliedPreference !== null &&
+                  typeof snapshot.preference === "string" &&
+                  snapshot.preference !== this.appliedPreference) {
+                  this.preferenceOverridden = true;
+                  this.lastStatus = managed_js_1.MANAGED_STATUS.OVERRIDDEN;
+                  this.log("managed.override.preference");
+                  this.ackCurrent();
+              }
+              // DSH's durable font settings change only when the user edits Appearance.
+              // Managed typography lives on inline body variables, so a settings change is
+              // an unambiguous manual override of that role set.
+              if (!this.typographyOverridden && this.fontBaseline !== null) {
+                  const sizesChanged = this.fontBaseline.fontSizes !== null &&
+                      snapshot.fontSizes !== undefined &&
+                      !sameNumberRecord(this.fontBaseline.fontSizes, snapshot.fontSizes);
+                  const familiesChanged = this.fontBaseline.fontFamilies !== null &&
+                      snapshot.fontFamilies !== undefined &&
+                      !sameStringRecord(this.fontBaseline.fontFamilies, snapshot.fontFamilies);
+                  if (sizesChanged || familiesChanged) {
+                      this.typographyOverridden = true;
+                      this.lastStatus = managed_js_1.MANAGED_STATUS.OVERRIDDEN;
+                      const style = this.env.bodyStyle;
+                      if (style !== null) {
+                          for (const variable of [...this.owned.keys()])
+                              this.restoreOwned(style, variable);
+                      }
+                      this.log("managed.override.typography");
+                      this.ackCurrent();
+                  }
+              }
+          }
+          /** Re-send the ack for the current revision (override/status change). */
+          ackCurrent() {
+              if (this.appliedEvidence === null || this.stopped)
+                  return;
+              this.ackDelivered = false;
+              const evidence = {
+                  ...this.appliedEvidence,
+                  status: this.lastStatus ?? this.appliedEvidence.status,
+              };
+              this.queueAck(this.buildAckFor(evidence));
+          }
+          /** Re-post the recorded ack byte-for-byte for a retry of the same revision. */
+          repostAck() {
+              if (this.lastAckPayload === null) {
+                  this.ackCurrent();
+                  return;
+              }
+              this.queueAck(this.lastAckPayload);
+          }
+          log(event, data) {
+              this.env.log?.(event, data);
+          }
+      }
+      exports.ManagedRuntime = ManagedRuntime;
+      /** Human-readable error text with a stable fallback. */
+      function errorText(value) {
+          if (value instanceof Error && value.message !== "")
+              return value.message;
+          if (typeof value === "string" && value !== "")
+              return value;
+          return "unknown";
+      }
+      function sameNumberRecord(left, right) {
+          const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+          for (const key of keys) {
+              if (left[key] !== right[key])
+                  return false;
+          }
+          return true;
+      }
+      function sameStringRecord(left, right) {
+          const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+          for (const key of keys) {
+              if (left[key] !== right[key])
+                  return false;
+          }
+          return true;
+      }
+
+    };
     __modules["./client.js"] = function (module, exports, require) {
       "use strict";
       /**
-       * Browser half of the standalone SKILL Studio DSH theme.
+       * Browser half of the SKILL Studio DSH theme.
        *
        * This is a real DSH client plugin: DSH's client-module loader materializes the
        * bundle produced from this file (`lib/client.js`, generated by
-       * `scripts/theme-plugin/build-theme-plugin.mjs`), and the plugin then applies the
-       * verified brand layer through the official Theme API.
+       * `scripts/theme-plugin/build-theme-plugin.mjs`).
+       *
+       * ## Two modes, one plugin
+       *
+       *  - **Standalone** (plain DSH, or a DSH not served through the C-line local
+       *    bridge): apply the verified brand + brand-neutral layer through the official
+       *    `ctx.theme.overrideTokens` API. Nothing else is touched.
+       *  - **Managed** (the page is served through the C-line bridge that fronts a
+       *    controlled DSH instance): poll the same-origin bridge state route, validate
+       *    one revision, resolve the full context layer with the verified contract, and
+       *    apply it. Typography follows the verified DSH body variables with an
+       *    ownership snapshot, and the colour scheme follows through `setTheme`.
+       *
+       * The bridge discovery is deliberately data-driven: a 404 means "not managed"
+       * and the plugin stays standalone; a 200 enters managed mode. There is no URL
+       * parameter, profile key or global that could silently change a plain DSH.
        *
        * Why `inject: ["theme"]`: DSH's `ctx.theme` is provided by the shipped
        * `@deepseek-ai/dsh-client-ui-theme` plugin. Declaring the service dependency
        * holds activation until the service exists instead of throwing on a composition
        * that has no theme plugin.
-       *
-       * Why both palette slots: `overrideTokens` composes a layer by picking the slot
-       * for DSH's *own* active colour scheme. Passing `{ light, dark }` pairs is what
-       * makes DSH's built-in light/dark switch work with no re-application, so this
-       * plugin never writes presenter attributes (`data-ds-dark-theme`,
-       * `data-ds-theme-source`, `color-scheme`) or typography — those belong to DSH.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
+      exports.THEME_LAYER_SOURCE = exports.MANAGED_PROTOCOL_VERSION = exports.CLIENT_PLUGIN_VERSION = void 0;
+      exports.bridgeUrls = bridgeUrls;
       const contract_js_1 = require("./contract.js");
+      Object.defineProperty(exports, "THEME_LAYER_SOURCE", { enumerable: true, get: function () { return contract_js_1.THEME_LAYER_SOURCE; } });
+      const managed_js_1 = require("./managed.js");
+      Object.defineProperty(exports, "MANAGED_PROTOCOL_VERSION", { enumerable: true, get: function () { return managed_js_1.MANAGED_PROTOCOL_VERSION; } });
+      const managed_runtime_js_1 = require("./managed-runtime.js");
+      /** Read the browser globals without requiring the DOM type library. */
+      function browserGlobals() {
+          const scope = globalThis;
+          return {
+              window: scope.window ?? null,
+              document: scope.document ?? null,
+          };
+      }
       const plugin = {
           name: "skill-studio-theme",
           inject: ["theme"],
           apply(ctx) {
+              const globals = browserGlobals();
+              const page = globals.window;
+              const documentRef = globals.document;
+              const pathname = page?.location.pathname ?? "";
+              const bridge = bridgeUrls(pathname);
+              const theme = ctx.theme;
+              // `theme/change` is DSH's only continuous-sync entry. A context without `on`
+              // (a minimal test context) simply has no manual-override detection.
+              const onThemeChange = typeof ctx.on === "function"
+                  ? (listener) => {
+                      const disposer = ctx.on?.("theme/change", listener);
+                      return typeof disposer === "function" ? disposer : undefined;
+                  }
+                  : undefined;
               ctx.effect(() => {
-                  const disposeLayer = ctx.theme.overrideTokens(contract_js_1.THEME_LAYER_SOURCE, (0, contract_js_1.standaloneOverrides)());
-                  return () => {
-                      disposeLayer();
+                  const runtime = new managed_runtime_js_1.ManagedRuntime({
+                      theme,
+                      bodyStyle: bodyStyleOf(documentRef),
+                      stateUrl: bridge.stateUrl,
+                      ackUrl: bridge.ackUrl,
+                      fetch: (url, init) => page === null ? Promise.reject(new Error("no browser fetch")) : page.fetch(url, init),
+                      now: () => Date.now(),
+                      setInterval: (callback, ms) => setInterval(callback, ms),
+                      clearInterval: (handle) => clearInterval(handle),
+                      setTimeout: (callback, ms) => setTimeout(callback, ms),
+                      clearTimeout: (handle) => clearTimeout(handle),
+                      log: (event, data) => {
+                          // DSH has no client log channel available to plugins; diagnostics are
+                          // deliberately silent in production and observable through the ack.
+                          void event;
+                          void data;
+                      },
+                      pluginVersion: exports.CLIENT_PLUGIN_VERSION,
+                      onThemeChange,
+                  });
+                  const disposeRuntime = runtime.start();
+                  // Best-effort restore when the Chat Webview is torn down: pagehide still
+                  // lets the runtime remove B's inline typography and ask DSH to restore the
+                  // snapshotted preference. The `dsh-theme` effect cleanup does the same on
+                  // a normal plugin disposal.
+                  const onPageHide = () => {
+                      runtime.dispose();
                   };
-              }, "skill-studio-theme: brand override layer");
+                  page?.addEventListener?.("pagehide", onPageHide);
+                  return () => {
+                      page?.removeEventListener?.("pagehide", onPageHide);
+                      disposeRuntime();
+                  };
+              }, "skill-studio-theme: override layer");
           },
       };
+      /** Version reported in the acknowledgement; the build script does not inject it. */
+      exports.CLIENT_PLUGIN_VERSION = "0.2.0";
+      /** Resolve the same-origin bridge endpoints from the page path. */
+      function bridgeUrls(pathname) {
+          const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
+          if (match === null)
+              return { stateUrl: "", ackUrl: "" };
+          const prefix = `/${match[1]}/`;
+          return {
+              stateUrl: `${prefix}${managed_js_1.MANAGED_STATE_PATH}`,
+              ackUrl: `${prefix}${managed_js_1.MANAGED_ACK_PATH}`,
+          };
+      }
+      /** Narrow `document.body.style` to the injected interface. */
+      function bodyStyleOf(documentRef) {
+          if (documentRef === null)
+              return null;
+          const style = documentRef.body?.style;
+          if (style === undefined)
+              return null;
+          return {
+              getPropertyValue: (name) => style.getPropertyValue(name),
+              getPropertyPriority: (name) => style.getPropertyPriority(name),
+              setProperty: (name, value, priority) => style.setProperty(name, value, priority),
+              removeProperty: (name) => {
+                  style.removeProperty(name);
+              },
+          };
+      }
       exports.default = plugin;
 
     };

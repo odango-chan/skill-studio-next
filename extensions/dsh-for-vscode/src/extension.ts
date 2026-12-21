@@ -18,6 +18,8 @@ import { DshInstanceManager } from "./instance/manager.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
+import { THEME_METRICS_REQUEST } from "./theme/protocol.js";
+import { ThemeSync } from "./theme/sync.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
@@ -188,6 +190,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   });
   // The manager follows the binding's active root as the real DSH cwd.
   const manager = createManager(context, log, () => activeWorkspaceRoot(binding));
+  // C ThemeSync: one instance per Extension Host (per VS Code window). It owns
+  // only VS Code facts and the ack bookkeeping; B owns every DSH token/rule.
+  const themeSync = new ThemeSync({
+    getThemeKind: () => vscode.window.activeColorTheme.kind,
+    getConfiguration: (section) => vscode.workspace.getConfiguration(section),
+    getInstanceId: () => manager.record?.instanceId ?? null,
+    log: (event, data) => log(event, data),
+  });
   let bindingEventCount = 0;
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders((event) => {
@@ -244,12 +254,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     },
     getAdapterPort: () =>
       Number(vscode.workspace.getConfiguration("skillStudio.dshChat").get("adapterPort", 0)),
+    themeSync,
   });
   context.subscriptions.push(view.register());
+  const requestThemeMetrics = (): void => {
+    view.postMessage({ type: THEME_METRICS_REQUEST });
+  };
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveColorTheme((theme) => {
+      themeSync.setThemeKind(theme.kind);
+      // The Webview re-resolves its --vscode-* values on the same repaint; ask it
+      // to report after that repaint instead of caching colours in the host.
+      setTimeout(requestThemeMetrics, 120);
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      const affectsTheme =
+        event.affectsConfiguration("skillStudio.dshChat.themeSync") ||
+        event.affectsConfiguration("skillStudio.dshChat.themeFollowFonts") ||
+        event.affectsConfiguration("editor.fontFamily") ||
+        event.affectsConfiguration("editor.fontSize") ||
+        event.affectsConfiguration("terminal.integrated.fontFamily") ||
+        event.affectsConfiguration("terminal.integrated.fontSize") ||
+        event.affectsConfiguration("window.zoomLevel");
+      if (!affectsTheme) return;
+      themeSync.refreshConfiguration();
+      requestThemeMetrics();
+    }),
+    vscode.window.onDidChangeWindowState((state) => {
+      if (state.focused) requestThemeMetrics();
+    }),
+  );
   // Shutdown: dispose the adapter, then hand the instance to the detached reaper.
   context.subscriptions.push({
     dispose: () => {
       view.dispose();
+      themeSync.dispose();
       void manager.dispose();
     },
   });
@@ -420,6 +459,40 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return snapshot;
     }),
     vscode.commands.registerCommand("skillStudio.pluginStatus", () => manager.pluginStatuses()),
+    vscode.commands.registerCommand("skillStudio.resumeThemeFollowing", () => {
+      const epoch = themeSync.resumeFollowing();
+      requestThemeMetrics();
+      vscode.window.showInformationMessage(
+        "SKILL Studio: the DSH Chat will follow this window's VS Code theme and fonts again.",
+      );
+      return { resumeEpoch: epoch, status: themeSync.diagnostics() };
+    }),
+    vscode.commands.registerCommand("skillStudio.themeSyncStatus", async () => {
+      const diagnostics = themeSync.diagnostics();
+      const report = {
+        ...diagnostics,
+        // The plugin states explain "no ack": B may be missing, disabled or not
+        // loaded in the controlled profile. They are diagnostics, not a control
+        // path for ThemeSync.
+        plugins: await manager.pluginStatuses(),
+      };
+      output.appendLine(JSON.stringify(report, null, 2));
+      output.show(true);
+      return report;
+    }),
+    vscode.commands.registerCommand("skillStudio.toggleThemeSync", async () => {
+      const config = vscode.workspace.getConfiguration("skillStudio.dshChat");
+      const next = config.get<boolean>("themeSync", true) === false;
+      await config.update("themeSync", next, vscode.ConfigurationTarget.Global);
+      themeSync.refreshConfiguration();
+      requestThemeMetrics();
+      vscode.window.showInformationMessage(
+        next
+          ? "SKILL Studio: the DSH Chat now follows the VS Code theme and fonts."
+          : "SKILL Studio: theme sync is off; the DSH Chat uses its standalone SKILL Studio theme.",
+      );
+      return { themeSync: next, status: themeSync.diagnostics() };
+    }),
     vscode.commands.registerCommand("skillStudio.installBPlugins", async () => {
       const result = await manager.installBPlugins();
       if (result.restartRequired) {
@@ -545,6 +618,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       activeWorkspaceRoot: () => activeWorkspaceRoot(binding),
       plugins: () => manager.pluginStatuses(),
       installBPlugins: () => manager.installBPlugins(),
+      themeSync: () => themeSync.diagnostics(),
       managePlugin: (pluginId: string, action: ManagedPluginAction) =>
         manager.managePlugin(pluginId, action),
       simulateShutdown: async () => {

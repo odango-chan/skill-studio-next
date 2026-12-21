@@ -33,6 +33,13 @@ import {
 } from "../bridge/protocol.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
+import {
+  parseThemeMetrics,
+  THEME_METRICS_MESSAGE,
+  THEME_METRICS_REQUEST,
+  VSCODE_COLOR_IDS,
+} from "../theme/protocol.js";
+import type { ThemeSync } from "../theme/sync.js";
 import type { AuthenticatedHost } from "../transport/dsh-auth.js";
 import type { LocalAdapter } from "../transport/local-adapter.js";
 import { startLocalAdapter } from "../transport/local-adapter.js";
@@ -72,6 +79,8 @@ export interface ChatViewOptions {
   /** A pending activation adoption that `connect` must not race. */
   activationAdoption?: Promise<unknown> | null;
   getAdapterPort?: () => number;
+  /** Per-window theme/font state owner (C ThemeSync). */
+  themeSync?: ThemeSync;
 }
 
 export interface ConnectResult {
@@ -93,6 +102,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private readonly output: vscode.OutputChannel;
   private readonly authenticate: () => Promise<AuthenticatedHost | null>;
   private readonly getAdapterPort: () => number;
+  private readonly themeSync: ThemeSync | null;
   private readonly bridge: EditorBridge;
   /** Routing nonce the controlled DSH client must echo in bridge messages. */
   readonly bridgeNonce: string;
@@ -129,6 +139,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.output = options.output;
     this.authenticate = options.authenticate;
     this.getAdapterPort = options.getAdapterPort ?? (() => 0);
+    this.themeSync = options.themeSync ?? null;
     this.activationAdoption = options.activationAdoption ?? null;
     this.bridgeNonce = randomBytes(16).toString("hex");
     this.bridge = new EditorBridge({
@@ -322,6 +333,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       cspSource,
       version: this.version(),
       frameUrl: this.adapter?.baseUrl ?? "",
+      colorIds: VSCODE_COLOR_IDS,
       title: "Connecting to local DSH...",
       detail: "Starting this window's isolated DSH instance.",
     });
@@ -461,12 +473,23 @@ export class DshChatView implements vscode.WebviewViewProvider {
         token: randomBytes(12).toString("hex"),
         preferredPort,
         log: (event, data) => this.log(`adapter.${event}`, data),
+        themeBridge:
+          this.themeSync === null
+            ? undefined
+            : {
+                state: () =>
+                  this.themeSync?.state() ?? { status: 503, body: { status: "no-instance" } },
+                ack: (raw) =>
+                  this.themeSync?.acceptAck(raw) ?? { status: 409, body: { error: "no-instance" } },
+                noteServed: (revision) => this.themeSync?.noteServed(revision),
+              },
       });
       if (superseded()) {
         adapter.dispose();
         return supersededResult();
       }
       this.adapter = adapter;
+      this.themeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       await this.manager.touchRecord({ adapterPort: adapter.port });
     } catch (error) {
       if (this.adapter === adapter) this.adapter = null;
@@ -619,6 +642,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
   disposeAdapter(): void {
     if (!this.adapter) return;
+    this.themeSync?.setBridge(false, null);
     try {
       this.adapter.dispose();
     } catch {
@@ -655,8 +679,23 @@ export class DshChatView implements vscode.WebviewViewProvider {
             url: this.adapter.baseUrl,
             label: this.connectedLabel(),
           });
+          this.postMessage({ type: THEME_METRICS_REQUEST });
         }
         return;
+      case THEME_METRICS_MESSAGE: {
+        const parsed = parseThemeMetrics(payload.metrics);
+        if (!parsed.ok) {
+          this.log("dshChat.theme.metrics-refused", { reason: parsed.reason });
+          return;
+        }
+        this.themeSync?.setMetrics(parsed.metrics);
+        this.log("dshChat.theme.metrics", {
+          colors: Object.keys(parsed.metrics.colors).length,
+          uiFontMeasured: parsed.metrics.uiFontFamily.trim() !== "",
+          uiSizeMeasured: parsed.metrics.uiFontSizePx !== null,
+        });
+        return;
+      }
       case MESSAGE.FRAME_LOADED:
         this.frameLoaded = true;
         this.log("dshChat.frame.loaded", {});
@@ -754,6 +793,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         contextConfigured: this.bridgeContext() !== null,
         lastResult: this.lastBridgeResult,
       },
+      themeSync: this.themeSync?.diagnostics() ?? null,
       workspaceBinding: this.binding.snapshot(),
       instance: await this.manager.diagnostics(),
       health,

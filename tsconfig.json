@@ -3,6 +3,7 @@
   "include": [
     "scripts/foundation/**/*.ts",
     "tests/foundation/**/*.ts",
+    "tests/theme-sync/**/*.ts",
     "dsh/plugins/dsh-theme/src/**/*.ts",
     "dsh/plugins/dsh-theme/test/**/*.ts",
     "vitest.config.ts"
