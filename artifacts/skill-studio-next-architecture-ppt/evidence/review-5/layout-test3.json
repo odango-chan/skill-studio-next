@@ -1,0 +1,646 @@
+﻿{
+  "ok": true,
+  "diagram_type": "architecture",
+  "layout": {
+    "mode": "free"
+  },
+  "viewBox": [
+    1232,
+    693
+  ],
+  "components": [
+    {
+      "id": "pack",
+      "type": "security",
+      "label": "SKILL Studio Extension Pack",
+      "x": 169,
+      "y": 16,
+      "width": 540,
+      "height": 64,
+      "pos": [
+        169,
+        16
+      ]
+    },
+    {
+      "id": "pe",
+      "type": "frontend",
+      "label": "Package Explorer",
+      "x": 22,
+      "y": 160,
+      "width": 120,
+      "height": 80,
+      "pos": [
+        22,
+        160
+      ]
+    },
+    {
+      "id": "py",
+      "type": "frontend",
+      "label": "Skill Python",
+      "x": 207,
+      "y": 160,
+      "width": 120,
+      "height": 80,
+      "pos": [
+        207,
+        160
+      ]
+    },
+    {
+      "id": "theme",
+      "type": "frontend",
+      "label": "VS Code Theme",
+      "x": 392,
+      "y": 160,
+      "width": 120,
+      "height": 80,
+      "pos": [
+        392,
+        160
+      ]
+    },
+    {
+      "id": "c",
+      "type": "cloud",
+      "label": "DSH for VS Code（C · 独立）",
+      "x": 547,
+      "y": 160,
+      "width": 310,
+      "height": 120,
+      "pos": [
+        547,
+        160
+      ]
+    },
+    {
+      "id": "ca_mode",
+      "type": "backend",
+      "label": "ca-mode（独立）",
+      "x": 895,
+      "y": 160,
+      "width": 150,
+      "height": 80,
+      "pos": [
+        895,
+        160
+      ]
+    },
+    {
+      "id": "dsh_theme",
+      "type": "backend",
+      "label": "dsh-theme（独立）",
+      "x": 1055,
+      "y": 160,
+      "width": 150,
+      "height": 80,
+      "pos": [
+        1055,
+        160
+      ]
+    },
+    {
+      "id": "vs_host",
+      "type": "external",
+      "label": "VS Code Host",
+      "x": 22,
+      "y": 400,
+      "width": 476,
+      "height": 80,
+      "pos": [
+        22,
+        400
+      ]
+    },
+    {
+      "id": "host",
+      "type": "external",
+      "label": "受控 DSH Web Host",
+      "x": 547,
+      "y": 400,
+      "width": 640,
+      "height": 80,
+      "pos": [
+        547,
+        400
+      ]
+    },
+    {
+      "id": "ext_dsh",
+      "type": "external",
+      "label": "用户自行启动的 DSH 实例",
+      "x": 22,
+      "y": 550,
+      "width": 476,
+      "height": 80,
+      "pos": [
+        22,
+        550
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "A · VS Code Extensions（独立演进）",
+      "x": 10,
+      "y": 136,
+      "width": 514,
+      "height": 124,
+      "wraps": [
+        "pe",
+        "py",
+        "theme"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "C · DSH for VS Code（双宿主协同 · 独立演进）",
+      "x": 532,
+      "y": 136,
+      "width": 340,
+      "height": 164,
+      "wraps": [
+        "c"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "B · DSH Cordis Plugins（仅两个独立 Plugin · 独立演进）",
+      "x": 880,
+      "y": 136,
+      "width": 340,
+      "height": 124,
+      "wraps": [
+        "ca_mode",
+        "dsh_theme"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "VS Code Host",
+      "x": 10,
+      "y": 376,
+      "width": 500,
+      "height": 124,
+      "wraps": [
+        "vs_host"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "受控 DSH 实例",
+      "x": 532,
+      "y": 376,
+      "width": 670,
+      "height": 124,
+      "wraps": [
+        "host"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "外部 DSH（不受 C 管理）",
+      "x": 10,
+      "y": 526,
+      "width": 500,
+      "height": 124,
+      "wraps": [
+        "ext_dsh"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "pack",
+      "to": "pe",
+      "label": "组合安装",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          169,
+          41
+        ],
+        [
+          82,
+          41
+        ],
+        [
+          82,
+          160
+        ]
+      ],
+      "labelAt": [
+        82,
+        91
+      ]
+    },
+    {
+      "from": "pack",
+      "to": "py",
+      "label": "组合安装",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          311,
+          80
+        ],
+        [
+          311,
+          160
+        ]
+      ],
+      "labelAt": [
+        281,
+        123
+      ]
+    },
+    {
+      "from": "pack",
+      "to": "theme",
+      "label": "组合安装",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          439,
+          80
+        ],
+        [
+          439,
+          160
+        ]
+      ],
+      "labelAt": [
+        409,
+        123
+      ]
+    },
+    {
+      "from": "pack",
+      "to": "c",
+      "label": "组合安装",
+      "variant": "dashed",
+      "route": "auto",
+      "points": [
+        [
+          563,
+          80
+        ],
+        [
+          563,
+          160
+        ]
+      ],
+      "labelAt": [
+        533,
+        123
+      ]
+    },
+    {
+      "from": "py",
+      "to": "pe",
+      "label": "公开接口",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          207,
+          207
+        ],
+        [
+          142,
+          207
+        ]
+      ],
+      "labelAt": [
+        175,
+        197
+      ]
+    },
+    {
+      "from": "pe",
+      "to": "vs_host",
+      "label": "运行于",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          82,
+          240
+        ],
+        [
+          82,
+          400
+        ]
+      ],
+      "labelAt": [
+        57,
+        323
+      ]
+    },
+    {
+      "from": "py",
+      "to": "vs_host",
+      "label": "运行于",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          260,
+          240
+        ],
+        [
+          260,
+          400
+        ]
+      ],
+      "labelAt": [
+        235,
+        323
+      ]
+    },
+    {
+      "from": "theme",
+      "to": "vs_host",
+      "label": "运行于",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          452,
+          240
+        ],
+        [
+          452,
+          400
+        ]
+      ],
+      "labelAt": [
+        427,
+        323
+      ]
+    },
+    {
+      "from": "c",
+      "to": "host",
+      "label": "创建 / 启动 / 管理受控实例",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          716,
+          280
+        ],
+        [
+          716,
+          400
+        ]
+      ],
+      "labelAt": [
+        789,
+        313
+      ]
+    },
+    {
+      "from": "c",
+      "to": "host",
+      "label": "Chat 请求：DSH Chat UI→Bridge→Host",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          671.9,
+          280
+        ],
+        [
+          671.9,
+          356
+        ],
+        [
+          860,
+          356
+        ],
+        [
+          860,
+          400
+        ]
+      ],
+      "labelAt": [
+        579,
+        321
+      ]
+    },
+    {
+      "from": "host",
+      "to": "c",
+      "label": "Chat 回复：Host→Bridge→DSH Chat UI",
+      "variant": "emphasis",
+      "route": "auto",
+      "points": [
+        [
+          688,
+          400
+        ],
+        [
+          688,
+          280
+        ]
+      ],
+      "labelAt": [
+        595,
+        373
+      ]
+    },
+    {
+      "from": "ca_mode",
+      "to": "host",
+      "label": "运行于",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          970,
+          240
+        ],
+        [
+          970,
+          400
+        ]
+      ],
+      "labelAt": [
+        945,
+        323
+      ]
+    },
+    {
+      "from": "dsh_theme",
+      "to": "host",
+      "label": "运行于",
+      "variant": "default",
+      "route": "auto",
+      "points": [
+        [
+          1130,
+          240
+        ],
+        [
+          1130,
+          400
+        ]
+      ],
+      "labelAt": [
+        1105,
+        323
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "组合安装",
+      "x": 58,
+      "y": 81,
+      "width": 48,
+      "height": 14,
+      "labelAt": [
+        82,
+        91
+      ]
+    },
+    {
+      "text": "组合安装",
+      "x": 257,
+      "y": 113,
+      "width": 48,
+      "height": 14,
+      "labelAt": [
+        281,
+        123
+      ]
+    },
+    {
+      "text": "组合安装",
+      "x": 385,
+      "y": 113,
+      "width": 48,
+      "height": 14,
+      "labelAt": [
+        409,
+        123
+      ]
+    },
+    {
+      "text": "组合安装",
+      "x": 509,
+      "y": 113,
+      "width": 48,
+      "height": 14,
+      "labelAt": [
+        533,
+        123
+      ]
+    },
+    {
+      "text": "公开接口",
+      "x": 150,
+      "y": 187,
+      "width": 48,
+      "height": 14,
+      "labelAt": [
+        175,
+        197
+      ]
+    },
+    {
+      "text": "运行于",
+      "x": 37,
+      "y": 313,
+      "width": 39,
+      "height": 14,
+      "labelAt": [
+        57,
+        323
+      ]
+    },
+    {
+      "text": "运行于",
+      "x": 215,
+      "y": 313,
+      "width": 39,
+      "height": 14,
+      "labelAt": [
+        235,
+        323
+      ]
+    },
+    {
+      "text": "运行于",
+      "x": 407,
+      "y": 313,
+      "width": 39,
+      "height": 14,
+      "labelAt": [
+        427,
+        323
+      ]
+    },
+    {
+      "text": "创建 / 启动 / 管理受控实例",
+      "x": 722,
+      "y": 303,
+      "width": 135,
+      "height": 14,
+      "labelAt": [
+        789,
+        313
+      ]
+    },
+    {
+      "text": "Chat 请求：DSH Chat UI→Bridge→Host",
+      "x": 493,
+      "y": 311,
+      "width": 173,
+      "height": 14,
+      "labelAt": [
+        579,
+        321
+      ]
+    },
+    {
+      "text": "Chat 回复：Host→Bridge→DSH Chat UI",
+      "x": 509,
+      "y": 363,
+      "width": 173,
+      "height": 14,
+      "labelAt": [
+        595,
+        373
+      ]
+    },
+    {
+      "text": "运行于",
+      "x": 925,
+      "y": 313,
+      "width": 39,
+      "height": 14,
+      "labelAt": [
+        945,
+        323
+      ]
+    },
+    {
+      "text": "运行于",
+      "x": 1085,
+      "y": 313,
+      "width": 39,
+      "height": 14,
+      "labelAt": [
+        1105,
+        323
+      ]
+    }
+  ]
+}

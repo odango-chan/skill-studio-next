@@ -1,0 +1,32 @@
+{
+  "method": "mdn getBoundingClientRect on all SVG text elements in real Chrome at 1920x1080; not a pixel/OCR check",
+  "source": "html-inspect-1920x1080.json",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "svgViewBox": "0 0 1232 693",
+  "textElementCount": 60,
+  "pairwiseOverlapsLargerThan2px": 0,
+  "overlaps": [],
+  "outsideSvgTextElements": 0,
+  "outside": [],
+  "cards": {
+    "display": "grid",
+    "childCount": 3,
+    "rect": {
+      "x": 203.5,
+      "y": 1051.875,
+      "width": 1513,
+      "height": 199.375,
+      "top": 1051.875,
+      "right": 1716.5,
+      "bottom": 1251.25,
+      "left": 203.5
+    },
+    "partiallyVisibleInFirstViewport": true,
+    "fullyVisibleInFirstViewport": false
+  },
+  "passed": true,
+  "visualReview": "not-requested"
+}

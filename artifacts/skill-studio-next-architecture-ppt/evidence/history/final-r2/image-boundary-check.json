@@ -1,0 +1,108 @@
+{
+  "method": "Pillow image size + dark/saturated pixel bounds; not a perceptual review",
+  "images": [
+    {
+      "file": "01-overall-product-architecture-ppt.png",
+      "width": 1920,
+      "height": 1080,
+      "aspect": 1.777778,
+      "is16by9": true,
+      "contentBoundingBox": [
+        15,
+        24,
+        1901,
+        1057
+      ],
+      "edgeMarginsPx": [
+        15,
+        24,
+        18,
+        22
+      ],
+      "touchesCanvasEdge": false
+    },
+    {
+      "file": "01-overall-product-architecture-ppt-4k.png",
+      "width": 3840,
+      "height": 2160,
+      "aspect": 1.777778,
+      "is16by9": true,
+      "contentBoundingBox": [
+        30,
+        48,
+        3803,
+        2115
+      ],
+      "edgeMarginsPx": [
+        30,
+        48,
+        36,
+        44
+      ],
+      "touchesCanvasEdge": false
+    },
+    {
+      "file": "01-overall-product-architecture-slide-with-title.png",
+      "width": 1920,
+      "height": 1080,
+      "aspect": 1.777778,
+      "is16by9": true,
+      "contentBoundingBox": [
+        165,
+        39,
+        1708,
+        997
+      ],
+      "edgeMarginsPx": [
+        165,
+        39,
+        211,
+        82
+      ],
+      "touchesCanvasEdge": false
+    },
+    {
+      "file": "previews/01-overall-product-architecture-ppt-1280x720.png",
+      "width": 1280,
+      "height": 720,
+      "aspect": 1.777778,
+      "is16by9": true,
+      "contentBoundingBox": [
+        10,
+        16,
+        1267,
+        704
+      ],
+      "edgeMarginsPx": [
+        10,
+        16,
+        12,
+        15
+      ],
+      "touchesCanvasEdge": false
+    },
+    {
+      "file": "previews/01-overall-product-architecture-ppt-960x540.png",
+      "width": 960,
+      "height": 540,
+      "aspect": 1.777778,
+      "is16by9": true,
+      "contentBoundingBox": [
+        8,
+        12,
+        950,
+        528
+      ],
+      "edgeMarginsPx": [
+        8,
+        12,
+        9,
+        11
+      ],
+      "touchesCanvasEdge": false
+    }
+  ],
+  "all16by9": true,
+  "noEdgeTouch": true,
+  "passed": true
+}

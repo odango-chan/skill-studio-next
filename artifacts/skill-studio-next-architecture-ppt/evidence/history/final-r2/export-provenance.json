@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-21T09:19:38.124669+00:00",
+  "archifyVersion": "3.2.0",
+  "baseline": {
+    "branch": "docs/architecture-diagrams-v06-20261211",
+    "commit": "3f1e9d443ee09f7d4bd2cf273abace167b93dfa1"
+  },
+  "pipeline": [
+    "Archify finalize architecture --quality showcase",
+    "Archify Viewer exportMenu.run('svg-light')",
+    "Archify Viewer exportMenu.run('png')",
+    "Chrome rasterization of the exported SVG at 1920x1080 and 3840x2160",
+    "Pillow composition of the title-bearing slide PNG and smaller previews"
+  ],
+  "finalize": {
+    "status": "pass",
+    "gates": {
+      "validate": "pass",
+      "deliver": "pass",
+      "check": "pass",
+      "browser-check": "pass"
+    },
+    "specificationSha256": "fec66d825d359bbcb6c59249287192a3e28abdb7158d0dd6002968def1f7be55",
+    "artifactSha256": "521246fec5941d9627c56dbd1c721ba91939c077afe38bd8d46faf65bfe21421"
+  },
+  "delivery": {
+    "status": "current",
+    "receiptId": "cc28cb9d-7cae-4ca4-b031-0619a6f64aa8",
+    "specificationSha256": "fec66d825d359bbcb6c59249287192a3e28abdb7158d0dd6002968def1f7be55",
+    "artifactSha256": "521246fec5941d9627c56dbd1c721ba91939c077afe38bd8d46faf65bfe21421"
+  },
+  "htmlSha256MatchesDelivery": true,
+  "sourceHtml": "01-overall-product-architecture-ppt.html",
+  "sourceHtmlSha256": "521246fec5941d9627c56dbd1c721ba91939c077afe38bd8d46faf65bfe21421",
+  "scripts": [
+    "tools/export-ppt-figures.mjs",
+    "tools/render-svg-png.mjs",
+    "tools/make-previews.py",
+    "tools/ocr-image.ps1",
+    "tools/inspect-html.mjs",
+    "tools/check-constraints.py",
+    "tools/check-render-geometry.py",
+    "tools/check-image-boundaries.py"
+  ],
+  "files": [
+    {
+      "file": "01-overall-product-architecture-ppt.json",
+      "bytes": 8476,
+      "sha256": "fec66d825d359bbcb6c59249287192a3e28abdb7158d0dd6002968def1f7be55"
+    },
+    {
+      "file": "01-overall-product-architecture-ppt.html",
+      "bytes": 860546,
+      "sha256": "521246fec5941d9627c56dbd1c721ba91939c077afe38bd8d46faf65bfe21421"
+    },
+    {
+      "file": "01-overall-product-architecture-ppt.svg",
+      "bytes": 207193,
+      "sha256": "bfbd44e431ca094672b9bf4b22952af3dfde915ed613decea58314c4f3e375d2"
+    },
+    {
+      "file": "01-overall-product-architecture-ppt.png",
+      "bytes": 180748,
+      "sha256": "35be2d83c8a7b089ce8e69db52f357df36ed23845a6b8592481e2880d05fb844",
+      "dimensions": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "file": "01-overall-product-architecture-ppt-4k.png",
+      "bytes": 451357,
+      "sha256": "f700d7b846469e08cdc8c6401d2a70cd95ccbb6c244659aef771de0aeada492f",
+      "dimensions": [
+        3840,
+        2160
+      ]
+    },
+    {
+      "file": "01-overall-product-architecture-ppt.delivery.json",
+      "bytes": 833,
+      "sha256": "0fca9e47654c038fe8d6a5e8f66ef469fa917b296041a14c7c846471e949fa19"
+    },
+    {
+      "file": "01-overall-product-architecture-slide-with-title.png",
+      "bytes": 382141,
+      "sha256": "524289d1077878a34e032a9f67901cb4837e00f0af967e875244a0477ea46b20",
+      "dimensions": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "file": "01-overall-product-architecture-slide-with-title-4k.png",
+      "bytes": 898329,
+      "sha256": "71193896859c5f3a5fac54d321729309b904d40a9c4415d96cf738dd7cfbb88c",
+      "dimensions": [
+        3840,
+        2160
+      ]
+    },
+    {
+      "file": "evidence/sources/01-overall-product-architecture-ppt-archify-viewer-figure.png",
+      "bytes": 847571,
+      "sha256": "9e635d5febb9b547ed33ca66eb8a28d0e891139e368f25b898a78775a505bd42",
+      "dimensions": [
+        4008,
+        2613
+      ]
+    },
+    {
+      "file": "previews/01-overall-product-architecture-ppt-1280x720.png",
+      "bytes": 230097,
+      "sha256": "95d8dddbe0c1d092637ead8575aef9fea4ab40aa554c443ee7889f302778f4d4",
+      "dimensions": [
+        1280,
+        720
+      ]
+    },
+    {
+      "file": "previews/01-overall-product-architecture-ppt-960x540.png",
+      "bytes": 155210,
+      "sha256": "8ba516b6487a901065d8bd66fe97e9e501313327fcc9d3a2dc233ecf1c27704b",
+      "dimensions": [
+        960,
+        540
+      ]
+    },
+    {
+      "file": "previews/00-before-after-comparison.png",
+      "bytes": 536864,
+      "sha256": "902e23d397f02741494bc978909c67aef0e98e2637ee8d55cf64960034d2e749",
+      "dimensions": [
+        2600,
+        1200
+      ]
+    }
+  ],
+  "note": "The SVG and PNG exports are bound to the delivered HTML by the above hashes; PNG dimensions are verified separately."
+}
