@@ -484,17 +484,18 @@ describe("DshInstanceManager", () => {
       activeRootError: null,
       cwd: workRoot,
       cwdSource: "active-root",
-      restartRequired: false,
+      processCwdDiffers: false,
     });
 
-    // DSH has no dynamic workspace-sync interface: the change is reported as
-    // pending, the launched cwd does not silently change.
+    // The process cwd is fixed at spawn. The C3 WorkspaceSync moves the active
+    // Session through DSH's native workingDirectory API, so this is
+    // informational rather than a restart requirement.
     activeRoot = otherRoot;
-    expect(manager.workspaceRestartRequired()).toBe(true);
+    expect(manager.workspaceProcessCwdDiffers()).toBe(true);
     expect(manager.workspaceStatus()).toMatchObject({
       activeRoot: otherRoot,
       cwd: workRoot,
-      restartRequired: true,
+      processCwdDiffers: true,
     });
   });
 

@@ -14,6 +14,7 @@
       "tests/foundation/**",
       "tests/theme-vscode/**",
       "dsh/plugins/dsh-theme/**",
+      "dsh/plugins/ca-mode/**",
       "tests/fixtures/vscode-extension/package.json",
       "tests/fixtures/vscode-extension/tsconfig.json",
       "tests/fixtures/vscode-extension/src/**",
@@ -28,6 +29,7 @@
       "!extensions/dsh-for-vscode/evidence",
       "!tests/theme-vscode/fixtures",
       "!dsh/plugins/dsh-theme/lib",
+      "!dsh/plugins/ca-mode/lib",
       "!dsh/plugins/dsh-theme/test/fixtures",
       "!dsh/plugins/dsh-theme/evidence"
     ]

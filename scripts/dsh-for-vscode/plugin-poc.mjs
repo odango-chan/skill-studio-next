@@ -18,8 +18,8 @@
  *   4. native profile selection enable/disable changes what a boot loads;
  *   5. native `dsh plugin remove` removes the dependency and leaves no stale
  *      bundle selection;
- *   6. the reserved `ca-mode` placeholder is reported PENDING_POC and never
- *      installed;
+ *   6. the real `ca-mode` workspace bridge is installed natively and its client
+ *      entry is loaded; reserved placeholders remain non-installable;
  *   7. the manager refuses a managed home equal to the user's DSH home and writes
  *      nothing;
  *   8. one plugin failing never aborts the other and never makes chat unusable.
@@ -172,20 +172,40 @@ fs.mkdirSync(instanceHome, { recursive: true });
 fs.mkdirSync(userDshHomeSentinel, { recursive: true });
 
 const themeSourcePath = path.join(root, "dsh", "plugins", "dsh-theme");
+const caModeSourcePath = path.join(root, "dsh", "plugins", "ca-mode");
+// Install from temp COPIES: the native profile dependency is a local link, and
+// recursively deleting the temp profile must never be able to follow that link
+// back into the repository's plugin source.
+const themeBundlePath = path.join(tempRoot, "bundles", "dsh-theme");
+const caModeBundlePath = path.join(tempRoot, "bundles", "ca-mode");
+function copyBundle(source, target) {
+  fs.mkdirSync(target, { recursive: true });
+  fs.cpSync(source, target, {
+    recursive: true,
+    filter: (entry) => {
+      const relative = path.relative(source, entry);
+      return !relative
+        .split(path.sep)
+        .some((segment) => ["src", "test", "evidence", "node_modules"].includes(segment));
+    },
+  });
+}
+copyBundle(themeSourcePath, themeBundlePath);
+copyBundle(caModeSourcePath, caModeBundlePath);
 const definitions = [
   {
     id: "dsh-theme",
     packageName: THEME_PACKAGE,
     displayName: "SKILL Studio Theme",
-    sourcePath: themeSourcePath,
+    sourcePath: themeBundlePath,
     entryId: "skill-studio-theme",
   },
   {
     id: "ca-mode",
     packageName: CA_MODE_PACKAGE,
     displayName: "CA Mode",
-    sourcePath: null,
-    placeholder: true,
+    sourcePath: caModeBundlePath,
+    entryId: "skill-studio-ca-mode",
   },
 ];
 
@@ -329,13 +349,20 @@ try {
     const defaultTheme = defaults.find((entry) => entry.id === "dsh-theme");
     assert(defaultTheme?.sourcePath !== null, "default definitions did not resolve dsh-theme");
     const defaultCaMode = defaults.find((entry) => entry.id === "ca-mode");
-    assert(defaultCaMode?.placeholder === true, "ca-mode is not a reserved placeholder");
-    assert(defaultCaMode?.sourcePath === null, "ca-mode must not declare a source path");
+    assert(
+      defaultCaMode?.placeholder === undefined,
+      "ca-mode is still treated as a reserved placeholder",
+    );
+    assert(
+      defaultCaMode?.sourcePath === caModeSourcePath,
+      "default definitions did not resolve ca-mode",
+    );
     return {
       themeSourcePath: sanitize(themeSourcePath),
       themeResolvedFromDefaults: defaultTheme?.sourcePath === themeSourcePath,
-      caModePlaceholder: true,
-      caModeSourcePath: null,
+      caModeSourcePath: sanitize(caModeSourcePath),
+      caModeResolvedFromDefaults: defaultCaMode?.sourcePath === caModeSourcePath,
+      caModePlaceholder: false,
     };
   });
 
@@ -491,47 +518,56 @@ try {
     return detail;
   });
 
-  await step("C4.13 ca-mode stays PENDING_POC and is never installed", async () => {
-    const statuses = await manager.status();
-    const before = statuses.find((entry) => entry.id === "ca-mode");
-    assert(before?.state === PLUGIN_STATE.PENDING_POC, `status reported ${before?.state}`);
-    const attempt = await manager.install("ca-mode");
-    assert(attempt.state === PLUGIN_STATE.PENDING_POC, `install reported ${attempt.state}`);
-    assert(attempt.reason === "reserved-placeholder-not-installable", `reason ${attempt.reason}`);
-    assert(attempt.installed === false, "ca-mode reports an installed dependency");
-    const manifest = readJson(profileManifestPath);
-    assert(manifest?.dependencies?.[CA_MODE_PACKAGE] === undefined, "ca-mode was installed");
-    const caModeCommands = nativeCommands.filter((call) => call.command.includes("ca-mode")).length;
-    assert(caModeCommands === 0, "a native command mentioned ca-mode");
-    return {
-      state: attempt.state,
-      reason: attempt.reason,
-      installed: attempt.installed,
-      nativeCommandsMentioningCaMode: caModeCommands,
-    };
-  });
-
   await step(
-    "C4.14 ensureDefaultPlugins installs the theme and isolates the placeholder",
+    "C4.13 ca-mode installs natively and its client entry boots as the workspace bridge",
     async () => {
-      const result = await manager.ensureDefaultPlugins();
-      assert(result.chatUsable === true, "chatUsable became false");
-      const theme = result.statuses.find((entry) => entry.id === "dsh-theme");
-      assert(theme?.state === PLUGIN_STATE.INSTALLED, `theme status is ${theme?.state}`);
-      const caMode = result.statuses.find((entry) => entry.id === "ca-mode");
-      assert(caMode?.state === PLUGIN_STATE.PENDING_POC, `ca-mode status is ${caMode?.state}`);
+      const status = await manager.install("ca-mode");
+      assert(status.installed === true, "ca-mode reported no installed dependency");
+      assert(status.bundleSelected === true, "ca-mode was not selected as a bundle");
+      assert(status.state === PLUGIN_STATE.INSTALLED, `install reported ${status.state}`);
       const manifest = readJson(profileManifestPath);
-      assert(
-        typeof manifest?.dependencies?.[THEME_PACKAGE] === "string",
-        "the theme was not installed by ensureDefaultPlugins",
-      );
+      const spec = manifest?.dependencies?.[CA_MODE_PACKAGE];
+      assert(typeof spec === "string" && spec.startsWith("link:"), `dependency is ${String(spec)}`);
+      const boot = await expectLoaded("ca-mode", CA_MODE_PACKAGE, true, "ca-mode boot");
+      bootCount += 1;
+      assert(boot.state === PLUGIN_STATE.LOADED, `verifyLoaded reported ${boot.state}`);
+      const caModeCommands = nativeCommands.filter((call) =>
+        call.command.includes("ca-mode"),
+      ).length;
+      assert(caModeCommands > 0, "no native command installed ca-mode");
       return {
-        chatUsable: result.chatUsable,
-        summary: result.summary,
-        statuses: result.statuses.map((entry) => ({ id: entry.id, state: entry.state })),
+        state: status.state,
+        installed: status.installed,
+        bundleSelected: status.bundleSelected,
+        loaderRowPresent: status.loaderRowPresent,
+        boot,
+        nativeCommandsMentioningCaMode: caModeCommands,
       };
     },
   );
+
+  await step("C4.14 ensureDefaultPlugins installs both real B plugins", async () => {
+    const result = await manager.ensureDefaultPlugins();
+    assert(result.chatUsable === true, "chatUsable became false");
+    const theme = result.statuses.find((entry) => entry.id === "dsh-theme");
+    assert(theme?.state === PLUGIN_STATE.INSTALLED, `theme status is ${theme?.state}`);
+    const caMode = result.statuses.find((entry) => entry.id === "ca-mode");
+    assert(caMode?.state === PLUGIN_STATE.INSTALLED, `ca-mode status is ${caMode?.state}`);
+    const manifest = readJson(profileManifestPath);
+    assert(
+      typeof manifest?.dependencies?.[THEME_PACKAGE] === "string",
+      "the theme was not installed by ensureDefaultPlugins",
+    );
+    assert(
+      typeof manifest?.dependencies?.[CA_MODE_PACKAGE] === "string",
+      "ca-mode was not installed by ensureDefaultPlugins",
+    );
+    return {
+      chatUsable: result.chatUsable,
+      summary: result.summary,
+      statuses: result.statuses.map((entry) => ({ id: entry.id, state: entry.state })),
+    };
+  });
 
   await step("C4.15 an unknown plugin id is UNSUPPORTED_OPERATION", async () => {
     const status = await manager.install("c4-unknown-plugin");
@@ -611,7 +647,7 @@ try {
     boots: bootCount,
     nativeCommands: nativeCommands.length,
     loadedProof: 'globalThis["__DSH_BOOT__"].entries',
-    caMode: "PENDING_POC",
+    caMode: "workspace-bridge",
   };
   evidence.result = evidence.summary.status;
   Object.assign(evidence, collectEvidenceMeta({ command: "pnpm run test:extension-plugins" }));

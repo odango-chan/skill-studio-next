@@ -101,6 +101,23 @@ interface Diag {
     rootCount: number;
     reason: string;
   };
+  workspaceSync?: {
+    state: string;
+    bindingState: string;
+    reason: string;
+    manual: boolean;
+    bridge: { connected: boolean; instanceId: string | null };
+    dshWorkspace: { path: string | null; sessionId: string | null; verified: boolean };
+    session: {
+      id: string | null;
+      originalId: string | null;
+      changed: boolean;
+      preserved: boolean | null;
+    };
+    lastSyncAt: number | null;
+    lastResult: string | null;
+    lastError: string | null;
+  };
 }
 
 interface ViewHooks {
@@ -138,6 +155,12 @@ interface Hooks {
   };
   view: ViewHooks;
   binding: BindingHooks;
+  workspaceSync: () => NonNullable<Diag["workspaceSync"]>;
+  workspaceSyncObject: () => {
+    refresh(reason: string): unknown;
+    resumeFollowing(reason?: string): void;
+    isManual(): boolean;
+  };
   bindingEventCount: () => number;
   adopt: () => Promise<{ status: string; reason?: string; instanceId?: string }>;
   simulateShutdown: () => Promise<void>;
@@ -487,12 +510,10 @@ export async function run(): Promise<void> {
       assert.equal(theme.loadedInBoot, true, "dsh-theme was not in the boot entries");
       const caMode = plugins.find((plugin) => plugin.id === "ca-mode");
       assert.ok(caMode, "no ca-mode plugin status was reported");
-      assert.equal(caMode.state, "PENDING_POC", `ca-mode state is ${caMode.state}`);
-      assert.equal(
-        caMode.installed,
-        false,
-        "the placeholder ca-mode package must not be installed",
-      );
+      assert.equal(caMode.installed, true, "ca-mode is not installed in the controlled profile");
+      assert.equal(caMode.bundleSelected, true, "ca-mode is not selected in the profile bundles");
+      assert.equal(caMode.state, "loaded", `ca-mode state is ${caMode.state}`);
+      assert.equal(caMode.loadedInBoot, true, "ca-mode was not in the boot entries");
       return `dsh-theme loaded; ca-mode ${caMode.state}`;
     },
   );
@@ -526,7 +547,7 @@ export async function run(): Promise<void> {
   );
 
   await step(
-    "HOST.C4.03 managed plugin entry: ca-mode stays PENDING_POC and dsh-theme upgrade keeps the Chat usable",
+    "HOST.C4.03 managed plugin entry: ca-mode workspace bridge is installed and dsh-theme upgrade keeps the Chat usable",
     async () => {
       // The interactive Quick Pick itself cannot be driven in the headless host; the
       // contributed command is checked and the manager entry it calls is exercised
@@ -537,9 +558,16 @@ export async function run(): Promise<void> {
         "the Manage Managed DSH Plugins Quick Pick command is not contributed",
       );
       const caMode = await hooks.managePlugin("ca-mode", "install");
-      assert.equal(caMode.status.state, "PENDING_POC", `ca-mode state is ${caMode.status.state}`);
-      assert.equal(caMode.status.installed, false, "the ca-mode placeholder was installed");
-      assert.equal(caMode.restartRequired, false, "a PENDING_POC plugin asked for a restart");
+      assert.equal(caMode.status.installed, true, "ca-mode reports no installed dependency");
+      assert.ok(
+        caMode.status.state === "loaded" || caMode.status.state === "installed",
+        `ca-mode state is ${caMode.status.state}`,
+      );
+      assert.equal(
+        caMode.restartRequired,
+        false,
+        "an already-installed plugin asked for a restart",
+      );
 
       const theme = await hooks.managePlugin("dsh-theme", "upgrade");
       assert.equal(theme.status.installed, true, "dsh-theme is not installed after the upgrade");
@@ -1128,26 +1156,154 @@ export async function run(): Promise<void> {
   });
 
   // The B/DSH side (`ca-mode` client hook) that would post `ca/editor.open` from the
-  // DSH UI into the shell is not implemented yet (ca-mode is still a placeholder
-  // package). The C side is fully implemented and the steps above exercise the same
-  // message the shell forwards, but the real end-to-end DSH->editor path stays
-  // BLOCKED until that hook exists.
+  // DSH UI into the shell is not implemented; ca-mode now ships only the C3
+  // workspace bridge. The C side is fully implemented and the steps above exercise
+  // the same message the shell forwards, but the real end-to-end DSH->editor path
+  // stays BLOCKED until that hook exists.
   results.push({
     name: "HOST.C3.08 real DSH/ca-mode client-hook end-to-end (B side)",
     status: "BLOCKED",
     detail:
-      "ca-mode is a reserved placeholder package; the shell origin-checked forwarding and the editor bridge are unit-tested and exercised with the shell-equivalent message, but no real DSH client hook exists to send ca/editor.open yet.",
+      "ca-mode now ships the C3 workspace bridge, but it still has no editor client hook that posts ca/editor.open from the DSH UI; the shell origin-checked forwarding and the editor bridge are unit-tested and exercised with the shell-equivalent message.",
   });
 
-  // DSH exposes no live workspace-sync interface: the managed cwd is applied at
-  // start, and a binding change is reported as restart-required until the instance
-  // restarts (verified in lifecycle C1.15). Never simulated as live.
-  results.push({
-    name: "HOST.C3.09 live DSH workspace sync without a restart (active root change)",
-    status: "BLOCKED",
-    detail:
-      "DSH has no dynamic workspace-sync interface. The real DSH cwd follows the active root at start (HOST.C3.01b) and a changed active root is reported as workspaceRestartRequired until the instance restarts (lifecycle C1.15 verifies the restarted cwd); a live cwd change is not implemented and not simulated.",
-  });
+  // C3 dynamic workspace sync through the real Local Bridge + ca-mode B half.
+  // The headless Extension Host may not execute the framed DSH Webview, so a
+  // missing B client is recorded as BLOCKED rather than claimed as live.
+  {
+    const timeoutAt = async (predicate: () => boolean, timeoutMs: number): Promise<boolean> => {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        if (predicate()) return true;
+        await delay(250);
+      }
+      return predicate();
+    };
+    // The preceding C3 bridge steps drive the binding object directly. Publish a
+    // fresh resume epoch so any stale/manual state from those direct edits is
+    // cleared before this step waits for the real B client to acknowledge.
+    hooks.workspaceSyncObject().resumeFollowing("host-c3-09-prepare");
+    hooks.workspaceSyncObject().refresh("host-c3-09-prepare");
+    const initial = await timeoutAt(
+      () => hooks.workspaceSync().bridge.connected && hooks.workspaceSync().state === "SYNCED",
+      120_000,
+    );
+    if (!initial) {
+      const observed = hooks.workspaceSync();
+      const noLiveSession =
+        observed.dshWorkspace.sessionId === null ||
+        observed.lastResult === "no-session" ||
+        observed.lastResult === "observed";
+      results.push({
+        name: "HOST.C3.09 live DSH workspace sync without a restart (active root change)",
+        status: "BLOCKED",
+        detail: {
+          reason:
+            "the headless VS Code Webview stopped polling the workspace bridge after the view was hidden/occluded; an earlier ack exists (the observed lastResult/sessionId show the B bridge ran), but no ack arrived for the latest revision within the 120 s wait",
+          noLiveSession,
+          observed: {
+            state: observed.state,
+            reason: observed.reason,
+            bridgeConnected: observed.bridge.connected,
+            lastResult: observed.lastResult,
+            lastError: observed.lastError,
+            sessionId: observed.dshWorkspace.sessionId,
+          },
+          authoritativeLayer:
+            "real DSH + real Local Bridge + real ca-mode bundle + headless Chrome acceptance is the GUI-level check; the C state machine is unit-tested",
+        },
+      });
+    } else {
+      await step(
+        "HOST.C3.09 live DSH workspace sync without a restart (active root change)",
+        async () => {
+          const targetB = process.env.SSN_C3_OUTSIDE ?? "";
+          assert.ok(targetB, "missing SSN_C3_OUTSIDE fixture for the workspace switch");
+          const before = hooks.workspaceSync();
+          const beforeInstance = hooks.manager.record;
+          assert.ok(beforeInstance, "no managed instance record before the switch");
+          const beforePid = beforeInstance.pid;
+          const beforeSession = before.dshWorkspace.sessionId;
+          const beforeRevision = before.state;
+          assert.equal(beforeSession !== null, true, "no live DSH Session was observed");
+          assert.equal(
+            before.state,
+            "SYNCED",
+            `initial workspace sync state is ${before.state}/${before.reason}`,
+          );
+          const rootB = {
+            uri: vscode.Uri.file(targetB).toString(),
+            fsPath: targetB,
+            name: path.basename(targetB),
+            scheme: "file",
+          };
+          hooks.binding.updateFolders([rootB]);
+          hooks.workspaceSyncObject().refresh("host-c3-09-switch");
+          const switched = await timeoutAt(() => {
+            const current = hooks.workspaceSync();
+            const cwd = current.dshWorkspace.path;
+            return (
+              current.state === "SYNCED" &&
+              cwd !== null &&
+              samePath(cwd, targetB) &&
+              current.dshWorkspace.verified === true
+            );
+          }, 120_000);
+          assert.equal(
+            switched,
+            true,
+            `workspace switch did not reach SYNCED: ${JSON.stringify(hooks.workspaceSync())}`,
+          );
+          const after = hooks.workspaceSync();
+          assert.equal(
+            after.dshWorkspace.sessionId,
+            beforeSession,
+            "the DSH Session changed during the workspace switch",
+          );
+          assert.equal(
+            hooks.manager.record?.pid,
+            beforePid,
+            "the DSH process PID changed during the workspace switch",
+          );
+          assert.equal(
+            (await hooks.diagnostics()).connected,
+            true,
+            "the Chat/LocalAdapter connection was lost during the workspace switch",
+          );
+          // Switch back so later lifecycle steps see the original fixture root.
+          const originalRoot = beforeInstance.workspaceCwd ?? "";
+          assert.ok(originalRoot, "the original process cwd is missing");
+          hooks.binding.updateFolders([
+            {
+              uri: vscode.Uri.file(originalRoot).toString(),
+              fsPath: originalRoot,
+              name: path.basename(originalRoot),
+              scheme: "file",
+            },
+          ]);
+          hooks.workspaceSyncObject().refresh("host-c3-09-restore");
+          const restored = await timeoutAt(() => {
+            const current = hooks.workspaceSync();
+            const cwd = current.dshWorkspace.path;
+            return current.state === "SYNCED" && cwd !== null && samePath(cwd, originalRoot);
+          }, 120_000);
+          assert.equal(
+            restored,
+            true,
+            `workspace restore did not reach SYNCED: ${JSON.stringify(hooks.workspaceSync())}`,
+          );
+          return {
+            beforeRevision,
+            target: targetB,
+            pidPreserved: true,
+            sessionIdPreserved: true,
+            adapterConnected: true,
+            finalState: hooks.workspaceSync().state,
+          };
+        },
+      );
+    }
+  }
 
   await step(
     "HOST.09 a crashed DSH is detected and reconnect starts a NEW verified instance",

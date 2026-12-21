@@ -19,13 +19,36 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import {
   BUNDLED_PLUGIN_SOURCE_RELATIVE,
+  CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
   REQUIRED_BUNDLED_PLUGIN_FILES,
+  REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES,
 } from "./prepare-b-plugins.mjs";
 
 /** Path of the bundled plugin inside the packed VSIX (VSIX entries live under `extension/`). */
 export const BUNDLED_PLUGIN_VSIX_PREFIX = "extension/resources/b-plugins/dsh-theme/";
 /** Package name the bundled manifest must declare. */
 export const BUNDLED_THEME_PACKAGE = "@skill-studio-next/dsh-theme";
+/** Path of the bundled C3 workspace bridge inside the packed VSIX. */
+export const CA_MODE_BUNDLED_PLUGIN_VSIX_PREFIX = "extension/resources/b-plugins/ca-mode/";
+/** Package name the bundled CA Mode manifest must declare. */
+export const CA_MODE_PACKAGE = "@skill-studio-next/ca-mode";
+
+const BUNDLED_PLUGIN_SPECS = Object.freeze([
+  {
+    id: "dsh-theme",
+    packageName: BUNDLED_THEME_PACKAGE,
+    sourceRelative: BUNDLED_PLUGIN_SOURCE_RELATIVE,
+    vsixPrefix: BUNDLED_PLUGIN_VSIX_PREFIX,
+    requiredFiles: REQUIRED_BUNDLED_PLUGIN_FILES,
+  },
+  {
+    id: "ca-mode",
+    packageName: CA_MODE_PACKAGE,
+    sourceRelative: CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
+    vsixPrefix: CA_MODE_BUNDLED_PLUGIN_VSIX_PREFIX,
+    requiredFiles: REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES,
+  },
+]);
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_DIR_SIGNATURE = 0x02014b50;
@@ -174,23 +197,27 @@ export function readZipEntry(vsixPath, entry) {
 export function validateBundledPluginEntries(entries) {
   const allNames = entries.map((entry) => entry.name);
   const names = entries.filter((entry) => !entry.isDirectory).map((entry) => entry.name);
-  const pluginFiles = names
-    .filter((name) => name.startsWith(BUNDLED_PLUGIN_VSIX_PREFIX))
-    .map((name) => name.slice(BUNDLED_PLUGIN_VSIX_PREFIX.length))
-    .sort();
+  const plugins = BUNDLED_PLUGIN_SPECS.map((spec) => {
+    const pluginFiles = names
+      .filter((name) => name.startsWith(spec.vsixPrefix))
+      .map((name) => name.slice(spec.vsixPrefix.length))
+      .sort();
+    const missing = spec.requiredFiles.filter((file) => !pluginFiles.includes(file));
+    if (missing.length > 0) {
+      fail(`C VSIX is missing bundled ${spec.id} file(s): ${missing.join(", ")}`);
+    }
+    const unexpected = pluginFiles.filter((file) => !spec.requiredFiles.includes(file));
+    if (unexpected.length > 0) {
+      fail(`C VSIX contains unexpected bundled ${spec.id} file(s): ${unexpected.join(", ")}`);
+    }
+    return { ...spec, pluginRoot: spec.vsixPrefix, pluginFiles };
+  });
 
-  const missing = REQUIRED_BUNDLED_PLUGIN_FILES.filter((file) => !pluginFiles.includes(file));
-  if (missing.length > 0) {
-    fail(`C VSIX is missing bundled dsh-theme file(s): ${missing.join(", ")}`);
-  }
-  const unexpected = pluginFiles.filter((file) => !REQUIRED_BUNDLED_PLUGIN_FILES.includes(file));
-  if (unexpected.length > 0) {
-    fail(`C VSIX contains unexpected bundled dsh-theme file(s): ${unexpected.join(", ")}`);
-  }
-
-  // The bundled plugin directory is the only b-plugins content the C VSIX may ship.
+  // Only the allowlisted bundled plugin directories may appear under b-plugins.
   const pluginArea = allNames.filter((name) => name.startsWith("extension/resources/b-plugins/"));
-  const foreignBundles = pluginArea.filter((name) => !name.startsWith(BUNDLED_PLUGIN_VSIX_PREFIX));
+  const foreignBundles = pluginArea.filter(
+    (name) => !BUNDLED_PLUGIN_SPECS.some((spec) => name.startsWith(spec.vsixPrefix)),
+  );
   if (foreignBundles.length > 0) {
     fail(`C VSIX contains unexpected b-plugins entr(ies): ${foreignBundles.join(", ")}`);
   }
@@ -198,13 +225,16 @@ export function validateBundledPluginEntries(entries) {
   // Check files AND directory entries: an empty `src/` or `evidence/` folder is
   // still forbidden content, not only a file inside it.
   for (const entry of entries) {
-    if (!entry.name.startsWith(BUNDLED_PLUGIN_VSIX_PREFIX)) continue;
-    const relative = entry.name.slice(BUNDLED_PLUGIN_VSIX_PREFIX.length).replace(/\/+$/u, "");
+    const spec = BUNDLED_PLUGIN_SPECS.find((candidate) =>
+      entry.name.startsWith(candidate.vsixPrefix),
+    );
+    if (spec === undefined) continue;
+    const relative = entry.name.slice(spec.vsixPrefix.length).replace(/\/+$/u, "");
     if (relative === "") continue;
     const segments = relative.split("/");
     for (const forbidden of FORBIDDEN_BUNDLED_SEGMENTS) {
       if (segments.includes(forbidden)) {
-        fail(`bundled dsh-theme ships forbidden path: ${entry.name}`);
+        fail(`bundled ${spec.id} ships forbidden path: ${entry.name}`);
       }
     }
   }
@@ -234,7 +264,12 @@ export function validateBundledPluginEntries(entries) {
     }
   }
 
-  return { pluginRoot: BUNDLED_PLUGIN_VSIX_PREFIX, pluginFiles };
+  const theme = plugins.find((plugin) => plugin.id === "dsh-theme");
+  return {
+    pluginRoot: theme?.pluginRoot ?? BUNDLED_PLUGIN_VSIX_PREFIX,
+    pluginFiles: theme?.pluginFiles ?? [],
+    plugins,
+  };
 }
 
 /** SHA-256 hex digest of one file. */
@@ -248,28 +283,28 @@ export function sha256File(file) {
  * Throws when the plugin is incomplete, has extra/forbidden files, or its manifest
  * does not declare the expected package. Returns evidence-ready facts.
  */
-export function inspectBundledPluginVscx(vsixPath) {
+export function inspectBundledPluginVscx(vsixPath, pluginId = "dsh-theme") {
+  const spec = BUNDLED_PLUGIN_SPECS.find((candidate) => candidate.id === pluginId);
+  if (spec === undefined) fail(`unknown bundled plugin id: ${pluginId}`);
   const entries = readZipEntries(vsixPath);
-  const { pluginRoot, pluginFiles } = validateBundledPluginEntries(entries);
-  const manifestEntry = entries.find(
-    (entry) => entry.name === `${BUNDLED_PLUGIN_VSIX_PREFIX}package.json`,
-  );
-  if (manifestEntry === undefined) fail("bundled dsh-theme package.json entry is missing");
+  const { plugins } = validateBundledPluginEntries(entries);
+  const plugin = plugins.find((candidate) => candidate.id === pluginId);
+  if (plugin === undefined) fail(`bundled ${pluginId} payload is missing`);
+  const pluginRoot = plugin.vsixPrefix;
+  const pluginFiles = plugin.pluginFiles;
+  const manifestEntry = entries.find((entry) => entry.name === `${pluginRoot}package.json`);
+  if (manifestEntry === undefined) fail(`bundled ${pluginId} package.json entry is missing`);
   let manifest;
   try {
     manifest = JSON.parse(readZipEntry(vsixPath, manifestEntry).toString("utf8"));
   } catch (error) {
     fail(
-      `bundled dsh-theme package.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      `bundled ${pluginId} package.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  if (
-    manifest === null ||
-    typeof manifest !== "object" ||
-    manifest.name !== BUNDLED_THEME_PACKAGE
-  ) {
+  if (manifest === null || typeof manifest !== "object" || manifest.name !== spec.packageName) {
     fail(
-      `bundled dsh-theme manifest declares ${JSON.stringify(manifest?.name ?? null)}, expected ${BUNDLED_THEME_PACKAGE}`,
+      `bundled ${pluginId} manifest declares ${JSON.stringify(manifest?.name ?? null)}, expected ${spec.packageName}`,
     );
   }
   return {
@@ -277,6 +312,7 @@ export function inspectBundledPluginVscx(vsixPath) {
     sha256: sha256File(vsixPath),
     bytes: fs.statSync(vsixPath).size,
     entryCount: entries.length,
+    pluginId,
     pluginRoot,
     pluginFiles,
     packageName: manifest.name,
@@ -298,9 +334,15 @@ export function assertBundledPluginMatchesSource(
     "..",
     ...BUNDLED_PLUGIN_SOURCE_RELATIVE.split("/"),
   ),
+  pluginId = "dsh-theme",
 ) {
+  const spec = BUNDLED_PLUGIN_SPECS.find((candidate) => candidate.id === pluginId);
+  if (spec === undefined) fail(`unknown bundled plugin id: ${pluginId}`);
   const entries = readZipEntries(vsixPath);
-  const { pluginFiles } = validateBundledPluginEntries(entries);
+  const { plugins } = validateBundledPluginEntries(entries);
+  const plugin = plugins.find((candidate) => candidate.id === pluginId);
+  if (plugin === undefined) fail(`bundled ${pluginId} payload is missing`);
+  const pluginFiles = plugin.pluginFiles;
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
   const mismatched = [];
   for (const relative of pluginFiles) {
@@ -308,7 +350,7 @@ export function assertBundledPluginMatchesSource(
     if (!fs.existsSync(sourceFile)) {
       fail(`source file for bundled plugin is missing: ${relative}`);
     }
-    const shipped = readZipEntry(vsixPath, byName.get(`${BUNDLED_PLUGIN_VSIX_PREFIX}${relative}`));
+    const shipped = readZipEntry(vsixPath, byName.get(`${spec.vsixPrefix}${relative}`));
     if (!fs.readFileSync(sourceFile).equals(shipped)) mismatched.push(relative);
   }
   if (mismatched.length > 0) {
@@ -339,14 +381,23 @@ function listFilesRelative(directory) {
  * This proves the VS Code CLI unpacked the real C VSIX and that the installed
  * `resources/b-plugins/dsh-theme` is what the Extension Host will resolve.
  */
-export function verifyInstalledBundledPlugin(vsixPath, installedExtensionDirectory) {
+export function verifyInstalledBundledPlugin(
+  vsixPath,
+  installedExtensionDirectory,
+  pluginId = "dsh-theme",
+) {
+  const spec = BUNDLED_PLUGIN_SPECS.find((candidate) => candidate.id === pluginId);
+  if (spec === undefined) fail(`unknown bundled plugin id: ${pluginId}`);
   const entries = readZipEntries(vsixPath);
-  const { pluginFiles } = validateBundledPluginEntries(entries);
+  const { plugins } = validateBundledPluginEntries(entries);
+  const plugin = plugins.find((candidate) => candidate.id === pluginId);
+  if (plugin === undefined) fail(`bundled ${pluginId} payload is missing`);
+  const pluginFiles = plugin.pluginFiles;
   const installedPluginRoot = path.join(
     installedExtensionDirectory,
     "resources",
     "b-plugins",
-    "dsh-theme",
+    spec.id,
   );
   const installedFiles = listFilesRelative(installedPluginRoot);
   if (JSON.stringify(installedFiles) !== JSON.stringify(pluginFiles)) {
@@ -358,7 +409,7 @@ export function verifyInstalledBundledPlugin(vsixPath, installedExtensionDirecto
   const mismatched = [];
   for (const relative of pluginFiles) {
     const installedFile = path.join(installedPluginRoot, ...relative.split("/"));
-    const shipped = readZipEntry(vsixPath, byName.get(`${BUNDLED_PLUGIN_VSIX_PREFIX}${relative}`));
+    const shipped = readZipEntry(vsixPath, byName.get(`${spec.vsixPrefix}${relative}`));
     if (!fs.readFileSync(installedFile).equals(shipped)) mismatched.push(relative);
   }
   if (mismatched.length > 0) {

@@ -551,7 +551,7 @@ describe("PluginManager status and runtime verification", () => {
     expect(theme?.loaderRowPresent).toBeNull();
     expect(theme?.loadedInBoot).toBeNull();
     const caMode = first.find((entry) => entry.id === "ca-mode");
-    expect(caMode?.state).toBe(PLUGIN_STATE.PENDING_POC);
+    expect(caMode?.state).toBe(PLUGIN_STATE.NOT_INSTALLED);
   });
 
   it("reports NOT_INSTALLED from an absent profile without writing anything", async () => {
@@ -604,8 +604,8 @@ describe("PluginManager status and runtime verification", () => {
     expect(status?.loadedInBoot).toBe(false);
   });
 
-  it("does not verify a reserved placeholder", async () => {
-    const fixture = createFixture();
+  it("does not verify a placeholder definition", async () => {
+    const fixture = createFixture({ definitions: [caModeDefinition()] });
     expect(
       await fixture.manager.verifyLoaded("ca-mode", bootDocument([CA_MODE_BUNDLE])),
     ).toBeNull();
@@ -621,14 +621,20 @@ describe("PluginManager unsupported / placeholder / refusal", () => {
     expect(fixture.fake.state.calls).toHaveLength(0);
   });
 
-  it("never installs the ca-mode placeholder", async () => {
-    const fixture = createFixture({ seedManifest: (_home, dir) => seedProfile(dir) });
+  it("installs the ca-mode workspace bridge natively", async () => {
+    const fixture = createFixture({
+      seedManifest: (_home, dir) => seedProfile(dir),
+      definitions: defaultPluginDefinitions({ mode: "development" }),
+    });
     const status = await fixture.manager.install(DEFAULT_CA_MODE_ID);
-    expect(status.state).toBe(PLUGIN_STATE.PENDING_POC);
-    expect(status.installed).toBe(false);
-    expect(status.reason).toContain("placeholder");
-    expect(fixture.fake.state.calls).toHaveLength(0);
-    expect(JSON.stringify(fixture.fake.read())).not.toContain(CA_MODE_BUNDLE);
+    expect(status.state).toBe(PLUGIN_STATE.INSTALLED);
+    expect(status.installed).toBe(true);
+    expect(status.bundleSelected).toBe(true);
+    expect(status.reason).toBeNull();
+    expect(fixture.fake.state.calls.some((call) => call.args[3] === "add")).toBe(true);
+    const dependency = manifestDependencies(fixture.fake.read())[CA_MODE_BUNDLE];
+    expect(typeof dependency).toBe("string");
+    expect(dependency?.replaceAll("\\", "/")).toContain("dsh/plugins/ca-mode");
   });
 
   it("refuses a managed home equal to the user's DSH home, writing nothing", async () => {
@@ -777,7 +783,7 @@ describe("boot document and manifest helpers", () => {
 });
 
 describe("default definitions", () => {
-  it("defines the real theme bundle and the reserved ca-mode placeholder", () => {
+  it("defines the real theme bundle and the real ca-mode workspace bridge", () => {
     const definitions = defaultPluginDefinitions({ mode: "development" });
     const theme = definitions.find((entry) => entry.id === DEFAULT_THEME_ID);
     expect(theme?.packageName).toBe(DEFAULT_THEME_PACKAGE);
@@ -787,8 +793,11 @@ describe("default definitions", () => {
     expect(theme?.sourcePath?.endsWith(path.join("dsh", "plugins", "dsh-theme"))).toBe(true);
     expect(fs.existsSync(theme?.sourcePath ?? "")).toBe(true);
     const caMode = definitions.find((entry) => entry.id === DEFAULT_CA_MODE_ID);
-    expect(caMode?.placeholder).toBe(true);
-    expect(caMode?.sourcePath).toBeNull();
+    expect(caMode?.placeholder).toBeUndefined();
+    expect(caMode?.sourcePath).not.toBeNull();
+    expect(caMode?.sourcePath?.endsWith(path.join("dsh", "plugins", "ca-mode"))).toBe(true);
+    expect(fs.existsSync(caMode?.sourcePath ?? "")).toBe(true);
+    expect(caMode?.entryId).toBe("skill-studio-ca-mode");
     expect(caMode?.packageName).toBe(CA_MODE_BUNDLE);
   });
 

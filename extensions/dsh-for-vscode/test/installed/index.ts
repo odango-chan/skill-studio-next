@@ -14,7 +14,7 @@
  *    (exact allowlist, no src/test/evidence, no credentials);
  *  - its resolver selects the installed resources and never the development
  *    checkout on the same machine (repo `dsh/plugins/ca-mode` exists, yet resolving
- *    `ca-mode` from the installed extension returns null);
+ *    `ca-mode` from the installed extension selects its own shipped resources);
  *  - opening Chat starts the managed DSH, which auto-installs `dsh-theme` through
  *    the native PluginManager; the controlled profile's `link:` dependency points
  *    at the installed extension's own resources, and the served `__DSH_BOOT__`
@@ -545,6 +545,7 @@ export async function run(): Promise<void> {
   }
   extensionPath = extension.extensionPath;
   installedPluginSource = path.join(extensionPath, "resources", "b-plugins", "dsh-theme");
+  const installedCaModeSource = path.join(extensionPath, "resources", "b-plugins", "ca-mode");
   installedRequire = createRequire(path.join(extensionPath, "package.json"));
   resolverModule = installedRequire(
     path.join(extensionPath, "dist", "src", "plugins", "bundled-plugin-path.js"),
@@ -736,15 +737,31 @@ export async function run(): Promise<void> {
           "the installed extension's development fallback unexpectedly exists",
         );
 
-        // The repo's dsh/plugins/ca-mode exists, but resolving it from the installed
-        // extension must not reach into the checkout (the negative dev-fallback proof).
+        // The repo's dsh/plugins/ca-mode exists, and the installed extension also
+        // ships its own ca-mode resources; production must pick the installed copy,
+        // never the checkout.
         assert.ok(
           fs.existsSync(path.join(repoCaModeFallback, "package.json")),
-          "the repository ca-mode placeholder is missing from the checkout",
+          "the repository ca-mode bundle is missing from the checkout",
+        );
+        assert.ok(
+          fs.existsSync(path.join(installedCaModeSource, "package.json")),
+          "the installed extension ships no ca-mode resources",
+        );
+        const resolvedCaMode = resolverModule.resolveBundledPluginPath(
+          extensionPath,
+          "ca-mode",
+          "production",
+        );
+        assert.ok(resolvedCaMode !== null, "the installed resolver returned null for ca-mode");
+        assert.equal(
+          samePath(resolvedCaMode, installedCaModeSource),
+          true,
+          "the installed resolver did not select its own ca-mode resources",
         );
         assert.equal(
-          resolverModule.resolveBundledPluginPath(extensionPath, "ca-mode", "production"),
-          null,
+          samePath(resolvedCaMode, repoCaModeFallback),
+          false,
           "the installed resolver fell back to the development checkout for ca-mode",
         );
         assert.equal(
@@ -773,7 +790,7 @@ export async function run(): Promise<void> {
           matchesInstalledResources: samePath(resolved, installedPluginSource),
           entryUsesShippedResolver: true,
           repoCaModePresentInCheckout: true,
-          caModeResolvedFromInstalledExtension: false,
+          caModeResolvedFromInstalledExtension: samePath(resolvedCaMode, installedCaModeSource),
           unknownPluginResolved: false,
         };
         return { resolved: "<installed-extension-dir>/resources/b-plugins/dsh-theme" };

@@ -396,8 +396,13 @@ export interface ManagerWorkspaceStatus {
   /** cwd the running (or last) instance was started in, or null when idle. */
   cwd: string | null;
   cwdSource: WorkspaceCwdSource | null;
-  /** True when the binding changed after start and DSH still runs in the old cwd. */
-  restartRequired: boolean;
+  /**
+   * True when the process-level spawn cwd differs from the current binding.
+   * Informational only: the C3 WorkspaceSync moves the active Session through
+   * the native workingDirectory API; a workspace change no longer requires a
+   * DSH restart.
+   */
+  processCwdDiffers: boolean;
 }
 
 /** One interactive B-plugin lifecycle action exposed by the Quick Pick entry. */
@@ -4078,9 +4083,10 @@ export class DshInstanceManager {
    * This is the single entry the VS Code Quick Pick uses: install, upgrade, enable,
    * disable and uninstall all go through the native PluginManager, which refuses any
    * home other than the controlled instance home and never touches the user's own
-   * DSH environment. `ca-mode` stays PENDING_POC (never installable). The
-   * `restartRequired` answer is honest: DSH loads bundles at page boot, so a changed
-   * selection only changes what the running page loaded after a restart.
+   * DSH environment. Reserved placeholder definitions remain non-installable; real
+   * bundles such as `ca-mode` use the same native lifecycle. The `restartRequired`
+   * answer is honest: DSH loads bundles at page boot, so a changed selection only
+   * changes what the running page loaded after a restart.
    */
   async managePlugin(
     pluginId: string,
@@ -4742,11 +4748,12 @@ export class DshInstanceManager {
   }
 
   /**
-   * Workspace-binding facts for the managed instance's real cwd.
+   * Workspace-binding facts for the managed instance's process spawn cwd.
    *
-   * `restartRequired` is how the gap between the binding state machine and a
-   * running DSH process is surfaced honestly: DSH has no dynamic workspace-sync
-   * interface, so a changed active root only takes effect on the next start.
+   * The process cwd is fixed at spawn. Dynamic following of the active Session
+   * is owned by WorkspaceSync through the existing Local Bridge and DSH's native
+   * workingDirectory API, so `processCwdDiffers` is diagnostic, not a restart
+   * requirement.
    */
   workspaceStatus(): ManagerWorkspaceStatus {
     const record = this.record;
@@ -4761,7 +4768,7 @@ export class DshInstanceManager {
         activeRootError: inspection.reason,
         cwd: null,
         cwdSource: null,
-        restartRequired: false,
+        processCwdDiffers: false,
       };
     }
     const plan = workspaceWorkingDirectory({
@@ -4781,7 +4788,7 @@ export class DshInstanceManager {
         activeRootError: plan.reason,
         cwd: current,
         cwdSource: recordSource,
-        restartRequired: false,
+        processCwdDiffers: false,
       };
     }
     return {
@@ -4790,13 +4797,13 @@ export class DshInstanceManager {
       activeRootError: null,
       cwd: current ?? planCwd,
       cwdSource: recordSource ?? plan.source,
-      restartRequired: current !== null && !this.samePathText(current, planCwd),
+      processCwdDiffers: current !== null && !this.samePathText(current, planCwd),
     };
   }
 
-  /** True when the binding changed after the managed DSH was started. */
-  workspaceRestartRequired(): boolean {
-    return this.workspaceStatus().restartRequired;
+  /** True when the process spawn cwd differs from the current binding. */
+  workspaceProcessCwdDiffers(): boolean {
+    return this.workspaceStatus().processCwdDiffers;
   }
 
   private samePathText(left: string, right: string): boolean {

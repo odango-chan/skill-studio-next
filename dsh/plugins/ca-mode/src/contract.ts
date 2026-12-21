@@ -1,0 +1,262 @@
+/**
+ * SKILL Studio CA Mode workspace bridge contract (B side, pure).
+ *
+ * The C-line VS Code extension serves one workspace revision through its
+ * existing loopback adapter. This browser-side runtime reads that state, asks
+ * the Host half to move the current DSH Session with the native
+ * `ctx.workingDirectory.set(agent, path)` API, and acknowledges the observed
+ * Session directory back to C.
+ *
+ * This package deliberately owns only the C3 workspace binding bridge. It does
+ * not implement an editor hook, a theme, a Session manager or a second port.
+ */
+
+/** Version of the C↔B workspace wire contract. */
+export const WORKSPACE_BRIDGE_PROTOCOL_VERSION = "1.0";
+/** Source marker carried by C's state. */
+export const WORKSPACE_BRIDGE_SOURCE = "skill-studio-vscode";
+/** Source marker this plugin echoes in an acknowledgement. */
+export const WORKSPACE_ACK_SOURCE = "ca-mode";
+/** Client plugin version reported to C. */
+export const CLIENT_PLUGIN_VERSION = "0.1.0";
+
+/** Paths relative to the adapter prefix. */
+export const WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
+export const WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+/** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
+export const WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
+export const WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
+
+/** One workspace state revision served by C. */
+export interface WorkspaceState {
+  readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
+  readonly source: typeof WORKSPACE_BRIDGE_SOURCE;
+  readonly instanceId: string;
+  readonly revision: number;
+  readonly ackToken: string;
+  readonly resumeEpoch: number;
+  readonly apply: boolean;
+  readonly targetPath: string | null;
+  readonly bindingState: string;
+  readonly state: string;
+  readonly manual: boolean;
+  readonly reason: string;
+}
+
+export type ParseWorkspaceStateResult =
+  | { readonly ok: true; readonly state: WorkspaceState }
+  | { readonly ok: false; readonly reason: string };
+
+export type WorkspaceAckStatus =
+  "applied" | "already-matched" | "observed" | "manual" | "unsupported" | "failed" | "no-session";
+
+export interface WorkspaceExternal {
+  readonly cwd: string;
+  readonly at: number;
+}
+
+export interface WorkspaceSetRequest {
+  readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
+  readonly source: typeof WORKSPACE_ACK_SOURCE;
+  readonly instanceId: string;
+  readonly revision: number;
+  readonly ackToken: string;
+  readonly resumeEpoch: number;
+  readonly sessionId: string;
+  readonly path: string;
+}
+
+export interface HostStatus {
+  readonly supported: boolean;
+  readonly live: boolean;
+  readonly sessionId: string;
+  readonly cwd: string | null;
+  readonly external: WorkspaceExternal | null;
+}
+
+export interface HostSetResult {
+  readonly ok: boolean;
+  readonly supported: boolean;
+  readonly sessionId: string;
+  readonly cwd: string | null;
+  readonly changed: boolean;
+  readonly verified: boolean;
+  readonly error: string | null;
+  readonly reason: string | null;
+  readonly external: WorkspaceExternal | null;
+}
+
+export interface WorkspaceAckPayload {
+  readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
+  readonly source: typeof WORKSPACE_ACK_SOURCE;
+  readonly instanceId: string;
+  readonly revision: number;
+  readonly ackToken: string;
+  readonly status: WorkspaceAckStatus;
+  readonly sessionId: string | null;
+  readonly cwd: string | null;
+  readonly targetPath: string | null;
+  readonly external: WorkspaceExternal | null;
+  readonly verified: boolean;
+  readonly reason: string | null;
+  readonly error: string | null;
+  readonly pluginVersion: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function boundedText(value: unknown, max: number): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= max;
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/** Validate one state revision. Unknown extra diagnostic fields are tolerated. */
+export function parseWorkspaceState(raw: unknown): ParseWorkspaceStateResult {
+  if (!isRecord(raw)) return { ok: false, reason: "not-an-object" };
+  if (raw.protocolVersion !== WORKSPACE_BRIDGE_PROTOCOL_VERSION) {
+    return { ok: false, reason: "protocol-version" };
+  }
+  if (raw.source !== WORKSPACE_BRIDGE_SOURCE) return { ok: false, reason: "source" };
+  if (!boundedText(raw.instanceId, 128)) return { ok: false, reason: "instance-id" };
+  if (!isNonNegativeInteger(raw.revision)) return { ok: false, reason: "revision" };
+  if (!boundedText(raw.ackToken, 128)) return { ok: false, reason: "ack-token" };
+  if (!isNonNegativeInteger(raw.resumeEpoch)) return { ok: false, reason: "resume-epoch" };
+  if (typeof raw.apply !== "boolean") return { ok: false, reason: "apply" };
+  const targetPath = raw.targetPath;
+  if (targetPath !== null && !boundedText(targetPath, 4096)) {
+    return { ok: false, reason: "target-path" };
+  }
+  if (!boundedText(raw.bindingState, 64)) return { ok: false, reason: "binding-state" };
+  if (!boundedText(raw.state, 64)) return { ok: false, reason: "state" };
+  if (typeof raw.manual !== "boolean") return { ok: false, reason: "manual" };
+  if (!boundedText(raw.reason, 256)) return { ok: false, reason: "reason" };
+  return {
+    ok: true,
+    state: {
+      protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+      source: WORKSPACE_BRIDGE_SOURCE,
+      instanceId: raw.instanceId,
+      revision: raw.revision,
+      ackToken: raw.ackToken,
+      resumeEpoch: raw.resumeEpoch,
+      apply: raw.apply,
+      targetPath,
+      bindingState: raw.bindingState,
+      state: raw.state,
+      manual: raw.manual,
+      reason: raw.reason,
+    },
+  };
+}
+
+/** Parse the Host status route. */
+export function parseHostStatus(raw: unknown): HostStatus | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.supported !== "boolean" || typeof raw.live !== "boolean") return null;
+  if (!boundedText(raw.sessionId, 128)) return null;
+  const cwd = raw.cwd;
+  if (cwd !== null && !boundedText(cwd, 4096)) return null;
+  const external = parseExternal(raw.external);
+  if (external === undefined) return null;
+  return {
+    supported: raw.supported,
+    live: raw.live,
+    sessionId: raw.sessionId,
+    cwd,
+    external,
+  };
+}
+
+/** Parse the Host set route. */
+export function parseHostSetResult(raw: unknown): HostSetResult | null {
+  if (!isRecord(raw)) return null;
+  if (
+    typeof raw.ok !== "boolean" ||
+    typeof raw.supported !== "boolean" ||
+    typeof raw.changed !== "boolean" ||
+    typeof raw.verified !== "boolean"
+  ) {
+    return null;
+  }
+  if (!boundedText(raw.sessionId, 128)) return null;
+  const cwd = raw.cwd;
+  if (cwd !== null && !boundedText(cwd, 4096)) return null;
+  const external = parseExternal(raw.external);
+  if (external === undefined) return null;
+  const error = raw.error;
+  if (error !== null && !boundedText(error, 512)) return null;
+  const reason = raw.reason;
+  if (reason !== null && !boundedText(reason, 256)) return null;
+  return {
+    ok: raw.ok,
+    supported: raw.supported,
+    sessionId: raw.sessionId,
+    cwd,
+    changed: raw.changed,
+    verified: raw.verified,
+    error,
+    reason,
+    external,
+  };
+}
+
+function parseExternal(value: unknown): WorkspaceExternal | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  if (!boundedText(value.cwd, 4096)) return undefined;
+  if (typeof value.at !== "number" || !Number.isFinite(value.at)) return undefined;
+  return { cwd: value.cwd, at: value.at };
+}
+
+/** Build one ack with the exact wire field set C validates. */
+export function buildAck(input: {
+  state: WorkspaceState;
+  status: WorkspaceAckStatus;
+  sessionId: string | null;
+  cwd: string | null;
+  targetPath: string | null;
+  external: WorkspaceExternal | null;
+  verified: boolean;
+  reason: string | null;
+  error: string | null;
+}): WorkspaceAckPayload {
+  return {
+    protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+    source: WORKSPACE_ACK_SOURCE,
+    instanceId: input.state.instanceId,
+    revision: input.state.revision,
+    ackToken: input.state.ackToken,
+    status: input.status,
+    sessionId: input.sessionId,
+    cwd: input.cwd,
+    targetPath: input.targetPath,
+    external: input.external,
+    verified: input.verified,
+    reason: input.reason,
+    error: input.error,
+    pluginVersion: CLIENT_PLUGIN_VERSION,
+  };
+}
+
+/** Resolve the bridge endpoints from the framed page path. */
+export function bridgeUrls(pathname: string): {
+  stateUrl: string;
+  ackUrl: string;
+  hostSetUrl: string;
+  hostStatusUrl: string;
+} | null {
+  const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
+  if (match === null) return null;
+  const prefix = `/${match[1] ?? ""}`;
+  return {
+    stateUrl: `${prefix}/${WORKSPACE_STATE_PATH}`,
+    ackUrl: `${prefix}/${WORKSPACE_ACK_PATH}`,
+    hostSetUrl: `${prefix}${WORKSPACE_HOST_SET_PATH}`,
+    hostStatusUrl: `${prefix}${WORKSPACE_HOST_STATUS_PATH}`,
+  };
+}

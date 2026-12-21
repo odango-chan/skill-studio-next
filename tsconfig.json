@@ -6,6 +6,8 @@
     "tests/theme-sync/**/*.ts",
     "dsh/plugins/dsh-theme/src/**/*.ts",
     "dsh/plugins/dsh-theme/test/**/*.ts",
+    "dsh/plugins/ca-mode/src/**/*.ts",
+    "dsh/plugins/ca-mode/test/**/*.ts",
     "vitest.config.ts"
   ]
 }

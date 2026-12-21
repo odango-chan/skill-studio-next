@@ -45,6 +45,7 @@ import http from "node:http";
 import net from "node:net";
 import type { LogSink } from "../instance/contracts.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
+import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -120,6 +121,12 @@ export interface LocalAdapterOptions {
    * application ack back through the same route.
    */
   themeBridge?: ThemeBridge;
+  /**
+   * Optional same-origin workspace bridge. C serves the desired workspace
+   * revision here and records the DSH-side acknowledgement. It rides the same
+   * loopback listener as the DSH page; no second port is opened.
+   */
+  workspaceBridge?: WorkspaceBridge;
 }
 
 /** The theme bridge surface the adapter serves (kept `vscode`-free). */
@@ -127,6 +134,12 @@ export interface ThemeBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
   noteServed(revision: number): void;
+}
+
+/** The workspace bridge surface the adapter serves (kept `vscode`-free). */
+export interface WorkspaceBridge {
+  state(): { status: number; body: unknown };
+  ack(raw: unknown): { status: number; body: unknown };
 }
 
 export interface AdapterAccessPolicy {
@@ -313,6 +326,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const { host, token } = options;
   const log: LogSink = options.log ?? (() => {});
   const themeBridge = options.themeBridge;
+  const workspaceBridge = options.workspaceBridge;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -475,7 +489,50 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         response.end(JSON.stringify({ error: "method-not-allowed" }));
         return;
       }
-      void handleThemeAck(incoming, response, themeBridge);
+      void handleBridgeAck(incoming, response, (raw) => themeBridge.ack(raw), log);
+      return;
+    }
+
+    // The C3 workspace binding channel. It is same-origin with the page and
+    // uses the same admitted loopback listener as the theme channel.
+    if (workspaceBridge !== undefined && suffix === `/${WORKSPACE_STATE_PATH}`) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      let answer: { status: number; body: unknown };
+      try {
+        answer = workspaceBridge.state();
+      } catch (error) {
+        log("adapter.workspace-state-error", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+        answer = { status: 500, body: { error: "workspace-state-failed" } };
+      }
+      const body = answer.body === null ? null : JSON.stringify(answer.body);
+      response.writeHead(answer.status, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(incoming.method === "HEAD" ? undefined : (body ?? "null"));
+      return;
+    }
+    if (workspaceBridge !== undefined && suffix === `/${WORKSPACE_ACK_PATH}`) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      void handleBridgeAck(incoming, response, (raw) => workspaceBridge.ack(raw), log);
       return;
     }
 
@@ -685,10 +742,17 @@ const MAX_THEME_ACK_BYTES = 32 * 1024;
  * The ack is diagnostic input, not a control channel: a malformed or oversized
  * body is refused and can never change the theme.
  */
-function handleThemeAck(
+/**
+ * Read one bounded JSON body and answer with a bridge's decision.
+ *
+ * The ack is diagnostic input, not a control channel: a malformed or oversized
+ * body is refused and can never change the theme or workspace by itself.
+ */
+function handleBridgeAck(
   incoming: http.IncomingMessage,
   response: http.ServerResponse,
-  bridge: ThemeBridge,
+  handler: (raw: unknown) => { status: number; body: unknown },
+  log: LogSink,
 ): void {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -733,9 +797,10 @@ function handleThemeAck(
     }
     let decision: { status: number; body: unknown };
     try {
-      decision = bridge.ack(raw);
+      decision = handler(raw);
     } catch {
       // An ack is diagnostic; a handler failure is answered, never thrown.
+      log("adapter.ack-error", {});
       decision = { status: 500, body: { error: "ack-failed" } };
     }
     answer(decision.status, decision.body);

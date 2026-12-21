@@ -1,0 +1,8 @@
+# Bundle patch for the SKILL Studio CA Mode workspace bridge.
+#
+# The row mounts the Host half (two authenticated same-origin routes that use
+# the native ctx.workingDirectory API) and, through `dsh.client`, the browser
+# half that follows the C-line VS Code workspace revision.
+- insert:
+    - id: skill-studio-ca-mode
+      name: "@skill-studio-next/ca-mode"

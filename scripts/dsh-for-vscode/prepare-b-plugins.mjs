@@ -2,21 +2,21 @@
 /**
  * Prepare the B plugins bundled inside the C (SKILL Studio for VS Code) extension.
  *
- * A user who installs the C VSIX must be able to install `dsh-theme` from the
- * installed extension's own shipped resources — no development checkout required.
- * This script copies the distributable files of `dsh/plugins/dsh-theme` into
- * `extensions/dsh-for-vscode/resources/b-plugins/dsh-theme`, the exact directory
- * the extension resolves first at runtime and `.vscodeignore` keeps in the VSIX.
+ * A user who installs the C VSIX must be able to install the managed B plugins
+ * from the installed extension's own shipped resources — no development
+ * checkout required. This script copies the distributable files of each
+ * `dsh/plugins/<name>` into `extensions/dsh-for-vscode/resources/b-plugins/<name>`,
+ * the exact directory the extension resolves first at runtime.
  *
  * The copy is an explicit allowlist, never a recursive copy of the plugin tree:
- * the plugin's `src/`, `test/` and `evidence/` directories are deliberately not
+ * each plugin's `src/`, `test/` and `evidence/` directories are deliberately not
  * shipped, and no credential document, `DSH_HOME` or user profile data is ever
  * read or written. The destination is removed first so repeated builds are
  * reproducible and no stale file can survive a plugin change.
  *
  * The generated directory is gitignored: `pnpm run build:extension` (which every
  * `test:extension-*` script and `pnpm check` run) regenerates it from the single
- * source of truth under `dsh/plugins/dsh-theme`.
+ * source of truth under `dsh/plugins/`.
  *
  * Run directly: node scripts/dsh-for-vscode/prepare-b-plugins.mjs
  */
@@ -26,12 +26,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
 /** Repository-relative plugin source and generated resources destination. */
 export const BUNDLED_PLUGIN_SOURCE_RELATIVE = "dsh/plugins/dsh-theme";
 export const BUNDLED_PLUGIN_RESOURCES_RELATIVE =
   "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme";
-const sourceDirectory = path.join(repoRoot, ...BUNDLED_PLUGIN_SOURCE_RELATIVE.split("/"));
-const targetDirectory = path.join(repoRoot, ...BUNDLED_PLUGIN_RESOURCES_RELATIVE.split("/"));
+
+/** Repository-relative source and destination of the C3 workspace bridge bundle. */
+export const CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE = "dsh/plugins/ca-mode";
+export const CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE =
+  "extensions/dsh-for-vscode/resources/b-plugins/ca-mode";
 
 /** Files the installed extension's `dsh-theme` bundle must always contain. */
 export const REQUIRED_BUNDLED_PLUGIN_FILES = Object.freeze([
@@ -46,7 +50,37 @@ export const REQUIRED_BUNDLED_PLUGIN_FILES = Object.freeze([
   "DETAIL.md",
 ]);
 
-/** Paths that must never be shipped with the bundled plugin. */
+/** Files the installed extension's `ca-mode` workspace bridge must always contain. */
+export const REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES = Object.freeze([
+  "package.json",
+  "lib/index.js",
+  "lib/contract.js",
+  "lib/client.js",
+  "cordis.patch.yml",
+  "README.md",
+]);
+
+/** All bundled plugin allowlists in packaging order. */
+export const BUNDLED_PLUGINS = Object.freeze([
+  {
+    id: "dsh-theme",
+    packageName: "@skill-studio-next/dsh-theme",
+    sourceRelative: BUNDLED_PLUGIN_SOURCE_RELATIVE,
+    resourcesRelative: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+    requiredFiles: REQUIRED_BUNDLED_PLUGIN_FILES,
+    allowedRootFiles: ["cordis.patch.yml", "icon.svg", "README.md", "DETAIL.md"],
+  },
+  {
+    id: "ca-mode",
+    packageName: "@skill-studio-next/ca-mode",
+    sourceRelative: CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
+    resourcesRelative: CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+    requiredFiles: REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES,
+    allowedRootFiles: ["cordis.patch.yml", "README.md"],
+  },
+]);
+
+/** Paths that must never be shipped with a bundled plugin. */
 const FORBIDDEN_SEGMENTS = ["src", "test", "evidence", "node_modules"];
 
 function fail(message) {
@@ -55,6 +89,7 @@ function fail(message) {
 
 /** List regular files directly inside one source subdirectory. */
 function listFiles(directory) {
+  if (!fs.existsSync(directory)) return [];
   return fs
     .readdirSync(directory, { withFileTypes: true })
     .filter((entry) => entry.isFile())
@@ -63,8 +98,9 @@ function listFiles(directory) {
 }
 
 /** Compute the allowlisted file set and verify every required file exists. */
-function collectSourceFiles() {
-  const files = new Set(REQUIRED_BUNDLED_PLUGIN_FILES);
+function collectSourceFiles(plugin) {
+  const sourceDirectory = path.join(repoRoot, ...plugin.sourceRelative.split("/"));
+  const files = new Set(plugin.requiredFiles);
   for (const name of listFiles(path.join(sourceDirectory, "lib"))) {
     files.add(`lib/${name}`);
   }
@@ -77,7 +113,7 @@ function collectSourceFiles() {
   );
   if (missing.length > 0) {
     fail(
-      `required dsh-theme file(s) missing from ${path.relative(repoRoot, sourceDirectory).replaceAll("\\", "/")}: ${missing.join(", ")}`,
+      `required ${plugin.id} file(s) missing from ${plugin.sourceRelative}: ${missing.join(", ")}`,
     );
   }
   for (const relative of sorted) {
@@ -89,7 +125,7 @@ function collectSourceFiles() {
     if (
       !relative.startsWith("lib/") &&
       !relative.startsWith("locale/") &&
-      !["cordis.patch.yml", "icon.svg", "README.md", "DETAIL.md"].includes(relative)
+      !plugin.allowedRootFiles.includes(relative)
     ) {
       fail(`refusing to bundle unlisted file: ${relative}`);
     }
@@ -97,11 +133,13 @@ function collectSourceFiles() {
   return sorted;
 }
 
-function main() {
+function preparePlugin(plugin) {
+  const sourceDirectory = path.join(repoRoot, ...plugin.sourceRelative.split("/"));
+  const targetDirectory = path.join(repoRoot, ...plugin.resourcesRelative.split("/"));
   if (!fs.existsSync(path.join(sourceDirectory, "package.json"))) {
-    fail(`source plugin is missing: ${path.relative(repoRoot, sourceDirectory)}`);
+    fail(`source plugin is missing: ${plugin.sourceRelative}`);
   }
-  const files = collectSourceFiles();
+  const files = collectSourceFiles(plugin);
 
   fs.rmSync(targetDirectory, { recursive: true, force: true });
   fs.mkdirSync(targetDirectory, { recursive: true });
@@ -125,16 +163,19 @@ function main() {
   copied.sort();
   if (JSON.stringify(copied) !== JSON.stringify(files)) {
     fail(
-      `copied file set differs from the allowlist: expected ${JSON.stringify(files)}, got ${JSON.stringify(copied)}`,
+      `copied file set for ${plugin.id} differs from the allowlist: expected ${JSON.stringify(files)}, got ${JSON.stringify(copied)}`,
     );
   }
-
   console.log(
-    `[prepare-b-plugins] dsh-theme: ${files.length} files -> ${path.relative(repoRoot, targetDirectory).replaceAll("\\", "/")}`,
+    `[prepare-b-plugins] ${plugin.id}: ${files.length} files -> ${plugin.resourcesRelative}`,
   );
 }
 
-// Only run when executed directly: `vsix-inspect.mjs` imports the allowlist from
+function main() {
+  for (const plugin of BUNDLED_PLUGINS) preparePlugin(plugin);
+}
+
+// Only run when executed directly: `vsix-inspect.mjs` imports the allowlists from
 // this module and must not trigger a rebuild as a side effect.
 if (
   process.argv[1] !== undefined &&

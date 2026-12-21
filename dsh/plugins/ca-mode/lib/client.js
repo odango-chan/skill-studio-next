@@ -1,0 +1,816 @@
+// GENERATED FILE - do not edit.
+// Source: dsh/plugins/ca-mode/src/{contract,runtime,client}.ts
+// Regenerate with: pnpm run build:ca-mode-plugin
+window.__ModuleLoader__.load({
+  id: "@skill-studio-next/ca-mode",
+  factory() {
+    "use strict";
+    var __modules = Object.create(null);
+    var __cache = Object.create(null);
+    __modules["./contract.js"] = function (module, exports) {
+      "use strict";
+      /**
+       * SKILL Studio CA Mode workspace bridge contract (B side, pure).
+       *
+       * The C-line VS Code extension serves one workspace revision through its
+       * existing loopback adapter. This browser-side runtime reads that state, asks
+       * the Host half to move the current DSH Session with the native
+       * `ctx.workingDirectory.set(agent, path)` API, and acknowledges the observed
+       * Session directory back to C.
+       *
+       * This package deliberately owns only the C3 workspace binding bridge. It does
+       * not implement an editor hook, a theme, a Session manager or a second port.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.parseWorkspaceState = parseWorkspaceState;
+      exports.parseHostStatus = parseHostStatus;
+      exports.parseHostSetResult = parseHostSetResult;
+      exports.buildAck = buildAck;
+      exports.bridgeUrls = bridgeUrls;
+      /** Version of the C↔B workspace wire contract. */
+      exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = "1.0";
+      /** Source marker carried by C's state. */
+      exports.WORKSPACE_BRIDGE_SOURCE = "skill-studio-vscode";
+      /** Source marker this plugin echoes in an acknowledgement. */
+      exports.WORKSPACE_ACK_SOURCE = "ca-mode";
+      /** Client plugin version reported to C. */
+      exports.CLIENT_PLUGIN_VERSION = "0.1.0";
+      /** Paths relative to the adapter prefix. */
+      exports.WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
+      exports.WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+      /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
+      exports.WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
+      exports.WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
+      function isRecord(value) {
+          return typeof value === "object" && value !== null && !Array.isArray(value);
+      }
+      function boundedText(value, max) {
+          return typeof value === "string" && value.length > 0 && value.length <= max;
+      }
+      function isNonNegativeInteger(value) {
+          return typeof value === "number" && Number.isInteger(value) && value >= 0;
+      }
+      /** Validate one state revision. Unknown extra diagnostic fields are tolerated. */
+      function parseWorkspaceState(raw) {
+          if (!isRecord(raw))
+              return { ok: false, reason: "not-an-object" };
+          if (raw.protocolVersion !== exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION) {
+              return { ok: false, reason: "protocol-version" };
+          }
+          if (raw.source !== exports.WORKSPACE_BRIDGE_SOURCE)
+              return { ok: false, reason: "source" };
+          if (!boundedText(raw.instanceId, 128))
+              return { ok: false, reason: "instance-id" };
+          if (!isNonNegativeInteger(raw.revision))
+              return { ok: false, reason: "revision" };
+          if (!boundedText(raw.ackToken, 128))
+              return { ok: false, reason: "ack-token" };
+          if (!isNonNegativeInteger(raw.resumeEpoch))
+              return { ok: false, reason: "resume-epoch" };
+          if (typeof raw.apply !== "boolean")
+              return { ok: false, reason: "apply" };
+          const targetPath = raw.targetPath;
+          if (targetPath !== null && !boundedText(targetPath, 4096)) {
+              return { ok: false, reason: "target-path" };
+          }
+          if (!boundedText(raw.bindingState, 64))
+              return { ok: false, reason: "binding-state" };
+          if (!boundedText(raw.state, 64))
+              return { ok: false, reason: "state" };
+          if (typeof raw.manual !== "boolean")
+              return { ok: false, reason: "manual" };
+          if (!boundedText(raw.reason, 256))
+              return { ok: false, reason: "reason" };
+          return {
+              ok: true,
+              state: {
+                  protocolVersion: exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+                  source: exports.WORKSPACE_BRIDGE_SOURCE,
+                  instanceId: raw.instanceId,
+                  revision: raw.revision,
+                  ackToken: raw.ackToken,
+                  resumeEpoch: raw.resumeEpoch,
+                  apply: raw.apply,
+                  targetPath,
+                  bindingState: raw.bindingState,
+                  state: raw.state,
+                  manual: raw.manual,
+                  reason: raw.reason,
+              },
+          };
+      }
+      /** Parse the Host status route. */
+      function parseHostStatus(raw) {
+          if (!isRecord(raw))
+              return null;
+          if (typeof raw.supported !== "boolean" || typeof raw.live !== "boolean")
+              return null;
+          if (!boundedText(raw.sessionId, 128))
+              return null;
+          const cwd = raw.cwd;
+          if (cwd !== null && !boundedText(cwd, 4096))
+              return null;
+          const external = parseExternal(raw.external);
+          if (external === undefined)
+              return null;
+          return {
+              supported: raw.supported,
+              live: raw.live,
+              sessionId: raw.sessionId,
+              cwd,
+              external,
+          };
+      }
+      /** Parse the Host set route. */
+      function parseHostSetResult(raw) {
+          if (!isRecord(raw))
+              return null;
+          if (typeof raw.ok !== "boolean" ||
+              typeof raw.supported !== "boolean" ||
+              typeof raw.changed !== "boolean" ||
+              typeof raw.verified !== "boolean") {
+              return null;
+          }
+          if (!boundedText(raw.sessionId, 128))
+              return null;
+          const cwd = raw.cwd;
+          if (cwd !== null && !boundedText(cwd, 4096))
+              return null;
+          const external = parseExternal(raw.external);
+          if (external === undefined)
+              return null;
+          const error = raw.error;
+          if (error !== null && !boundedText(error, 512))
+              return null;
+          const reason = raw.reason;
+          if (reason !== null && !boundedText(reason, 256))
+              return null;
+          return {
+              ok: raw.ok,
+              supported: raw.supported,
+              sessionId: raw.sessionId,
+              cwd,
+              changed: raw.changed,
+              verified: raw.verified,
+              error,
+              reason,
+              external,
+          };
+      }
+      function parseExternal(value) {
+          if (value === null)
+              return null;
+          if (!isRecord(value))
+              return undefined;
+          if (!boundedText(value.cwd, 4096))
+              return undefined;
+          if (typeof value.at !== "number" || !Number.isFinite(value.at))
+              return undefined;
+          return { cwd: value.cwd, at: value.at };
+      }
+      /** Build one ack with the exact wire field set C validates. */
+      function buildAck(input) {
+          return {
+              protocolVersion: exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+              source: exports.WORKSPACE_ACK_SOURCE,
+              instanceId: input.state.instanceId,
+              revision: input.state.revision,
+              ackToken: input.state.ackToken,
+              status: input.status,
+              sessionId: input.sessionId,
+              cwd: input.cwd,
+              targetPath: input.targetPath,
+              external: input.external,
+              verified: input.verified,
+              reason: input.reason,
+              error: input.error,
+              pluginVersion: exports.CLIENT_PLUGIN_VERSION,
+          };
+      }
+      /** Resolve the bridge endpoints from the framed page path. */
+      function bridgeUrls(pathname) {
+          const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
+          if (match === null)
+              return null;
+          const prefix = `/${match[1] ?? ""}`;
+          return {
+              stateUrl: `${prefix}/${exports.WORKSPACE_STATE_PATH}`,
+              ackUrl: `${prefix}/${exports.WORKSPACE_ACK_PATH}`,
+              hostSetUrl: `${prefix}${exports.WORKSPACE_HOST_SET_PATH}`,
+              hostStatusUrl: `${prefix}${exports.WORKSPACE_HOST_STATUS_PATH}`,
+          };
+      }
+
+    };
+    __modules["./runtime.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * Browser-side CA Mode workspace runtime.
+       *
+       * It is deliberately environment-injected: the real client plugin supplies
+       * fetch, timers and the current DSH Session id, while tests supply fakes. It
+       * never touches the DOM, never manages Sessions and never opens a port.
+       *
+       * Every poll reads C's desired revision, reads the Host's observed Session
+       * directory, and only then applies the target through the Host's native
+       * `workingDirectory.set` route. Success is acknowledged only with the Host's
+       * read-back. A manual DSH-side directory choice is reported as `manual` and is
+       * never overwritten until C publishes a new `resumeEpoch`.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WorkspaceRuntime = exports.WORKSPACE_REDISCOVERY_INTERVAL_MS = exports.WORKSPACE_FAILURE_THRESHOLD = exports.WORKSPACE_REQUEST_TIMEOUT_MS = exports.WORKSPACE_POLL_INTERVAL_MS = void 0;
+      const contract_js_1 = require("./contract.js");
+      /** Default poll interval; one same-origin state read. */
+      exports.WORKSPACE_POLL_INTERVAL_MS = 1200;
+      /** A request taking longer than this is abandoned; the next poll retries. */
+      exports.WORKSPACE_REQUEST_TIMEOUT_MS = 4000;
+      /** Consecutive transport failures before reporting a disconnected link. */
+      exports.WORKSPACE_FAILURE_THRESHOLD = 3;
+      /** Slower retry interval after the bridge route disappeared. */
+      exports.WORKSPACE_REDISCOVERY_INTERVAL_MS = 5000;
+      class WorkspaceRuntime {
+          env;
+          now;
+          timer = null;
+          pollDelay = exports.WORKSPACE_POLL_INTERVAL_MS;
+          inFlight = false;
+          stopped = false;
+          activeController = null;
+          failures = 0;
+          lastState = null;
+          lastSentSignature = null;
+          previousSessionId = null;
+          manualBlocked = false;
+          manualReason = null;
+          manualBlockEpoch = null;
+          lastResumeEpoch = null;
+          lastInstanceId = null;
+          lastError = null;
+          lastAckStatus = null;
+          link = "unmanaged";
+          constructor(environment) {
+              this.env = environment;
+              this.now = environment.now ?? (() => Date.now());
+          }
+          /** Begin managed discovery. Returns an idempotent disposer. */
+          start() {
+              if (this.stopped || this.env.stateUrl === "")
+                  return () => { };
+              this.schedulePoll(exports.WORKSPACE_POLL_INTERVAL_MS);
+              void this.poll();
+              return () => this.dispose();
+          }
+          /** Stop polling and abandon in-flight work. */
+          dispose() {
+              if (this.stopped)
+                  return;
+              this.stopped = true;
+              this.stopPoll();
+              this.activeController?.abort();
+              this.activeController = null;
+          }
+          /** Diagnostics for tests and the optional debug channel. */
+          diagnostics() {
+              return {
+                  link: this.link,
+                  revision: this.lastState?.revision ?? null,
+                  instanceId: this.lastState?.instanceId ?? null,
+                  lastAck: this.lastAckStatus,
+                  lastError: this.lastError,
+                  manualBlocked: this.manualBlocked,
+                  manualReason: this.manualReason,
+                  sessionId: this.previousSessionId,
+              };
+          }
+          /** Fetch, reconcile and acknowledge once. Never throws. */
+          async poll() {
+              if (this.stopped || this.inFlight)
+                  return;
+              this.inFlight = true;
+              try {
+                  await this.pollInner();
+              }
+              catch (error) {
+                  this.noteFailure(error instanceof Error ? error.message : String(error));
+              }
+              finally {
+                  this.inFlight = false;
+              }
+          }
+          async pollInner() {
+              const state = await this.readState();
+              if (this.stopped || state === null)
+                  return;
+              if (state === "absent") {
+                  this.link = this.link === "managed" ? "reconnecting" : "unmanaged";
+                  this.setPollInterval(exports.WORKSPACE_REDISCOVERY_INTERVAL_MS);
+                  return;
+              }
+              if (state === "no-instance") {
+                  this.link = "reconnecting";
+                  this.setPollInterval(exports.WORKSPACE_POLL_INTERVAL_MS);
+                  return;
+              }
+              this.link = "managed";
+              this.failures = 0;
+              this.lastError = null;
+              this.lastState = state;
+              this.resetForState(state);
+              const sessionId = this.env.getCurrentSessionId();
+              if (sessionId === null) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "no-session",
+                      sessionId: null,
+                      cwd: null,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: null,
+                      verified: false,
+                      reason: "no-active-session",
+                      error: null,
+                  }));
+                  return;
+              }
+              const status = await this.readHostStatus(sessionId);
+              if (this.stopped)
+                  return;
+              if (status === "unavailable") {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "unsupported",
+                      sessionId,
+                      cwd: null,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: null,
+                      verified: false,
+                      reason: "workspace-bridge-route-missing",
+                      error: "workspace-bridge-route-missing",
+                  }));
+                  return;
+              }
+              if (status === "failure") {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "failed",
+                      sessionId,
+                      cwd: null,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: null,
+                      verified: false,
+                      reason: "host-status-failed",
+                      error: this.lastError ?? "host-status-failed",
+                  }));
+                  return;
+              }
+              if (!status.supported) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "unsupported",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: status.external,
+                      verified: false,
+                      reason: "dsh-working-directory-unsupported",
+                      error: "dsh-working-directory-unsupported",
+                  }));
+                  return;
+              }
+              if (!status.live) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "no-session",
+                      sessionId,
+                      cwd: null,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: null,
+                      verified: false,
+                      reason: "session-not-live",
+                      error: null,
+                  }));
+                  return;
+              }
+              const previousSessionId = this.previousSessionId;
+              if (previousSessionId === null) {
+                  this.previousSessionId = sessionId;
+              }
+              else if (previousSessionId !== sessionId) {
+                  this.previousSessionId = sessionId;
+                  if (!state.manual &&
+                      state.apply &&
+                      state.targetPath !== null &&
+                      !samePathText(status.cwd, state.targetPath)) {
+                      // The user opened a different DSH Session whose directory is not the
+                      // VS Code workspace. Treat that as a manual workspace choice.
+                      this.manualBlocked = true;
+                      this.manualReason = "session-switched";
+                  }
+              }
+              if (state.manual) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "manual",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath: state.apply ? state.targetPath : null,
+                      external: status.external,
+                      verified: false,
+                      reason: "dsh-manual-override",
+                      error: null,
+                  }));
+                  return;
+              }
+              if (status.external === null) {
+                  this.manualBlockEpoch = null;
+              }
+              else if (state.apply) {
+                  if (this.manualBlockEpoch === null)
+                      this.manualBlockEpoch = state.resumeEpoch;
+                  if (state.resumeEpoch <= this.manualBlockEpoch) {
+                      this.manualBlocked = true;
+                      this.manualReason = "external-cwd-change";
+                  }
+                  else {
+                      // C published a new resume epoch after the manual choice: the user asked
+                      // to follow again, so the Host set route may clear its external marker.
+                      this.manualBlocked = false;
+                      this.manualReason = null;
+                  }
+              }
+              if (this.manualBlocked) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "manual",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath: state.targetPath,
+                      external: status.external ?? { cwd: status.cwd ?? "", at: this.now() },
+                      verified: false,
+                      reason: this.manualReason ?? "dsh-manual-override",
+                      error: null,
+                  }));
+                  return;
+              }
+              const targetPath = state.targetPath;
+              if (!state.apply || targetPath === null) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "observed",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath: null,
+                      external: status.external,
+                      verified: false,
+                      reason: state.reason,
+                      error: null,
+                  }));
+                  return;
+              }
+              const applied = await this.applyTarget(state, sessionId, targetPath);
+              if (this.stopped)
+                  return;
+              if (applied === "unavailable") {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "unsupported",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath,
+                      external: status.external,
+                      verified: false,
+                      reason: "workspace-bridge-route-missing",
+                      error: "workspace-bridge-route-missing",
+                  }));
+                  return;
+              }
+              if (applied === "failure") {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "failed",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath,
+                      external: status.external,
+                      verified: false,
+                      reason: "host-set-failed",
+                      error: this.lastError ?? "host-set-failed",
+                  }));
+                  return;
+              }
+              if (!applied.supported) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "unsupported",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath,
+                      external: status.external,
+                      verified: false,
+                      reason: applied.error ?? "dsh-working-directory-unsupported",
+                      error: applied.error ?? "dsh-working-directory-unsupported",
+                  }));
+                  return;
+              }
+              if (!applied.ok) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: applied.error === "session-not-live" ? "no-session" : "failed",
+                      sessionId,
+                      cwd: status.cwd,
+                      targetPath: state.targetPath,
+                      external: status.external,
+                      verified: false,
+                      reason: applied.error ?? applied.reason ?? "set-failed",
+                      error: applied.error ?? null,
+                  }));
+                  return;
+              }
+              if (!applied.verified || applied.cwd === null) {
+                  await this.sendAck((0, contract_js_1.buildAck)({
+                      state,
+                      status: "failed",
+                      sessionId,
+                      cwd: applied.cwd,
+                      targetPath: state.targetPath,
+                      external: null,
+                      verified: false,
+                      reason: "not-verified",
+                      error: "not-verified",
+                  }));
+                  return;
+              }
+              await this.sendAck((0, contract_js_1.buildAck)({
+                  state,
+                  status: applied.changed ? "applied" : "already-matched",
+                  sessionId,
+                  cwd: applied.cwd,
+                  targetPath,
+                  external: null,
+                  verified: true,
+                  reason: null,
+                  error: null,
+              }));
+              this.manualBlockEpoch = null;
+          }
+          resetForState(state) {
+              if (this.lastInstanceId !== state.instanceId) {
+                  this.lastInstanceId = state.instanceId;
+                  this.previousSessionId = null;
+                  this.manualBlocked = false;
+                  this.manualReason = null;
+                  this.manualBlockEpoch = null;
+                  this.lastResumeEpoch = state.resumeEpoch;
+                  this.lastSentSignature = null;
+                  this.lastAckStatus = null;
+              }
+              if (this.lastResumeEpoch === null) {
+                  this.lastResumeEpoch = state.resumeEpoch;
+              }
+              else if (state.resumeEpoch > this.lastResumeEpoch) {
+                  // Explicit user "follow again": clear the manual block and allow the
+                  // current Session to be moved to C's current target.
+                  this.lastResumeEpoch = state.resumeEpoch;
+                  this.manualBlocked = false;
+                  this.manualReason = null;
+                  this.previousSessionId = null;
+              }
+              else if (state.resumeEpoch < this.lastResumeEpoch) {
+                  // C's state owner restarted (for example an Extension Host reload) and
+                  // its in-memory counter starts at zero. Do not mistake that reset for an
+                  // explicit resume: keep the manual block until the user actually resumes.
+                  this.lastResumeEpoch = state.resumeEpoch;
+              }
+          }
+          async readState() {
+              const result = await this.http(this.env.stateUrl, { method: "GET" });
+              if (result.status === 404)
+                  return "absent";
+              if (result.status === 503)
+                  return "no-instance";
+              if (!result.ok) {
+                  this.noteFailure(`state-http-${result.status}`);
+                  return null;
+              }
+              const parsed = (0, contract_js_1.parseWorkspaceState)(result.body);
+              if (!parsed.ok) {
+                  this.noteFailure(`state-${parsed.reason}`);
+                  return null;
+              }
+              return parsed.state;
+          }
+          async readHostStatus(sessionId) {
+              const url = `${this.env.hostStatusUrl}?sessionId=${encodeURIComponent(sessionId)}`;
+              const result = await this.http(url, { method: "GET" });
+              if (result.status === 404)
+                  return "unavailable";
+              if (!result.ok) {
+                  this.lastError = `host-status-http-${result.status}`;
+                  return "failure";
+              }
+              const status = (0, contract_js_1.parseHostStatus)(result.body);
+              if (status === null) {
+                  this.lastError = "host-status-invalid";
+                  return "failure";
+              }
+              return status;
+          }
+          async applyTarget(state, sessionId, targetPath) {
+              const result = await this.http(this.env.hostSetUrl, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                      protocolVersion: state.protocolVersion,
+                      source: "ca-mode",
+                      instanceId: state.instanceId,
+                      revision: state.revision,
+                      ackToken: state.ackToken,
+                      resumeEpoch: state.resumeEpoch,
+                      sessionId,
+                      path: targetPath,
+                  }),
+              });
+              if (result.status === 404)
+                  return "unavailable";
+              if (!result.ok) {
+                  this.lastError = `host-set-http-${result.status}`;
+                  return "failure";
+              }
+              const parsed = (0, contract_js_1.parseHostSetResult)(result.body);
+              if (parsed === null) {
+                  this.lastError = "host-set-invalid";
+                  return "failure";
+              }
+              return parsed;
+          }
+          async sendAck(ack) {
+              const signature = JSON.stringify(ack);
+              if (signature === this.lastSentSignature)
+                  return;
+              const result = await this.http(this.env.ackUrl, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify(ack),
+              });
+              // 2xx means accepted. A 4xx is terminal for this revision: C has already
+              // moved to another revision or rejected a malformed/foreign ack, so retrying
+              // the same payload would loop forever.
+              if (result.ok || (result.status >= 400 && result.status < 500)) {
+                  this.lastSentSignature = signature;
+                  this.lastAckStatus = ack.status;
+                  this.lastError = result.ok ? null : `ack-http-${result.status}`;
+              }
+              else {
+                  this.lastError = `ack-http-${result.status}`;
+              }
+          }
+          async http(url, init) {
+              const controller = new AbortController();
+              this.activeController = controller;
+              const timer = (this.env.setTimeout ?? globalThis.setTimeout)(() => controller.abort(), exports.WORKSPACE_REQUEST_TIMEOUT_MS);
+              try {
+                  const response = await this.env.fetch(url, { ...init, signal: controller.signal });
+                  let body;
+                  try {
+                      body = await response.json();
+                  }
+                  catch {
+                      body = null;
+                  }
+                  return { ok: response.ok, status: response.status, body };
+              }
+              finally {
+                  (this.env.clearTimeout ?? globalThis.clearTimeout)(timer);
+                  if (this.activeController === controller)
+                      this.activeController = null;
+              }
+          }
+          noteFailure(reason) {
+              this.failures += 1;
+              this.lastError = reason;
+              if (this.failures >= exports.WORKSPACE_FAILURE_THRESHOLD) {
+                  this.link = "disconnected";
+                  this.log("caMode.workspace.transport-failures", { failures: this.failures, reason });
+              }
+          }
+          schedulePoll(delay) {
+              if (this.stopped)
+                  return;
+              this.stopPoll();
+              this.pollDelay = delay;
+              const setIntervalFn = this.env.setInterval ?? ((callback, ms) => setInterval(callback, ms));
+              this.timer = setIntervalFn(() => {
+                  void this.poll();
+              }, delay);
+          }
+          stopPoll() {
+              if (this.timer !== null) {
+                  (this.env.clearInterval ??
+                      ((handle) => clearInterval(handle)))(this.timer);
+              }
+              this.timer = null;
+          }
+          setPollInterval(delay) {
+              if (this.pollDelay === delay)
+                  return;
+              this.schedulePoll(delay);
+          }
+          log(event, data) {
+              this.env.log?.(event, data);
+          }
+      }
+      exports.WorkspaceRuntime = WorkspaceRuntime;
+      /** Compare two paths well enough to detect an unchanged directory across hosts. */
+      function samePathText(left, right) {
+          if (left === null)
+              return false;
+          const normalize = (value) => value.replaceAll("\\", "/").replace(/\/+$/u, "");
+          const a = normalize(left);
+          const b = normalize(right);
+          if (a === b)
+              return true;
+          const windowsPath = /^[A-Za-z]:\//u.test(a) || /^[A-Za-z]:\//u.test(b);
+          return windowsPath && a.toLowerCase() === b.toLowerCase();
+      }
+
+    };
+    __modules["./client.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * Browser half of the CA Mode workspace bridge.
+       *
+       * DSH's client-module loader materializes the generated `lib/client.js` from
+       * this file. The plugin observes the current main-view Session and runs the
+       * bridge runtime against the same-origin loopback endpoints. It does not
+       * render UI, touch the theme, or create Sessions.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.currentSessionId = currentSessionId;
+      const contract_js_1 = require("./contract.js");
+      const runtime_js_1 = require("./runtime.js");
+      function browserWindow() {
+          const scope = globalThis;
+          return scope.window ?? null;
+      }
+      /** The current DSH main-view Session id, or null when no Session is selected. */
+      function currentSessionId(ctx) {
+          const ui = typeof ctx.get === "function"
+              ? ctx.get("uiSession")
+              : undefined;
+          const current = ui?.adapter?.current?.getSnapshot?.();
+          const fromUi = current?.props?.sessionId ?? current?.key;
+          if (typeof fromUi === "string" && fromUi !== "")
+              return fromUi;
+          const list = ctx.sessions?.list.getSnapshot();
+          if (list === undefined)
+              return null;
+          for (const [id, summary] of Object.entries(list.byId)) {
+              if (summary === undefined)
+                  continue;
+              const retained = summary.retainedBy;
+              const mainView = retained === undefined ? 0 : (retained.mainView ?? 0);
+              if (mainView > 0)
+                  return id;
+          }
+          return null;
+      }
+      const plugin = {
+          name: "skill-studio-ca-mode",
+          inject: ["sessions"],
+          apply(ctx) {
+              const page = browserWindow();
+              const urls = (0, contract_js_1.bridgeUrls)(page?.location.pathname ?? "");
+              if (page === null || urls === null)
+                  return;
+              ctx.effect(() => {
+                  const environment = {
+                      ...urls,
+                      fetch: (url, init) => page.fetch(url, init),
+                      getCurrentSessionId: () => currentSessionId(ctx),
+                      now: () => Date.now(),
+                      setInterval: (callback, ms) => setInterval(callback, ms),
+                      clearInterval: (handle) => clearInterval(handle),
+                      setTimeout: (callback, ms) => setTimeout(callback, ms),
+                      clearTimeout: (handle) => clearTimeout(handle),
+                      log: () => { },
+                  };
+                  const runtime = new runtime_js_1.WorkspaceRuntime(environment);
+                  return runtime.start();
+              }, "ca-mode: workspace binding bridge");
+          },
+      };
+      exports.default = plugin;
+
+    };
+    function __require(id) {
+      var cached = __cache[id];
+      if (cached !== undefined) return cached.exports;
+      var module = { exports: {} };
+      __cache[id] = module;
+      __modules[id](module, module.exports, __require);
+      return module.exports;
+    }
+    var entry = __require("./client.js");
+    return entry.default !== undefined ? entry.default : entry;
+  },
+});
