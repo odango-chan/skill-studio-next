@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { packageThemeExtension, resolveVsceCli } from "../theme-vscode/package-theme.mjs";
 import {
   BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+  BUNDLED_PLUGIN_SOURCE_RELATIVE,
   CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
   CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
   REQUIRED_BUNDLED_PLUGIN_FILES,
