@@ -200,6 +200,8 @@ function parseArgs(argv) {
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    // pnpm may forward the `--` separator to the script; it is not an option.
+    if (arg === "--") continue;
     if (arg === "--help" || arg === "-h") {
       options.help = true;
       continue;
