@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-ppt.json",
+    "sha256": "ce3f2da5828f98e830dfeca741a97228093fffa4e5a0e80fcaa9fac03ea6b98e",
+    "bytes": 8308
+  },
+  "artifact": {
+    "path": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-ppt.html",
+    "sha256": "d50b115f502b9d4d879346bf68271e0b7f6d13370e76b9fe862d99acfebe253a",
+    "bytes": 859922
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "legend/vertical-overflow",
+      "severity": "error",
+      "message": "[legend/vertical-overflow] architecture legend needs 1 rows, which would start at y=647 above the available legend band at y=658.",
+      "subject": {
+        "diagramType": "architecture",
+        "path": "/meta/legend"
+      },
+      "evidence": {
+        "rowCount": 1,
+        "requiredTopY": 647,
+        "availableTopY": 658
+      },
+      "supportedFixes": [
+        "shorten legend labels, hide nonessential entries, or use a wider viewBox"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\evidence\\review-5\\01-overall-product-architecture-ppt.finalize.json",
+    "summaryReceipt": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\evidence\\review-5\\01-overall-product-architecture-ppt.finalize-summary.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-21T08:03:28.992Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.2.0 → 3.4.0. A previous check at 2026-12-21T08:03:28.992Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2753,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-ppt.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

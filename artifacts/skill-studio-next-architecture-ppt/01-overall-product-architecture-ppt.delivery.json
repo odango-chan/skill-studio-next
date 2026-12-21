@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "22fc9432-29a7-4e1b-adfb-bf4f24dc1f70",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-ppt.json",
+  "output": "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-ppt.html",
+  "specification": {
+    "sha256": "248d919acf8c6f51f150cde6458b7ff911795cf421d12aec3570117cb476a7aa",
+    "bytes": 8497
+  },
+  "artifact": {
+    "sha256": "fc9165d289bd40e7586b4084f6108d7229c88825e98e5b496a956dc622959531",
+    "bytes": 860433
+  }
+}

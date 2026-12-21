@@ -1,0 +1,3073 @@
+{
+    "image":  "C:\\Users\\z00587616\\Documents\\ConnectionAgent\\skill-studio-next\\.agents\\worktrees\\arch-ppt-16x9-20261221\\artifacts\\skill-studio-next-architecture-ppt\\01-overall-product-architecture-slide-with-title.png",
+    "language":  "zh-Hans",
+    "width":  1920,
+    "height":  1080,
+    "text":  "． SKILL Studio Next 总 体 产 品 架 构 Cordis P1ugins vO ． 6 基 线 。 三 职 责 层 犭 虫 立 演 进 ． VS Code × DSH 双 宿 主 协 同 。 VS COde Extensions （ 狴 立 演 i 甚 ） 受 控 实 例 隔 离 与 生 命 周 期 管 理 SKILL StUdiO Extension Pack A 所 需 Extensions 完 整 入 口 - 只 nl 安 蒸 - 不 含 B ， 不 殛 运 行 时 。 DSH fo 「 VS Code （ 戏 届 主 协 同 。 独 立 演 DSH Cordis P1ugins （ 仅 两 个 独 立 Ptugin 。 独 立 演 選 ） dsh-theme Package Exptorer 独 立 只 读 Extension 公 廾 矿 囗 SkiII Python S K 且 L 专 用 编 辑 / 自 用 VS Code Theme 安 ／ 们 爵 DSH fo 「 VS VS COde Extension Code (C) · 地 立 安 装 ／ 使 用 Studio · 《 乍 者 资 源 含 Hast HaIf 。 安 / DSH 原 生 主 以 注 册 / 应 用 0 安 ／ 廾 吸 LOCa1 8rid 就 创 建 / 后 动 ／ 管 理 受 短 实 例 豈 腔 OSH 实 例 《 0 “ OSH Chat 旧 Chat 谲 求 。 ul•gridge Chat 回 复 。 gridge•ul VS COde Host VS Code Host Extenszon Host Editor API Theme API № rk 毓 0 0 ， 不 与 0 Se 粕 n 合 外 部 DSH 《 不 豈 C 的 ） 用 户 自 行 启 动 的 DSH 实 例 Workspace DSH Desktop ， dsh web ， 具 《 岜 外 部 实 侨 ] C 不 观 ／ 不 丿 不 愠 / 不 0 改 ／ 不 上 图 例 〔 二 〕 A VS Code Extensions 〔 二 〕 8 · DSH @ DSH for VS Code DSH 《 生 Chat 。 C 佾 亇 0 〔 二 〕 Extension Pack （ 完 整 安 装 入 口 ） 受 控 DSH Web HOSt Session 。 Agent 执 《 亍 （ 不 经 ca-mode) 仉 鬍 安 8 - 在 口 症 0 卜 一 H E / P ， 〔 二 》 运 行 宿 主 / 外 部 实 例",
+    "lines":  [
+                  {
+                      "text":  "． SKILL Studio Next 总 体 产 品 架 构",
+                      "words":  [
+                                    {
+                                        "text":  "．",
+                                        "x":  165,
+                                        "y":  48,
+                                        "width":  13,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "SKILL",
+                                        "x":  194,
+                                        "y":  43,
+                                        "width":  75,
+                                        "height":  22
+                                    },
+                                    {
+                                        "text":  "Studio",
+                                        "x":  278,
+                                        "y":  42,
+                                        "width":  89,
+                                        "height":  23
+                                    },
+                                    {
+                                        "text":  "Next",
+                                        "x":  378,
+                                        "y":  43,
+                                        "width":  65,
+                                        "height":  22
+                                    },
+                                    {
+                                        "text":  "总",
+                                        "x":  452,
+                                        "y":  39,
+                                        "width":  29,
+                                        "height":  29
+                                    },
+                                    {
+                                        "text":  "体",
+                                        "x":  482,
+                                        "y":  39,
+                                        "width":  29,
+                                        "height":  29
+                                    },
+                                    {
+                                        "text":  "产",
+                                        "x":  512,
+                                        "y":  39,
+                                        "width":  28,
+                                        "height":  29
+                                    },
+                                    {
+                                        "text":  "品",
+                                        "x":  543,
+                                        "y":  40,
+                                        "width":  26,
+                                        "height":  28
+                                    },
+                                    {
+                                        "text":  "架",
+                                        "x":  571,
+                                        "y":  39,
+                                        "width":  29,
+                                        "height":  29
+                                    },
+                                    {
+                                        "text":  "构",
+                                        "x":  601,
+                                        "y":  39,
+                                        "width":  28,
+                                        "height":  29
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Cordis P1ugins",
+                      "words":  [
+                                    {
+                                        "text":  "Cordis",
+                                        "x":  583,
+                                        "y":  986,
+                                        "width":  44,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "P1ugins",
+                                        "x":  635,
+                                        "y":  986,
+                                        "width":  51,
+                                        "height":  12
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "vO ． 6 基 线 。 三 职 责 层 犭 虫 立 演 进 ． VS Code × DSH 双 宿 主 协 同",
+                      "words":  [
+                                    {
+                                        "text":  "vO",
+                                        "x":  166,
+                                        "y":  84,
+                                        "width":  17,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "．",
+                                        "x":  184,
+                                        "y":  94,
+                                        "width":  3,
+                                        "height":  3
+                                    },
+                                    {
+                                        "text":  "6",
+                                        "x":  188,
+                                        "y":  84,
+                                        "width":  8,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "基",
+                                        "x":  201,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "线",
+                                        "x":  219,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  242,
+                                        "y":  90,
+                                        "width":  2,
+                                        "height":  3
+                                    },
+                                    {
+                                        "text":  "三",
+                                        "x":  250,
+                                        "y":  84,
+                                        "width":  16,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "职",
+                                        "x":  267,
+                                        "y":  83,
+                                        "width":  17,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "责",
+                                        "x":  285,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "层",
+                                        "x":  302,
+                                        "y":  83,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "犭",
+                                        "x":  319,
+                                        "y":  83,
+                                        "width":  6,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "虫",
+                                        "x":  325,
+                                        "y":  82,
+                                        "width":  11,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  337,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "演",
+                                        "x":  354,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "进",
+                                        "x":  371,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "．",
+                                        "x":  394,
+                                        "y":  90,
+                                        "width":  2,
+                                        "height":  3
+                                    },
+                                    {
+                                        "text":  "VS",
+                                        "x":  402,
+                                        "y":  84,
+                                        "width":  19,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "Code",
+                                        "x":  427,
+                                        "y":  83,
+                                        "width":  39,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "×",
+                                        "x":  473,
+                                        "y":  88,
+                                        "width":  8,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  489,
+                                        "y":  84,
+                                        "width":  31,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "双",
+                                        "x":  527,
+                                        "y":  83,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "宿",
+                                        "x":  544,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "主",
+                                        "x":  561,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "协",
+                                        "x":  579,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "同",
+                                        "x":  597,
+                                        "y":  83,
+                                        "width":  15,
+                                        "height":  16
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "。 VS COde Extensions （ 狴 立 演 i 甚 ）",
+                      "words":  [
+                                    {
+                                        "text":  "。",
+                                        "x":  328,
+                                        "y":  341,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "VS",
+                                        "x":  339,
+                                        "y":  337,
+                                        "width":  13,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "COde",
+                                        "x":  360,
+                                        "y":  337,
+                                        "width":  25,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Extensions",
+                                        "x":  393,
+                                        "y":  337,
+                                        "width":  66,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "（",
+                                        "x":  466,
+                                        "y":  337,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "狴",
+                                        "x":  471,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  482,
+                                        "y":  337,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "演",
+                                        "x":  493,
+                                        "y":  337,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "i",
+                                        "x":  504,
+                                        "y":  337,
+                                        "width":  3,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "甚",
+                                        "x":  507,
+                                        "y":  336,
+                                        "width":  8,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "）",
+                                        "x":  516,
+                                        "y":  337,
+                                        "width":  4,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "受 控 实 例 隔 离 与 生 命 周 期 管 理",
+                      "words":  [
+                                    {
+                                        "text":  "受",
+                                        "x":  627,
+                                        "y":  83,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "控",
+                                        "x":  644,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  662,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  679,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "隔",
+                                        "x":  697,
+                                        "y":  83,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "离",
+                                        "x":  714,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "与",
+                                        "x":  731,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "生",
+                                        "x":  748,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "命",
+                                        "x":  766,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "周",
+                                        "x":  783,
+                                        "y":  83,
+                                        "width":  16,
+                                        "height":  16
+                                    },
+                                    {
+                                        "text":  "期",
+                                        "x":  800,
+                                        "y":  82,
+                                        "width":  17,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "管",
+                                        "x":  818,
+                                        "y":  82,
+                                        "width":  16,
+                                        "height":  17
+                                    },
+                                    {
+                                        "text":  "理",
+                                        "x":  835,
+                                        "y":  83,
+                                        "width":  17,
+                                        "height":  16
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "SKILL StUdiO Extension Pack",
+                      "words":  [
+                                    {
+                                        "text":  "SKILL",
+                                        "x":  630,
+                                        "y":  203,
+                                        "width":  40,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "StUdiO",
+                                        "x":  679,
+                                        "y":  202,
+                                        "width":  48,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "Extension",
+                                        "x":  737,
+                                        "y":  202,
+                                        "width":  72,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "Pack",
+                                        "x":  818,
+                                        "y":  203,
+                                        "width":  32,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "A 所 需 Extensions",
+                      "words":  [
+                                    {
+                                        "text":  "A",
+                                        "x":  667,
+                                        "y":  225,
+                                        "width":  6,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "所",
+                                        "x":  692,
+                                        "y":  224,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "需",
+                                        "x":  702,
+                                        "y":  224,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Extensions",
+                                        "x":  721,
+                                        "y":  224,
+                                        "width":  65,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "完 整 入 口 - 只 nl 安 蒸 - 不 含 B ， 不 殛 运 行 时",
+                      "words":  [
+                                    {
+                                        "text":  "完",
+                                        "x":  629,
+                                        "y":  238,
+                                        "width":  9,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "整",
+                                        "x":  638,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "入",
+                                        "x":  664,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "口",
+                                        "x":  673,
+                                        "y":  239,
+                                        "width":  7,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "-",
+                                        "x":  688,
+                                        "y":  242,
+                                        "width":  2,
+                                        "height":  1
+                                    },
+                                    {
+                                        "text":  "只",
+                                        "x":  697,
+                                        "y":  239,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "nl",
+                                        "x":  705,
+                                        "y":  239,
+                                        "width":  9,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  723,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "蒸",
+                                        "x":  732,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "-",
+                                        "x":  747,
+                                        "y":  242,
+                                        "width":  2,
+                                        "height":  1
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  756,
+                                        "y":  239,
+                                        "width":  8,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "含",
+                                        "x":  765,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "B",
+                                        "x":  779,
+                                        "y":  239,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "，",
+                                        "x":  790,
+                                        "y":  241,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  799,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "殛",
+                                        "x":  807,
+                                        "y":  239,
+                                        "width":  9,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "运",
+                                        "x":  825,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "行",
+                                        "x":  834,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "时",
+                                        "x":  843,
+                                        "y":  238,
+                                        "width":  8,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "。 DSH fo 「 VS Code （ 戏 届 主 协 同",
+                      "words":  [
+                                    {
+                                        "text":  "。",
+                                        "x":  924,
+                                        "y":  341,
+                                        "width":  3,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  936,
+                                        "y":  337,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "fo",
+                                        "x":  963,
+                                        "y":  337,
+                                        "width":  12,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "「",
+                                        "x":  976,
+                                        "y":  339,
+                                        "width":  6,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "VS",
+                                        "x":  989,
+                                        "y":  337,
+                                        "width":  13,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Code",
+                                        "x":  1010,
+                                        "y":  337,
+                                        "width":  25,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "（",
+                                        "x":  1043,
+                                        "y":  337,
+                                        "width":  3,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "戏",
+                                        "x":  1047,
+                                        "y":  337,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "届",
+                                        "x":  1059,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "主",
+                                        "x":  1070,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "协",
+                                        "x":  1081,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "同",
+                                        "x":  1092,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "。 独 立 演",
+                      "words":  [
+                                    {
+                                        "text":  "。",
+                                        "x":  1112,
+                                        "y":  341,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "独",
+                                        "x":  1123,
+                                        "y":  336,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  1135,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "演",
+                                        "x":  1146,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "DSH Cordis P1ugins （ 仅 两 个 独 立 Ptugin",
+                      "words":  [
+                                    {
+                                        "text":  "DSH",
+                                        "x":  1324,
+                                        "y":  337,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Cordis",
+                                        "x":  1351,
+                                        "y":  337,
+                                        "width":  39,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "P1ugins",
+                                        "x":  1398,
+                                        "y":  337,
+                                        "width":  46,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "（",
+                                        "x":  1451,
+                                        "y":  337,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "仅",
+                                        "x":  1456,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "两",
+                                        "x":  1467,
+                                        "y":  337,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "个",
+                                        "x":  1478,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "独",
+                                        "x":  1489,
+                                        "y":  337,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  1501,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "Ptugin",
+                                        "x":  1518,
+                                        "y":  337,
+                                        "width":  39,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "。 独 立 演 選 ）",
+                      "words":  [
+                                    {
+                                        "text":  "。",
+                                        "x":  1567,
+                                        "y":  341,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "独",
+                                        "x":  1578,
+                                        "y":  336,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  1590,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "演",
+                                        "x":  1601,
+                                        "y":  337,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "選",
+                                        "x":  1612,
+                                        "y":  336,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "）",
+                                        "x":  1624,
+                                        "y":  337,
+                                        "width":  3,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "dsh-theme",
+                      "words":  [
+                                    {
+                                        "text":  "dsh-theme",
+                                        "x":  1561,
+                                        "y":  391,
+                                        "width":  72,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Package Exptorer",
+                      "words":  [
+                                    {
+                                        "text":  "Package",
+                                        "x":  232,
+                                        "y":  391,
+                                        "width":  56,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "Exptorer",
+                                        "x":  298,
+                                        "y":  391,
+                                        "width":  64,
+                                        "height":  14
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "独 立 只 读 Extension",
+                      "words":  [
+                                    {
+                                        "text":  "独",
+                                        "x":  241,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  253,
+                                        "y":  412,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "只",
+                                        "x":  264,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "读",
+                                        "x":  275,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Extension",
+                                        "x":  294,
+                                        "y":  413,
+                                        "width":  58,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "公 廾 矿 囗",
+                      "words":  [
+                                    {
+                                        "text":  "公",
+                                        "x":  280,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "廾",
+                                        "x":  289,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "矿",
+                                        "x":  298,
+                                        "y":  437,
+                                        "width":  7,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "囗",
+                                        "x":  324,
+                                        "y":  437,
+                                        "width":  7,
+                                        "height":  7
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "SkiII Python",
+                      "words":  [
+                                    {
+                                        "text":  "SkiII",
+                                        "x":  478,
+                                        "y":  391,
+                                        "width":  40,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Python",
+                                        "x":  527,
+                                        "y":  391,
+                                        "width":  48,
+                                        "height":  13
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "S K 且 L 专 用 编 辑",
+                      "words":  [
+                                    {
+                                        "text":  "S",
+                                        "x":  485,
+                                        "y":  413,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "K",
+                                        "x":  492,
+                                        "y":  413,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "且",
+                                        "x":  499,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "L",
+                                        "x":  512,
+                                        "y":  413,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "专",
+                                        "x":  524,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "用",
+                                        "x":  536,
+                                        "y":  413,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "编",
+                                        "x":  547,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "辑",
+                                        "x":  558,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "/ 自 用",
+                      "words":  [
+                                    {
+                                        "text":  "/",
+                                        "x":  533,
+                                        "y":  437,
+                                        "width":  4,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "自",
+                                        "x":  543,
+                                        "y":  436,
+                                        "width":  9,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "用",
+                                        "x":  552,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "VS Code",
+                      "words":  [
+                                    {
+                                        "text":  "VS",
+                                        "x":  703,
+                                        "y":  391,
+                                        "width":  16,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Code",
+                                        "x":  728,
+                                        "y":  391,
+                                        "width":  31,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Theme",
+                      "words":  [
+                                    {
+                                        "text":  "Theme",
+                                        "x":  769,
+                                        "y":  391,
+                                        "width":  40,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "安 ／ 们 爵",
+                      "words":  [
+                                    {
+                                        "text":  "安",
+                                        "x":  740,
+                                        "y":  436,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  763,
+                                        "y":  437,
+                                        "width":  4,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "们",
+                                        "x":  773,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "爵",
+                                        "x":  782,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "DSH fo 「 VS",
+                      "words":  [
+                                    {
+                                        "text":  "DSH",
+                                        "x":  988,
+                                        "y":  416,
+                                        "width":  23,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "fo",
+                                        "x":  1020,
+                                        "y":  416,
+                                        "width":  15,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "「",
+                                        "x":  1037,
+                                        "y":  419,
+                                        "width":  7,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "VS",
+                                        "x":  1053,
+                                        "y":  416,
+                                        "width":  15,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "VS COde Extension",
+                      "words":  [
+                                    {
+                                        "text":  "VS",
+                                        "x":  956,
+                                        "y":  438,
+                                        "width":  13,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "COde",
+                                        "x":  976,
+                                        "y":  438,
+                                        "width":  26,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Extension",
+                                        "x":  1010,
+                                        "y":  438,
+                                        "width":  59,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Code (C)",
+                      "words":  [
+                                    {
+                                        "text":  "Code",
+                                        "x":  1078,
+                                        "y":  416,
+                                        "width":  31,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "(C)",
+                                        "x":  1118,
+                                        "y":  416,
+                                        "width":  19,
+                                        "height":  13
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "· 地 立 安 装 ／ 使 用",
+                      "words":  [
+                                    {
+                                        "text":  "·",
+                                        "x":  1078,
+                                        "y":  442,
+                                        "width":  3,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "地",
+                                        "x":  1090,
+                                        "y":  437,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "立",
+                                        "x":  1101,
+                                        "y":  437,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  1112,
+                                        "y":  437,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "装",
+                                        "x":  1123,
+                                        "y":  437,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  1142,
+                                        "y":  437,
+                                        "width":  5,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "使",
+                                        "x":  1154,
+                                        "y":  437,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "用",
+                                        "x":  1166,
+                                        "y":  437,
+                                        "width":  10,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Studio · 《 乍 者 资 源",
+                      "words":  [
+                                    {
+                                        "text":  "Studio",
+                                        "x":  1337,
+                                        "y":  413,
+                                        "width":  39,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "·",
+                                        "x":  1405,
+                                        "y":  417,
+                                        "width":  3,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  1416,
+                                        "y":  412,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "乍",
+                                        "x":  1420,
+                                        "y":  412,
+                                        "width":  8,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "者",
+                                        "x":  1428,
+                                        "y":  412,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "资",
+                                        "x":  1439,
+                                        "y":  412,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "源",
+                                        "x":  1450,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "含 Hast HaIf 。 安 /",
+                      "words":  [
+                                    {
+                                        "text":  "含",
+                                        "x":  1327,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "Hast",
+                                        "x":  1341,
+                                        "y":  437,
+                                        "width":  20,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "HaIf",
+                                        "x":  1367,
+                                        "y":  437,
+                                        "width":  20,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  1394,
+                                        "y":  440,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  1420,
+                                        "y":  436,
+                                        "width":  9,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  1443,
+                                        "y":  437,
+                                        "width":  4,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "DSH 原 生 主 以 注 册 / 应 用",
+                      "words":  [
+                                    {
+                                        "text":  "DSH",
+                                        "x":  1530,
+                                        "y":  413,
+                                        "width":  18,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "原",
+                                        "x":  1556,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "生",
+                                        "x":  1567,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "主",
+                                        "x":  1579,
+                                        "y":  412,
+                                        "width":  9,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "以",
+                                        "x":  1589,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "注",
+                                        "x":  1601,
+                                        "y":  412,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "册",
+                                        "x":  1612,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  1630,
+                                        "y":  412,
+                                        "width":  5,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "应",
+                                        "x":  1643,
+                                        "y":  412,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "用",
+                                        "x":  1654,
+                                        "y":  413,
+                                        "width":  11,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "0 安 ／ 廾 吸",
+                      "words":  [
+                                    {
+                                        "text":  "0",
+                                        "x":  1573,
+                                        "y":  436,
+                                        "width":  7,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  1581,
+                                        "y":  436,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  1604,
+                                        "y":  437,
+                                        "width":  4,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "廾",
+                                        "x":  1614,
+                                        "y":  437,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "吸",
+                                        "x":  1622,
+                                        "y":  437,
+                                        "width":  9,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "LOCa1 8rid 就",
+                      "words":  [
+                                    {
+                                        "text":  "LOCa1",
+                                        "x":  1022,
+                                        "y":  487,
+                                        "width":  25,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "8rid",
+                                        "x":  1053,
+                                        "y":  487,
+                                        "width":  20,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "就",
+                                        "x":  1074,
+                                        "y":  488,
+                                        "width":  9,
+                                        "height":  7
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "创 建 / 后 动 ／ 管 理 受 短 实 例",
+                      "words":  [
+                                    {
+                                        "text":  "创",
+                                        "x":  888,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "建",
+                                        "x":  898,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  914,
+                                        "y":  561,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "后",
+                                        "x":  925,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "动",
+                                        "x":  936,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  952,
+                                        "y":  561,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "管",
+                                        "x":  963,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "理",
+                                        "x":  973,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "受",
+                                        "x":  983,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "短",
+                                        "x":  993,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  1003,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  1013,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "豈 腔 OSH 实 例 《",
+                      "words":  [
+                                    {
+                                        "text":  "豈",
+                                        "x":  866,
+                                        "y":  610,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "腔",
+                                        "x":  877,
+                                        "y":  609,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "OSH",
+                                        "x":  895,
+                                        "y":  610,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  921,
+                                        "y":  609,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  932,
+                                        "y":  609,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  956,
+                                        "y":  603,
+                                        "width":  4,
+                                        "height":  17
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "0",
+                      "words":  [
+                                    {
+                                        "text":  "0",
+                                        "x":  882,
+                                        "y":  636,
+                                        "width":  12,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "“ OSH",
+                      "words":  [
+                                    {
+                                        "text":  "“",
+                                        "x":  1090,
+                                        "y":  490,
+                                        "width":  2,
+                                        "height":  1
+                                    },
+                                    {
+                                        "text":  "OSH",
+                                        "x":  1122,
+                                        "y":  487,
+                                        "width":  15,
+                                        "height":  7
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Chat 旧",
+                      "words":  [
+                                    {
+                                        "text":  "Chat",
+                                        "x":  1143,
+                                        "y":  487,
+                                        "width":  20,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "旧",
+                                        "x":  1169,
+                                        "y":  487,
+                                        "width":  9,
+                                        "height":  7
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Chat 谲 求 。 ul•gridge",
+                      "words":  [
+                                    {
+                                        "text":  "Chat",
+                                        "x":  1103,
+                                        "y":  561,
+                                        "width":  22,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "谲",
+                                        "x":  1132,
+                                        "y":  561,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "求",
+                                        "x":  1142,
+                                        "y":  561,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  1160,
+                                        "y":  565,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "ul•gridge",
+                                        "x":  1170,
+                                        "y":  561,
+                                        "width":  52,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Chat 回 复 。 gridge•ul",
+                      "words":  [
+                                    {
+                                        "text":  "Chat",
+                                        "x":  1083,
+                                        "y":  592,
+                                        "width":  22,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "回",
+                                        "x":  1112,
+                                        "y":  592,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "复",
+                                        "x":  1122,
+                                        "y":  592,
+                                        "width":  9,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  1140,
+                                        "y":  596,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "gridge•ul",
+                                        "x":  1150,
+                                        "y":  592,
+                                        "width":  52,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "VS COde Host",
+                      "words":  [
+                                    {
+                                        "text":  "VS",
+                                        "x":  312,
+                                        "y":  610,
+                                        "width":  13,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "COde",
+                                        "x":  333,
+                                        "y":  610,
+                                        "width":  25,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Host",
+                                        "x":  366,
+                                        "y":  610,
+                                        "width":  26,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "VS Code",
+                      "words":  [
+                                    {
+                                        "text":  "VS",
+                                        "x":  469,
+                                        "y":  664,
+                                        "width":  16,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Code",
+                                        "x":  494,
+                                        "y":  664,
+                                        "width":  32,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Host",
+                      "words":  [
+                                    {
+                                        "text":  "Host",
+                                        "x":  535,
+                                        "y":  664,
+                                        "width":  31,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Extenszon Host",
+                      "words":  [
+                                    {
+                                        "text":  "Extenszon",
+                                        "x":  348,
+                                        "y":  686,
+                                        "width":  59,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Host",
+                                        "x":  415,
+                                        "y":  686,
+                                        "width":  25,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Editor API",
+                      "words":  [
+                                    {
+                                        "text":  "Editor",
+                                        "x":  462,
+                                        "y":  686,
+                                        "width":  39,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "API",
+                                        "x":  508,
+                                        "y":  686,
+                                        "width":  19,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Theme API",
+                      "words":  [
+                                    {
+                                        "text":  "Theme",
+                                        "x":  549,
+                                        "y":  686,
+                                        "width":  32,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "API",
+                                        "x":  589,
+                                        "y":  686,
+                                        "width":  18,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "№ rk 毓 0 0 ， 不 与 0 Se 粕 n 合",
+                      "words":  [
+                                    {
+                                        "text":  "№",
+                                        "x":  424,
+                                        "y":  710,
+                                        "width":  10,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "rk",
+                                        "x":  435,
+                                        "y":  710,
+                                        "width":  10,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "毓",
+                                        "x":  456,
+                                        "y":  711,
+                                        "width":  9,
+                                        "height":  6
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  466,
+                                        "y":  711,
+                                        "width":  5,
+                                        "height":  6
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  486,
+                                        "y":  709,
+                                        "width":  7,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "，",
+                                        "x":  501,
+                                        "y":  713,
+                                        "width":  1,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  509,
+                                        "y":  710,
+                                        "width":  9,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "与",
+                                        "x":  519,
+                                        "y":  710,
+                                        "width":  7,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  532,
+                                        "y":  710,
+                                        "width":  5,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "Se",
+                                        "x":  553,
+                                        "y":  710,
+                                        "width":  10,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "粕",
+                                        "x":  574,
+                                        "y":  710,
+                                        "width":  9,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "n",
+                                        "x":  584,
+                                        "y":  711,
+                                        "width":  5,
+                                        "height":  6
+                                    },
+                                    {
+                                        "text":  "合",
+                                        "x":  595,
+                                        "y":  709,
+                                        "width":  8,
+                                        "height":  9
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "外 部 DSH 《 不 豈 C 的 ）",
+                      "words":  [
+                                    {
+                                        "text":  "外",
+                                        "x":  218,
+                                        "y":  795,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "部",
+                                        "x":  229,
+                                        "y":  795,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  248,
+                                        "y":  796,
+                                        "width":  18,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  274,
+                                        "y":  796,
+                                        "width":  3,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  278,
+                                        "y":  796,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "豈",
+                                        "x":  290,
+                                        "y":  796,
+                                        "width":  10,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "C",
+                                        "x":  308,
+                                        "y":  796,
+                                        "width":  5,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "的",
+                                        "x":  321,
+                                        "y":  795,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "）",
+                                        "x":  344,
+                                        "y":  796,
+                                        "width":  3,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "用 户 自 行 启 动 的 DSH 实 例",
+                      "words":  [
+                                    {
+                                        "text":  "用",
+                                        "x":  437,
+                                        "y":  849,
+                                        "width":  12,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "户",
+                                        "x":  450,
+                                        "y":  849,
+                                        "width":  13,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "自",
+                                        "x":  465,
+                                        "y":  849,
+                                        "width":  11,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "行",
+                                        "x":  477,
+                                        "y":  849,
+                                        "width":  14,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "启",
+                                        "x":  491,
+                                        "y":  849,
+                                        "width":  12,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "动",
+                                        "x":  504,
+                                        "y":  849,
+                                        "width":  13,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "的",
+                                        "x":  518,
+                                        "y":  849,
+                                        "width":  13,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  541,
+                                        "y":  850,
+                                        "width":  23,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  573,
+                                        "y":  849,
+                                        "width":  13,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  586,
+                                        "y":  849,
+                                        "width":  13,
+                                        "height":  13
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Workspace",
+                      "words":  [
+                                    {
+                                        "text":  "Workspace",
+                                        "x":  628,
+                                        "y":  686,
+                                        "width":  60,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "DSH Desktop ， dsh web ， 具 《 岜 外 部 实 侨 ]",
+                      "words":  [
+                                    {
+                                        "text":  "DSH",
+                                        "x":  405,
+                                        "y":  872,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "Desktop",
+                                        "x":  432,
+                                        "y":  872,
+                                        "width":  45,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "，",
+                                        "x":  487,
+                                        "y":  876,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "dsh",
+                                        "x":  498,
+                                        "y":  872,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "web",
+                                        "x":  525,
+                                        "y":  872,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "，",
+                                        "x":  554,
+                                        "y":  876,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "具",
+                                        "x":  565,
+                                        "y":  871,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  576,
+                                        "y":  871,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "岜",
+                                        "x":  580,
+                                        "y":  871,
+                                        "width":  7,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "外",
+                                        "x":  588,
+                                        "y":  871,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "部",
+                                        "x":  599,
+                                        "y":  871,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  610,
+                                        "y":  871,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "侨",
+                                        "x":  621,
+                                        "y":  871,
+                                        "width":  8,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "]",
+                                        "x":  628,
+                                        "y":  871,
+                                        "width":  4,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "C 不 观 ／ 不 丿 不 愠 / 不 0 改 ／ 不 上",
+                      "words":  [
+                                    {
+                                        "text":  "C",
+                                        "x":  417,
+                                        "y":  896,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  427,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "观",
+                                        "x":  445,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  459,
+                                        "y":  895,
+                                        "width":  4,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  469,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "丿",
+                                        "x":  500,
+                                        "y":  895,
+                                        "width":  4,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  510,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "愠",
+                                        "x":  519,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  542,
+                                        "y":  895,
+                                        "width":  4,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  552,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  561,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "改",
+                                        "x":  570,
+                                        "y":  895,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "／",
+                                        "x":  584,
+                                        "y":  895,
+                                        "width":  4,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  594,
+                                        "y":  896,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "上",
+                                        "x":  612,
+                                        "y":  895,
+                                        "width":  7,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "图 例",
+                      "words":  [
+                                    {
+                                        "text":  "图",
+                                        "x":  246,
+                                        "y":  959,
+                                        "width":  13,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  260,
+                                        "y":  958,
+                                        "width":  14,
+                                        "height":  15
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "〔 二 〕 A",
+                      "words":  [
+                                    {
+                                        "text":  "〔",
+                                        "x":  244,
+                                        "y":  984,
+                                        "width":  6,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "二",
+                                        "x":  251,
+                                        "y":  984,
+                                        "width":  10,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "〕",
+                                        "x":  262,
+                                        "y":  984,
+                                        "width":  4,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "A",
+                                        "x":  273,
+                                        "y":  986,
+                                        "width":  6,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "VS Code Extensions",
+                      "words":  [
+                                    {
+                                        "text":  "VS",
+                                        "x":  303,
+                                        "y":  986,
+                                        "width":  14,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "Code",
+                                        "x":  325,
+                                        "y":  986,
+                                        "width":  29,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "Extensions",
+                                        "x":  363,
+                                        "y":  986,
+                                        "width":  73,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "〔 二 〕 8",
+                      "words":  [
+                                    {
+                                        "text":  "〔",
+                                        "x":  495,
+                                        "y":  984,
+                                        "width":  4,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "二",
+                                        "x":  500,
+                                        "y":  984,
+                                        "width":  11,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "〕",
+                                        "x":  512,
+                                        "y":  984,
+                                        "width":  4,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "8",
+                                        "x":  524,
+                                        "y":  986,
+                                        "width":  6,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "· DSH",
+                      "words":  [
+                                    {
+                                        "text":  "·",
+                                        "x":  540,
+                                        "y":  990,
+                                        "width":  3,
+                                        "height":  3
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  553,
+                                        "y":  986,
+                                        "width":  21,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "@ DSH for VS",
+                      "words":  [
+                                    {
+                                        "text":  "@",
+                                        "x":  791,
+                                        "y":  990,
+                                        "width":  2,
+                                        "height":  3
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  804,
+                                        "y":  986,
+                                        "width":  21,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "for",
+                                        "x":  833,
+                                        "y":  986,
+                                        "width":  22,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "VS",
+                                        "x":  863,
+                                        "y":  986,
+                                        "width":  14,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Code",
+                      "words":  [
+                                    {
+                                        "text":  "Code",
+                                        "x":  886,
+                                        "y":  986,
+                                        "width":  28,
+                                        "height":  10
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "DSH 《 生 Chat 。",
+                      "words":  [
+                                    {
+                                        "text":  "DSH",
+                                        "x":  1106,
+                                        "y":  686,
+                                        "width":  19,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  1132,
+                                        "y":  685,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "生",
+                                        "x":  1144,
+                                        "y":  685,
+                                        "width":  11,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Chat",
+                                        "x":  1162,
+                                        "y":  686,
+                                        "width":  26,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  1197,
+                                        "y":  690,
+                                        "width":  2,
+                                        "height":  2
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "C 佾 亇 0",
+                      "words":  [
+                                    {
+                                        "text":  "C",
+                                        "x":  1118,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "佾",
+                                        "x":  1128,
+                                        "y":  710,
+                                        "width":  7,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "亇",
+                                        "x":  1136,
+                                        "y":  710,
+                                        "width":  8,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  1145,
+                                        "y":  709,
+                                        "width":  8,
+                                        "height":  8
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "〔 二 〕 Extension Pack （ 完 整 安 装 入 口 ）",
+                      "words":  [
+                                    {
+                                        "text":  "〔",
+                                        "x":  972,
+                                        "y":  984,
+                                        "width":  4,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "二",
+                                        "x":  977,
+                                        "y":  984,
+                                        "width":  12,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "〕",
+                                        "x":  990,
+                                        "y":  984,
+                                        "width":  4,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "Extension",
+                                        "x":  1001,
+                                        "y":  986,
+                                        "width":  66,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "Pack",
+                                        "x":  1076,
+                                        "y":  986,
+                                        "width":  28,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "（",
+                                        "x":  1112,
+                                        "y":  986,
+                                        "width":  4,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "完",
+                                        "x":  1117,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "整",
+                                        "x":  1130,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  1142,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "装",
+                                        "x":  1154,
+                                        "y":  985,
+                                        "width":  13,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "入",
+                                        "x":  1167,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "口",
+                                        "x":  1180,
+                                        "y":  986,
+                                        "width":  10,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "）",
+                                        "x":  1193,
+                                        "y":  986,
+                                        "width":  3,
+                                        "height":  12
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "受 控 DSH Web HOSt",
+                      "words":  [
+                                    {
+                                        "text":  "受",
+                                        "x":  1204,
+                                        "y":  663,
+                                        "width":  13,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "控",
+                                        "x":  1218,
+                                        "y":  663,
+                                        "width":  13,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "DSH",
+                                        "x":  1240,
+                                        "y":  664,
+                                        "width":  23,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "Web",
+                                        "x":  1272,
+                                        "y":  664,
+                                        "width":  24,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "HOSt",
+                                        "x":  1306,
+                                        "y":  664,
+                                        "width":  31,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "Session 。 Agent 执 《 亍 （ 不 经 ca-mode)",
+                      "words":  [
+                                    {
+                                        "text":  "Session",
+                                        "x":  1209,
+                                        "y":  685,
+                                        "width":  46,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "。",
+                                        "x":  1264,
+                                        "y":  690,
+                                        "width":  2,
+                                        "height":  2
+                                    },
+                                    {
+                                        "text":  "Agent",
+                                        "x":  1276,
+                                        "y":  686,
+                                        "width":  32,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "执",
+                                        "x":  1315,
+                                        "y":  685,
+                                        "width":  12,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "《",
+                                        "x":  1327,
+                                        "y":  685,
+                                        "width":  4,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "亍",
+                                        "x":  1331,
+                                        "y":  685,
+                                        "width":  7,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "（",
+                                        "x":  1345,
+                                        "y":  686,
+                                        "width":  3,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "不",
+                                        "x":  1349,
+                                        "y":  686,
+                                        "width":  11,
+                                        "height":  10
+                                    },
+                                    {
+                                        "text":  "经",
+                                        "x":  1359,
+                                        "y":  685,
+                                        "width":  12,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "ca-mode)",
+                                        "x":  1379,
+                                        "y":  686,
+                                        "width":  50,
+                                        "height":  11
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "仉 鬍 安 8 - 在 口 症 0 卜 一 H E / P ，",
+                      "words":  [
+                                    {
+                                        "text":  "仉",
+                                        "x":  1222,
+                                        "y":  710,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "鬍",
+                                        "x":  1230,
+                                        "y":  710,
+                                        "width":  8,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "安",
+                                        "x":  1239,
+                                        "y":  709,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "8",
+                                        "x":  1262,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "-",
+                                        "x":  1273,
+                                        "y":  713,
+                                        "width":  2,
+                                        "height":  1
+                                    },
+                                    {
+                                        "text":  "在",
+                                        "x":  1282,
+                                        "y":  709,
+                                        "width":  8,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "口",
+                                        "x":  1300,
+                                        "y":  710,
+                                        "width":  8,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "症",
+                                        "x":  1309,
+                                        "y":  710,
+                                        "width":  8,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "0",
+                                        "x":  1318,
+                                        "y":  709,
+                                        "width":  7,
+                                        "height":  8
+                                    },
+                                    {
+                                        "text":  "卜",
+                                        "x":  1342,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "一",
+                                        "x":  1347,
+                                        "y":  717,
+                                        "width":  4,
+                                        "height":  1
+                                    },
+                                    {
+                                        "text":  "H",
+                                        "x":  1352,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "E",
+                                        "x":  1368,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  1378,
+                                        "y":  709,
+                                        "width":  4,
+                                        "height":  9
+                                    },
+                                    {
+                                        "text":  "P",
+                                        "x":  1388,
+                                        "y":  710,
+                                        "width":  5,
+                                        "height":  7
+                                    },
+                                    {
+                                        "text":  "，",
+                                        "x":  1404,
+                                        "y":  710,
+                                        "width":  4,
+                                        "height":  7
+                                    }
+                                ]
+                  },
+                  {
+                      "text":  "〔 二 》 运 行 宿 主 / 外 部 实 例",
+                      "words":  [
+                                    {
+                                        "text":  "〔",
+                                        "x":  1283,
+                                        "y":  984,
+                                        "width":  5,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "二",
+                                        "x":  1289,
+                                        "y":  984,
+                                        "width":  14,
+                                        "height":  14
+                                    },
+                                    {
+                                        "text":  "》",
+                                        "x":  1303,
+                                        "y":  985,
+                                        "width":  2,
+                                        "height":  11
+                                    },
+                                    {
+                                        "text":  "运",
+                                        "x":  1312,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "行",
+                                        "x":  1324,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "宿",
+                                        "x":  1337,
+                                        "y":  985,
+                                        "width":  11,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "主",
+                                        "x":  1349,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "/",
+                                        "x":  1370,
+                                        "y":  985,
+                                        "width":  5,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "外",
+                                        "x":  1384,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "部",
+                                        "x":  1396,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    },
+                                    {
+                                        "text":  "实",
+                                        "x":  1409,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  13
+                                    },
+                                    {
+                                        "text":  "例",
+                                        "x":  1421,
+                                        "y":  985,
+                                        "width":  12,
+                                        "height":  12
+                                    }
+                                ]
+                  }
+              ]
+}

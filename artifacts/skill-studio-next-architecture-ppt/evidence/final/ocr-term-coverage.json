@@ -1,0 +1,212 @@
+{
+  "method": "auxiliary Windows OCR term substring check; OCR has false negatives",
+  "terms": [
+    {
+      "term": "SKILL Studio Extension Pack",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "Package Explorer",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": false,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "Skill Python",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": false,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "VS Code Theme",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "DSH for VS Code",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "ca-mode",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "dsh-theme",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "VS Code Host",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "受控 DSH Web Host",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "Local Bridge",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": false,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "DSH Chat UI",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "Workspace",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "Session",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "Agent",
+      "foundIn": {
+        "ocr-1280x720": true,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "DSH_HOME",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "Profile",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "不经 ca-mode",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "已装 ca-mode",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "独立演进",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "双宿主协同",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "全生命周期管理",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": false,
+        "ocr-4k": true,
+        "ocr-slide-title": false
+      }
+    },
+    {
+      "term": "外部 DSH",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": true,
+        "ocr-4k": true,
+        "ocr-slide-title": true
+      }
+    },
+    {
+      "term": "不受 C 管理",
+      "foundIn": {
+        "ocr-1280x720": false,
+        "ocr-1920x1080": false,
+        "ocr-4k": false,
+        "ocr-slide-title": false
+      }
+    }
+  ]
+}

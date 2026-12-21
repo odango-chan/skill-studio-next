@@ -1,0 +1,86 @@
+﻿{
+  "subject": "SKILL Studio Next PPT architecture",
+  "spec": "01-overall-product-architecture-ppt.json",
+  "checks": [
+    {
+      "id": "AC-01",
+      "requirement": "A / B / C are three responsibility layers",
+      "status": "PASS",
+      "evidence": "Three region boundaries are present with A/B/C labels."
+    },
+    {
+      "id": "AC-02",
+      "requirement": "A / B / C retain independent installation and use",
+      "status": "PASS",
+      "evidence": "A sublabels: 独立安装; B labels: ca-mode（独立）/ dsh-theme（独立）; C label: C · 独立; boundaries: 独立演进."
+    },
+    {
+      "id": "AC-03",
+      "requirement": "Extension Pack combines only A-side Extensions and C",
+      "status": "PASS",
+      "evidence": "pack targets=['c', 'pe', 'py', 'theme']; labels=['组合安装']; all dashed."
+    },
+    {
+      "id": "AC-04",
+      "requirement": "C creates, starts, and manages its own controlled DSH instance",
+      "status": "PASS",
+      "evidence": "edge manage-instance: [{\"id\": \"manage-instance\", \"from\": \"c\", \"to\": \"host\", \"label\": \"创建 / 启动 / 管理受控实例\", \"variant\": \"emphasis\", \"fromSide\": \"left\", \"toSide\": \"left\", \"via\": [[528, 220], [528, 440]]}]"
+    },
+    {
+      "id": "AC-05",
+      "requirement": "Each VS Code window uses an independent DSH_HOME / Profile",
+      "status": "PASS",
+      "evidence": "host sublabel: DSH 原生 Chat / Session / Agent · 每窗口独立 DSH_HOME / Profile · 不经 ca-mode · 已装 ca-mode / dsh-theme"
+    },
+    {
+      "id": "AC-06",
+      "requirement": "B has only the two independent Plugins ca-mode and dsh-theme",
+      "status": "PASS",
+      "evidence": "B nodes are exactly ca_mode and dsh_theme; boundary says 仅两个独立 Plugin; no studio/companion/bundle wording."
+    },
+    {
+      "id": "AC-07",
+      "requirement": "Ordinary Chat path is DSH Chat UI ↔ Local Bridge ↔ controlled DSH Web Host",
+      "status": "PASS",
+      "evidence": "C sublabel names 真实 DSH Chat UI ↔ Local Bridge; both Chat arrows name DSH Chat UI, Bridge and the Host endpoint; no ca-mode."
+    },
+    {
+      "id": "AC-08",
+      "requirement": "Ordinary Chat and Agent execution are DSH-native and bypass ca-mode Host Half",
+      "status": "PASS",
+      "evidence": "host sublabel: DSH 原生 Chat / Session / Agent · 每窗口独立 DSH_HOME / Profile · 不经 ca-mode · 已装 ca-mode / dsh-theme; no Chat edge targets ca_mode."
+    },
+    {
+      "id": "AC-09",
+      "requirement": "VS Code Workspace and DSH Session are not merged",
+      "status": "PASS",
+      "evidence": "vs_host sublabel: Extension Host · Editor API · Theme API · Workspace（不并入 DSH Session）; tag: Workspace 独立 · 不与 DSH Session 合并"
+    },
+    {
+      "id": "AC-10",
+      "requirement": "External DSH is not discovered, connected, taken over, modified, or stopped by C",
+      "status": "PASS",
+      "evidence": "ext_dsh connections=0; sublabel and boundary label match."
+    },
+    {
+      "id": "AC-11",
+      "requirement": "Controlled DSH instance still declares the two installed DSH Plugins",
+      "status": "PASS",
+      "evidence": "host sublabel states 已装 ca-mode / dsh-theme; both Plugin nodes have a 运行于 edge to the controlled host."
+    },
+    {
+      "id": "AC-12",
+      "requirement": "C is shown as running in VS Code Host",
+      "status": "PASS",
+      "evidence": "c tag: 运行于 VS Code Host · 受控实例管理"
+    },
+    {
+      "id": "VIS-01",
+      "requirement": "Three core architecture features remain explicit after card reduction",
+      "status": "PASS",
+      "evidence": "Exactly three cards; the three core themes also appear in boundary/node wording."
+    }
+  ],
+  "passed": 13,
+  "total": 13
+}

@@ -1,0 +1,547 @@
+﻿{
+  "title": "SKILL Studio Next 总体产品架构",
+  "subtitle": "v0.6 基线 · 三职责层独立演进 · VS Code × DSH 双宿主协同 · 受控实例隔离与生命周期管理",
+  "htmlDataset": {
+    "theme": "light",
+    "preset": "classic",
+    "motionCapable": "true",
+    "motion": "still",
+    "ambientMotion": "paused",
+    "ambientEntry": "settled",
+    "diagramShape": "wide",
+    "readerRail": "bottom",
+    "readerLayout": "adaptive",
+    "navStageRail": "true"
+  },
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "scroll": {
+    "width": 1920,
+    "height": 1950
+  },
+  "headerRect": {
+    "x": 203.5,
+    "y": 32,
+    "width": 1513,
+    "height": 69.6875,
+    "top": 32,
+    "right": 1716.5,
+    "bottom": 101.6875,
+    "left": 203.5
+  },
+  "cards": {
+    "display": "grid",
+    "visibility": "visible",
+    "hidden": false,
+    "children": 3,
+    "text": "三个职责层独立演进\nA · VS Code Extensions：Package Explorer、Skill Python、VS Code Theme 三个独立扩展，可独立安装 / 启用。\nB · DSH Cordis Plugins：仅 ca-mode 与 dsh-theme 两个独立 Plugin，可独立安装 / 升级，不强制绑定版本。\nC · DSH for VS Code：单个可独立安装 / 使用的 VS Code Extension，不是独立 Manager 产品。\nVS Code × DSH 双宿主协同\nC 运行于 VS Code 宿主，并创建、启动、管理自己创建的受控 DSH 实例。\n普通 Chat 与 Agent 由 DSH 原生提供：DSH Chat UI ↔ Local Bridge ↔ 受控 DSH Web Host，不经过 ca-mode Host Half。\nVS Code Workspace 与 DSH Session 不合并；A、B、C 互不强制绑定版本。\n受控实例隔离与生命周期管理\nExtension Pack 只组合安装 A 侧 Extensions 与 C，不含 B，不承担运行时业务逻辑。\nC 创建、启动和管理自己的受控 DSH 实例，每窗口独立 DSH_HOME / Profile。\n外部 DSH 实例不被 C 发现、连接、接管、修改或停止（ARCH-D-16）。",
+    "rect": {
+      "x": 203.5,
+      "y": 1051.875,
+      "width": 1513,
+      "height": 199.375,
+      "top": 1051.875,
+      "right": 1716.5,
+      "bottom": 1251.25,
+      "left": 203.5
+    }
+  },
+  "svg": {
+    "viewBox": "0 0 1232 693",
+    "rect": {
+      "x": 218.5,
+      "y": 132.6875,
+      "width": 1483,
+      "height": 834.1875,
+      "top": 132.6875,
+      "right": 1701.5,
+      "bottom": 966.875,
+      "left": 218.5
+    },
+    "textCount": 60
+  },
+  "text": [
+    {
+      "text": "SKILL Studio Extension Pack",
+      "x": 639.7,
+      "y": 174.1,
+      "width": 214.5,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "A 侧所需 Extensions + C",
+      "x": 675.5,
+      "y": 196.3,
+      "width": 143,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "完整安装入口 · 只组合安装 · 不含 B · 不承担运行时",
+      "x": 638.2,
+      "y": 210.4,
+      "width": 217.1,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "Package Explorer",
+      "x": 253.7,
+      "y": 357,
+      "width": 127.2,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "独立只读 Extension",
+      "x": 262,
+      "y": 379.3,
+      "width": 109.3,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "提供公开扩展接口",
+      "x": 282.5,
+      "y": 403,
+      "width": 68.4,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "Skill Python",
+      "x": 492.2,
+      "y": 357,
+      "width": 95.4,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "SKILL 专用编辑",
+      "x": 498.7,
+      "y": 379.3,
+      "width": 83.5,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "独立安装 / 启用",
+      "x": 506.1,
+      "y": 403,
+      "width": 66.7,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "VS Code Theme",
+      "x": 710.9,
+      "y": 357,
+      "width": 103.3,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "独立主题扩展",
+      "x": 729.1,
+      "y": 379.3,
+      "width": 67.1,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "独立安装 / 启用",
+      "x": 728.7,
+      "y": 403,
+      "width": 66.7,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "DSH for VS Code（C）",
+      "x": 986.7,
+      "y": 381.1,
+      "width": 153.6,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "VS Code Extension · 独立安装 / 使用",
+      "x": 956.3,
+      "y": 403.4,
+      "width": 214.6,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "受控实例管理 · Local Bridge · 真实 DSH Chat UI",
+      "x": 953.1,
+      "y": 451.1,
+      "width": 219.9,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "ca-mode",
+      "x": 1358.3,
+      "y": 357,
+      "width": 55.7,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "Studio UI · 作者资源",
+      "x": 1325.5,
+      "y": 379.3,
+      "width": 122.5,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "含 Host Half · 独立安装 / 升级",
+      "x": 1315.2,
+      "y": 403,
+      "width": 141.4,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "dsh-theme",
+      "x": 1543,
+      "y": 357,
+      "width": 71.6,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "DSH 原生主题注册 / 应用",
+      "x": 1512.6,
+      "y": 379.3,
+      "width": 132.3,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "独立安装 / 升级",
+      "x": 1544.9,
+      "y": 403,
+      "width": 67.3,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "VS Code Host",
+      "x": 483.8,
+      "y": 621.8,
+      "width": 95.4,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "Extension Host · Editor API · Theme API · Workspace",
+      "x": 365.8,
+      "y": 644.1,
+      "width": 331.4,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "Workspace 独立 · 不与 DSH Session 合并",
+      "x": 439.5,
+      "y": 667.8,
+      "width": 183.5,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "受控 DSH Web Host",
+      "x": 1197.3,
+      "y": 621.8,
+      "width": 129.8,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "DSH 原生 Chat · Session · Agent 执行（不经 ca-mode）",
+      "x": 1101.8,
+      "y": 644.1,
+      "width": 320.6,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "C 全生命周期管理 · 原生机制安装 B · 每窗口独立 DSH_HOME / Profile",
+      "x": 1113.1,
+      "y": 667.8,
+      "width": 298.1,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "用户自行启动的 DSH 实例",
+      "x": 452,
+      "y": 802.4,
+      "width": 158.9,
+      "height": 18,
+      "fontSize": "11px"
+    },
+    {
+      "text": "DSH Desktop · dsh web · 其他外部实例",
+      "x": 421,
+      "y": 824.7,
+      "width": 221.1,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "C 不发现 / 不连接 / 不接管 / 不修改 / 不停止",
+      "x": 433,
+      "y": 848.3,
+      "width": 197.6,
+      "height": 12,
+      "fontSize": "7px"
+    },
+    {
+      "text": "组合安装",
+      "x": 297,
+      "y": 231.6,
+      "width": 40.9,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "组合安装",
+      "x": 536.3,
+      "y": 270.7,
+      "width": 40.9,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "组合安装",
+      "x": 690.3,
+      "y": 270.7,
+      "width": 40.9,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "组合安装",
+      "x": 839.6,
+      "y": 270.7,
+      "width": 40.9,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "公开接口",
+      "x": 408.3,
+      "y": 359.8,
+      "width": 39.9,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行于",
+      "x": 271.2,
+      "y": 499.5,
+      "width": 31.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行于",
+      "x": 485.5,
+      "y": 499.5,
+      "width": 31.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行于",
+      "x": 716.6,
+      "y": 499.5,
+      "width": 31.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "创建 / 启动 / 管理受控实例",
+      "x": 889.4,
+      "y": 523.5,
+      "width": 132.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "Chat 请求 · UI→Bridge",
+      "x": 1098.5,
+      "y": 523.5,
+      "width": 117.1,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "Chat 回复 · Bridge→UI",
+      "x": 1079,
+      "y": 553.6,
+      "width": 117.1,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行于",
+      "x": 1340.1,
+      "y": 499.5,
+      "width": 31.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行于",
+      "x": 1532.7,
+      "y": 499.5,
+      "width": 31.2,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "A · VS Code Extensions（独立演进）",
+      "x": 331.7,
+      "y": 305.9,
+      "width": 207.9,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "C · DSH for VS Code（双宿主协同 · 独立演进）",
+      "x": 910.6,
+      "y": 305.9,
+      "width": 262.1,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "B · DSH Cordis Plugins（仅两个独立 Plugin · 独立演进）",
+      "x": 1287.4,
+      "y": 305.9,
+      "width": 327.1,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "VS Code Host",
+      "x": 331.7,
+      "y": 570.7,
+      "width": 78,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "受控 DSH 实例",
+      "x": 868.5,
+      "y": 570.7,
+      "width": 76,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "外部 DSH（不受 C 管理）",
+      "x": 239.2,
+      "y": 751.2,
+      "width": 133.1,
+      "height": 14,
+      "fontSize": "9px"
+    },
+    {
+      "text": "图例",
+      "x": 266.6,
+      "y": 908.5,
+      "width": 28.9,
+      "height": 19,
+      "fontSize": "12px"
+    },
+    {
+      "text": "A · VS Code Extensions",
+      "x": 293.1,
+      "y": 935.6,
+      "width": 158.8,
+      "height": 16,
+      "fontSize": "10px"
+    },
+    {
+      "text": "3",
+      "x": 461.1,
+      "y": 936.6,
+      "width": 6,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "B · DSH Cordis Plugins",
+      "x": 536.3,
+      "y": 935.6,
+      "width": 158.8,
+      "height": 16,
+      "fontSize": "10px"
+    },
+    {
+      "text": "2",
+      "x": 704.2,
+      "y": 936.6,
+      "width": 6,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "C · DSH for VS Code",
+      "x": 779.4,
+      "y": 935.6,
+      "width": 137.2,
+      "height": 16,
+      "fontSize": "10px"
+    },
+    {
+      "text": "1",
+      "x": 925.7,
+      "y": 936.6,
+      "width": 6,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "Extension Pack（完整安装入口）",
+      "x": 999.7,
+      "y": 935.6,
+      "width": 197.3,
+      "height": 16,
+      "fontSize": "10px"
+    },
+    {
+      "text": "1",
+      "x": 1206.2,
+      "y": 936.6,
+      "width": 6,
+      "height": 13,
+      "fontSize": "8px"
+    },
+    {
+      "text": "运行宿主 / 外部实例",
+      "x": 1300.9,
+      "y": 935.6,
+      "width": 118.9,
+      "height": 16,
+      "fontSize": "10px"
+    },
+    {
+      "text": "3",
+      "x": 1428.9,
+      "y": 936.6,
+      "width": 6,
+      "height": 13,
+      "fontSize": "8px"
+    }
+  ]
+}
