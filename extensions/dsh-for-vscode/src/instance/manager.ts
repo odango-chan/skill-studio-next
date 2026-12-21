@@ -2301,10 +2301,11 @@ export class DshInstanceManager {
       // may have adopted (or replaced) the instance while this window waited, or an
       // unrelated record may now occupy the same id/workspace. Only the original
       // restoration rules may proceed.
+      const sameWindow = fresh.windowId === this.options.windowId;
       if (
         fresh.instanceId !== chosen.instanceId ||
         fresh.owner !== OWNER_ID ||
-        fresh.workspaceKey !== this.workspaceKeyValue
+        (fresh.workspaceKey !== this.workspaceKeyValue && !sameWindow)
       ) {
         this.log("instance.restore.ownership-changed", {
           instanceId: chosen.instanceId,
@@ -2488,6 +2489,10 @@ export class DshInstanceManager {
         windowProcessId: this.options.windowProcessId ?? process.pid,
         authority: verified.host?.authority ?? chosen.authority,
         port: verified.host?.port ?? chosen.port,
+        // The VS Code window may have changed its folder set across the reload;
+        // keep the adopted DSH identity while recording the current folder facts.
+        workspaceKey: this.workspaceKeyValue,
+        workspaceFolders: [...this.options.workspaceFolders],
         dshVersion: this.dshVersion,
         lifecycleEpoch: fence.epoch,
       });

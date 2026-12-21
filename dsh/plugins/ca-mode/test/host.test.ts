@@ -7,8 +7,11 @@
  * back, refuses missing directories and never creates a Session.
  */
 
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   WORKSPACE_BRIDGE_PROTOCOL_VERSION,
@@ -28,8 +31,16 @@ interface HostFixture {
   readonly setCalls: Array<{ readonly sessionId: string; readonly path: string }>;
   readonly agents: Map<string, FakeAgent>;
   readonly routes: Map<string, (req: http.IncomingMessage, res: http.ServerResponse) => unknown>;
-  emit(sessionId: string, cwd: string, type?: string): void;
+  emit(sessionId: string, cwd: string, type?: string, seq?: number): void;
+  deliver(sessionId: string, cwd: string, seq: number, type?: string): void;
   close(): Promise<void>;
+}
+
+interface SetContext {
+  readonly sessionId: string;
+  readonly path: string;
+  readonly signal?: AbortSignal;
+  readonly emit: (cwd: string) => void;
 }
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -44,21 +55,107 @@ function errorWithCode(message: string, code: string): Error & { code: string } 
   return error;
 }
 
+function samePath(left: string, right: string): boolean {
+  return left.replaceAll("\\", "/") === right.replaceAll("\\", "/");
+}
+
+function deferred<T = void>(): {
+  readonly promise: Promise<T>;
+  resolve(value: T | PromiseLike<T>): void;
+  reject(reason?: unknown): void;
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+function abortableWait(signal: AbortSignal | undefined, gate: Promise<void>): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const aborted = (): void => reject(errorWithCode("aborted", "ABORT_ERR"));
+    if (signal?.aborted === true) {
+      aborted();
+      return;
+    }
+    signal?.addEventListener("abort", aborted, { once: true });
+    void gate.then(() => {
+      signal?.removeEventListener("abort", aborted);
+      resolve();
+    });
+  });
+}
+
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 async function fixture(
-  options: { withWorkingDirectory?: boolean; withAgent?: boolean } = {},
+  options: {
+    withWorkingDirectory?: boolean;
+    withAgent?: boolean;
+    sessions?: ReadonlyArray<readonly [string, string]>;
+    directories?: readonly string[];
+    resolvePath?: (path: string) => string;
+    beforeSetCommit?: (context: SetContext) => Promise<void>;
+  } = {},
 ): Promise<HostFixture> {
   const routes = new Map<
     string,
     (req: http.IncomingMessage, res: http.ServerResponse) => unknown
   >();
   const listeners = new Map<string, (...args: unknown[]) => void>();
-  const cwd = new Map<string, string>([["session-1", "/work/a"]]);
+  const seed = options.sessions ?? [["session-1", "/work/a"]];
+  const cwd = new Map<string, string>(seed);
   const setCalls: Array<{ sessionId: string; path: string }> = [];
-  const directories = new Set(["/work/a", "/work/b"]);
-  const agent: FakeAgent = { id: "session-1", session: { id: "session-1" } };
-  const agents = new Map<string, FakeAgent>(
-    options.withAgent === false ? [] : [["session-1", agent]],
-  );
+  const directories = new Set([
+    "/work/a",
+    "/work/b",
+    "/work/c",
+    "/work/other",
+    ...(options.directories ?? []),
+  ]);
+  const agents = new Map<string, FakeAgent>();
+  if (options.withAgent !== false) {
+    for (const [id] of seed) agents.set(id, { id, session: { id } });
+  }
+  const eventSeq = new Map<string, number>();
+  const emit = (
+    sessionId: string,
+    nextCwd: string,
+    type = "workspace-root/change",
+    seq?: number,
+  ) => {
+    const target = agents.get(sessionId);
+    if (target === undefined) return;
+    const previous = eventSeq.get(sessionId) ?? -1;
+    const next = seq ?? previous + 1;
+    eventSeq.set(sessionId, Math.max(previous, next));
+    cwd.set(sessionId, nextCwd);
+    listeners.get("session/event")?.(target.session, {
+      type,
+      seq: next,
+      time: Date.now(),
+      data: { cwd: nextCwd },
+    });
+  };
+  const deliver = (
+    sessionId: string,
+    eventCwd: string,
+    seq: number,
+    type = "workspace-root/change",
+  ) => {
+    const target = agents.get(sessionId);
+    if (target === undefined) return;
+    listeners.get("session/event")?.(target.session, {
+      type,
+      seq,
+      time: Date.now(),
+      data: { cwd: eventCwd },
+    });
+  };
   const workingDirectory =
     options.withWorkingDirectory === false
       ? undefined
@@ -69,23 +166,33 @@ async function fixture(
               throw errorWithCode("missing", "WORKING_DIRECTORY_UNAVAILABLE");
             return value;
           },
-          async set(target: FakeAgent, path: string, _signal?: AbortSignal): Promise<string> {
+          async set(target: FakeAgent, path: string, signal?: AbortSignal): Promise<string> {
             setCalls.push({ sessionId: target.id, path });
-            // Emit the same session event a real DSH set would append, while the
-            // bridge still marks this Session as its own pending move.
-            listeners.get("session/event")?.(target.session, {
-              type: "workspace-root/change",
-              data: { cwd: path },
-            });
             if (path === "") throw errorWithCode("empty", "WORKING_DIRECTORY_INVALID");
             if (path === "/unavailable") {
               throw errorWithCode("unavailable", "WORKING_DIRECTORY_UNAVAILABLE");
             }
-            if (!directories.has(path)) {
+            const resolvedPath = options.resolvePath?.(path) ?? path;
+            if (!directories.has(resolvedPath)) {
               throw errorWithCode("missing", "WORKING_DIRECTORY_NOT_FOUND");
             }
-            cwd.set(target.id, path);
-            return path;
+            if (isAborted(signal)) throw errorWithCode("aborted", "ABORT_ERR");
+            if (options.beforeSetCommit !== undefined) {
+              await options.beforeSetCommit({
+                sessionId: target.id,
+                path,
+                signal,
+                emit: (nextCwd) => emit(target.id, nextCwd),
+              });
+            }
+            if (isAborted(signal)) throw errorWithCode("aborted", "ABORT_ERR");
+            // Native DSH appends the cwd event only when the directory actually
+            // changes; the projection and the returned cwd update together.
+            if (!samePath(cwd.get(target.id) ?? "", resolvedPath)) {
+              emit(target.id, resolvedPath);
+            }
+            cwd.set(target.id, resolvedPath);
+            return resolvedPath;
           },
         };
   const webServer = {
@@ -144,12 +251,8 @@ async function fixture(
     setCalls,
     agents,
     routes,
-    emit(sessionId: string, nextCwd: string, type = "workspace-root/change") {
-      const target = agents.get(sessionId);
-      if (target === undefined) return;
-      cwd.set(sessionId, nextCwd);
-      listeners.get("session/event")?.(target.session, { type, data: { cwd: nextCwd } });
-    },
+    emit,
+    deliver,
     close,
   };
 }
@@ -195,7 +298,9 @@ function setBody(overrides: Record<string, unknown> = {}): Record<string, unknow
     protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
     source: "ca-mode",
     instanceId: "instance-1",
+    bridgeGeneration: "generation-1",
     revision: 1,
+    revisionIssuedAt: 1_700_000_000_000,
     ackToken: "token-1",
     resumeEpoch: 0,
     sessionId: "session-1",
@@ -249,9 +354,26 @@ describe("ca-mode workspace Host routes", () => {
       external: { cwd: "/work/other" },
     });
 
+    const withoutResume = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/a",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+      }),
+    });
+    expect(withoutResume.status).toBe(409);
+    expect(withoutResume.body).toMatchObject({ error: "manual-override" });
+    expect(h.cwd.get("session-1")).toBe("/work/other");
+
     const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
       method: "POST",
-      body: setBody({ path: "/work/a" }),
+      body: setBody({
+        path: "/work/a",
+        revision: 3,
+        revisionIssuedAt: 1_700_000_000_002,
+        resumeEpoch: 1,
+      }),
     });
     expect(moved.status).toBe(200);
     const cleared = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
@@ -263,7 +385,7 @@ describe("ca-mode workspace Host routes", () => {
     await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, { method: "POST", body: setBody() });
     const missing = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
       method: "POST",
-      body: setBody({ path: "/work/missing" }),
+      body: setBody({ path: "/work/missing", revision: 2, revisionIssuedAt: 1_700_000_000_001 }),
     });
     expect(missing.status).toBe(409);
     expect(missing.body).toMatchObject({
@@ -325,5 +447,392 @@ describe("ca-mode workspace Host routes", () => {
       `${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=${encodeURIComponent("bad session")}`,
     );
     expect(badSession.status).toBe(400);
+  });
+});
+
+describe("ca-mode workspace Host concurrency", () => {
+  it("rejects a delayed older revision after the newer revision already won", async () => {
+    const h = await fixture();
+    const newer = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(newer.status).toBe(200);
+
+    const delayed = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/a",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    expect(delayed.status).toBe(409);
+    expect(delayed.body).toMatchObject({
+      ok: false,
+      error: "stale-revision",
+      cwd: "/work/b",
+    });
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b"]);
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+  });
+
+  it("aborts an executing set and lets the newer revision produce the final directory", async () => {
+    const entered = deferred();
+    const release = deferred();
+    let first = true;
+    const h = await fixture({
+      beforeSetCommit: async ({ signal }) => {
+        if (!first) return;
+        first = false;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const older = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    await entered.promise;
+    const newer = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    const [olderResult, newerResult] = await Promise.all([older, newer]);
+    expect(olderResult.status).toBe(409);
+    expect(olderResult.body).toMatchObject({ error: "superseded" });
+    expect(newerResult.status).toBe(200);
+    expect(newerResult.body).toMatchObject({ cwd: "/work/c", verified: true });
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b", "/work/c"]);
+    expect(h.cwd.get("session-1")).toBe("/work/c");
+  });
+
+  it("keeps a committed-but-unacknowledged A from overwriting the later B", async () => {
+    const committed = deferred();
+    const release = deferred();
+    const aborted = deferred();
+    let first = true;
+    const h = await fixture({
+      beforeSetCommit: async ({ emit, path, signal }) => {
+        if (!first) return;
+        first = false;
+        emit(path);
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
+        committed.resolve();
+        await release.promise;
+      },
+    });
+    const older = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+      }),
+    });
+    await committed.promise;
+    const newer = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await aborted.promise;
+    release.resolve();
+    const [olderResult, newerResult] = await Promise.all([older, newer]);
+    expect(olderResult.status).toBe(409);
+    expect(olderResult.body).toMatchObject({ error: "superseded" });
+    expect(newerResult.status).toBe(200);
+    expect(h.cwd.get("session-1")).toBe("/work/c");
+  });
+
+  it("keeps two Sessions independent while one is blocked in set", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      sessions: [
+        ["session-1", "/work/a"],
+        ["session-2", "/work/a"],
+      ],
+      beforeSetCommit: async ({ sessionId, signal }) => {
+        if (sessionId !== "session-1") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const first = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    await entered.promise;
+    const second = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        sessionId: "session-2",
+        path: "/work/c",
+        ackToken: "token-2",
+        revisionIssuedAt: 1_700_000_000_001,
+      }),
+    });
+    expect(second.status).toBe(200);
+    expect(h.cwd.get("session-2")).toBe("/work/c");
+    expect(h.cwd.get("session-1")).toBe("/work/a");
+    release.resolve();
+    const firstResult = await first;
+    expect(firstResult.status).toBe(200);
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+  });
+
+  it("reports MANUAL when a user change lands while the bridge set is executing", async () => {
+    const h = await fixture({
+      beforeSetCommit: async ({ emit }) => {
+        emit("/work/c");
+      },
+    });
+    const result = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody(),
+    });
+    expect(result.status).toBe(409);
+    expect(result.body).toMatchObject({
+      ok: false,
+      error: "manual-override",
+      cwd: "/work/c",
+      external: { cwd: "/work/c" },
+    });
+    expect(h.cwd.get("session-1")).toBe("/work/c");
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({
+      cwd: "/work/c",
+      external: { cwd: "/work/c" },
+    });
+  });
+
+  it("ignores duplicate and out-of-order cwd events without losing a manual change", async () => {
+    const h = await fixture();
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody(),
+    });
+    expect(moved.status).toBe(200);
+
+    h.deliver("session-1", "/work/b", 0);
+    let status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({ cwd: "/work/b", external: null });
+
+    h.emit("session-1", "/work/a");
+    status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    const manualAt = (status.body.external as { at: number }).at;
+    expect(status.body).toMatchObject({ cwd: "/work/a", external: { cwd: "/work/a" } });
+
+    h.deliver("session-1", "/work/a", 1);
+    h.deliver("session-1", "/work/b", 0);
+    const afterStale = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(afterStale.body).toMatchObject({
+      cwd: "/work/a",
+      external: { cwd: "/work/a", at: manualAt },
+    });
+  });
+
+  it("does not ignore a delayed lower-sequence user event after a program event", async () => {
+    const h = await fixture();
+    // Native log seq 0 exists before the bridge has a target (initial cwd).
+    h.emit("session-1", "/work/a");
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody(),
+    });
+    expect(moved.status).toBe(200);
+
+    // The user's event committed before the bridge move (seq 0) but arrives
+    // after it. It still represents a manual choice and must not be dropped.
+    h.deliver("session-1", "/work/a", 0);
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({
+      cwd: "/work/b",
+      external: { cwd: "/work/a" },
+    });
+  });
+
+  it("does not let an old C lifetime restore its target after bridge reload", async () => {
+    const h = await fixture();
+    const firstLifetime = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        bridgeGeneration: "generation-1",
+        path: "/work/b",
+        revision: 5,
+        revisionIssuedAt: 1_700_000_000_100,
+      }),
+    });
+    expect(firstLifetime.status).toBe(200);
+
+    const reloaded = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        bridgeGeneration: "generation-2",
+        path: "/work/c",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_200,
+        ackToken: "token-reloaded",
+      }),
+    });
+    expect(reloaded.status).toBe(200);
+    expect(reloaded.body).toMatchObject({ cwd: "/work/c" });
+
+    const oldDelivery = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        bridgeGeneration: "generation-1",
+        path: "/work/a",
+        revision: 6,
+        revisionIssuedAt: 1_700_000_000_150,
+        ackToken: "token-old",
+      }),
+    });
+    expect(oldDelivery.status).toBe(409);
+    expect(oldDelivery.body).toMatchObject({ error: "stale-revision" });
+    expect(h.cwd.get("session-1")).toBe("/work/c");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b", "/work/c"]);
+  });
+
+  it("preserves MANUAL across a C lifetime reset and requires an explicit follow epoch", async () => {
+    const h = await fixture();
+    await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ bridgeGeneration: "generation-1" }),
+    });
+    h.emit("session-1", "/work/other");
+
+    const automaticRetry = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        bridgeGeneration: "generation-2",
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_200,
+        ackToken: "token-reloaded",
+        resumeEpoch: 0,
+      }),
+    });
+    expect(automaticRetry.status).toBe(409);
+    expect(automaticRetry.body).toMatchObject({
+      error: "manual-override",
+      cwd: "/work/other",
+    });
+    expect(h.cwd.get("session-1")).toBe("/work/other");
+
+    const explicitFollow = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        bridgeGeneration: "generation-2",
+        path: "/work/b",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_201,
+        ackToken: "token-follow",
+        resumeEpoch: 1,
+      }),
+    });
+    expect(explicitFollow.status).toBe(200);
+    expect(explicitFollow.body).toMatchObject({ cwd: "/work/b", external: null });
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+  });
+
+  it.skipIf(process.platform !== "win32")(
+    "attributes a native event to the bridge when C sends a junction alias",
+    async () => {
+      const tempRoot = mkdtempSync(path.join(os.tmpdir(), "ca-mode-alias-"));
+      const real = path.join(tempRoot, "real");
+      const alias = path.join(tempRoot, "alias");
+      mkdirSync(real, { recursive: true });
+      symlinkSync(real, alias, "junction");
+      cleanups.push(async () => {
+        rmSync(tempRoot, { recursive: true, force: true });
+      });
+      const h = await fixture({
+        sessions: [["session-1", real]],
+        directories: [real],
+        resolvePath: (value) => (value === alias ? real : value),
+      });
+      const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+        method: "POST",
+        body: setBody({
+          path: alias,
+          revisionIssuedAt: 1_700_000_000_001,
+        }),
+      });
+      expect(moved.status).toBe(200);
+      expect(moved.body).toMatchObject({
+        ok: true,
+        cwd: real,
+        external: null,
+      });
+      const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+      expect(status.body).toMatchObject({ cwd: real, external: null });
+    },
+  );
+});
+
+describe("ca-mode acceptance-only native cwd seam", () => {
+  const pathName = "/__skill-studio/ca/acceptance/native-working-directory";
+
+  it("is absent unless the explicit environment flag is set", async () => {
+    const previous = process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD;
+    delete process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD;
+    try {
+      const h = await fixture();
+      expect(h.routes.has(pathName)).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD;
+      else process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD = previous;
+    }
+  });
+
+  it("calls the native service outside the bridge and is detected as MANUAL", async () => {
+    const previous = process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD;
+    process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD = "1";
+    let h: HostFixture;
+    try {
+      h = await fixture();
+    } finally {
+      if (previous === undefined) delete process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD;
+      else process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD = previous;
+    }
+    expect(h.routes.has(pathName)).toBe(true);
+    await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    const native = await request(`${h.base}${pathName}`, {
+      method: "POST",
+      body: { sessionId: "session-1", path: "/work/c" },
+    });
+    expect(native.status).toBe(200);
+    expect(native.body).toMatchObject({ ok: true, sessionId: "session-1", cwd: "/work/c" });
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b", "/work/c"]);
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({
+      cwd: "/work/c",
+      external: { cwd: "/work/c" },
+    });
   });
 });

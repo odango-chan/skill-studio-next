@@ -1,122 +1,147 @@
-# C3 Workspace Binding 动态同步｜真实 DSH 验收证据
+# C3 Workspace Binding 动态同步｜真实 DSH 与真实 VS Code 验收证据
 
-## 1. 范围
+## 1. 范围与基线
 
-本证据对应独立 C3 实施 Issue #17，基于 `main` 基线
-`35530a113eb23e5a944c1662bda25e4dfb043403`（PR #16 已合并）。
+本证据对应 PR #18、Issue #17 的 C3 Workspace Binding 整改，基于 `main`
+`35530a113eb23e5a944c1662bda25e4dfb043403`，原 PR Head
+`891017c65b2b666855425dc18f8ee1ebef80297c`。
 
-本轮只验证 C3 Workspace Binding 动态同步，不修改 A/B 独立产品边界、不重做
-DSH 原生 Chat/Session，也不把 Workspace 切换退化成重启 DSH。
+本轮验证 F01（MANUAL 检测竞态）与 F02（过期 Revision 请求）整改，以及
+真实 DSH、真实可见 VS Code、双窗口隔离和既有生命周期/ThemeSync 回归。它不改变 A/B
+产品边界，不把 VS Code Workspace、DSH durable Workspace 与 DSH Session working
+directory 合并，也不通过重启 DSH 或创建新 Session 绕过同步。
 
 ## 2. 运行环境
 
 | 项目 | 实测值 |
 |---|---|
 | 平台 | Windows 11 / win32-x64 |
-| Chrome | 系统安装的 headless Google Chrome |
-| DSH（当前安装的 Desktop） | `0.3.0-rc.2`（从 `app.asar` 以 Electron Node 运行） |
-| DSH（仓库验证系列 / pinned launcher） | `0.2.2-rc.5` |
-| B 侧 bundle | `dsh/plugins/ca-mode` 的临时副本，用 C 的真实 `PluginManager` 安装 |
-| C 侧 | 编译后的真实 `WorkspaceBinding`、`WorkspaceSync`、`LocalAdapter` |
+| DSH（当前安装 Desktop） | `0.3.0-rc.2`（`app.asar`，Electron Node v24.22.3） |
+| DSH（pinned） | `0.2.2-rc.5`（Node v24.18.0） |
+| VS Code | `1.150.0`，真实可见 Desktop 窗口；CDP 键盘/鼠标自动化 |
+| B 侧 bundle | `dsh/plugins/ca-mode` 经真实 `PluginManager` 安装 |
+| C 侧 | 编译后的真实 `WorkspaceBinding`、`WorkspaceSync`、`LocalAdapter`、管理器 |
 | 模型/凭据 | 用户已有的只读 model/credential overlay；未复制或修改用户 profile |
 
-## 3. 真实验收脚本
+## 3. 验收脚本
 
-脚本：`scripts/dsh-for-vscode/workspace-managed-acceptance.mjs`
+### 3.1 无头 Chrome + 真实 DSH Web Host
 
-它会：
+`scripts/dsh-for-vscode/workspace-managed-acceptance.mjs`：
 
-1. 启动真实 DSH Web Host（隔离 `DSH_HOME`）；
-2. 通过 C 的真实 `PluginManager` 安装 `ca-mode`，并确认真实 boot document 包含
-   `@skill-studio-next/ca-mode` client entry；
-3. 启动 C 的真实 `LocalAdapter` + `WorkspaceBinding` + `WorkspaceSync`；
-4. 用真实 headless Chrome 载入 Local Bridge 代理的 DSH 页面；
-5. 在项目 A 发起一次真实 Agent 对话；
-6. 在不停止 DSH、不刷新页面、不改变 Session 的情况下切到项目 B；
-7. 在原 Session 中让 Agent 读取同时存在于 A/B、内容不同的 `marker.txt`；
-8. 检查 DSH PID、Session ID、LocalAdapter 端口/连接、页面 marker；
-9. 覆盖多根、MANUAL/resume、失效目录、Bridge 断开/恢复。
+1. 启动隔离 `DSH_HOME` 的真实 DSH Web Host；
+2. 通过真实 C `PluginManager` 安装 `ca-mode`，确认真实 boot document；
+3. 启动真实 `WorkspaceBinding` + `WorkspaceSync` + `LocalAdapter`；
+4. 真实 headless Chrome 载入 Local Bridge 代理的 DSH 页面；
+5. 在 A 发起真实 Agent 对话，A→B→C 连续切换，同一 Session 内让 Agent 在 B/C
+   读取内容不同的 marker；
+6. 对 C 发出旧 B revision 的延迟 Host set，确认返回 `409 stale-revision` 且 cwd
+   保持 C；
+7. 通过 acceptance-only 原生 seam 在 bridge 之外调用真实
+   `ctx.workingDirectory.set`，确认进入 `MANUAL`，VS Code 再切换不覆盖，恢复
+   FOLLOW 后同步最新 Workspace；
+8. 保留 multi-root、失效根、Bridge 断开/重连、只创建同一 Session 的原有场景。
+
+### 3.2 真实可见 VS Code 窗口
+
+`scripts/dsh-for-vscode/gui-chat-acceptance.mjs`：
+
+1. 真实可见 VS Code 1.150.0 Desktop 窗口，CDP 真实键盘/鼠标操作；
+2. 真实命令面板打开 DSH Chat，真实 DSH Web UI 中发送消息并等待 Agent 回复；
+3. 真实 `code --add` + “Remove Folder from Workspace...” 改变 VS Code 文件夹；
+4. 验证 A→B、B→C 后 DSH PID、Chat 历史、marker、最终 cwd；
+5. 用 acceptance-only 原生 route 在 bridge 之外改变真实 Session cwd，验证 MANUAL、
+   VS Code 切换不覆盖及 Restore Follow；
+6. 启动第二个真实可见 VS Code 窗口，验证独立实例、PID 和目标；
+7. 清理并扫描证据，确认无凭据/用户路径/仓库路径泄漏。
+
+### 3.3 原生手动路径说明
+
+受控 DSH 的 shipped `standard` Agent preset 不包含 built-in
+`working_directory` tool，DSH Web UI 也没有切换当前 Session cwd 的用户控件。因此
+人工 UI 切换 cwd 在本受控配置中不可用；验收通过仅在
+`SSN_C3_ACCEPTANCE_NATIVE_CWD=1` 时注册的 acceptance-only Host route
+`/__skill-studio/ca/acceptance/native-working-directory` 调用 DSH 原生
+`workingDirectory.set`（不经过 bridge 请求协调）。正常产品运行不注册该 route。
+该路径验证的是真实 DSH 原生 cwd 事件/读回与 MANUAL/FOLLOW，不冒充 DSH UI 手势。
 
 ## 4. 结果摘要
 
-| 证据文件 | DSH 版本 | PASS | FAIL | NOT_RUN |
+| 证据 | DSH | PASS | FAIL | NOT_RUN |
 |---|---|---:|---:|---:|
-| `workspace-managed-dsh-0.2.2.json` | 0.2.2-rc.5 | 13 | 0 | 2 |
-| `workspace-managed-dsh-0.3.0.json` | 0.3.0-rc.2 | 13 | 0 | 2 |
+| `workspace-managed-dsh-0.2.2.json` | 0.2.2-rc.5 | 16 | 0 | 2 |
+| `workspace-managed-dsh-0.3.0.json` | 0.3.0-rc.2 | 16 | 0 | 2 |
+| `gui-chat.json` | 0.3.0-rc.2 + 真实可见 VS Code 1.150.0 | 16 | 0 | 0 |
 
-两次真实运行中：
+关键实测值：
 
-- C3-01：单根自动绑定，DSH Host 读回真实 Session cwd；
-- C3-01b：真实 Agent 在项目 A 回复 `C3-PROJECT-A-OK`；
-- C3-02：A→B 后 Session ID、DSH PID、LocalAdapter 端口均不变，页面未 reload；
-- C3-02b：同一 Session 的真实 Agent 返回 `PROJECT-B-MARKER`，而不是
-  `PROJECT-A-MARKER`，证明 Agent 实际使用项目 B；
-- C3-03：连续 A→B→A→B，最终状态与当前 VS Code 目标一致；
-- C3-04/05/06：真实 Local Bridge 上的 MANUAL ack 阻止自动覆盖；resume 后重新同步；
-- C3-07：多根保持 `UNBOUND_MULTI_ROOT`，显式选择后才同步；
-- C3-08：删除活动根后 `SYNC_FAILED`/`root-missing`，DSH 保留原 cwd，不切到 home
-  或其他根；
-- C3-10：Workspace 切换期间 Chat 和 Session 保持；
-- C3-11：Bridge 断开被报告，同端口/同 prefix 重连后同一 Session 重新 SYNCED；
-- C3-09：两窗口真实 GUI 未在本脚本启动，标 `NOT_RUN`；
-- C3-12：两个真实 DSH 版本都提供 `ctx.workingDirectory`，未构造“缺少该服务”的
-  真实 DSH；该分支由 Host/runtime 单元测试覆盖，真实项标 `NOT_RUN`。
+- 0.3.0 C3-03：A→B→C 最终 cwd 为 project-c，Session
+  `session-c10f727b-1791-42c2-be84-052b17215f14` 不变；C3-03b 真实 Agent
+  返回 `PROJECT-C-MARKER`。
+- 0.3.0 C3-03c：旧 revision Host set 返回 `409 stale-revision`；Host cwd 仍为
+  project-c，当前 revision 为 5。
+- 0.3.0 C3-04d：原生 set 返回 200 后进入 MANUAL；VS Code 切到 project-c 时
+  Host cwd 保持 project-b；恢复 FOLLOW 后 revision 12、ACK `applied`、cwd 为
+  project-c；同一 Session `session-c10f727b-1791-42c2-be84-052b17215f14` 保持。
+- 0.2.2 对应结果：C3-03c 同样 `409 stale-revision`/revision 5；C3-04d 同一
+  Session `session-c1cd2734-334f-4556-bd67-d138bad0fa9a`，FOLLOW 后 revision 12、
+  ACK `applied`、cwd project-c。
+- 真实 GUI：A→B 时 DSH PID 63328 保持不变、Chat 历史仍渲染、Agent 读到
+  `PROJECT-B-MARKER`；B→C 后读到 `PROJECT-C-MARKER`。VS Code 在添加/移除文件夹时
+  重启了 Extension Host，Webview 页面因此重建（`webviewPagePersisted=false`），但
+  管理器按同一 window 成功 adopt 原 DSH 实例，DSH PID 不变且 Chat Session/历史
+  保留；本轮整改了 `chooseRestorable`/adoption 对 workspaceKey 变化的处理。
+- 真实 GUI MANUAL：原生 set session
+  `session-4cf8544f-5ad3-46f2-9b57-4b8bf935ec46` 后 MANUAL revision 3；VS Code
+  切到 B 后 Agent 仍读到 `PROJECT-A-MARKER`；Restore Follow 后同步 B，resumeEpoch 2，
+  再读 `PROJECT-B-MARKER`。
+- 真实 GUI 双窗口：第一个实例 `fe4ba91f2ec41dabb24e9f07`/PID 63328/target
+  project-b；第二个实例 `d8617a04e8310879cae83f76`/PID 55172/target project-d；
+  实例与 PID 均不同。
 
-## 5. 与真实 VS Code Extension Host 的边界
+## 5. 并发与一致性验证
 
-`extensions/dsh-for-vscode/evidence/vscode-host.json` 记录了真实 VS Code
-1.150.0 + pinned DSH 0.2.2-rc.5 的 Extension Host 运行：
+- F01：Host 按 Session 串行化，记录程序预期目标；通过 DSH 原生 event seq 去重/乱序
+  过滤，非预期 cwd 事件会记录 external 并 abort 正在进行的 native set；读回与
+  request state 共同决定 ACK，禁止把过期请求成功当作当前成功。
+- F02：Revision 在同一 C lifetime 内单调；Extension Host reload 后使用
+  `bridgeGeneration` + C-issued `revisionIssuedAt` 判断新旧；旧 generation 的延迟
+  请求不能覆盖新目标；Host 对同一 Session 的 set 串行并在执行前/后重新验证有效性。
+- 并发测试矩阵覆盖 A→B→C、旧请求延迟、请求执行中 B 到达、A 已 commit 但 ACK
+  延迟、MANUAL 与 VS Code 切换、Bridge 断开恢复、Extension Host reload、双 Session
+  和双 VS Code 窗口。
 
-- `ca-mode` 在受控 profile 中真实安装并出现在 boot entries；
-- 真实 DSH Web UI、Local Bridge、ThemeSync 回归通过；
-- `HOST.C3.09` 在 headless Extension Host 中为 `BLOCKED`：B client 曾成功
-  ack（`lastResult=synced` 且有 Session ID），但 Webview 被隐藏/遮挡后窗口内
-  timer 被冻结，未能在等待窗口内为最新 revision 再次 ack。真实 DSH + Local
-  Bridge + B + 可见 headless Chrome 的同一路径由上述 `workspace-managed-dsh-*`
-  验收 PASS；真实 VS Code GUI 人工切换 workspace 仍建议由 Owner/独立复核补一次
-  可见窗口验收。
+## 6. NOT_RUN / 边界
 
-### VS Code 平台事实
-
-在 VS Code 中，`File > Open Folder` 会重建窗口/Extension Host，不会在同一
-Extension Host 内触发 `onDidChangeWorkspaceFolders`。因此本实现保证的是：
-
-- 同一 Extension Host 内 Workspace folders 变化（例如多根增删、workspace file
-  变化、显式 active root 选择）动态同步 DSH，不重启 DSH；
-- Extension Host reload / Open Folder 仍使用原有实例 adopt/reconnect 生命周期，
-  不新增第二套 Session 或进程管理。
-
-## 6. 已知限制
-
-1. **B 侧手动切换检测**：DSH 没有专门的“用户切换当前 Session 目录”UI 事件。
-   B Host 监听原生 `workspace-root/change`（0.3.0）与
-   `working-directory/change`（0.2.2）以及 cwd 与最近 bridge target 的差异；
-   B client 还会把“切换到不同目录的另一个 Session”视为 MANUAL。真实 DSH 验收中
-   C 侧 MANUAL 路径通过 Local Bridge 的真实 ack 验证；B 侧检测分支由
-   `dsh/plugins/ca-mode/test/host.test.ts` 与 `runtime.test.ts` 覆盖。
-2. **DSH durable Workspace registry**：本轮移动的是当前 Session 的
-   `workingDirectory`（Agent/文件/终端工具实际使用的工作目录），不创建或移动
-   DSH 的 durable Workspace 分组记录。两者是不同对象，未合并。
-3. **ca-mode 范围**：ca-mode 现在承载的是最小 Workspace bridge（Host + Client），
-   不包含 `ca/editor.open` 的 DSH 客户端 hook；完整 CA Mode 产品仍未实现。
-4. **DSH 版本策略**：扩展当前 `SUPPORTED_DSH_SERIES` 仍为 `0.2.2`。安装的
-   Desktop 实际为 `0.3.0-rc.2`；本轮验证两者均支持动态 API，但没有擅自扩大
-   受支持系列，这是需要 Owner 单独决策的兼容性变更。
-5. **两窗口**：真实两 VS Code 窗口同步标 `NOT_RUN`；单元测试验证两个
-   `WorkspaceSync` 实例的 instanceId/target/MANUAL 状态互不影响。
+- 无头 DSH 脚本的 C3-09（两窗口）为 NOT_RUN；该场景由真实可见 VS Code 的
+  `GUI.15` PASS 覆盖。
+- C3-12 缺少动态 workingDirectory API 的真实 DSH 未构造；该分支由 Host/runtime
+  单元测试覆盖，真实 DSH 0.2.2/0.3.0 均提供 API。
+- 由于 shipped standard preset 不暴露 `working_directory`，DSH UI 手势形式的人工
+  cwd 切换仍为不可用；本轮通过真实 DSH 原生 `workingDirectory.set` seam 验证
+  MANUAL/FOLLOW，并在报告中明确区分。
+- DSH durable Workspace registry 仍不移动；本轮只移动当前 Session working
+  directory。
+- 扩展 `SUPPORTED_DSH_SERIES` 仍为 `0.2.2`；桌面实际 0.3.0-rc.2 已验证但不擅自
+  扩大支持系列。
 
 ## 7. 复现命令（Windows）
 
 ```powershell
-# 0.2.2-rc.5 pinned
+# 无头真实 DSH 0.3.0-rc.2
+$env:ELECTRON_RUN_AS_NODE = "1"
+$env:DSH_INSTALL_DIR = "$env:LOCALAPPDATA\Programs\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh"
+$env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+& "$env:LOCALAPPDATA\Programs\DeepSeek Harness\DeepSeek Harness.exe" scripts\dsh-for-vscode\workspace-managed-acceptance.mjs
+
+# 无头真实 DSH 0.2.2-rc.5
 $env:DSH_INSTALL_DIR = "$env:TEMP\dsh-pinned-0.2.2-rc.5\node_modules\@deepseek-ai\dsh"
 $env:DSH_NODE_EXECUTABLE = (Get-Command node).Source
 $env:SSN_DSH_LAUNCHER = "$env:TEMP\dsh-pinned-0.2.2-rc.5\node_modules\.bin\dsh.cmd"
-$env:CHROME_PATH = "C:\Program Files\Google\Chrome\Application\chrome.exe"
-$env:SSN_WORKSPACE_EVIDENCE = "extensions\dsh-for-vscode\evidence\workspace-managed-dsh-0.2.2.json"
-node scripts/dsh-for-vscode/workspace-managed-acceptance.mjs
-```
+Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+node scripts\dsh-for-vscode\workspace-managed-acceptance.mjs
 
-0.3.0-rc.2 需以 Electron Node (`ELECTRON_RUN_AS_NODE=1`) 运行脚本并指向
-`app.asar` 内的 `@deepseek-ai/dsh`；脚本会通过真实 `PluginManager` 安装 ca-mode
-临时副本、读取真实 boot document 并运行同一套 Chrome 验收。
+# 真实可见 VS Code 1.150.0
+pnpm run build:extension
+node scripts\dsh-for-vscode\gui-chat-acceptance.mjs
+```

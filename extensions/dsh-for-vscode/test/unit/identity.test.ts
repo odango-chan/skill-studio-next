@@ -713,6 +713,26 @@ describe("cross-window adoption and janitor policy", () => {
     expect(chosen?.instanceId).toBe("own");
   });
 
+  it("keeps this window's record adoptable after workspace folders change", () => {
+    const own = makeRecord({
+      instanceId: "own-reloaded",
+      windowId: "window-a",
+      workspaceKey: "old-workspace-key",
+    });
+    const foreign = makeRecord({
+      instanceId: "foreign-new-workspace",
+      windowId: "window-b",
+      workspaceKey: "new-workspace-key",
+    });
+    const chosen = chooseRestorable([foreign, own], {
+      workspaceKey: "new-workspace-key",
+      windowId: "window-a",
+      windowAlive: (record) => record.windowId === "window-a",
+      now,
+    });
+    expect(chosen?.instanceId).toBe("own-reloaded");
+  });
+
   it("janitor stops only stale own records or provably dead foreign records", () => {
     const stale = makeRecord({ windowId: "window-a", heartbeatAt: "2026-12-14T09:00:00.000Z" });
     expect(janitorDecision(stale, { windowId: "window-a", now })).toBe("stop");

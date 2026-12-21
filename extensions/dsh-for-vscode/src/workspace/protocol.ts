@@ -41,7 +41,11 @@ export interface WorkspaceBridgeState {
   readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
   readonly source: typeof WORKSPACE_BRIDGE_SOURCE;
   readonly instanceId: string;
+  /** Identity of one C WorkspaceSync lifetime; an Extension Host reload gets a new value. */
+  readonly bridgeGeneration: string;
   readonly revision: number;
+  /** C-issued ordering ticket for this revision (milliseconds, monotonic per generation). */
+  readonly revisionIssuedAt: number;
   /** Per-revision capability B must echo in its acknowledgement. */
   readonly ackToken: string;
   /** Monotonic counter bumped by an explicit user "follow again" action. */

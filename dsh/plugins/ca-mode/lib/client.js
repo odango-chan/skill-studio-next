@@ -62,8 +62,13 @@ window.__ModuleLoader__.load({
               return { ok: false, reason: "source" };
           if (!boundedText(raw.instanceId, 128))
               return { ok: false, reason: "instance-id" };
+          if (!boundedText(raw.bridgeGeneration, 128))
+              return { ok: false, reason: "bridge-generation" };
           if (!isNonNegativeInteger(raw.revision))
               return { ok: false, reason: "revision" };
+          if (!isNonNegativeInteger(raw.revisionIssuedAt)) {
+              return { ok: false, reason: "revision-issued-at" };
+          }
           if (!boundedText(raw.ackToken, 128))
               return { ok: false, reason: "ack-token" };
           if (!isNonNegativeInteger(raw.resumeEpoch))
@@ -88,7 +93,9 @@ window.__ModuleLoader__.load({
                   protocolVersion: exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION,
                   source: exports.WORKSPACE_BRIDGE_SOURCE,
                   instanceId: raw.instanceId,
+                  bridgeGeneration: raw.bridgeGeneration,
                   revision: raw.revision,
+                  revisionIssuedAt: raw.revisionIssuedAt,
                   ackToken: raw.ackToken,
                   resumeEpoch: raw.resumeEpoch,
                   apply: raw.apply,
@@ -246,6 +253,7 @@ window.__ModuleLoader__.load({
           manualBlockEpoch = null;
           lastResumeEpoch = null;
           lastInstanceId = null;
+          lastBridgeGeneration = null;
           lastError = null;
           lastAckStatus = null;
           link = "unmanaged";
@@ -513,6 +521,25 @@ window.__ModuleLoader__.load({
                   return;
               }
               if (!applied.ok) {
+                  const manualHostResult = applied.error === "manual-override" ||
+                      applied.error === "external-change-during-set" ||
+                      (applied.external !== null &&
+                          (applied.reason === "external-cwd-change" ||
+                              applied.error === "external-change-during-set"));
+                  if (manualHostResult) {
+                      await this.sendAck((0, contract_js_1.buildAck)({
+                          state,
+                          status: "manual",
+                          sessionId,
+                          cwd: applied.cwd ?? status.cwd,
+                          targetPath: state.targetPath,
+                          external: applied.external,
+                          verified: false,
+                          reason: applied.error ?? "external-cwd-change",
+                          error: null,
+                      }));
+                      return;
+                  }
                   await this.sendAck((0, contract_js_1.buildAck)({
                       state,
                       status: applied.error === "session-not-live" ? "no-session" : "failed",
@@ -556,6 +583,7 @@ window.__ModuleLoader__.load({
           resetForState(state) {
               if (this.lastInstanceId !== state.instanceId) {
                   this.lastInstanceId = state.instanceId;
+                  this.lastBridgeGeneration = state.bridgeGeneration;
                   this.previousSessionId = null;
                   this.manualBlocked = false;
                   this.manualReason = null;
@@ -563,6 +591,20 @@ window.__ModuleLoader__.load({
                   this.lastResumeEpoch = state.resumeEpoch;
                   this.lastSentSignature = null;
                   this.lastAckStatus = null;
+                  return;
+              }
+              if (this.lastBridgeGeneration !== state.bridgeGeneration) {
+                  // The C Extension Host reloaded. Its resume counter restarted while the
+                  // DSH page kept the user's manual choice: keep the block, rebase the
+                  // counter, and make the next real "follow again" action able to clear it.
+                  this.lastBridgeGeneration = state.bridgeGeneration;
+                  if (this.manualBlockEpoch !== null) {
+                      this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
+                  }
+                  this.lastResumeEpoch = state.resumeEpoch;
+                  this.lastSentSignature = null;
+                  this.lastAckStatus = null;
+                  return;
               }
               if (this.lastResumeEpoch === null) {
                   this.lastResumeEpoch = state.resumeEpoch;
@@ -580,6 +622,9 @@ window.__ModuleLoader__.load({
                   // its in-memory counter starts at zero. Do not mistake that reset for an
                   // explicit resume: keep the manual block until the user actually resumes.
                   this.lastResumeEpoch = state.resumeEpoch;
+                  if (this.manualBlockEpoch !== null) {
+                      this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
+                  }
               }
           }
           async readState() {
@@ -623,7 +668,9 @@ window.__ModuleLoader__.load({
                       protocolVersion: state.protocolVersion,
                       source: "ca-mode",
                       instanceId: state.instanceId,
+                      bridgeGeneration: state.bridgeGeneration,
                       revision: state.revision,
+                      revisionIssuedAt: state.revisionIssuedAt,
                       ackToken: state.ackToken,
                       resumeEpoch: state.resumeEpoch,
                       sessionId,
@@ -632,13 +679,9 @@ window.__ModuleLoader__.load({
               });
               if (result.status === 404)
                   return "unavailable";
-              if (!result.ok) {
-                  this.lastError = `host-set-http-${result.status}`;
-                  return "failure";
-              }
               const parsed = (0, contract_js_1.parseHostSetResult)(result.body);
               if (parsed === null) {
-                  this.lastError = "host-set-invalid";
+                  this.lastError = result.ok ? "host-set-invalid" : `host-set-http-${result.status}`;
                   return "failure";
               }
               return parsed;

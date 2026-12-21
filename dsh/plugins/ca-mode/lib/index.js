@@ -12,11 +12,19 @@
  * without the native service still mounts this row and can answer the bridge
  * with an explicit `unsupported` result instead of silently disappearing.
  */
+import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { WORKSPACE_BRIDGE_PROTOCOL_VERSION, WORKSPACE_HOST_SET_PATH, WORKSPACE_HOST_STATUS_PATH, } from "./contract.js";
+import { WORKSPACE_ACK_SOURCE, WORKSPACE_BRIDGE_PROTOCOL_VERSION, WORKSPACE_HOST_SET_PATH, WORKSPACE_HOST_STATUS_PATH, } from "./contract.js";
 /** Cordis waits for the Host web server so both routes can be registered. */
 export const inject = ["webServer"];
 const MAX_BODY_BYTES = 64 * 1024;
+/**
+ * Acceptance-only seam enabled by the explicit environment flag. It calls the
+ * native workingDirectory service outside the bridge's request coordination,
+ * so the real DSH event/read-back path can be exercised as an external move.
+ * The normal product route is never registered without the flag.
+ */
+const ACCEPTANCE_NATIVE_CWD_PATH = "/__skill-studio/ca/acceptance/native-working-directory";
 function hasControlCharacter(value) {
     for (let index = 0; index < value.length; index += 1) {
         const code = value.charCodeAt(index);
@@ -31,9 +39,62 @@ export function apply(ctx) {
     const webServer = get("webServer");
     if (webServer === undefined)
         return;
-    const targets = new Map();
-    const external = new Map();
-    const pending = new Set();
+    const sessions = new Map();
+    const sessionState = (id) => {
+        const existing = sessions.get(id);
+        if (existing !== undefined)
+            return existing;
+        const created = {
+            target: null,
+            external: null,
+            latest: null,
+            lastEventSeq: null,
+            active: null,
+            manualEpoch: 0,
+            tail: Promise.resolve(),
+        };
+        sessions.set(id, created);
+        return created;
+    };
+    const publicExternal = (change) => (change === null ? null : { cwd: change.cwd, at: change.at });
+    const rememberExternal = (state, cwd, seq, at) => {
+        const previous = state.external;
+        if (seq === null && previous !== null && samePath(previous.cwd, cwd))
+            return previous;
+        const epoch = Math.max(state.manualEpoch, state.latest?.resumeEpoch ?? 0, state.active?.stamp.resumeEpoch ?? 0);
+        state.manualEpoch = epoch;
+        const next = {
+            cwd,
+            at,
+            seq,
+            bridgeGeneration: state.latest?.bridgeGeneration ?? state.active?.stamp.bridgeGeneration ?? null,
+            revisionIssuedAt: state.latest?.revisionIssuedAt ?? state.active?.stamp.revisionIssuedAt ?? 0,
+            resumeEpoch: epoch,
+        };
+        state.external = next;
+        return next;
+    };
+    const abortActive = (state, reason) => {
+        const active = state.active;
+        if (active === null || active.controller.signal.aborted)
+            return;
+        active.abortReason = reason;
+        active.controller.abort();
+    };
+    const enqueue = (state, task) => {
+        const run = state.tail.then(task, task);
+        state.tail = run.then(() => undefined, () => undefined);
+        return run;
+    };
+    const isCurrent = (state, stamp) => state.latest !== null && sameRequest(state.latest, stamp);
+    const currentCwd = (workingDirectory, agent) => {
+        try {
+            return workingDirectory.get(agent.session);
+        }
+        catch {
+            return null;
+        }
+    };
     const onSessionEvent = (session, event) => {
         if (typeof session !== "object" || session === null)
             return;
@@ -50,12 +111,40 @@ export function apply(ctx) {
         const cwd = candidate.data?.cwd;
         if (typeof cwd !== "string" || cwd === "")
             return;
-        // A workingDirectory.set performed by this bridge is not a manual change.
-        if (pending.has(id))
+        const state = sessionState(id);
+        const seq = typeof candidate.seq === "number" && Number.isInteger(candidate.seq) && candidate.seq >= 0
+            ? candidate.seq
+            : null;
+        if (seq !== null) {
+            // Session event seq is the native log position. A duplicate of the same
+            // event is ignored. A delayed older event is still classified: it can
+            // reveal a user change that occurred before a later bridge event and was
+            // overwritten by it, which must become MANUAL rather than a false SYNCED.
+            if (state.lastEventSeq !== null && seq === state.lastEventSeq)
+                return;
+            if (state.lastEventSeq === null || seq > state.lastEventSeq) {
+                state.lastEventSeq = seq;
+            }
+        }
+        const at = typeof candidate.time === "number" && Number.isFinite(candidate.time)
+            ? candidate.time
+            : Date.now();
+        const active = state.active;
+        if (active !== null && samePath(active.target, cwd)) {
+            // This is the event appended by our own workingDirectory.set.
             return;
-        const target = targets.get(id);
-        if (target !== undefined && !samePath(target.cwd, cwd)) {
-            external.set(id, { cwd, at: Date.now() });
+        }
+        if (active !== null) {
+            // A directory the bridge did not ask for landed while its set was in
+            // flight. It is a user choice (or an unattributable concurrent change):
+            // record it and abort the queued native set before it can overwrite it.
+            rememberExternal(state, cwd, seq, at);
+            abortActive(state, "manual");
+            return;
+        }
+        const target = state.target;
+        if (target !== null && !samePath(target.cwd, cwd)) {
+            rememberExternal(state, cwd, seq, at);
         }
     };
     ctx.effect(() => {
@@ -106,11 +195,8 @@ export function apply(ctx) {
             });
             return;
         }
-        let cwd;
-        try {
-            cwd = workingDirectory.get(agent.session);
-        }
-        catch {
+        const cwd = currentCwd(workingDirectory, agent);
+        if (cwd === null) {
             writeJson(res, 500, {
                 supported: true,
                 live: true,
@@ -121,25 +207,24 @@ export function apply(ctx) {
             });
             return;
         }
-        const target = targets.get(sessionId);
-        let observed = external.get(sessionId) ?? null;
-        if (target !== undefined && !samePath(target.cwd, cwd)) {
-            if (observed === null || !samePath(observed.cwd, cwd)) {
-                observed = { cwd, at: Date.now() };
-                external.set(sessionId, observed);
+        const state = sessionState(sessionId);
+        const target = state.target;
+        const active = state.active;
+        if (target !== null &&
+            !samePath(target.cwd, cwd) &&
+            !(active !== null && samePath(active.target, cwd))) {
+            if (state.external === null || !samePath(state.external.cwd, cwd)) {
+                rememberExternal(state, cwd, null, Date.now());
             }
-        }
-        else if (target !== undefined) {
-            // The Session is back on the bridge target; no manual mismatch remains.
-            observed = null;
-            external.delete(sessionId);
+            if (active !== null)
+                abortActive(state, "manual");
         }
         writeJson(res, 200, {
             supported: true,
             live: true,
             sessionId,
             cwd,
-            external: observed,
+            external: publicExternal(state.external),
         });
     };
     const setHandler = async (req, res) => {
@@ -203,7 +288,21 @@ export function apply(ctx) {
         }
         const sessionId = request.sessionId;
         const path = request.path;
-        if (!isSessionId(sessionId) || !isSafeAbsolutePath(path)) {
+        const instanceId = request.instanceId;
+        const bridgeGeneration = request.bridgeGeneration;
+        const revision = request.revision;
+        const revisionIssuedAt = request.revisionIssuedAt;
+        const ackToken = request.ackToken;
+        const resumeEpoch = request.resumeEpoch;
+        if (!isSessionId(sessionId) ||
+            !isSafeAbsolutePath(path) ||
+            request.source !== WORKSPACE_ACK_SOURCE ||
+            !isBoundedText(instanceId, 128) ||
+            !isBoundedText(bridgeGeneration, 128) ||
+            !isNonNegativeInteger(revision) ||
+            !isNonNegativeInteger(revisionIssuedAt) ||
+            !isBoundedText(ackToken, 128) ||
+            !isNonNegativeInteger(resumeEpoch)) {
             writeJson(res, 400, {
                 ok: false,
                 supported: true,
@@ -217,7 +316,6 @@ export function apply(ctx) {
             });
             return;
         }
-        const revision = typeof request.revision === "number" ? request.revision : null;
         const { agents, workingDirectory } = services();
         if (agents === undefined || workingDirectory === undefined) {
             writeJson(res, 501, {
@@ -248,44 +346,275 @@ export function apply(ctx) {
             });
             return;
         }
-        const abort = new AbortController();
-        const onClose = () => {
-            if (!res.writableEnded)
-                abort.abort();
+        const state = sessionState(sessionId);
+        const stamp = {
+            bridgeGeneration,
+            instanceId,
+            revision,
+            revisionIssuedAt,
+            ackToken,
+            resumeEpoch,
+            path,
         };
-        res.on("close", onClose);
-        pending.add(sessionId);
-        let before = null;
-        try {
-            before = workingDirectory.get(agent.session);
-            const cwd = await workingDirectory.set(agent, path, abort.signal);
-            const observed = workingDirectory.get(agent.session);
-            if (typeof observed !== "string" || observed === "" || observed !== cwd) {
-                writeJson(res, 500, {
-                    ok: false,
-                    supported: true,
-                    sessionId,
-                    cwd: typeof observed === "string" ? observed : null,
-                    changed: false,
-                    verified: false,
-                    error: "read-back-mismatch",
-                    reason: "read-back-mismatch",
-                    external: external.get(sessionId) ?? null,
-                });
-                return;
-            }
-            targets.set(sessionId, { cwd, revision });
-            external.delete(sessionId);
-            writeJson(res, 200, {
-                ok: true,
+        const order = classifyRequest(state.latest, stamp);
+        const staleResponse = (error, detail = null) => {
+            const observed = currentCwd(workingDirectory, agent);
+            writeJson(res, 409, {
+                ok: false,
                 supported: true,
                 sessionId,
-                cwd,
-                changed: before === null || !samePath(before, cwd),
-                verified: true,
-                error: null,
-                reason: null,
-                external: null,
+                cwd: observed,
+                changed: false,
+                verified: false,
+                error,
+                reason: detail,
+                external: publicExternal(state.external),
+            });
+        };
+        if (order === "stale") {
+            staleResponse("stale-revision", "stale-revision");
+            return;
+        }
+        if (order === "conflict") {
+            staleResponse("revision-conflict", "revision-conflict");
+            return;
+        }
+        if (order === "newer") {
+            const lifecycleChanged = state.latest !== null &&
+                (state.latest.bridgeGeneration !== stamp.bridgeGeneration ||
+                    state.latest.instanceId !== stamp.instanceId);
+            state.latest = stamp;
+            if (lifecycleChanged) {
+                // A new C lifetime restarts resumeEpoch at zero. Keep the user's
+                // manual choice, but rebase the follow-again threshold so an explicit
+                // resume (epoch 1) can clear it while an automatic retry (epoch 0)
+                // cannot.
+                state.manualEpoch = 0;
+            }
+            abortActive(state, "superseded");
+        }
+        const controller = new AbortController();
+        const onClose = () => {
+            if (res.writableEnded)
+                return;
+            controller.abort();
+            if (state.active?.controller === controller && state.active.abortReason === null) {
+                state.active.abortReason = "client-closed";
+            }
+        };
+        res.on("close", onClose);
+        try {
+            await enqueue(state, async () => {
+                if (controller.signal.aborted)
+                    return;
+                if (!isCurrent(state, stamp)) {
+                    staleResponse("superseded", "superseded");
+                    return;
+                }
+                const externalBefore = state.external;
+                if (externalBefore !== null && stamp.resumeEpoch <= state.manualEpoch) {
+                    writeJson(res, 409, {
+                        ok: false,
+                        supported: true,
+                        sessionId,
+                        cwd: currentCwd(workingDirectory, agent),
+                        changed: false,
+                        verified: false,
+                        error: "manual-override",
+                        reason: "manual-follow-required",
+                        external: publicExternal(externalBefore),
+                    });
+                    return;
+                }
+                let before = null;
+                let active = null;
+                try {
+                    before = workingDirectory.get(agent.session);
+                    active = {
+                        stamp,
+                        target: path,
+                        controller,
+                        externalBefore,
+                        abortReason: null,
+                    };
+                    state.active = active;
+                    const cwd = await workingDirectory.set(agent, path, controller.signal);
+                    const observed = workingDirectory.get(agent.session);
+                    if (!isCurrent(state, stamp)) {
+                        staleResponse("superseded", "superseded");
+                        return;
+                    }
+                    if (state.external !== active.externalBefore) {
+                        writeJson(res, 409, {
+                            ok: false,
+                            supported: true,
+                            sessionId,
+                            cwd: typeof observed === "string" ? observed : null,
+                            changed: false,
+                            verified: false,
+                            error: "external-change-during-set",
+                            reason: "external-cwd-change",
+                            external: publicExternal(state.external),
+                        });
+                        return;
+                    }
+                    if (controller.signal.aborted) {
+                        if (active.abortReason === "superseded" || !isCurrent(state, stamp)) {
+                            staleResponse("superseded", "superseded");
+                        }
+                        else if (active.abortReason === "manual") {
+                            writeJson(res, 409, {
+                                ok: false,
+                                supported: true,
+                                sessionId,
+                                cwd: typeof observed === "string" ? observed : null,
+                                changed: false,
+                                verified: false,
+                                error: "manual-override",
+                                reason: "manual-follow-required",
+                                external: publicExternal(state.external),
+                            });
+                        }
+                        return;
+                    }
+                    if (typeof observed !== "string" || observed === "" || observed !== cwd) {
+                        writeJson(res, 500, {
+                            ok: false,
+                            supported: true,
+                            sessionId,
+                            cwd: typeof observed === "string" ? observed : null,
+                            changed: false,
+                            verified: false,
+                            error: "read-back-mismatch",
+                            reason: "read-back-mismatch",
+                            external: publicExternal(state.external),
+                        });
+                        return;
+                    }
+                    state.target = { cwd, revision: stamp.revision };
+                    state.external = null;
+                    state.manualEpoch = 0;
+                    writeJson(res, 200, {
+                        ok: true,
+                        supported: true,
+                        sessionId,
+                        cwd,
+                        changed: before === null || !samePath(before, cwd),
+                        verified: true,
+                        error: null,
+                        reason: null,
+                        external: null,
+                    });
+                }
+                catch (error) {
+                    if (!isCurrent(state, stamp)) {
+                        staleResponse("superseded", "superseded");
+                        return;
+                    }
+                    if (state.external !== externalBefore) {
+                        writeJson(res, 409, {
+                            ok: false,
+                            supported: true,
+                            sessionId,
+                            cwd: currentCwd(workingDirectory, agent),
+                            changed: false,
+                            verified: false,
+                            error: active?.abortReason === "manual" ? "manual-override" : "external-change-during-set",
+                            reason: "external-cwd-change",
+                            external: publicExternal(state.external),
+                        });
+                        return;
+                    }
+                    if (controller.signal.aborted) {
+                        if (active?.abortReason === "client-closed")
+                            return;
+                        staleResponse(active?.abortReason === "manual" ? "manual-override" : "superseded", active?.abortReason === "manual" ? "manual-follow-required" : "superseded");
+                        return;
+                    }
+                    const code = typeof error === "object" && error !== null && "code" in error
+                        ? String(error.code)
+                        : "";
+                    const mapped = mapWorkingDirectoryError(code);
+                    ctx.logger?.warn?.("ca-mode: workspace set failed", mapped.error, sessionId);
+                    writeJson(res, mapped.status, {
+                        ok: false,
+                        supported: mapped.supported,
+                        sessionId,
+                        cwd: currentCwd(workingDirectory, agent),
+                        changed: false,
+                        verified: false,
+                        error: mapped.error,
+                        reason: code === "" ? null : code,
+                        external: publicExternal(state.external),
+                    });
+                }
+                finally {
+                    if (active !== null && state.active === active)
+                        state.active = null;
+                }
+            });
+        }
+        finally {
+            if (typeof res.off === "function")
+                res.off("close", onClose);
+        }
+    };
+    const acceptanceNativeCwdHandler = async (req, res) => {
+        if (req.method !== "POST") {
+            writeJson(res, 405, { ok: false, error: "method-not-allowed" });
+            return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.ok ||
+            body.value === null ||
+            typeof body.value !== "object" ||
+            Array.isArray(body.value)) {
+            writeJson(res, body.ok ? 400 : body.status, {
+                ok: false,
+                error: body.ok ? "invalid-body" : body.error,
+            });
+            return;
+        }
+        const request = body.value;
+        const path = request.path;
+        if (!isSafeAbsolutePath(path)) {
+            writeJson(res, 400, { ok: false, error: "invalid-request" });
+            return;
+        }
+        const { agents, workingDirectory } = services();
+        if (agents === undefined || workingDirectory === undefined) {
+            writeJson(res, 501, { ok: false, error: "working-directory-service-missing" });
+            return;
+        }
+        let agent;
+        let liveAgentCount = 0;
+        if (typeof request.sessionId === "string" && isSessionId(request.sessionId)) {
+            agent = agents.get(request.sessionId);
+        }
+        else if (typeof agents.list === "function") {
+            const live = agents.list();
+            liveAgentCount = live.length;
+            if (live.length === 1)
+                agent = live[0];
+        }
+        if (agent === undefined) {
+            writeJson(res, 409, {
+                ok: false,
+                error: "no-unique-live-agent",
+                sessionId: typeof request.sessionId === "string" ? request.sessionId : null,
+                liveAgentCount,
+            });
+            return;
+        }
+        try {
+            const committed = await workingDirectory.set(agent, path);
+            const observed = workingDirectory.get(agent.session);
+            writeJson(res, 200, {
+                ok: true,
+                sessionId: agent.id,
+                cwd: observed,
+                committed,
+                liveAgentCount,
             });
         }
         catch (error) {
@@ -293,30 +622,11 @@ export function apply(ctx) {
                 ? String(error.code)
                 : "";
             const mapped = mapWorkingDirectoryError(code);
-            let current = null;
-            try {
-                current = workingDirectory.get(agent.session);
-            }
-            catch {
-                current = null;
-            }
-            ctx.logger?.warn?.("ca-mode: workspace set failed", mapped.error, sessionId);
             writeJson(res, mapped.status, {
                 ok: false,
-                supported: mapped.supported,
-                sessionId,
-                cwd: current,
-                changed: false,
-                verified: false,
                 error: mapped.error,
                 reason: code === "" ? null : code,
-                external: external.get(sessionId) ?? null,
             });
-        }
-        finally {
-            pending.delete(sessionId);
-            if (typeof res.off === "function")
-                res.off("close", onClose);
         }
     };
     ctx.effect(() => {
@@ -332,9 +642,18 @@ export function apply(ctx) {
             handler: setHandler,
             auth: "required",
         });
+        const disposeAcceptanceNativeCwd = process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD === "1"
+            ? webServer.register({
+                kind: "exact",
+                path: ACCEPTANCE_NATIVE_CWD_PATH,
+                handler: acceptanceNativeCwdHandler,
+                auth: "required",
+            })
+            : () => { };
         return () => {
             disposeStatus();
             disposeSet();
+            disposeAcceptanceNativeCwd();
         };
     }, "ca-mode: workspace routes");
 }
@@ -371,7 +690,61 @@ function samePath(left, right) {
     if (a === b)
         return true;
     const windowsPath = /^[A-Za-z]:\//u.test(a) || /^[A-Za-z]:\//u.test(b);
-    return windowsPath && a.toLowerCase() === b.toLowerCase();
+    if (windowsPath && a.toLowerCase() === b.toLowerCase())
+        return true;
+    if (!windowsPath)
+        return false;
+    // C can send a VS Code 8.3/short path while DSH reports the canonical long
+    // path. Resolve existing paths so our own set event is not mistaken for a
+    // concurrent manual change.
+    try {
+        const resolvedA = normalize(realpathSync.native(left));
+        const resolvedB = normalize(realpathSync.native(right));
+        return resolvedA.toLowerCase() === resolvedB.toLowerCase();
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Order two requests for the same Session.
+ *
+ * Within one C lifetime revision is authoritative. Across a C lifetime (an
+ * Extension Host reload resets revision) the C-issued ordering ticket decides,
+ * so a delayed request from the old lifetime can never supersede the new one.
+ */
+function classifyRequest(latest, incoming) {
+    if (latest === null)
+        return "newer";
+    const lifecycleChanged = latest.bridgeGeneration !== incoming.bridgeGeneration ||
+        latest.instanceId !== incoming.instanceId;
+    if (lifecycleChanged) {
+        return incoming.revisionIssuedAt <= latest.revisionIssuedAt ? "stale" : "newer";
+    }
+    if (incoming.revision > latest.revision) {
+        return incoming.revisionIssuedAt < latest.revisionIssuedAt ? "stale" : "newer";
+    }
+    if (incoming.revision < latest.revision)
+        return "stale";
+    if (incoming.ackToken !== latest.ackToken || !samePath(incoming.path, latest.path)) {
+        return "conflict";
+    }
+    return "same";
+}
+function sameRequest(left, right) {
+    return (left.bridgeGeneration === right.bridgeGeneration &&
+        left.instanceId === right.instanceId &&
+        left.revision === right.revision &&
+        left.revisionIssuedAt === right.revisionIssuedAt &&
+        left.ackToken === right.ackToken &&
+        left.resumeEpoch === right.resumeEpoch &&
+        left.path === right.path);
+}
+function isNonNegativeInteger(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+function isBoundedText(value, max) {
+    return typeof value === "string" && value.length > 0 && value.length <= max;
 }
 function queryParameter(rawUrl, name) {
     try {

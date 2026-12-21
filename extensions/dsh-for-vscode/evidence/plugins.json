@@ -2,13 +2,13 @@
   "schema": 1,
   "kind": "dsh-plugin-manager-real-process-acceptance",
   "slice": "FD-C-01 / C4",
-  "generatedAt": "2026-12-21T06:28:48.832Z",
+  "generatedAt": "2026-12-21T10:42:42.379Z",
   "environment": {
     "platform": "win32-x64",
     "node": "v24.18.0",
-    "dshVersion": "0.3.0-rc.2",
-    "launcher": "dsh-desktop-cli",
-    "pinnedLauncher": false
+    "dshVersion": "0.2.2-rc.5",
+    "launcher": "env-pinned",
+    "pinnedLauncher": true
   },
   "controlledProfile": "skillstudio",
   "pluginDefinitions": [
@@ -35,10 +35,10 @@
       "name": "C4.01 resolve the installed DSH launcher and version",
       "required": true,
       "status": "PASS",
-      "ms": 413,
+      "ms": 305,
       "detail": {
-        "launcher": "dsh-desktop-cli",
-        "dshVersion": "0.3.0-rc.2",
+        "launcher": "env-pinned",
+        "dshVersion": "0.2.2-rc.5",
         "managerRefusal": null,
         "isolatedHome": true
       }
@@ -62,7 +62,7 @@
       "name": "C4.03 bootstrap the managed profile from the shipped web template",
       "required": true,
       "status": "PASS",
-      "ms": 526,
+      "ms": 352,
       "detail": {
         "created": true,
         "templateBundles": 2
@@ -73,7 +73,7 @@
       "name": "C4.04 install dsh-theme natively and confirm the profile dependency",
       "required": true,
       "status": "PASS",
-      "ms": 1839,
+      "ms": 1652,
       "detail": {
         "state": "installed",
         "installed": true,
@@ -87,7 +87,7 @@
       "name": "C4.05 upgrade dsh-theme re-runs the native add",
       "required": true,
       "status": "PASS",
-      "ms": 1753,
+      "ms": 1522,
       "detail": {
         "state": "installed",
         "addCommandCount": 2
@@ -98,10 +98,10 @@
       "name": "C4.06 boot the managed profile and prove dsh-theme is LOADED",
       "required": true,
       "status": "PASS",
-      "ms": 8190,
+      "ms": 15305,
       "detail": {
         "httpStatus": 200,
-        "bootDocumentBytes": 50568,
+        "bootDocumentBytes": 41381,
         "bootEntriesIncludePlugin": true,
         "state": "loaded",
         "loadedInBoot": true
@@ -112,7 +112,7 @@
       "name": "C4.07 disable dsh-theme natively (profile selection only)",
       "required": true,
       "status": "PASS",
-      "ms": 629,
+      "ms": 346,
       "detail": {
         "state": "disabled",
         "dependencyRetained": true,
@@ -125,10 +125,10 @@
       "name": "C4.08 boot with the bundle disabled -> not loaded, DISABLED",
       "required": true,
       "status": "PASS",
-      "ms": 7959,
+      "ms": 14993,
       "detail": {
         "httpStatus": 200,
-        "bootDocumentBytes": 50307,
+        "bootDocumentBytes": 41120,
         "bootEntriesIncludePlugin": false,
         "state": "disabled",
         "loadedInBoot": false
@@ -139,7 +139,7 @@
       "name": "C4.09 enable dsh-theme natively (profile selection only)",
       "required": true,
       "status": "PASS",
-      "ms": 535,
+      "ms": 337,
       "detail": {
         "state": "installed",
         "bundleSelected": true
@@ -150,10 +150,10 @@
       "name": "C4.10 boot again -> dsh-theme is LOADED again",
       "required": true,
       "status": "PASS",
-      "ms": 8022,
+      "ms": 16063,
       "detail": {
         "httpStatus": 200,
-        "bootDocumentBytes": 50568,
+        "bootDocumentBytes": 41381,
         "bootEntriesIncludePlugin": true,
         "state": "loaded",
         "loadedInBoot": true
@@ -164,7 +164,7 @@
       "name": "C4.11 uninstall dsh-theme natively and clean the bundle selection",
       "required": true,
       "status": "PASS",
-      "ms": 1745,
+      "ms": 1603,
       "detail": {
         "state": "not-installed",
         "installed": false,
@@ -177,10 +177,10 @@
       "name": "C4.12 boot after uninstall -> not loaded, NOT_INSTALLED",
       "required": true,
       "status": "PASS",
-      "ms": 8062,
+      "ms": 16348,
       "detail": {
         "httpStatus": 200,
-        "bootDocumentBytes": 50307,
+        "bootDocumentBytes": 41120,
         "bootEntriesIncludePlugin": false,
         "state": "not-installed",
         "loadedInBoot": false
@@ -191,7 +191,7 @@
       "name": "C4.13 ca-mode installs natively and its client entry boots as the workspace bridge",
       "required": true,
       "status": "PASS",
-      "ms": 10786,
+      "ms": 21379,
       "detail": {
         "state": "installed",
         "installed": true,
@@ -199,7 +199,7 @@
         "loaderRowPresent": true,
         "boot": {
           "httpStatus": 200,
-          "bootDocumentBytes": 50558,
+          "bootDocumentBytes": 41371,
           "bootEntriesIncludePlugin": true,
           "state": "loaded",
           "loadedInBoot": true
@@ -212,7 +212,7 @@
       "name": "C4.14 ensureDefaultPlugins installs both real B plugins",
       "required": true,
       "status": "PASS",
-      "ms": 3923,
+      "ms": 3621,
       "detail": {
         "chatUsable": true,
         "summary": "profile ready; 2 installed; 0 pending-poc; 0 failed",
@@ -371,7 +371,7 @@
         "operation": "profile-bootstrap",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 523
+        "durationMs": 349
       }
     },
     {
@@ -395,7 +395,7 @@
         "operation": "plugin-add",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1311
+        "durationMs": 1254
       }
     },
     {
@@ -405,7 +405,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 522
+        "durationMs": 388
       }
     },
     {
@@ -429,7 +429,7 @@
         "operation": "plugin-add",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1227
+        "durationMs": 1199
       }
     },
     {
@@ -439,7 +439,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 524
+        "durationMs": 320
       }
     },
     {
@@ -464,7 +464,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 623
+        "durationMs": 343
       }
     },
     {
@@ -489,7 +489,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 532
+        "durationMs": 333
       }
     },
     {
@@ -512,7 +512,7 @@
         "operation": "plugin-remove",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1222
+        "durationMs": 1265
       }
     },
     {
@@ -522,7 +522,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 519
+        "durationMs": 330
       }
     },
     {
@@ -546,7 +546,7 @@
         "operation": "plugin-add",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1415
+        "durationMs": 1595
       }
     },
     {
@@ -556,7 +556,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 589
+        "durationMs": 440
       }
     },
     {
@@ -586,7 +586,7 @@
         "operation": "plugin-add",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1453
+        "durationMs": 1342
       }
     },
     {
@@ -596,7 +596,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 585
+        "durationMs": 324
       }
     },
     {
@@ -620,7 +620,7 @@
         "operation": "plugin-add",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 1344
+        "durationMs": 1533
       }
     },
     {
@@ -630,7 +630,7 @@
         "operation": "dump-config",
         "exitCode": 0,
         "timedOut": false,
-        "durationMs": 537
+        "durationMs": 412
       }
     }
   ],
@@ -651,49 +651,36 @@
   },
   "result": "PASS",
   "command": "pnpm run test:extension-plugins",
-  "recordedAt": "2026-12-21T06:29:43.519Z",
+  "recordedAt": "2026-12-21T10:44:16.576Z",
   "source": {
-    "commit": "35530a113eb23e5a944c1662bda25e4dfb043403",
+    "commit": "891017c65b2b666855425dc18f8ee1ebef80297c",
     "branch": "feat/c3-workspace-binding-dynamic-sync-20261221"
   },
   "worktree": {
     "dirty": true,
-    "dirtyFileCount": 34,
+    "dirtyFileCount": 21,
     "dirtyFiles": [
-      " M biome.json",
-      " M dsh/plugins/ca-mode/package.json",
-      " M extensions/dsh-for-vscode/src/chat/chat-view.ts",
-      " M extensions/dsh-for-vscode/src/extension.ts",
+      " M dsh/plugins/ca-mode/README.md",
+      " M dsh/plugins/ca-mode/lib/client.js",
+      " M dsh/plugins/ca-mode/lib/contract.js",
+      " M dsh/plugins/ca-mode/lib/index.js",
+      " M dsh/plugins/ca-mode/src/contract.ts",
+      " M dsh/plugins/ca-mode/src/index.ts",
+      " M dsh/plugins/ca-mode/src/runtime.ts",
+      " M dsh/plugins/ca-mode/test/contract.test.ts",
+      " M dsh/plugins/ca-mode/test/host.test.ts",
+      " M dsh/plugins/ca-mode/test/runtime.test.ts",
+      " M extensions/dsh-for-vscode/src/instance/identity.ts",
       " M extensions/dsh-for-vscode/src/instance/manager.ts",
-      " M extensions/dsh-for-vscode/src/plugins/plugin-manager.ts",
-      " M extensions/dsh-for-vscode/src/transport/local-adapter.ts",
-      " M extensions/dsh-for-vscode/test/host/index.ts",
-      " M extensions/dsh-for-vscode/test/installed/index.ts",
-      " M extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts",
+      " M extensions/dsh-for-vscode/src/workspace/protocol.ts",
+      " M extensions/dsh-for-vscode/src/workspace/sync.ts",
+      " M extensions/dsh-for-vscode/test/unit/identity.test.ts",
       " M extensions/dsh-for-vscode/test/unit/manager.test.ts",
-      " M extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts",
-      " M package.json",
-      " M scripts/dsh-for-vscode/instance-lifecycle.mjs",
-      " M scripts/dsh-for-vscode/pack-acceptance.mjs",
-      " M scripts/dsh-for-vscode/package-extension-pack.mjs",
-      " M scripts/dsh-for-vscode/plugin-poc.mjs",
-      " M scripts/dsh-for-vscode/prepare-b-plugins.mjs",
-      " M scripts/dsh-for-vscode/vsix-inspect.mjs",
-      " M tsconfig.json",
-      " M vitest.config.ts",
+      " M extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
+      " M scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
+      " M scripts/dsh-for-vscode/workspace-managed-acceptance.mjs",
       "?? .pnpm-store/",
-      "?? dsh/plugins/ca-mode/README.md",
-      "?? dsh/plugins/ca-mode/cordis.patch.yml",
-      "?? dsh/plugins/ca-mode/lib/",
-      "?? dsh/plugins/ca-mode/src/",
-      "?? dsh/plugins/ca-mode/test/",
-      "?? extensions/dsh-for-vscode/src/workspace/protocol.ts",
-      "?? extensions/dsh-for-vscode/src/workspace/sync.ts",
-      "?? extensions/dsh-for-vscode/test/unit/local-adapter-workspace.test.ts",
-      "?? extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
-      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/",
-      "?? scripts/ca-mode/",
-      "?? scripts/dsh-for-vscode/workspace-managed-acceptance.mjs"
+      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/"
     ],
     "evidenceOutputsExcluded": true
   },
@@ -750,8 +737,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
-      "sha256": "57e80d14d53d9b0474e9a8e71409446408dc17c0adaec5a386cae22bf212e222",
-      "bytes": 43698
+      "sha256": "65eae0f1b3d677aa7927971bb59b4dd4c7348eaee10bf4ddaf3e106c359daf7d",
+      "bytes": 44097
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
@@ -760,8 +747,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "1e6eecca8f74c9c73537dfe3442241335369872c045eb5b1d5560e1a5733467e",
-      "bytes": 214471
+      "sha256": "81e3fe1cc5e8db0d9fd9398af288b4f96429a776ab51f514992854afb067b180",
+      "bytes": 214865
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
@@ -825,8 +812,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/sync.js",
-      "sha256": "bd65e482dba4a6cdb421283317891902ebde6561c1a6bf3be8a5221a3b1e953d",
-      "bytes": 20901
+      "sha256": "8b862c7a47bcb75569c459a0717e8d099b6687d59568247750e65e87f28fdef5",
+      "bytes": 21487
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
@@ -840,8 +827,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
-      "sha256": "f5424380780e35c85da79d9da17596731fda6b26232449173b0418b28f850831",
-      "bytes": 44946
+      "sha256": "1030df3cf178dc9a6299993dc302e928239fcb984cd2788aafa6a521802c9374",
+      "bytes": 45681
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/theme-host/index.js",
@@ -895,8 +882,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
-      "sha256": "a32a7823af9afbe4af63e8e5c7f1d79d3c86e22440bc4a449126cbcec292d21d",
-      "bytes": 33018
+      "sha256": "40ac02bdbfe1d7d8a490ceb54618a4db9f2c99bd06092c8f5b50b9c77390f0f4",
+      "bytes": 33834
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-consistency.test.js",
@@ -965,8 +952,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
-      "sha256": "a7efa69df70f3d918e71ce2b548942606eb195a9cc599ac4c67c21ca9be8b141",
-      "bytes": 36638
+      "sha256": "70d9d4d53e0a5d6a89ea1e7bdaacbd9e3474c9551521527a7032ea68cacc66b0",
+      "bytes": 38572
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
@@ -1020,8 +1007,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-sync.test.js",
-      "sha256": "0f6a2da8d8a21157811ebd4f2897bf318de911bd38fd263266123410b409d0d4",
-      "bytes": 14892
+      "sha256": "dd2abd39c99199ed55515d0925212a12d9522e477a45ee7b148102a805abd4f2",
+      "bytes": 19472
     }
   ]
 }

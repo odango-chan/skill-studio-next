@@ -186,6 +186,8 @@ class Host {
     this.profile = options.profile ?? "web";
     this.patchPaths = options.patchPaths ?? [];
     this.child = null;
+    this.stderr = "";
+    this.stdout = "";
   }
   async start() {
     const args = [dshBin, "--profile", this.profile];
@@ -197,8 +199,12 @@ class Host {
       windowsHide: true,
     });
     let stderr = "";
+    this.stderr = stderr;
     this.child.stderr.setEncoding("utf8");
-    this.child.stderr.on("data", (chunk) => (stderr += chunk));
+    this.child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+      this.stderr = stderr;
+    });
     const url = await new Promise((done, fail) => {
       let buffer = "";
       const timer = setTimeout(
@@ -208,6 +214,7 @@ class Host {
       this.child.stdout.setEncoding("utf8");
       this.child.stdout.on("data", (chunk) => {
         buffer += chunk;
+        this.stdout = buffer;
         const match = /dsh web:\s*(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/u.exec(buffer);
         if (match?.[1]) {
           clearTimeout(timer);
@@ -501,6 +508,28 @@ async function readHostStatus(page, adapter, sessionId) {
   );
 }
 
+async function postHostSet(page, adapter, body) {
+  const pathName = `${adapter.prefix}/__skill-studio/ca/workspace/set`;
+  return await page.evaluate(
+    `fetch(${JSON.stringify(pathName)}, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: ${JSON.stringify(JSON.stringify(body))},
+    }).then(async (response) => ({ status: response.status, body: await response.json() }))`,
+  );
+}
+
+async function postNativeCwd(page, adapter, sessionId, targetPath) {
+  const pathName = `${adapter.prefix}/__skill-studio/ca/acceptance/native-working-directory`;
+  return await page.evaluate(
+    `fetch(${JSON.stringify(pathName)}, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: ${JSON.stringify(JSON.stringify({ sessionId, path: targetPath }))},
+    }).then(async (response) => ({ status: response.status, body: await response.json() }))`,
+  );
+}
+
 async function main() {
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), "ssn-c3-workspace-"));
   const home = path.join(tempRoot, "home");
@@ -508,8 +537,16 @@ async function main() {
   const pluginBundleDir = path.join(tempRoot, "ca-mode-bundle");
   const workspaceA = path.join(tempRoot, "project-a");
   const workspaceB = path.join(tempRoot, "project-b");
+  const workspaceC = path.join(tempRoot, "project-c");
   const workspaceInvalid = path.join(tempRoot, "project-invalid");
-  for (const directory of [home, instanceDir, workspaceA, workspaceB, workspaceInvalid]) {
+  for (const directory of [
+    home,
+    instanceDir,
+    workspaceA,
+    workspaceB,
+    workspaceC,
+    workspaceInvalid,
+  ]) {
     mkdirSync(directory, { recursive: true });
   }
   // Install from a temp COPY of the bundle. The profile dependency is a local
@@ -518,6 +555,7 @@ async function main() {
   cpSync(pluginDir, pluginBundleDir, { recursive: true });
   writeFileSync(path.join(workspaceA, "marker.txt"), "PROJECT-A-MARKER\n", "utf8");
   writeFileSync(path.join(workspaceB, "marker.txt"), "PROJECT-B-MARKER\n", "utf8");
+  writeFileSync(path.join(workspaceC, "marker.txt"), "PROJECT-C-MARKER\n", "utf8");
   writeFileSync(path.join(workspaceInvalid, "marker.txt"), "PROJECT-INVALID-MARKER\n", "utf8");
 
   let host = null;
@@ -580,6 +618,9 @@ async function main() {
       },
     );
 
+    // Enable only the acceptance-only native working-directory seam on the real
+    // DSH Host. The product route never registers without this explicit flag.
+    process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD = "1";
     host = new Host(home, { profile: "skillstudio", patchPaths });
     cleanups.push(() => host.stop());
     const launchUrl = await host.start();
@@ -642,8 +683,16 @@ async function main() {
       30000,
     );
     if (!initial) {
+      let pageText = "";
+      try {
+        pageText = await page.evaluate(
+          `document.body ? document.body.innerText.slice(0, 2000) : ""`,
+        );
+      } catch {
+        pageText = "<unreadable>";
+      }
       throw new Error(
-        `initial workspace sync did not reach SYNCED: ${JSON.stringify(sync.diagnostics())}`,
+        `initial workspace sync did not reach SYNCED: ${JSON.stringify(sync.diagnostics())}\nDSH stderr: ${host.stderr.slice(-4000)}\nDSH page: ${pageText}`,
       );
     }
     const initialSession = initial.dshWorkspace.sessionId;
@@ -722,7 +771,9 @@ async function main() {
       });
     }
 
-    // Continuous switching: back to A and then to B again.
+    // Continuous switching: A -> B -> C without waiting between revisions.
+    // The old B state is retained for a delayed-request probe after C wins.
+    const staleState = sync.state().body;
     binding.updateFolders([
       { uri: pathToFileUrl(workspaceA), fsPath: workspaceA, name: "project-a", scheme: "file" },
     ]);
@@ -736,22 +787,73 @@ async function main() {
       30000,
     );
     binding.updateFolders([
-      { uri: pathToFileUrl(workspaceB), fsPath: workspaceB, name: "project-b", scheme: "file" },
+      { uri: pathToFileUrl(workspaceC), fsPath: workspaceC, name: "project-c", scheme: "file" },
     ]);
     sync.refresh("acceptance-a-to-b-again");
-    const backB = await waitForSync(
+    const backC = await waitForSync(
       sync,
       (diagnostics) =>
         diagnostics.state === "SYNCED" &&
         diagnostics.dshWorkspace.path !== null &&
-        samePath(diagnostics.dshWorkspace.path, workspaceB),
+        samePath(diagnostics.dshWorkspace.path, workspaceC),
       30000,
     );
     record(
       "C3-03",
-      "continuous A -> B -> A -> B switching ends on the current VS Code workspace",
-      backA && backB ? "PASS" : "FAIL",
-      { backA: backA?.dshWorkspace.path ?? null, final: sync.diagnostics().dshWorkspace.path },
+      "continuous A -> B -> C switching ends on the current VS Code workspace",
+      backA && backC ? "PASS" : "FAIL",
+      {
+        backA: backA?.dshWorkspace.path ?? null,
+        final: sync.diagnostics().dshWorkspace.path,
+        finalSessionId: sync.diagnostics().dshWorkspace.sessionId,
+      },
+    );
+
+    let replyC = null;
+    if (!skipChat) {
+      await typeAndSend(
+        page,
+        "Read the file marker.txt in the current working directory and reply with only the file's exact content and nothing else.",
+      );
+      replyC = await waitForReply(page, "PROJECT-C-MARKER", 180000, true);
+      record("C3-03b", "the same Session's real Agent reads the final project C", "PASS", {
+        exact: replyC.exact,
+        matches: replyC.matches,
+        sessionId: sync.diagnostics().dshWorkspace.sessionId,
+        sessionPreserved: sync.diagnostics().dshWorkspace.sessionId === initialSession,
+      });
+    }
+
+    // A delayed request derived from the old B revision must not put DSH back
+    // on A after C has already been acknowledged.
+    const staleSet = await postHostSet(page, adapter, {
+      protocolVersion: staleState.protocolVersion,
+      source: "ca-mode",
+      instanceId: staleState.instanceId,
+      bridgeGeneration: staleState.bridgeGeneration,
+      revision: staleState.revision,
+      revisionIssuedAt: staleState.revisionIssuedAt,
+      ackToken: staleState.ackToken,
+      resumeEpoch: staleState.resumeEpoch,
+      sessionId: initialSession,
+      path: workspaceA,
+    });
+    const afterStale = await readHostStatus(page, adapter, initialSession);
+    record(
+      "C3-03c",
+      "a delayed old-revision Host set is refused and cannot move DSH back to A",
+      staleSet.status === 409 &&
+        staleSet.body?.error === "stale-revision" &&
+        samePath(afterStale.cwd, workspaceC)
+        ? "PASS"
+        : "FAIL",
+      {
+        staleStatus: staleSet.status,
+        staleError: staleSet.body?.error ?? null,
+        hostCwdAfterStale: afterStale.cwd,
+        expectedCwd: workspaceC,
+        currentRevision: sync.diagnostics().revision,
+      },
     );
 
     // Multi-root: never auto-pick root[0]; only an explicit selection syncs.
@@ -858,6 +960,63 @@ async function main() {
         hostCwdAfterVSCodeChange: hostAfterManual.cwd,
         resumedState: resumed?.state ?? sync.diagnostics().state,
         resumedCwd: sync.diagnostics().dshWorkspace.path,
+      },
+    );
+
+    const nativeSet = await postNativeCwd(page, adapter, initialSession, workspaceB);
+    const nativeManual = await waitForSync(
+      sync,
+      (diagnostics) =>
+        diagnostics.state === "MANUAL" &&
+        diagnostics.manual === true &&
+        diagnostics.manualSource === "dsh" &&
+        diagnostics.dshWorkspace.path !== null &&
+        samePath(diagnostics.dshWorkspace.path, workspaceB),
+      30000,
+    );
+    binding.updateFolders([
+      { uri: pathToFileUrl(workspaceC), fsPath: workspaceC, name: "project-c", scheme: "file" },
+    ]);
+    sync.refresh("acceptance-vscode-change-after-native-cd");
+    await sleep(2500);
+    const afterSwitch = sync.diagnostics();
+    const hostAfterSwitch = await readHostStatus(page, adapter, initialSession);
+    sync.resumeFollowing("acceptance-follow-native-cd");
+    sync.refresh("acceptance-follow-native-cd");
+    const followed = await waitForSync(
+      sync,
+      (diagnostics) =>
+        diagnostics.state === "SYNCED" &&
+        diagnostics.dshWorkspace.path !== null &&
+        samePath(diagnostics.dshWorkspace.path, workspaceC),
+      30000,
+    );
+    record(
+      "C3-04d",
+      "a native DSH workingDirectory.set outside the C3 bridge enters MANUAL; VS Code switches do not overwrite it and FOLLOW re-syncs the latest workspace",
+      nativeSet.status === 200 &&
+        nativeManual !== null &&
+        afterSwitch.state === "MANUAL" &&
+        afterSwitch.manual === true &&
+        samePath(hostAfterSwitch.cwd, workspaceB) &&
+        followed !== null
+        ? "PASS"
+        : "FAIL",
+      {
+        nativeSet,
+        manualState: nativeManual?.state ?? null,
+        manualSource: nativeManual?.manualSource ?? null,
+        manualCwd: nativeManual?.dshWorkspace.path ?? null,
+        afterVSCodeChange: {
+          state: afterSwitch.state,
+          manual: afterSwitch.manual,
+          apply: afterSwitch.apply,
+        },
+        hostCwdAfterVSCodeChange: hostAfterSwitch.cwd,
+        followedCwd: followed?.dshWorkspace.path ?? null,
+        followedRevision: followed?.revision ?? null,
+        followedAck: followed?.lastAck?.status ?? null,
+        sessionId: followed?.dshWorkspace.sessionId ?? initialSession,
       },
     );
 

@@ -11,6 +11,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProcessFacts } from "../../src/instance/contracts.js";
 import { INSTANCE_STATE, PROBE_FAILED } from "../../src/instance/contracts.js";
+import { workspaceKey } from "../../src/instance/identity.js";
 import type { InstanceManagerOptions } from "../../src/instance/manager.js";
 import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/manager.js";
 import {
@@ -159,6 +160,49 @@ describe("DshInstanceManager", () => {
     expect(manager.record?.instanceId).toBe("adoptme");
     expect(manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
     expect(manager.ownsHost).toBe(true);
+  });
+
+  it("adopts the same window across a workspace-folder change and refreshes its workspace metadata", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "workspace-reload",
+      windowId: "window-a",
+      workspaceKey: "no-workspace",
+    });
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        secretStore: secrets,
+        workspaceFolders: ["file:///new-root"],
+        probeProcess: async () => matchingFacts(record),
+        probeListener: async () => ({
+          pid: record.pid,
+          creationTime: record.processCreationTime ?? "",
+          executablePath: record.executablePath ?? "",
+          commandLine: record.serviceCommandLine ?? "",
+        }),
+        redeemLaunchToken: async (_launchUrl, authority) => ({
+          authority,
+          port: record.port,
+          cookie: "dsh-auth=1",
+        }),
+      }),
+    );
+    managers.push(manager);
+    manager.registry.save(record);
+    await manager.registry.ensure();
+    await secrets.store(
+      `skillStudio.dshInstance.${record.instanceId}.launchToken`,
+      "http://127.0.0.1:54321/?token=t",
+    );
+
+    const adopted = await manager.adopt();
+    expect(adopted.status).toBe("adopted");
+    expect(manager.record?.instanceId).toBe("workspace-reload");
+    expect(manager.record?.workspaceKey).toBe(workspaceKey(["file:///new-root"]));
+    expect(manager.record?.workspaceFolders).toEqual(["file:///new-root"]);
   });
 
   it("refuses to start a duplicate when a live instance cannot be verified", async () => {

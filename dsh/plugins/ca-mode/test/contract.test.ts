@@ -17,7 +17,9 @@ function state(overrides: Record<string, unknown> = {}): Record<string, unknown>
     protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
     source: WORKSPACE_BRIDGE_SOURCE,
     instanceId: "instance-1",
+    bridgeGeneration: "generation-1",
     revision: 3,
+    revisionIssuedAt: 1_700_000_000_000,
     ackToken: "token-abc",
     resumeEpoch: 1,
     apply: true,
@@ -48,7 +50,9 @@ describe("ca-mode workspace contract", () => {
     if (parsed.ok) {
       expect(parsed.state).toMatchObject({
         instanceId: "instance-1",
+        bridgeGeneration: "generation-1",
         revision: 3,
+        revisionIssuedAt: 1_700_000_000_000,
         ackToken: "token-abc",
         resumeEpoch: 1,
         apply: true,
@@ -71,6 +75,14 @@ describe("ca-mode workspace contract", () => {
     expect(parseWorkspaceState(state({ revision: -1 }))).toEqual({
       ok: false,
       reason: "revision",
+    });
+    expect(parseWorkspaceState(state({ bridgeGeneration: "" }))).toEqual({
+      ok: false,
+      reason: "bridge-generation",
+    });
+    expect(parseWorkspaceState(state({ revisionIssuedAt: -1 }))).toEqual({
+      ok: false,
+      reason: "revision-issued-at",
     });
     expect(parseWorkspaceState(state({ apply: "yes" }))).toEqual({
       ok: false,

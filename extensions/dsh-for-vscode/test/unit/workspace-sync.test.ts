@@ -137,6 +137,51 @@ describe("C3 WorkspaceSync", () => {
     });
   });
 
+  it("refuses stale A/B acknowledgements after a rapid A -> B -> C switch", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const first = body(h.sync);
+    accepted(h.sync, first);
+
+    h.binding.updateFolders([root("/work/b")]);
+    h.sync.refresh("folders-changed-b");
+    const second = body(h.sync);
+    h.binding.updateFolders([root("/work/c")]);
+    h.sync.refresh("folders-changed-c");
+    const third = body(h.sync);
+
+    expect(first.revisionIssuedAt).toBeLessThan(second.revisionIssuedAt);
+    expect(second.revisionIssuedAt).toBeLessThan(third.revisionIssuedAt);
+    expect(third.revision).toBeGreaterThan(second.revision);
+    expect(third.targetPath).toBe("/work/c");
+    expect(h.sync.acceptAck(ack(first)).status).toBe(409);
+    expect(h.sync.acceptAck(ack(second)).status).toBe(409);
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+
+    accepted(h.sync, third);
+    expect(h.sync.diagnostics()).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.SYNCED,
+      dshWorkspace: { path: "/work/c", sessionId: "session-1", verified: true },
+    });
+  });
+
+  it("issues a fresh bridge generation per state owner and a monotonic revision ticket", () => {
+    const first = harness([root("/work/a")]);
+    connected(first);
+    const initial = body(first.sync);
+    first.binding.updateFolders([root("/work/b")]);
+    first.sync.refresh("folders-changed");
+    const changed = body(first.sync);
+    expect(changed.bridgeGeneration).toBe(initial.bridgeGeneration);
+    expect(changed.revisionIssuedAt).toBeGreaterThan(initial.revisionIssuedAt);
+
+    const reloaded = harness([root("/work/a")]);
+    connected(reloaded);
+    const afterReload = body(reloaded.sync);
+    expect(afterReload.bridgeGeneration).not.toBe(initial.bridgeGeneration);
+    expect(afterReload.revision).toBe(initial.revision);
+  });
+
   it("never auto-picks a multi-root root and syncs only an explicit selection", () => {
     const first = root("/work/a");
     const second = root("/work/b");
@@ -248,6 +293,68 @@ describe("C3 WorkspaceSync", () => {
     expect(resumed.resumeEpoch).toBeGreaterThan(afterSwitch.resumeEpoch);
     accepted(h.sync, resumed, { cwd: "/work/b", targetPath: "/work/b" });
     expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCED);
+  });
+
+  it("stays MANUAL through repeated VS Code switches and applies the latest target after follow", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const first = body(h.sync);
+    accepted(h.sync, first);
+    accepted(h.sync, first, {
+      status: "manual",
+      verified: false,
+      cwd: "/work/manual",
+      external: { cwd: "/work/manual", at: 1 },
+      reason: "external-cwd-change",
+    });
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.MANUAL);
+
+    h.binding.updateFolders([root("/work/b")]);
+    h.sync.refresh("manual-b");
+    const manualB = body(h.sync);
+    expect(manualB).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.MANUAL,
+      apply: false,
+      manual: true,
+    });
+    accepted(h.sync, manualB, {
+      status: "manual",
+      verified: false,
+      cwd: "/work/manual",
+      targetPath: null,
+      reason: "dsh-manual-override",
+    });
+
+    h.binding.updateFolders([root("/work/c")]);
+    h.sync.refresh("manual-c");
+    const manualC = body(h.sync);
+    expect(manualC).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.MANUAL,
+      apply: false,
+      manual: true,
+    });
+    accepted(h.sync, manualC, {
+      status: "manual",
+      verified: false,
+      cwd: "/work/manual",
+      targetPath: null,
+      reason: "dsh-manual-override",
+    });
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.MANUAL);
+
+    h.sync.resumeFollowing("follow-latest-c");
+    const resumed = body(h.sync);
+    expect(resumed).toMatchObject({
+      apply: true,
+      targetPath: "/work/c",
+      manual: false,
+    });
+    expect(resumed.resumeEpoch).toBeGreaterThan(manualC.resumeEpoch);
+    accepted(h.sync, resumed, { cwd: "/work/c", targetPath: "/work/c" });
+    expect(h.sync.diagnostics()).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.SYNCED,
+      dshWorkspace: { path: "/work/c" },
+    });
   });
 
   it("reports UNSUPPORTED_WORKSPACE and never pretends SYNCED when DSH lacks the interface", () => {

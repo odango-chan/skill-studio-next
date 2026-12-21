@@ -32,7 +32,11 @@ export interface WorkspaceState {
   readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
   readonly source: typeof WORKSPACE_BRIDGE_SOURCE;
   readonly instanceId: string;
+  /** Identity of one C WorkspaceSync lifetime; a reload gets a new value. */
+  readonly bridgeGeneration: string;
   readonly revision: number;
+  /** C-issued ordering ticket for this revision (milliseconds, monotonic per generation). */
+  readonly revisionIssuedAt: number;
   readonly ackToken: string;
   readonly resumeEpoch: number;
   readonly apply: boolean;
@@ -59,7 +63,9 @@ export interface WorkspaceSetRequest {
   readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
   readonly source: typeof WORKSPACE_ACK_SOURCE;
   readonly instanceId: string;
+  readonly bridgeGeneration: string;
   readonly revision: number;
+  readonly revisionIssuedAt: number;
   readonly ackToken: string;
   readonly resumeEpoch: number;
   readonly sessionId: string;
@@ -123,7 +129,11 @@ export function parseWorkspaceState(raw: unknown): ParseWorkspaceStateResult {
   }
   if (raw.source !== WORKSPACE_BRIDGE_SOURCE) return { ok: false, reason: "source" };
   if (!boundedText(raw.instanceId, 128)) return { ok: false, reason: "instance-id" };
+  if (!boundedText(raw.bridgeGeneration, 128)) return { ok: false, reason: "bridge-generation" };
   if (!isNonNegativeInteger(raw.revision)) return { ok: false, reason: "revision" };
+  if (!isNonNegativeInteger(raw.revisionIssuedAt)) {
+    return { ok: false, reason: "revision-issued-at" };
+  }
   if (!boundedText(raw.ackToken, 128)) return { ok: false, reason: "ack-token" };
   if (!isNonNegativeInteger(raw.resumeEpoch)) return { ok: false, reason: "resume-epoch" };
   if (typeof raw.apply !== "boolean") return { ok: false, reason: "apply" };
@@ -141,7 +151,9 @@ export function parseWorkspaceState(raw: unknown): ParseWorkspaceStateResult {
       protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
       source: WORKSPACE_BRIDGE_SOURCE,
       instanceId: raw.instanceId,
+      bridgeGeneration: raw.bridgeGeneration,
       revision: raw.revision,
+      revisionIssuedAt: raw.revisionIssuedAt,
       ackToken: raw.ackToken,
       resumeEpoch: raw.resumeEpoch,
       apply: raw.apply,

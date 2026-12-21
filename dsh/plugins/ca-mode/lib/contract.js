@@ -44,8 +44,13 @@ export function parseWorkspaceState(raw) {
         return { ok: false, reason: "source" };
     if (!boundedText(raw.instanceId, 128))
         return { ok: false, reason: "instance-id" };
+    if (!boundedText(raw.bridgeGeneration, 128))
+        return { ok: false, reason: "bridge-generation" };
     if (!isNonNegativeInteger(raw.revision))
         return { ok: false, reason: "revision" };
+    if (!isNonNegativeInteger(raw.revisionIssuedAt)) {
+        return { ok: false, reason: "revision-issued-at" };
+    }
     if (!boundedText(raw.ackToken, 128))
         return { ok: false, reason: "ack-token" };
     if (!isNonNegativeInteger(raw.resumeEpoch))
@@ -70,7 +75,9 @@ export function parseWorkspaceState(raw) {
             protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
             source: WORKSPACE_BRIDGE_SOURCE,
             instanceId: raw.instanceId,
+            bridgeGeneration: raw.bridgeGeneration,
             revision: raw.revision,
+            revisionIssuedAt: raw.revisionIssuedAt,
             ackToken: raw.ackToken,
             resumeEpoch: raw.resumeEpoch,
             apply: raw.apply,

@@ -11,6 +11,14 @@ It is intentionally small:
   `ctx.workingDirectory.set(agent, path)` API;
 - the acknowledgement carries the Host's read-back of the Session directory and
   Session id. A failed or unsupported move is never reported as applied.
+- Host-side updates are serialized per Session. A newer C revision supersedes a
+  queued or in-flight older revision; a delayed request from an earlier
+  Extension Host lifetime is rejected using C's bridge generation and revision
+  ticket rather than its restarted revision counter.
+- cwd events are attributed by the bridge's expected target and native Session
+  event sequence. Any other event during a bridge set, including a user manual
+  choice, is recorded as external, aborts the native set, and is reported as
+  MANUAL instead of success.
 
 It does not create Sessions, copy project files, choose a root for a multi-root
 workspace, create a directory, fall back to the user's home directory, open a
@@ -18,3 +26,12 @@ second port, or manage themes. The durable DSH Workspace registry is a separate
 concept from the Session working directory this bridge updates.
 
 The editor (`ca/editor.open`) hook is not implemented by this bundle.
+
+## Acceptance-only native cwd seam
+
+When `SSN_C3_ACCEPTANCE_NATIVE_CWD=1` is set explicitly by an isolated
+acceptance run, the Host also registers
+`/__skill-studio/ca/acceptance/native-working-directory`. It calls DSH's native
+`workingDirectory.set` outside the bridge's request coordination so the real
+external-event/MANUAL path can be exercised. It is absent in normal runs and
+is not part of the product protocol.

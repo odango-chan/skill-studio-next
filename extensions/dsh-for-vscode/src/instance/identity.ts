@@ -1030,10 +1030,11 @@ export function canAdopt(
 /**
  * Pick the record this window should try to restore.
  *
- * Candidates are filtered by {@link canAdopt} (no foreign live window is ever
- * stolen), then ranked: this window's own record first, then the most recently
- * heartbeated one (the previous extension host of this same window after a
- * reload). Ownership is still re-verified before the record is used.
+ * Candidates are the current workspace's records plus the same window's records
+ * across a VS Code workspace-folder change, then filtered by {@link canAdopt}
+ * (no foreign live window is ever stolen) and ranked: this window's own record
+ * first, then the most recently heartbeated one (the previous extension host of
+ * this same window after a reload). Ownership is still re-verified before use.
  */
 export function chooseRestorable(
   records: readonly InstanceRecord[],
@@ -1050,7 +1051,14 @@ export function chooseRestorable(
     typeof options.windowAlive === "function" ? options.windowAlive : () => null;
   const candidates = (records ?? [])
     .filter((record) => record && record.owner === OWNER_ID)
-    .filter((record) => record.workspaceKey === options.workspaceKey)
+    .filter(
+      (record) =>
+        record.workspaceKey === options.workspaceKey ||
+        // Adding/removing a workspace folder changes workspaceKey, and VS Code
+        // may restart the Extension Host while the same VS Code window remains.
+        // The window id is the stable ownership fact across that reload.
+        (windowId !== undefined && record.windowId === windowId),
+    )
     .filter((record) => typeof record.instanceId === "string")
     .filter((record) =>
       canAdopt(record, {

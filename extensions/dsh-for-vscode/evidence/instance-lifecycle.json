@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "slice": "FD-C-01 / C1",
-  "at": "2026-12-21T06:24:21.060Z",
+  "at": "2026-12-21T10:35:13.608Z",
   "environment": {
     "platform": "win32-x64",
     "node": "v24.18.0",
@@ -23,7 +23,7 @@
     {
       "name": "C1.02 probe the installed DSH version and CLI compatibility",
       "status": "PASS",
-      "ms": 318,
+      "ms": 978,
       "detail": {
         "dshVersion": "0.2.2-rc.5"
       }
@@ -31,21 +31,21 @@
     {
       "name": "C1.03 start a user-owned external DSH (never managed)",
       "status": "PASS",
-      "ms": 14784,
+      "ms": 29643,
       "detail": {
-        "port": 61061,
-        "pid": 63080
+        "port": 52594,
+        "pid": 60712
       }
     },
     {
       "name": "C1.04 start window A's isolated managed instance",
       "status": "PASS",
-      "ms": 29115,
+      "ms": 25690,
       "detail": {
-        "instanceId": "7c27aafca7b8a8eade1f5ed3",
-        "port": 54522,
-        "servicePid": 57464,
-        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-a\\dsh-instances\\7c27aafca7b8a8eade1f5ed3\\home",
+        "instanceId": "ea224970711275870f201a1a",
+        "port": 61257,
+        "servicePid": 12000,
+        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-a\\dsh-instances\\ea224970711275870f201a1a\\home",
         "workspaceCwdSource": "managed-neutral",
         "actualCwdMatchesNeutral": true
       }
@@ -53,18 +53,18 @@
     {
       "name": "C1.05 start window B's isolated managed instance",
       "status": "PASS",
-      "ms": 24668,
+      "ms": 20619,
       "detail": {
-        "instanceId": "87a1c0ce24f79c809b9ba480",
-        "port": 63724,
-        "servicePid": 55320,
-        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-b\\dsh-instances\\87a1c0ce24f79c809b9ba480\\home"
+        "instanceId": "e6202ac0385f61dd51806e0c",
+        "port": 60517,
+        "servicePid": 43388,
+        "dshHome": "<user-home>\\AppData\\Local\\Temp\\<temp-run>\\window-b\\dsh-instances\\e6202ac0385f61dd51806e0c\\home"
       }
     },
     {
       "name": "C1.06 the two windows are fully isolated",
       "status": "PASS",
-      "ms": 3608,
+      "ms": 1749,
       "detail": {
         "isolated": true
       }
@@ -72,16 +72,16 @@
     {
       "name": "C1.07 the user-owned external DSH is untouched by managed instances",
       "status": "PASS",
-      "ms": 22,
+      "ms": 10,
       "detail": {
-        "externalAuthority": "127.0.0.1:61061",
+        "externalAuthority": "127.0.0.1:52594",
         "managedRegistries": 2
       }
     },
     {
       "name": "C1.08 cross-process owner claim conflict blocks adoption (fail closed)",
       "status": "PASS",
-      "ms": 5163,
+      "ms": 4616,
       "detail": {
         "claimConflict": "blocked"
       }
@@ -89,16 +89,16 @@
     {
       "name": "C1.09 extension-host reload adopts the live instance and the reaper spares it",
       "status": "PASS",
-      "ms": 18207,
+      "ms": 17708,
       "detail": {
-        "adopted": "7c27aafca7b8a8eade1f5ed3",
+        "adopted": "ea224970711275870f201a1a",
         "reaperSpared": true
       }
     },
     {
       "name": "C1.10 an unknown/incomplete identity is never stopped",
       "status": "PASS",
-      "ms": 920,
+      "ms": 876,
       "detail": {
         "action": "leave",
         "reason": "no-record"
@@ -107,7 +107,7 @@
     {
       "name": "C1.11 a recycled PID with a foreign listener is cleaned up without a kill",
       "status": "PASS",
-      "ms": 6183,
+      "ms": 5918,
       "detail": {
         "action": "cleanup",
         "recycledPidOwnerAlive": true,
@@ -117,7 +117,7 @@
     {
       "name": "C1.12 a successful kill request alone is not a stop; retry proves exit and cleans up (RV-01)",
       "status": "PASS",
-      "ms": 26054,
+      "ms": 24928,
       "detail": {
         "unconfirmedKilled": true,
         "recordAndTokenRetained": true,
@@ -129,7 +129,7 @@
     {
       "name": "C1.13 window B is unaffected by window A's stop and stops independently",
       "status": "PASS",
-      "ms": 11489,
+      "ms": 11452,
       "detail": {
         "killed": true
       }
@@ -137,7 +137,7 @@
     {
       "name": "C1.15 a bound single root is the real DSH cwd and a restart applies the new active root",
       "status": "PASS",
-      "ms": 69711,
+      "ms": 62708,
       "detail": {
         "followedRoot": true,
         "restartAppliedNewRoot": true,
@@ -147,7 +147,7 @@
     {
       "name": "C1.14 the external DSH is stopped only through its own handle",
       "status": "PASS",
-      "ms": 3019,
+      "ms": 2744,
       "detail": {
         "stopped": true
       }
@@ -163,49 +163,36 @@
     "status": "PASS"
   },
   "command": "pnpm run test:extension-lifecycle",
-  "recordedAt": "2026-12-21T06:27:54.623Z",
+  "recordedAt": "2026-12-21T10:38:43.485Z",
   "source": {
-    "commit": "35530a113eb23e5a944c1662bda25e4dfb043403",
+    "commit": "891017c65b2b666855425dc18f8ee1ebef80297c",
     "branch": "feat/c3-workspace-binding-dynamic-sync-20261221"
   },
   "worktree": {
     "dirty": true,
-    "dirtyFileCount": 34,
+    "dirtyFileCount": 21,
     "dirtyFiles": [
-      " M biome.json",
-      " M dsh/plugins/ca-mode/package.json",
-      " M extensions/dsh-for-vscode/src/chat/chat-view.ts",
-      " M extensions/dsh-for-vscode/src/extension.ts",
+      " M dsh/plugins/ca-mode/README.md",
+      " M dsh/plugins/ca-mode/lib/client.js",
+      " M dsh/plugins/ca-mode/lib/contract.js",
+      " M dsh/plugins/ca-mode/lib/index.js",
+      " M dsh/plugins/ca-mode/src/contract.ts",
+      " M dsh/plugins/ca-mode/src/index.ts",
+      " M dsh/plugins/ca-mode/src/runtime.ts",
+      " M dsh/plugins/ca-mode/test/contract.test.ts",
+      " M dsh/plugins/ca-mode/test/host.test.ts",
+      " M dsh/plugins/ca-mode/test/runtime.test.ts",
+      " M extensions/dsh-for-vscode/src/instance/identity.ts",
       " M extensions/dsh-for-vscode/src/instance/manager.ts",
-      " M extensions/dsh-for-vscode/src/plugins/plugin-manager.ts",
-      " M extensions/dsh-for-vscode/src/transport/local-adapter.ts",
-      " M extensions/dsh-for-vscode/test/host/index.ts",
-      " M extensions/dsh-for-vscode/test/installed/index.ts",
-      " M extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts",
+      " M extensions/dsh-for-vscode/src/workspace/protocol.ts",
+      " M extensions/dsh-for-vscode/src/workspace/sync.ts",
+      " M extensions/dsh-for-vscode/test/unit/identity.test.ts",
       " M extensions/dsh-for-vscode/test/unit/manager.test.ts",
-      " M extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts",
-      " M package.json",
-      " M scripts/dsh-for-vscode/instance-lifecycle.mjs",
-      " M scripts/dsh-for-vscode/pack-acceptance.mjs",
-      " M scripts/dsh-for-vscode/package-extension-pack.mjs",
-      " M scripts/dsh-for-vscode/plugin-poc.mjs",
-      " M scripts/dsh-for-vscode/prepare-b-plugins.mjs",
-      " M scripts/dsh-for-vscode/vsix-inspect.mjs",
-      " M tsconfig.json",
-      " M vitest.config.ts",
+      " M extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
+      " M scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
+      " M scripts/dsh-for-vscode/workspace-managed-acceptance.mjs",
       "?? .pnpm-store/",
-      "?? dsh/plugins/ca-mode/README.md",
-      "?? dsh/plugins/ca-mode/cordis.patch.yml",
-      "?? dsh/plugins/ca-mode/lib/",
-      "?? dsh/plugins/ca-mode/src/",
-      "?? dsh/plugins/ca-mode/test/",
-      "?? extensions/dsh-for-vscode/src/workspace/protocol.ts",
-      "?? extensions/dsh-for-vscode/src/workspace/sync.ts",
-      "?? extensions/dsh-for-vscode/test/unit/local-adapter-workspace.test.ts",
-      "?? extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
-      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/",
-      "?? scripts/ca-mode/",
-      "?? scripts/dsh-for-vscode/workspace-managed-acceptance.mjs"
+      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/"
     ],
     "evidenceOutputsExcluded": true
   },
@@ -262,8 +249,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
-      "sha256": "57e80d14d53d9b0474e9a8e71409446408dc17c0adaec5a386cae22bf212e222",
-      "bytes": 43698
+      "sha256": "65eae0f1b3d677aa7927971bb59b4dd4c7348eaee10bf4ddaf3e106c359daf7d",
+      "bytes": 44097
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
@@ -272,8 +259,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "1e6eecca8f74c9c73537dfe3442241335369872c045eb5b1d5560e1a5733467e",
-      "bytes": 214471
+      "sha256": "81e3fe1cc5e8db0d9fd9398af288b4f96429a776ab51f514992854afb067b180",
+      "bytes": 214865
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
@@ -337,8 +324,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/sync.js",
-      "sha256": "bd65e482dba4a6cdb421283317891902ebde6561c1a6bf3be8a5221a3b1e953d",
-      "bytes": 20901
+      "sha256": "8b862c7a47bcb75569c459a0717e8d099b6687d59568247750e65e87f28fdef5",
+      "bytes": 21487
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
@@ -352,8 +339,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
-      "sha256": "f5424380780e35c85da79d9da17596731fda6b26232449173b0418b28f850831",
-      "bytes": 44946
+      "sha256": "1030df3cf178dc9a6299993dc302e928239fcb984cd2788aafa6a521802c9374",
+      "bytes": 45681
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/theme-host/index.js",
@@ -407,8 +394,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
-      "sha256": "a32a7823af9afbe4af63e8e5c7f1d79d3c86e22440bc4a449126cbcec292d21d",
-      "bytes": 33018
+      "sha256": "40ac02bdbfe1d7d8a490ceb54618a4db9f2c99bd06092c8f5b50b9c77390f0f4",
+      "bytes": 33834
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-consistency.test.js",
@@ -477,8 +464,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
-      "sha256": "a7efa69df70f3d918e71ce2b548942606eb195a9cc599ac4c67c21ca9be8b141",
-      "bytes": 36638
+      "sha256": "70d9d4d53e0a5d6a89ea1e7bdaacbd9e3474c9551521527a7032ea68cacc66b0",
+      "bytes": 38572
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
@@ -532,8 +519,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-sync.test.js",
-      "sha256": "0f6a2da8d8a21157811ebd4f2897bf318de911bd38fd263266123410b409d0d4",
-      "bytes": 14892
+      "sha256": "dd2abd39c99199ed55515d0925212a12d9522e477a45ee7b148102a805abd4f2",
+      "bytes": 19472
     }
   ]
 }

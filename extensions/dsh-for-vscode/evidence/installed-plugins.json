@@ -3,51 +3,38 @@
   "kind": "installed-extension-plugin-acceptance",
   "slice": "FD-C-01 / C4 installed-extension plugin resources (RV-02)",
   "layer": "real installed C VSIX in an isolated VS Code profile + managed DSH 0.2.2-rc.5 + native PluginManager",
-  "at": "2026-12-21T06:36:57.748Z",
+  "at": "2026-12-21T10:46:33.437Z",
   "command": "pnpm run test:extension-installed-plugins",
-  "recordedAt": "2026-12-21T06:35:21.000Z",
+  "recordedAt": "2026-12-21T10:45:10.541Z",
   "source": {
-    "commit": "35530a113eb23e5a944c1662bda25e4dfb043403",
+    "commit": "891017c65b2b666855425dc18f8ee1ebef80297c",
     "branch": "feat/c3-workspace-binding-dynamic-sync-20261221"
   },
   "worktree": {
     "dirty": true,
-    "dirtyFileCount": 34,
+    "dirtyFileCount": 21,
     "dirtyFiles": [
-      " M biome.json",
-      " M dsh/plugins/ca-mode/package.json",
-      " M extensions/dsh-for-vscode/src/chat/chat-view.ts",
-      " M extensions/dsh-for-vscode/src/extension.ts",
+      " M dsh/plugins/ca-mode/README.md",
+      " M dsh/plugins/ca-mode/lib/client.js",
+      " M dsh/plugins/ca-mode/lib/contract.js",
+      " M dsh/plugins/ca-mode/lib/index.js",
+      " M dsh/plugins/ca-mode/src/contract.ts",
+      " M dsh/plugins/ca-mode/src/index.ts",
+      " M dsh/plugins/ca-mode/src/runtime.ts",
+      " M dsh/plugins/ca-mode/test/contract.test.ts",
+      " M dsh/plugins/ca-mode/test/host.test.ts",
+      " M dsh/plugins/ca-mode/test/runtime.test.ts",
+      " M extensions/dsh-for-vscode/src/instance/identity.ts",
       " M extensions/dsh-for-vscode/src/instance/manager.ts",
-      " M extensions/dsh-for-vscode/src/plugins/plugin-manager.ts",
-      " M extensions/dsh-for-vscode/src/transport/local-adapter.ts",
-      " M extensions/dsh-for-vscode/test/host/index.ts",
-      " M extensions/dsh-for-vscode/test/installed/index.ts",
-      " M extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts",
+      " M extensions/dsh-for-vscode/src/workspace/protocol.ts",
+      " M extensions/dsh-for-vscode/src/workspace/sync.ts",
+      " M extensions/dsh-for-vscode/test/unit/identity.test.ts",
       " M extensions/dsh-for-vscode/test/unit/manager.test.ts",
-      " M extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts",
-      " M package.json",
-      " M scripts/dsh-for-vscode/instance-lifecycle.mjs",
-      " M scripts/dsh-for-vscode/pack-acceptance.mjs",
-      " M scripts/dsh-for-vscode/package-extension-pack.mjs",
-      " M scripts/dsh-for-vscode/plugin-poc.mjs",
-      " M scripts/dsh-for-vscode/prepare-b-plugins.mjs",
-      " M scripts/dsh-for-vscode/vsix-inspect.mjs",
-      " M tsconfig.json",
-      " M vitest.config.ts",
+      " M extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
+      " M scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
+      " M scripts/dsh-for-vscode/workspace-managed-acceptance.mjs",
       "?? .pnpm-store/",
-      "?? dsh/plugins/ca-mode/README.md",
-      "?? dsh/plugins/ca-mode/cordis.patch.yml",
-      "?? dsh/plugins/ca-mode/lib/",
-      "?? dsh/plugins/ca-mode/src/",
-      "?? dsh/plugins/ca-mode/test/",
-      "?? extensions/dsh-for-vscode/src/workspace/protocol.ts",
-      "?? extensions/dsh-for-vscode/src/workspace/sync.ts",
-      "?? extensions/dsh-for-vscode/test/unit/local-adapter-workspace.test.ts",
-      "?? extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
-      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/",
-      "?? scripts/ca-mode/",
-      "?? scripts/dsh-for-vscode/workspace-managed-acceptance.mjs"
+      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/"
     ],
     "evidenceOutputsExcluded": true
   },
@@ -104,8 +91,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
-      "sha256": "57e80d14d53d9b0474e9a8e71409446408dc17c0adaec5a386cae22bf212e222",
-      "bytes": 43698
+      "sha256": "65eae0f1b3d677aa7927971bb59b4dd4c7348eaee10bf4ddaf3e106c359daf7d",
+      "bytes": 44097
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
@@ -114,8 +101,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
-      "sha256": "1e6eecca8f74c9c73537dfe3442241335369872c045eb5b1d5560e1a5733467e",
-      "bytes": 214471
+      "sha256": "81e3fe1cc5e8db0d9fd9398af288b4f96429a776ab51f514992854afb067b180",
+      "bytes": 214865
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
@@ -179,8 +166,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/sync.js",
-      "sha256": "bd65e482dba4a6cdb421283317891902ebde6561c1a6bf3be8a5221a3b1e953d",
-      "bytes": 20901
+      "sha256": "8b862c7a47bcb75569c459a0717e8d099b6687d59568247750e65e87f28fdef5",
+      "bytes": 21487
     },
     {
       "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
@@ -249,8 +236,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
-      "sha256": "a32a7823af9afbe4af63e8e5c7f1d79d3c86e22440bc4a449126cbcec292d21d",
-      "bytes": 33018
+      "sha256": "40ac02bdbfe1d7d8a490ceb54618a4db9f2c99bd06092c8f5b50b9c77390f0f4",
+      "bytes": 33834
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-consistency.test.js",
@@ -319,8 +306,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
-      "sha256": "a7efa69df70f3d918e71ce2b548942606eb195a9cc599ac4c67c21ca9be8b141",
-      "bytes": 36638
+      "sha256": "70d9d4d53e0a5d6a89ea1e7bdaacbd9e3474c9551521527a7032ea68cacc66b0",
+      "bytes": 38572
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
@@ -374,8 +361,8 @@
     },
     {
       "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-sync.test.js",
-      "sha256": "0f6a2da8d8a21157811ebd4f2897bf318de911bd38fd263266123410b409d0d4",
-      "bytes": 14892
+      "sha256": "dd2abd39c99199ed55515d0925212a12d9522e477a45ee7b148102a805abd4f2",
+      "bytes": 19472
     },
     {
       "path": "extensions/dsh-for-vscode/resources/b-plugins/dsh-theme/DETAIL.md",
@@ -440,8 +427,8 @@
   },
   "cVsix": {
     "file": "skill-studio-dsh.vsix",
-    "sha256": "f8939854149ea50de7509c4b591d0ae1218be4d00c2d216ce9ad532c24ce5960",
-    "bytes": 232128,
+    "sha256": "670335f85a35449b046684ea938e2cbfa3ebd76b7e3e142c508a50a1cbb7086d",
+    "bytes": 236442,
     "entryCount": 48,
     "pluginRoot": "extension/resources/b-plugins/dsh-theme/",
     "pluginFiles": [
@@ -539,10 +526,10 @@
       "insideInstalledExtension": true,
       "outsideRepository": true,
       "matchesInstalledResources": true,
-      "state": "loaded",
+      "state": "installed",
       "installed": true,
       "bundleSelected": true,
-      "restartRequired": false
+      "restartRequired": true
     },
     "restartBoot": {
       "label": "after reinstall + restart",
@@ -684,7 +671,7 @@
     {
       "name": "INST.S.00 built resources, compiled installed test and pinned DSH launcher are available",
       "status": "PASS",
-      "ms": 3,
+      "ms": 2,
       "detail": {
         "expectedDshVersion": "0.2.2-rc.5",
         "launcher": "<temp>\\dsh-pinned-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd",
@@ -695,17 +682,17 @@
     {
       "name": "INST.S.01 the real C VSIX packages and ships the complete bundled dsh-theme payload",
       "status": "PASS",
-      "ms": 1857,
+      "ms": 1619,
       "detail": {
-        "sha256": "f8939854149ea50de7509c4b591d0ae1218be4d00c2d216ce9ad532c24ce5960",
-        "bytes": 232128,
+        "sha256": "670335f85a35449b046684ea938e2cbfa3ebd76b7e3e142c508a50a1cbb7086d",
+        "bytes": 236442,
         "pluginFiles": 9
       }
     },
     {
       "name": "INST.S.02 the C VSIX installs with the VS Code CLI into a clean isolated profile",
       "status": "PASS",
-      "ms": 1432,
+      "ms": 1459,
       "detail": {
         "installed": "odango-chan.skill-studio-dsh",
         "installedExtensionDirectory": "<installed-extension-dir>",
@@ -716,7 +703,7 @@
     {
       "name": "INST.S.03 the installed C extension resolves and loads dsh-theme from its own resources (real Extension Host + managed DSH)",
       "status": "PASS",
-      "ms": 95025,
+      "ms": 81352,
       "detail": {
         "extensionHost": "PASS",
         "driver": "tests/fixtures/installed-plugin-driver",
@@ -726,7 +713,7 @@
     {
       "name": "INST.S.04 the C VSIX uninstalls through the VS Code CLI and the isolated profile is clean",
       "status": "PASS",
-      "ms": 16503,
+      "ms": 16213,
       "detail": {
         "uninstalled": true,
         "cleanup": "leftover-cleaned-by-vscode-on-next-start"

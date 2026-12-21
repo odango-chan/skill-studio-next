@@ -151,9 +151,12 @@ export class WorkspaceSync {
   private readonly now: () => number;
   private readonly inspectRoot: (root: string) => WorkspaceRootInspection;
   private readonly ackTimeoutMs: number;
+  /** One C WorkspaceSync lifetime. B and Host use it to rebase after a reload. */
+  private readonly bridgeGeneration = randomBytes(8).toString("hex");
   private bridgeConnected = false;
   private instanceId: string | null = null;
   private revision = 1;
+  private revisionIssuedAt = 0;
   private ackToken = newAckToken();
   private resumeEpoch = 0;
   private lastAck: ObservedAck | null = null;
@@ -177,6 +180,7 @@ export class WorkspaceSync {
     this.now = deps.now ?? (() => Date.now());
     this.inspectRoot = deps.inspectRoot ?? ((root) => inspectActiveWorkspaceRoot(root));
     this.ackTimeoutMs = WORKSPACE_ACK_TIMEOUT_MS;
+    this.revisionIssuedAt = this.now();
     this.lastServedFingerprint = this.desiredFingerprint();
   }
 
@@ -286,7 +290,9 @@ export class WorkspaceSync {
       protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
       source: WORKSPACE_BRIDGE_SOURCE,
       instanceId,
+      bridgeGeneration: this.bridgeGeneration,
       revision: this.revision,
+      revisionIssuedAt: this.revisionIssuedAt,
       ackToken: this.ackToken,
       resumeEpoch: this.resumeEpoch,
       apply: resolved.apply,
@@ -611,6 +617,9 @@ export class WorkspaceSync {
 
   private invalidateRevision(reason: string): void {
     this.revision += 1;
+    // Date.now() is shared by the C extension and the DSH Host. Keep it strictly
+    // increasing within this generation even when tests inject a frozen clock.
+    this.revisionIssuedAt = Math.max(this.now(), this.revisionIssuedAt + 1);
     this.ackToken = newAckToken();
     this.lastAck = null;
     if (this.pendingSince === null) this.pendingSince = this.now();

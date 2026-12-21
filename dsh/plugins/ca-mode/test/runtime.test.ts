@@ -24,6 +24,7 @@ interface FakeWorld {
   ackReplies: number[];
   failHostStatus?: number;
   failHostSet?: number;
+  hostSetStatus?: number;
 }
 
 function state(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -31,7 +32,9 @@ function state(overrides: Record<string, unknown> = {}): Record<string, unknown>
     protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
     source: WORKSPACE_BRIDGE_SOURCE,
     instanceId: "instance-1",
+    bridgeGeneration: "generation-1",
     revision: 1,
+    revisionIssuedAt: 1_700_000_000_000,
     ackToken: "token-1",
     resumeEpoch: 0,
     apply: true,
@@ -103,7 +106,8 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         if (world.failHostSet !== undefined) {
           return json({ error: "failed" }, world.failHostSet, false);
         }
-        return json(world.hostSet);
+        const status = world.hostSetStatus ?? 200;
+        return json(world.hostSet, status, status >= 200 && status < 300);
       }
       return json({ error: "not-found" }, 404, false);
     },
@@ -192,6 +196,30 @@ describe("ca-mode WorkspaceRuntime", () => {
       status: "failed",
       error: "not-found",
       reason: "not-found",
+      verified: false,
+    });
+  });
+
+  it("maps a Host manual conflict (4xx) to a manual ack, not a generic failure", async () => {
+    const w = world({
+      hostSetStatus: 409,
+      hostSet: hostSet({
+        ok: false,
+        changed: false,
+        verified: false,
+        cwd: "/work/other",
+        error: "manual-override",
+        reason: "manual-follow-required",
+        external: { cwd: "/work/other", at: 11 },
+      }),
+    });
+    const runtime = new WorkspaceRuntime(environment(w));
+    await runtime.poll();
+    expect(acks(w)[0]).toMatchObject({
+      status: "manual",
+      cwd: "/work/other",
+      external: { cwd: "/work/other", at: 11 },
+      reason: "manual-override",
       verified: false,
     });
   });
@@ -317,6 +345,41 @@ describe("ca-mode WorkspaceRuntime", () => {
       status: "manual",
       reason: "external-cwd-change",
     });
+  });
+
+  it("keeps MANUAL across a Bridge generation reset but follows after an explicit resume", async () => {
+    const w = world({
+      state: state({ bridgeGeneration: "generation-1", resumeEpoch: 2 }),
+      hostStatus: hostStatus({ external: { cwd: "/work/a", at: 10 } }),
+    });
+    const runtime = new WorkspaceRuntime(environment(w));
+    await runtime.poll();
+    expect(acks(w).at(-1)).toMatchObject({ status: "manual" });
+
+    // Extension Host reload: new C generation, revision and resume counter reset.
+    w.state = state({
+      bridgeGeneration: "generation-2",
+      revision: 1,
+      revisionIssuedAt: 1_700_000_000_100,
+      ackToken: "token-generation-2",
+      resumeEpoch: 0,
+    });
+    await runtime.poll();
+    expect(sets(w)).toHaveLength(0);
+    expect(acks(w).at(-1)).toMatchObject({ status: "manual" });
+
+    // The user explicitly resumes following. The new generation's epoch 1
+    // must be able to clear the preserved manual block.
+    w.state = state({
+      bridgeGeneration: "generation-2",
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_101,
+      ackToken: "token-generation-2-resume",
+      resumeEpoch: 1,
+    });
+    await runtime.poll();
+    expect(sets(w)).toHaveLength(1);
+    expect(acks(w).at(-1)).toMatchObject({ status: "applied", revision: 2 });
   });
 
   it("does not duplicate the same ack across polls", async () => {
