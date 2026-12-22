@@ -1,0 +1,326 @@
+{
+  "schema": 1,
+  "project": "odango-chan/skill-studio-next",
+  "pr": 18,
+  "issue": 17,
+  "baseSha": "35530a113eb23e5a944c1662bda25e4dfb043403",
+  "testHeadSha": "3ba95f40e35e629e88551297337431ec7a76b96e",
+  "testHeadBranch": "feat/c3-workspace-binding-dynamic-sync-20261221 (tested from a detached clean worktree)",
+  "cleanCheckout": {
+    "worktree": "detached git worktree at testHeadSha; dependencies installed with pnpm install --frozen-lockfile",
+    "gitStatusPorcelainBeforeTest": [],
+    "workingTreeDirty": false,
+    "buildDirtiedTrackedFiles": false
+  },
+  "environment": {
+    "vscodeVersion": "1.151.1",
+    "dshVersion": "0.2.2-rc.5",
+    "dshLauncher": "<pinned 0.2.2-rc.5 npm install under <temp>>",
+    "node": "v24.18.0",
+    "platform": "win32-x64",
+    "osRelease": "10.0.26300"
+  },
+  "vsix": {
+    "file": "skill-studio-dsh.vsix (built from clean testHeadSha; not committed)",
+    "sha256": "0d79d25d73ba4dd96ac64b4af5c449d2e02783fb8b6b7a6207ac48f8dbffc9e3",
+    "entry": {
+      "path": "extension/dist/src/extension.js",
+      "sha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4",
+      "bytes": 31479
+    },
+    "installMode": "installed-vsix",
+    "installedDirectory": "odango-chan.skill-studio-dsh-0.1.0",
+    "installedEntrySha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4",
+    "installedMatchesVsixEntry": true
+  },
+  "dsh022SessionSelection": {
+    "package": "@deepseek-ai/dsh-client-ui-workspace",
+    "version": "0.2.2-rc.5",
+    "file": "lib/client.js",
+    "fileSha256": "3ff4116dc91b7dc5cc57e7672e0d7935f992b339be3444a7a72992df218765ba",
+    "localStorageKey": "dsh.sessions.current",
+    "jsonShape": "{\"sessionId\":\"<session-id>\"} (optional subagentAddress in DSH state)",
+    "initialization": "createSnapshotStore persists/rehydrates synchronously at module initialization; restoreSelection() reads this.selection.getSnapshot() during initial restore after workspace/session lists mount. A pre-boot localStorage write therefore takes effect.",
+    "liveVerification": "T-J under DSH 0.2.2-rc.5 restored the original Session ID and Chat history token (16/16 checks)."
+  },
+  "tests": {
+    "tJ": {
+      "command": "SSN_F10_TF_TJ_SCENARIO=tj SSN_F10_EXTENSION_VSIX=<clean VSIX> SSN_F10_VSIX_ENTRY_SHA256=<entry sha> SSN_DSH_LAUNCHER=<pinned 0.2.2-rc.5> SSN_DSH_VERSION=0.2.2-rc.5 node scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs",
+      "exitCode": 0,
+      "summary": {
+        "total": 16,
+        "passed": 16,
+        "failed": []
+      },
+      "initial": {
+        "dshPid": 69416,
+        "instanceId": "463edd17b5f53286934f7c0e",
+        "windowId": "vw-1654ac56618071439f83e4e1",
+        "sessionId": "session-3a9782d2-8499-4755-ad88-938c6c53eaeb",
+        "historyToken": "TJ-HISTORY-9e742286-0dc1-439e-8123-d0af7f37e821",
+        "historyPresent": true
+      },
+      "final": {
+        "dshPid": 69416,
+        "instanceId": "463edd17b5f53286934f7c0e",
+        "windowId": "vw-1654ac56618071439f83e4e1",
+        "sessionId": "session-3a9782d2-8499-4755-ad88-938c6c53eaeb",
+        "historyPresent": true,
+        "agentFileRead": {
+          "file": "project-b/tj-only-b.txt",
+          "found": true,
+          "matches": [
+            "TJ-B-ONLY-576fa6ec-cf52-4e15-94f4-7312c101bd97"
+          ],
+          "elapsedMs": 6883
+        }
+      },
+      "restoreEvents": [
+        "extension.activation-adoption",
+        "dshChat.session.restore-requested",
+        "dshChat.session.restore-confirmed"
+      ]
+    },
+    "tF": {
+      "command": "SSN_F10_TF_TJ_SCENARIO=tf SSN_F10_EXTENSION_VSIX=<clean VSIX> SSN_F10_VSIX_ENTRY_SHA256=<entry sha> SSN_DSH_LAUNCHER=<pinned 0.2.2-rc.5> SSN_DSH_VERSION=0.2.2-rc.5 node scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs",
+      "exitCode": 0,
+      "summary": {
+        "total": 24,
+        "passed": 24,
+        "failed": []
+      },
+      "initial": {
+        "dshPid": 18764,
+        "instanceId": "3a7944fd3cdf3fca140110e8",
+        "windowId": "vw-e670396f4d4aae4c66648e9b",
+        "sessionId": "session-02e17e17-1119-496e-85e4-504f7da534fb",
+        "historyToken": "TF-HISTORY-01aac244-00a2-452c-b6f1-3dd899a6e440"
+      },
+      "final": {
+        "dshPid": 18764,
+        "instanceId": "3a7944fd3cdf3fca140110e8",
+        "windowId": "vw-e670396f4d4aae4c66648e9b",
+        "sessionId": "session-02e17e17-1119-496e-85e4-504f7da534fb",
+        "historyPresent": true,
+        "agentFileRead": {
+          "file": "project-b/tf-only-b.txt",
+          "expectedToken": "TF-B-ONLY-dfd3f140-a75a-414a-a65f-7c81702c5993",
+          "found": true,
+          "exact": true,
+          "matches": [
+            "TF-B-ONLY-dfd3f140-a75a-414a-a65f-7c81702c5993"
+          ],
+          "elapsedMs": 11914
+        }
+      }
+    },
+    "tJ030": {
+      "command": "SSN_F10_TF_TJ_SCENARIO=tj SSN_F10_EXTENSION_VSIX=<clean VSIX> SSN_F10_VSIX_ENTRY_SHA256=<entry sha> SSN_DSH_VERSION=0.3.0-rc.2 node scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs",
+      "exitCode": 0,
+      "summary": {
+        "total": 16,
+        "passed": 16,
+        "failed": []
+      },
+      "initial": {
+        "dshPid": 51988,
+        "instanceId": "9480361cd840666dd0f3b5ec",
+        "windowId": "vw-2cd88e7b98f0e3c806cc64d8",
+        "sessionId": "session-9a418a39-e282-4002-8171-f54217c8a912",
+        "historyToken": "TJ-HISTORY-4e2c8c07-6087-417b-92c1-c6aa518181ee",
+        "historyPresent": true
+      },
+      "final": {
+        "dshPid": 51988,
+        "instanceId": "9480361cd840666dd0f3b5ec",
+        "windowId": "vw-2cd88e7b98f0e3c806cc64d8",
+        "sessionId": "session-9a418a39-e282-4002-8171-f54217c8a912",
+        "historyPresent": true,
+        "agentFileRead": {
+          "file": "project-b/tj-only-b.txt",
+          "found": true,
+          "matches": [
+            "TJ-B-ONLY-b2b2f5aa-b976-4ec9-b791-d2bf18633736"
+          ],
+          "elapsedMs": 16872
+        }
+      },
+      "restoreEvents": [
+        "extension.activation-adoption",
+        "dshChat.session.restore-requested",
+        "dshChat.session.restore-confirmed"
+      ]
+    },
+    "lifecycle": {
+      "command": "SSN_DSH_LAUNCHER=<pinned 0.2.2-rc.5> pnpm run test:extension-lifecycle",
+      "exitCode": 0,
+      "summary": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0,
+        "partial": 0,
+        "blocked": 0,
+        "notRun": 0,
+        "status": "PASS"
+      },
+      "dshVersion": "0.2.2-rc.5"
+    },
+    "concurrency": {
+      "command": "SSN_DSH_LAUNCHER=<pinned 0.2.2-rc.5> node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence",
+      "exitCode": 0,
+      "result": "12 passed, 0 failed"
+    },
+    "unit": {
+      "command": "pnpm exec vitest run extensions/dsh-for-vscode/test/unit",
+      "exitCode": 0,
+      "result": "36 passed | 1 skipped (37 files); 503 passed | 5 skipped (508 tests)"
+    },
+    "typecheck": {
+      "command": "pnpm run typecheck",
+      "exitCode": 0
+    },
+    "biome": {
+      "command": "pnpm exec biome check extensions/dsh-for-vscode/src extensions/dsh-for-vscode/test/unit scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs",
+      "exitCode": 0,
+      "note": "2 pre-existing warnings in instance-lifecycle-round3.test.ts"
+    }
+  },
+  "artifacts": {
+    "tJ": {
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/diagnostic.json": {
+        "sha256": "dd10de3299be0e3598ae5d2d71e98ec68746ffb3a2983841056c7a96e54c908b",
+        "bytes": 69532
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/extension-output.log": {
+        "sha256": "751deeb04b64f15218a90485fe63411d155bd7becf7f7fd2caab7cbeb3008011",
+        "bytes": 15944
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/exthost.log": {
+        "sha256": "74aef0c630baa30084e8eb9a4510304865d85ff0e6f1b033f438576f7d89d668",
+        "bytes": 9482
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/run.log": {
+        "sha256": "28174941a874528913c857d3a60a7f88c5bfecaf339cb4716bab11543136dfe8",
+        "bytes": 942
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/stdout.log": {
+        "sha256": "befc116790d69eee87d609fd836d862df3f68f7fce0289324b4e21ad872557f8",
+        "bytes": 2624
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/tj-old-workbench-initial.png": {
+        "sha256": "847a8823496bb2180deaf328eaa579855108a1889a56ef0e28af401280d94a88",
+        "bytes": 85009
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/tj-reused-workbench.png": {
+        "sha256": "d6cc982ff12632af1b96700465203130613db764f4a8632fffb7931e79668da1",
+        "bytes": 92759
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/top-level-diagnostic.json": {
+        "sha256": "923edcd7b8ea16f3e6d46e064ed2c4ffb8a4998a290dc6732597afeb16d3b71c",
+        "bytes": 32457
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/top-level-run.log": {
+        "sha256": "753963c63e4f7ceeb2a33ee5e50de6f647e5d32a09d6dc45ecbef9d81429f2bb",
+        "bytes": 1221
+      }
+    },
+    "tJ030": {
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/diagnostic.json": {
+        "sha256": "e418f29a368bbe704621e23b07c634e4b9984002be86df833717a67bd9cbf131",
+        "bytes": 71060
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/extension-output.log": {
+        "sha256": "5967227f72bcd0e0d310f79df741615252302ae319e5626f120084609990784c",
+        "bytes": 15861
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/exthost.log": {
+        "sha256": "6dc2f5e560f89410fd754940e011b4a695d18c5c8e75cc1ad10b2751665bb46d",
+        "bytes": 9466
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/run.log": {
+        "sha256": "8ea12d1520c6c4bf6ca7784ea1d3cca9ac0918986efea8c503790a97950458dd",
+        "bytes": 942
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/stdout.log": {
+        "sha256": "970d3574222544d25ea8ea6f66e99d5118463669d3389fd1937b177d2687e113",
+        "bytes": 2780
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/tj-old-workbench-initial.png": {
+        "sha256": "b6157576028d6aa0cc0c7305cfea563317d6fe358c853efe3ca91706e3c79199",
+        "bytes": 84127
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/tj-reused-workbench.png": {
+        "sha256": "c8be6d56dbe11eed43a24c4bb539268ced611ee985d08f0b4221a637b194ddda",
+        "bytes": 94752
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/top-level-diagnostic.json": {
+        "sha256": "a76032c23723f60a5410b1de7310417e726270c91df4c145ff8aedd5a22b68f6",
+        "bytes": 82146
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/top-level-run.log": {
+        "sha256": "03eaf80ebfc3142e9ebbfd1d5c3f9084943abc329b80f4917563b4a1e2c7be36",
+        "bytes": 1241
+      }
+    },
+    "tF": {
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/diagnostic.json": {
+        "sha256": "7dfeff42a73f6359a244184b32e85e8f76e6865bd00901b8848a016a151eadd5",
+        "bytes": 26382
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/extension-output.log": {
+        "sha256": "d54602da109478b593bcae8fb5769e5aef8416e520020d65ef9a59261650a418",
+        "bytes": 11542
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/exthost.log": {
+        "sha256": "f22c11e33d77f84a7c8a82432f458d014b3e1327b5fa537826a9280f8e3add25",
+        "bytes": 4749
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/run.log": {
+        "sha256": "46454e8d776428391ebbe3b80e8a765e82ea299938e68ebc1ea162554649fdeb",
+        "bytes": 913
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/stdout.log": {
+        "sha256": "c085c9040b8dd5712b509642959d957fbedeb175137647890a3565ad47a5cbe5",
+        "bytes": 2584
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/tf-workbench-after-switch.png": {
+        "sha256": "92304508a397f4c1e10f4652184882ed2fa948913f22a26575d89e7d2df6c5d1",
+        "bytes": 90310
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/tf-workbench-initial.png": {
+        "sha256": "4775fb9daa3e1225db3b5837435eba8a9b63f36aff52a3de202b80b2bf9f1609",
+        "bytes": 90315
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/top-level-diagnostic.json": {
+        "sha256": "1ecc826474636b7ac467c896cc5963474d9b18ab547babc6022eb2dbf2160429",
+        "bytes": 31099
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/top-level-run.log": {
+        "sha256": "4cd70477d8ad8ae8082aa64c891bb7dd8afadfe3eaed446c811a4aa5bdf0d040",
+        "bytes": 1221
+      }
+    },
+    "lifecycle": {
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/lifecycle-dsh-0.2.2/instance-lifecycle.json": {
+        "sha256": "ec7b6db71ad0f134c14cbc7e396d73bc17016b8a5d33ccf59511d2169da19799",
+        "bytes": 18312
+      },
+      "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/lifecycle-dsh-0.2.2/run.log": {
+        "sha256": "503963043f07068f1bced4199c8f33e84a2d47f1e69c908ebf87010cd09d8868",
+        "bytes": 3450
+      }
+    },
+    "topLevel": {
+      "unitLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/unit.log",
+      "typecheckLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/typecheck.log",
+      "biomeLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/biome.log",
+      "buildLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/build.log",
+      "packageLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/package-vsix.log",
+      "concurrencyLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/concurrency-dsh-0.2.2-run.log",
+      "unitSha256": "94d8965966586c9961731f5074e7db6155a498b80770683d4ded5ef1d401d2dc",
+      "concurrencySha256": "dfb33b711a14fb7aee2e7e1b46eb3d113682ab0536c7677fa6f80e8428b3742a"
+    }
+  },
+  "independentReview": "NOT_RUN",
+  "evidenceCommitNote": "Evidence files are committed after the testHeadSha; the testHeadSha recorded inside the diagnostics is the product/harness commit that generated the clean VSIX."
+}

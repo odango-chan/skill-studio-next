@@ -1,0 +1,35 @@
+===== exthost/exthost.log =====
+2026-12-22 21:05:24.503 [info] Extension host with pid 33348 started
+2026-12-22 21:05:24.503 [info] Skipping acquiring lock for <temp>\ssn-f10-tftj-tXXepp\tf\user-data\User\workspaceStorage\afb7cf8620c2a9a1204d3db61b7127d5.
+2026-12-22 21:05:24.900 [info] ExtensionService#_doActivateExtension vscode.github-authentication, startup: false, activationEvent: 'onAuthenticationRequest:github'
+2026-12-22 21:05:24.925 [info] ExtensionService#_doActivateExtension vscode.emmet, startup: false, activationEvent: 'onLanguage'
+2026-12-22 21:05:24.992 [info] ExtensionService#_doActivateExtension vscode.git-base, startup: true, activationEvent: '*', root cause: vscode.git
+2026-12-22 21:05:25.072 [info] ExtensionService#_doActivateExtension vscode.git, startup: true, activationEvent: '*'
+2026-12-22 21:05:25.123 [info] ExtensionService#_doActivateExtension vscode.github, startup: true, activationEvent: '*'
+2026-12-22 21:05:25.447 [info] Eager extensions activated
+2026-12-22 21:05:25.447 [info] [node-compile-cache] extension-host: packaged cache enabled (status: enabled, configured: <user-home>\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\resources\app\node-compile-cache\extension-host, active: <user-home>\AppData\Local\Programs\Microsoft VS Code\5333c1dd67\resources\app\node-compile-cache\extension-host\v24.22.3-x64-c7cbf323)
+2026-12-22 21:05:25.519 [info] ExtensionService#_doActivateExtension TypeScriptTeam.jsts-chat-features, startup: false, activationEvent: 'onStartupFinished'
+2026-12-22 21:05:25.540 [info] ExtensionService#_doActivateExtension vscode.debug-auto-launch, startup: false, activationEvent: 'onStartupFinished'
+2026-12-22 21:05:25.548 [info] ExtensionService#_doActivateExtension vscode.merge-conflict, startup: false, activationEvent: 'onStartupFinished'
+2026-12-22 21:05:25.565 [info] ExtensionService#_doActivateExtension odango-chan.skill-studio-dsh, startup: false, activationEvent: 'onStartupFinished'
+2026-12-22 21:05:29.288 [info] ExtensionService#_doActivateExtension vscode.microsoft-authentication, startup: false, activationEvent: 'onAuthenticationRequest:microsoft'
+2026-12-22 21:06:15.631 [info] Extension host terminating: received terminate message from renderer
+2026-12-22 21:06:15.643 [error] An error occurred when disposing the subscriptions for extension 'odango-chan.skill-studio-dsh':
+2026-12-22 21:06:15.644 [error] Error: Channel has been closed
+	at o (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:175:3524)
+	at Object.appendLine (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:175:3663)
+	at <temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\extension.js:86:16
+	at Object.log (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\extension.js:248:31)
+	at ThemeSync.log (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\theme\sync.js:397:24)
+	at ThemeSync.bump (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\theme\sync.js:394:14)
+	at ThemeSync.setBridge (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\theme\sync.js:149:18)
+	at DshChatView.disposeAdapter (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\chat\chat-view.js:713:25)
+	at DshChatView.dispose (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\chat\chat-view.js:731:14)
+	at Object.dispose (<temp>\ssn-f10-tftj-tXXepp\tf\extensions\odango-chan.skill-studio-dsh-0.1.0\dist\src\extension.js:340:18)
+	at Io (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:9:17504)
+	at uM._fn (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:172:20522)
+	at uM.dispose (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:26:577)
+	at SA._deactivate (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:172:16736)
+	at async Promise.all (index 9)
+	at async SA._deactivateAll (file:///<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:172:13763)
+2026-12-22 21:06:15.644 [info] Extension host with pid 33348 exiting with code 0
