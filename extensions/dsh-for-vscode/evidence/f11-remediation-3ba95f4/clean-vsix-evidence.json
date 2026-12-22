@@ -204,8 +204,8 @@
         "bytes": 942
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/stdout.log": {
-        "sha256": "befc116790d69eee87d609fd836d862df3f68f7fce0289324b4e21ad872557f8",
-        "bytes": 2624
+        "sha256": "031e0d2e3f9311e5553ea1996e19965e02df3182c4148e43a3c1a2e5b7f9e277",
+        "bytes": 1311
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/tj-old-workbench-initial.png": {
         "sha256": "847a8823496bb2180deaf328eaa579855108a1889a56ef0e28af401280d94a88",
@@ -242,8 +242,8 @@
         "bytes": 942
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/stdout.log": {
-        "sha256": "970d3574222544d25ea8ea6f66e99d5118463669d3389fd1937b177d2687e113",
-        "bytes": 2780
+        "sha256": "3638f22c08dee9af5dfc6f4dccaa8dcb7a244c832f6e6215787542a5dd49d291",
+        "bytes": 1389
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/tj-old-workbench-initial.png": {
         "sha256": "b6157576028d6aa0cc0c7305cfea563317d6fe358c853efe3ca91706e3c79199",
@@ -280,8 +280,8 @@
         "bytes": 913
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/stdout.log": {
-        "sha256": "c085c9040b8dd5712b509642959d957fbedeb175137647890a3565ad47a5cbe5",
-        "bytes": 2584
+        "sha256": "2c15b3a0bfb96d58657dcdd8872bbf0ccf60ae0a9b101b61b5c6299808e9e513",
+        "bytes": 1291
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/tf-workbench-after-switch.png": {
         "sha256": "92304508a397f4c1e10f4652184882ed2fa948913f22a26575d89e7d2df6c5d1",
@@ -306,8 +306,8 @@
         "bytes": 18312
       },
       "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/lifecycle-dsh-0.2.2/run.log": {
-        "sha256": "503963043f07068f1bced4199c8f33e84a2d47f1e69c908ebf87010cd09d8868",
-        "bytes": 3450
+        "sha256": "94f5cd15ba904da08637d9954b5f148689a7859f3766e4878660b1807407781e",
+        "bytes": 1724
       }
     },
     "topLevel": {
@@ -317,8 +317,8 @@
       "buildLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/build.log",
       "packageLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/package-vsix.log",
       "concurrencyLog": "extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/concurrency-dsh-0.2.2-run.log",
-      "unitSha256": "94d8965966586c9961731f5074e7db6155a498b80770683d4ded5ef1d401d2dc",
-      "concurrencySha256": "dfb33b711a14fb7aee2e7e1b46eb3d113682ab0536c7677fa6f80e8428b3742a"
+      "unitSha256": "362a35262efea02a37a0de23abadfbac57dd0cf369d293ec0fff9306d3db7d1c",
+      "concurrencySha256": "e72a00cbce9314f7293facccbd43aea2b28765ebc8b40dc920e030f56b6730fc"
     }
   },
   "independentReview": "NOT_RUN",
