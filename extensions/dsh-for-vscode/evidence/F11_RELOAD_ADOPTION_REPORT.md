@@ -236,7 +236,8 @@ janitor / reaper 清理。这是本轮明确保留的升级限制，而不是通
 - 新增 `test/unit/window-identity.test.ts`、`session-store.test.ts`、
   `manager-session-restore.test.ts`；
 - 更新 `identity.test.ts`、`local-adapter.test.ts`、`manager-concurrency.test.ts`、
-  `chat-view-lifecycle.test.ts`、`manager-start-failure.test.ts`、
+  `chat-view-lifecycle.test.ts`、`manager.test.ts`、`manager-stop-semantics.test.ts`、
+  `manager-start-failure.test.ts`、
   `instance-lifecycle-consistency.test.ts`、`instance-lifecycle-round2.test.ts`、
   `instance-lifecycle-round3.test.ts`；
 - 更新 `scripts/dsh-for-vscode/instance-concurrency.mjs` 与
@@ -379,6 +380,13 @@ Tests       498 passed | 5 skipped (503)
   接管竞态、旧生命周期所有者不能覆盖/停止新实例、Claim 串行化；
 - `manager-start-failure.test.ts` / `instance-lifecycle-consistency.test.ts`：已有启动失败、
   重载恢复与 dispose/adopt 竞态不回归。
+
+CI 在 Ubuntu 上暴露出测试夹具的跨平台确定性问题：`manager.test.ts` 与
+`manager-stop-semantics.test.ts` 使用合成的 `windowProcessId=1111`，而 Windows PID 探针在
+Ubuntu 不可用，返回 liveness unknown，被本轮新增的 fail-closed Owner 守卫拒绝。产品代码
+没有改变；已在两个夹具的 base options 中显式注入
+`probeAlive: async () => false`，声明合成记录中的旧 Owner 已死亡。本地重跑这两个文件为
+24/24；完整套件由最终 head 的 CI 再次执行。
 
 ### B.2 集成测试（真实 DSH 进程）
 
@@ -560,6 +568,8 @@ T-F 关键检查（24/24）包括：
 - Commit 清单：
   - `e73ab87`：产品实现、单元测试、并发/生命周期测试与验收 harness 更新；
   - 后续提交：F11 证据与本报告（以及 PR/Issue 交付说明）。
+  - 后续测试夹具修复提交：`manager.test.ts` / `manager-stop-semantics.test.ts` 注入已死亡
+    Owner 的确定性 `probeAlive`（产品代码不变）。
 - CI：以 PR #18 当前 Head 的 GitHub Actions 结果为准；本报告本地执行了上述命令并记录
   退出码/汇总。未观察到 CI 结果前不标记 CI PASS。
 - 未解决问题 / 限制：见 A.6。
