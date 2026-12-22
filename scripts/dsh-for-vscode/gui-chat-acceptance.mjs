@@ -45,9 +45,16 @@ import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
 const extensionEntry = path.join(extensionPath, "dist", "src", "extension.js");
-const evidencePath = path.join(extensionPath, "evidence", "gui-chat.json");
+const evidenceOverride = process.env.SSN_GUI_EVIDENCE?.trim() || "";
+const evidencePath =
+  evidenceOverride === ""
+    ? path.join(extensionPath, "evidence", "gui-chat.json")
+    : path.resolve(root, evidenceOverride);
 const vscodeCachePath = path.join(os.tmpdir(), "skill-studio-next-vscode-cache");
-const vscodeVersion = "1.150.0";
+const vscodeVersion = process.env.SSN_VSCODE_VERSION?.trim() || "1.150.0";
+const explicitCodeExecutable = process.env.SSN_VSCODE_EXECUTABLE?.trim() || "";
+const screenshotOverride = process.env.SSN_GUI_SCREENSHOT_DIR?.trim() || "";
+const screenshotDir = screenshotOverride === "" ? null : path.resolve(root, screenshotOverride);
 const tempPrefix = "ssn-c2-gui-";
 const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
 /**
@@ -74,7 +81,11 @@ const toolTimeoutMs = 90_000;
 /** Every acceptance item, in reporting order. */
 const STEP_DEFINITIONS = [
   { id: "GUI.00", name: "the built extension entry point is present", required: true },
-  { id: "GUI.01", name: "the real VS Code 1.150.0 executable is located", required: true },
+  {
+    id: "GUI.01",
+    name: `the real VS Code ${vscodeVersion} executable is located`,
+    required: true,
+  },
   {
     id: "GUI.02",
     name: "a real VS Code Desktop window runs the extension under development, CDP attached",
@@ -241,7 +252,7 @@ function killProcessTree(pid) {
   return true;
 }
 
-function findCodeExecutable(directory) {
+function findCodeExecutable(directory, version) {
   const stack = [directory];
   while (stack.length > 0) {
     const current = stack.pop();
@@ -254,7 +265,11 @@ function findCodeExecutable(directory) {
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) stack.push(full);
-      else if (entry.name === "Code.exe") return full;
+      else if (entry.name === "Code.exe") {
+        // A versioned archive directory must match the requested version; an
+        // older cached 1.150.0 build must never be reported as a 1.151.1 run.
+        if (current.includes(version)) return full;
+      }
     }
   }
   return null;
@@ -637,7 +652,10 @@ const state = {
 };
 
 async function locateCodeExecutable() {
-  const found = findCodeExecutable(vscodeCachePath);
+  if (explicitCodeExecutable !== "") {
+    return { path: explicitCodeExecutable, source: "env" };
+  }
+  const found = findCodeExecutable(vscodeCachePath, vscodeVersion);
   if (found) return { path: found, source: "download-cache" };
   // Fall back to the same helper the Extension Host script uses; only if the
   // cached archive is missing. @vscode/test-electron is already a devDependency.
@@ -916,6 +934,100 @@ async function waitForBridgeState(predicate, timeoutMs = 30_000, label = "worksp
       throw new Error(`${label} did not reach the expected state in ${timeoutMs} ms`);
     return value;
   });
+}
+
+/**
+ * Read the Session id the CA-mode runtime reports in its Host status requests.
+ *
+ * The DSH page itself does not expose a Session id to DOM automation, but its
+ * bridge poll embeds the current id in the Host status URL. Reading that URL
+ * from CDP network facts compares the real live Session before and after a
+ * VS Code workspace switch without adding any product diagnostic endpoint.
+ */
+function observedWorkspaceSessionIds(client, sinceIndex = 0) {
+  const ids = [];
+  const seen = new Set();
+  for (let index = sinceIndex; index < client.events.length; index += 1) {
+    const event = client.events[index];
+    if (event.method !== "Network.requestWillBeSent") continue;
+    const url = event.params?.url;
+    if (typeof url !== "string") continue;
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    if (!parsed.pathname.endsWith("/__skill-studio/ca/workspace/status")) continue;
+    const sessionId = parsed.searchParams.get("sessionId");
+    if (typeof sessionId === "string" && sessionId !== "" && !seen.has(sessionId)) {
+      seen.add(sessionId);
+      ids.push(sessionId);
+    }
+  }
+  return ids;
+}
+
+async function waitForObservedWorkspaceSession(client, sinceIndex, timeoutMs = 20_000) {
+  return await waitFor(
+    () => {
+      const ids = observedWorkspaceSessionIds(client, sinceIndex);
+      return ids.length > 0 ? ids[ids.length - 1] : null;
+    },
+    timeoutMs,
+    250,
+  );
+}
+
+async function waitForInteractiveDsh(timeoutMs = 30_000) {
+  return await waitFor(
+    async () => {
+      try {
+        const interactive = await state.dsh.eval(
+          `Boolean(document.querySelector(${JSON.stringify(composerSelector)})) && document.readyState === "complete"`,
+        );
+        return interactive === true ? true : null;
+      } catch {
+        return null;
+      }
+    },
+    timeoutMs,
+    500,
+  );
+}
+
+async function captureScreenshot(client, sessionId, fileName) {
+  if (screenshotDir === null) return null;
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  try {
+    await client.send("Page.enable", {}, sessionId);
+  } catch {
+    // Page may already be enabled for this target.
+  }
+  const shot = await client.send(
+    "Page.captureScreenshot",
+    { format: "png", fromSurface: true },
+    sessionId,
+  );
+  if (typeof shot?.data !== "string" || shot.data === "") return null;
+  const target = path.join(screenshotDir, fileName);
+  fs.writeFileSync(target, Buffer.from(shot.data, "base64"));
+  return {
+    path: path.relative(root, target).replaceAll("\\", "/"),
+    bytes: fs.statSync(target).size,
+  };
+}
+
+async function captureDshScreenshot(fileName) {
+  if (screenshotDir === null || state.dsh === null) return null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await captureScreenshot(state.client, state.dsh.sessionId, fileName);
+    } catch {
+      if (attempt === 0) await state.dsh.eval("true").catch(() => undefined);
+    }
+  }
+  return null;
 }
 
 async function removeWorkspaceFolder(label) {
@@ -1692,8 +1804,21 @@ async function runAcceptance() {
     );
     const initialRecord = readInstanceRecord(state.userDataDir);
     assertCondition(initialRecord, "the initial managed DSH instance record is missing");
+    const sessionIdBefore = await waitForObservedWorkspaceSession(state.client, 0, 20_000);
+    assertCondition(
+      sessionIdBefore,
+      "no Host status request carrying the initial DSH Session id was observed",
+    );
+    const initialWorkbenchScreenshot = await captureScreenshot(
+      state.client,
+      state.pageSession,
+      "f10-workbench-initial.png",
+    );
+    const initialDshScreenshot = await captureDshScreenshot("f10-dsh-initial.png");
     await state.dsh.eval(`window.__ssnC3GuiNoReload = "alive"`);
 
+    const switchStartedAt = Date.now();
+    const eventsAtSwitch = state.client.events.length;
     const added = addWorkspaceFolder(state.workspaceB);
     assertCondition(added.status === 0, `VS Code --add B failed: ${added.error ?? added.stderr}`);
     await ensureDshChat();
@@ -1712,6 +1837,29 @@ async function runAcceptance() {
       45_000,
       "project B workspace state",
     );
+    const syncedElapsedMs = Date.now() - switchStartedAt;
+    const interactive = await waitForInteractiveDsh(30_000);
+    assertCondition(
+      interactive === true,
+      "the DSH Chat did not return to an interactive composer after A -> B",
+    );
+    const interactiveElapsedMs = Date.now() - switchStartedAt;
+    const sessionIdAfter = await waitForObservedWorkspaceSession(
+      state.client,
+      eventsAtSwitch,
+      20_000,
+    );
+    assertCondition(
+      sessionIdAfter,
+      "no Host status request carrying the live DSH Session id was observed after the switch",
+    );
+    assertCondition(sessionIdAfter === sessionIdBefore, "the DSH Session id changed during A -> B");
+    const workbenchScreenshot = await captureScreenshot(
+      state.client,
+      state.pageSession,
+      "f10-workbench-after-switch-b.png",
+    );
+    const dshScreenshot = await captureDshScreenshot("f10-dsh-after-switch-b.png");
     const afterRecord = readInstanceRecord(state.userDataDir);
     const pageAlive = await state.dsh.eval(`window.__ssnC3GuiNoReload === "alive"`);
     const chatStillRendered = await state.dsh.eval(
@@ -1731,7 +1879,23 @@ async function runAcceptance() {
       dshPidBefore: initialRecord.pid,
       dshPidAfter: afterRecord.pid,
       webviewPagePersisted: pageAlive,
+      webviewRebuilt: pageAlive === false,
       chatStillRendered,
+      sessionIdBefore,
+      sessionIdAfter,
+      sessionPreserved: sessionIdAfter === sessionIdBefore,
+      recovery: {
+        switchStartedAt: new Date(switchStartedAt).toISOString(),
+        syncedElapsedMs,
+        interactiveElapsedMs,
+        interactive: true,
+      },
+      screenshots: {
+        initialWorkbench: initialWorkbenchScreenshot,
+        initialDsh: initialDshScreenshot,
+        afterSwitchWorkbench: workbenchScreenshot,
+        afterSwitchDsh: dshScreenshot,
+      },
       marker: reply.matches[0] ?? "",
       addResult: added,
     };
@@ -2029,8 +2193,7 @@ function buildEvidence(extraStep = null) {
   return {
     schema: 1,
     slice: "FD-C-01 / C2",
-    layer:
-      "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
+    layer: `real VS Code ${vscodeVersion} Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)`,
     at: new Date().toISOString(),
     environment: {
       vscode: vscodeVersion,
