@@ -427,6 +427,7 @@ export function apply(ctx) {
             ackToken,
             resumeEpoch,
             kind: "set",
+            fenceScope: null,
             path,
         };
         const order = classifyRequest(state.latest, stamp);
@@ -703,6 +704,7 @@ export function apply(ctx) {
         const revisionIssuedAt = request.revisionIssuedAt;
         const ackToken = request.ackToken;
         const resumeEpoch = request.resumeEpoch;
+        const purpose = request.purpose;
         if (!isSessionId(sessionId) ||
             request.source !== WORKSPACE_ACK_SOURCE ||
             !isBoundedText(instanceId, 128) ||
@@ -710,7 +712,8 @@ export function apply(ctx) {
             !isNonNegativeInteger(revision) ||
             !isNonNegativeInteger(revisionIssuedAt) ||
             !isBoundedText(ackToken, 128) ||
-            !isNonNegativeInteger(resumeEpoch)) {
+            !isNonNegativeInteger(resumeEpoch) ||
+            (purpose !== undefined && purpose !== "state" && purpose !== "session-switch")) {
             writeJson(res, 400, {
                 ok: false,
                 supported: true,
@@ -720,6 +723,7 @@ export function apply(ctx) {
             });
             return;
         }
+        const fenceScope = purpose === "session-switch" ? "session-switch" : "state";
         const { agents, workingDirectory } = services();
         if (agents === undefined || workingDirectory === undefined) {
             writeJson(res, 501, {
@@ -753,9 +757,21 @@ export function apply(ctx) {
             ackToken,
             resumeEpoch,
             kind: "fence",
+            fenceScope,
             path: null,
         };
         const order = classifyRequest(state.latest, stamp);
+        const latestStamp = state.latest === null
+            ? null
+            : {
+                instanceId: state.latest.instanceId,
+                bridgeGeneration: state.latest.bridgeGeneration,
+                revision: state.latest.revision,
+                revisionIssuedAt: state.latest.revisionIssuedAt,
+                ackToken: state.latest.ackToken,
+                kind: state.latest.kind,
+                fenceScope: state.latest.fenceScope,
+            };
         if (order === "stale" || order === "conflict") {
             writeJson(res, 409, {
                 ok: false,
@@ -765,6 +781,7 @@ export function apply(ctx) {
                 error: order === "stale" ? "stale-revision" : "revision-conflict",
                 reason: order === "stale" ? "stale-revision" : "revision-conflict",
                 external: publicExternal(state.external),
+                latest: latestStamp,
             });
             return;
         }
@@ -783,6 +800,11 @@ export function apply(ctx) {
             supported: true,
             sessionId,
             cwd: currentCwd(workingDirectory, agent),
+            instanceId: stamp.instanceId,
+            bridgeGeneration: stamp.bridgeGeneration,
+            revision: stamp.revision,
+            revisionIssuedAt: stamp.revisionIssuedAt,
+            ackToken: stamp.ackToken,
             error: null,
             reason: null,
             external: publicExternal(state.external),
@@ -1022,12 +1044,41 @@ function classifyRequest(latest, incoming) {
     }
     if (incoming.revision < latest.revision)
         return "stale";
+    if (sameRevisionIdentity(latest, incoming)) {
+        if (incoming.kind === "fence" && latest.kind === "fence") {
+            // A session-switch barrier and a state barrier for the same C revision
+            // can replace each other; the latest scope decides whether the state may
+            // use the set route again when the user returns to the Session.
+            return incoming.fenceScope === latest.fenceScope ? "same" : "newer";
+        }
+        if (incoming.kind === "fence" &&
+            latest.kind === "set" &&
+            incoming.fenceScope === "session-switch") {
+            // Leaving a Session must be able to cancel a queued/executing set that
+            // was issued for the still-current C revision.
+            return "newer";
+        }
+        if (incoming.kind === "set" &&
+            latest.kind === "fence" &&
+            latest.fenceScope === "session-switch") {
+            // Returning to that Session re-applies the same still-current state.
+            return "newer";
+        }
+    }
     if (incoming.ackToken !== latest.ackToken ||
         incoming.kind !== latest.kind ||
         !sameStampPath(incoming.path, latest.path)) {
         return "conflict";
     }
     return "same";
+}
+function sameRevisionIdentity(left, right) {
+    return (left.bridgeGeneration === right.bridgeGeneration &&
+        left.instanceId === right.instanceId &&
+        left.revision === right.revision &&
+        left.revisionIssuedAt === right.revisionIssuedAt &&
+        left.ackToken === right.ackToken &&
+        left.resumeEpoch === right.resumeEpoch);
 }
 function sameRequest(left, right) {
     return (left.bridgeGeneration === right.bridgeGeneration &&
@@ -1037,6 +1088,7 @@ function sameRequest(left, right) {
         left.ackToken === right.ackToken &&
         left.resumeEpoch === right.resumeEpoch &&
         left.kind === right.kind &&
+        left.fenceScope === right.fenceScope &&
         left.path === right.path);
 }
 function isNonNegativeInteger(value) {

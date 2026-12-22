@@ -90,6 +90,42 @@ export interface WorkspaceFenceRequest {
   readonly ackToken: string;
   readonly resumeEpoch: number;
   readonly sessionId: string;
+  /**
+   * `session-switch` marks the fence sent while leaving a Session. At the same
+   * C revision the Host lets it cancel that Session's queued/executing set and
+   * lets the state use the set route again when the user returns.
+   */
+  readonly purpose?: WorkspaceFencePurpose;
+}
+
+export type WorkspaceFencePurpose = "state" | "session-switch";
+
+/** The Host stamp echoed on a fence conflict so the client can verify it. */
+export interface HostFenceStamp {
+  readonly instanceId: string;
+  readonly bridgeGeneration: string;
+  readonly revision: number;
+  readonly revisionIssuedAt: number;
+  readonly ackToken: string;
+  readonly kind: "set" | "fence";
+  readonly fenceScope: WorkspaceFencePurpose | null;
+}
+
+/** Parsed Host fence response (accepted, conflict, or error). */
+export interface HostFenceResponse {
+  readonly ok: boolean;
+  readonly supported: boolean;
+  readonly sessionId: string | null;
+  readonly cwd: string | null;
+  readonly revision: number | null;
+  readonly revisionIssuedAt: number | null;
+  readonly ackToken: string | null;
+  readonly instanceId: string | null;
+  readonly bridgeGeneration: string | null;
+  readonly error: string | null;
+  readonly reason: string | null;
+  readonly external: WorkspaceExternal | null;
+  readonly latest: HostFenceStamp | null;
 }
 
 export interface HostStatus {
@@ -234,6 +270,100 @@ export function parseHostSetResult(raw: unknown): HostSetResult | null {
     error,
     reason,
     external,
+  };
+}
+
+function optionalBoundedText(value: unknown, max: number): string | null | undefined {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" && value.length <= max) return value;
+  return undefined;
+}
+
+function optionalNonNegativeInteger(value: unknown): number | null | undefined {
+  if (value === null || value === undefined) return null;
+  if (isNonNegativeInteger(value)) return value;
+  return undefined;
+}
+
+function optionalExternal(value: unknown): WorkspaceExternal | null | undefined {
+  if (value === undefined) return null;
+  return parseExternal(value);
+}
+
+function parseHostFenceStamp(value: unknown): HostFenceStamp | null {
+  if (!isRecord(value)) return null;
+  if (!boundedText(value.instanceId, 128)) return null;
+  if (!boundedText(value.bridgeGeneration, 128)) return null;
+  if (!isNonNegativeInteger(value.revision)) return null;
+  if (!isNonNegativeInteger(value.revisionIssuedAt)) return null;
+  if (!boundedText(value.ackToken, 128)) return null;
+  if (value.kind !== "set" && value.kind !== "fence") return null;
+  const fenceScope =
+    value.fenceScope === undefined || value.fenceScope === null
+      ? null
+      : value.fenceScope === "state" || value.fenceScope === "session-switch"
+        ? value.fenceScope
+        : undefined;
+  if (fenceScope === undefined) return null;
+  return {
+    instanceId: value.instanceId,
+    bridgeGeneration: value.bridgeGeneration,
+    revision: value.revision,
+    revisionIssuedAt: value.revisionIssuedAt,
+    ackToken: value.ackToken,
+    kind: value.kind,
+    fenceScope,
+  };
+}
+
+/** Parse the Host fence route without treating a malformed body as accepted. */
+export function parseHostFenceResponse(raw: unknown): HostFenceResponse | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.ok !== "boolean" || typeof raw.supported !== "boolean") return null;
+  const sessionId = optionalBoundedText(raw.sessionId, 128);
+  const cwd = optionalBoundedText(raw.cwd, 4096);
+  const revision = optionalNonNegativeInteger(raw.revision);
+  const revisionIssuedAt = optionalNonNegativeInteger(raw.revisionIssuedAt);
+  const ackToken = optionalBoundedText(raw.ackToken, 128);
+  const instanceId = optionalBoundedText(raw.instanceId, 128);
+  const bridgeGeneration = optionalBoundedText(raw.bridgeGeneration, 128);
+  const error = optionalBoundedText(raw.error, 512);
+  const reason = optionalBoundedText(raw.reason, 256);
+  const external = optionalExternal(raw.external);
+  if (
+    sessionId === undefined ||
+    cwd === undefined ||
+    revision === undefined ||
+    revisionIssuedAt === undefined ||
+    ackToken === undefined ||
+    instanceId === undefined ||
+    bridgeGeneration === undefined ||
+    error === undefined ||
+    reason === undefined ||
+    external === undefined
+  ) {
+    return null;
+  }
+  let latest: HostFenceStamp | null = null;
+  if (raw.latest !== undefined && raw.latest !== null) {
+    const parsed = parseHostFenceStamp(raw.latest);
+    if (parsed === null) return null;
+    latest = parsed;
+  }
+  return {
+    ok: raw.ok,
+    supported: raw.supported,
+    sessionId,
+    cwd,
+    revision,
+    revisionIssuedAt,
+    ackToken,
+    instanceId,
+    bridgeGeneration,
+    error,
+    reason,
+    external,
+    latest,
   };
 }
 

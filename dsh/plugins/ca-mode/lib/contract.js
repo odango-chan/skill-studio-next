@@ -154,6 +154,108 @@ export function parseHostSetResult(raw) {
         external,
     };
 }
+function optionalBoundedText(value, max) {
+    if (value === null || value === undefined)
+        return null;
+    if (typeof value === "string" && value.length <= max)
+        return value;
+    return undefined;
+}
+function optionalNonNegativeInteger(value) {
+    if (value === null || value === undefined)
+        return null;
+    if (isNonNegativeInteger(value))
+        return value;
+    return undefined;
+}
+function optionalExternal(value) {
+    if (value === undefined)
+        return null;
+    return parseExternal(value);
+}
+function parseHostFenceStamp(value) {
+    if (!isRecord(value))
+        return null;
+    if (!boundedText(value.instanceId, 128))
+        return null;
+    if (!boundedText(value.bridgeGeneration, 128))
+        return null;
+    if (!isNonNegativeInteger(value.revision))
+        return null;
+    if (!isNonNegativeInteger(value.revisionIssuedAt))
+        return null;
+    if (!boundedText(value.ackToken, 128))
+        return null;
+    if (value.kind !== "set" && value.kind !== "fence")
+        return null;
+    const fenceScope = value.fenceScope === undefined || value.fenceScope === null
+        ? null
+        : value.fenceScope === "state" || value.fenceScope === "session-switch"
+            ? value.fenceScope
+            : undefined;
+    if (fenceScope === undefined)
+        return null;
+    return {
+        instanceId: value.instanceId,
+        bridgeGeneration: value.bridgeGeneration,
+        revision: value.revision,
+        revisionIssuedAt: value.revisionIssuedAt,
+        ackToken: value.ackToken,
+        kind: value.kind,
+        fenceScope,
+    };
+}
+/** Parse the Host fence route without treating a malformed body as accepted. */
+export function parseHostFenceResponse(raw) {
+    if (!isRecord(raw))
+        return null;
+    if (typeof raw.ok !== "boolean" || typeof raw.supported !== "boolean")
+        return null;
+    const sessionId = optionalBoundedText(raw.sessionId, 128);
+    const cwd = optionalBoundedText(raw.cwd, 4096);
+    const revision = optionalNonNegativeInteger(raw.revision);
+    const revisionIssuedAt = optionalNonNegativeInteger(raw.revisionIssuedAt);
+    const ackToken = optionalBoundedText(raw.ackToken, 128);
+    const instanceId = optionalBoundedText(raw.instanceId, 128);
+    const bridgeGeneration = optionalBoundedText(raw.bridgeGeneration, 128);
+    const error = optionalBoundedText(raw.error, 512);
+    const reason = optionalBoundedText(raw.reason, 256);
+    const external = optionalExternal(raw.external);
+    if (sessionId === undefined ||
+        cwd === undefined ||
+        revision === undefined ||
+        revisionIssuedAt === undefined ||
+        ackToken === undefined ||
+        instanceId === undefined ||
+        bridgeGeneration === undefined ||
+        error === undefined ||
+        reason === undefined ||
+        external === undefined) {
+        return null;
+    }
+    let latest = null;
+    if (raw.latest !== undefined && raw.latest !== null) {
+        const parsed = parseHostFenceStamp(raw.latest);
+        if (parsed === null)
+            return null;
+        latest = parsed;
+    }
+    return {
+        ok: raw.ok,
+        supported: raw.supported,
+        sessionId,
+        cwd,
+        revision,
+        revisionIssuedAt,
+        ackToken,
+        instanceId,
+        bridgeGeneration,
+        error,
+        reason,
+        external,
+        latest,
+    };
+}
 function parseExternal(value) {
     if (value === null)
         return null;

@@ -14,14 +14,17 @@
 
 import {
   buildAck,
+  type HostFenceStamp,
   type HostSetResult,
   type HostStatus,
+  parseHostFenceResponse,
   parseHostSetResult,
   parseHostStatus,
   parseWorkspaceState,
   WORKSPACE_ACK_SOURCE,
   type WorkspaceAckPayload,
   type WorkspaceAckStatus,
+  type WorkspaceFencePurpose,
   type WorkspaceState,
 } from "./contract.js";
 
@@ -75,9 +78,27 @@ export interface WorkspaceRuntimeDiagnostics {
   readonly manualBlocked: boolean;
   readonly manualReason: string | null;
   readonly sessionId: string | null;
+  readonly lastFence: WorkspaceFenceResult | null;
 }
 
 type HttpResult = { readonly ok: boolean; readonly status: number; readonly body: unknown };
+
+export type WorkspaceFenceOutcome =
+  "ACCEPTED" | "SUPERSEDED_BY_NEWER" | "UNSUPPORTED" | "CONFLICT" | "RETRYABLE_FAILURE";
+
+export interface WorkspaceFenceResult {
+  readonly outcome: WorkspaceFenceOutcome;
+  readonly sessionId: string;
+  readonly revision: number | null;
+  readonly reason: string | null;
+  readonly retryable: boolean;
+}
+
+interface SessionManualState {
+  manualBlocked: boolean;
+  manualReason: string | null;
+  manualBlockEpoch: number | null;
+}
 
 export class WorkspaceRuntime {
   private readonly env: WorkspaceRuntimeEnvironment;
@@ -94,18 +115,18 @@ export class WorkspaceRuntime {
    */
   private observedState: WorkspaceState | null = null;
   private readonly inFlightApplyKeys = new Set<string>();
-  private readonly inFlightFenceKeys = new Set<string>();
-  private readonly fencedStateKeys = new Set<string>();
+  private readonly inFlightFences = new Map<string, Promise<WorkspaceFenceResult>>();
+  private readonly settledFenceKeys = new Set<string>();
+  private readonly fenceFailureCounts = new Map<string, number>();
+  private readonly sessionManualStates = new Map<string, SessionManualState>();
   private lastSentSignature: string | null = null;
   private previousSessionId: string | null = null;
-  private manualBlocked = false;
-  private manualReason: string | null = null;
-  private manualBlockEpoch: number | null = null;
   private lastResumeEpoch: number | null = null;
   private lastInstanceId: string | null = null;
   private lastBridgeGeneration: string | null = null;
   private lastError: string | null = null;
   private lastAckStatus: WorkspaceAckStatus | null = null;
+  private lastFence: WorkspaceFenceResult | null = null;
   private link: WorkspaceLink = "unmanaged";
 
   constructor(environment: WorkspaceRuntimeEnvironment) {
@@ -138,9 +159,10 @@ export class WorkspaceRuntime {
       instanceId: this.lastState?.instanceId ?? null,
       lastAck: this.lastAckStatus,
       lastError: this.lastError,
-      manualBlocked: this.manualBlocked,
-      manualReason: this.manualReason,
+      manualBlocked: this.diagnosticsManualBlocked(),
+      manualReason: this.diagnosticsManualReason(),
       sessionId: this.previousSessionId,
+      lastFence: this.lastFence,
     };
   }
 
@@ -172,16 +194,26 @@ export class WorkspaceRuntime {
     this.lastError = null;
     if (!this.observeState(state)) return;
     this.lastState = state;
-    this.resetForState(state);
+    const currentSessionId = this.env.getCurrentSessionId();
+    this.resetForState(state, currentSessionId);
 
-    const sessionId = this.env.getCurrentSessionId();
-    if (sessionId === null) {
-      // No Session is selected now. Still fence the Session the runtime was
-      // following so an old in-flight set cannot commit after this state.
-      if (this.previousSessionId !== null) {
-        await this.fenceHost(state, this.previousSessionId);
-        if (this.stopped || !this.isStateCurrent(state)) return;
+    // Leaving a Session must fence it before touching the new Session. The
+    // old identity stays in previousSessionId until that fence is settled;
+    // failures are retried on later polls and suppress every ACK meanwhile.
+    let switched = false;
+    if (this.previousSessionId !== null && this.previousSessionId !== currentSessionId) {
+      const fence = await this.fenceHost(state, this.previousSessionId, "session-switch");
+      if (this.stopped || !this.isStateCurrent(state)) return;
+      if (!isSettledFence(fence)) return;
+      if (currentSessionId !== null) {
+        this.previousSessionId = currentSessionId;
+        switched = true;
       }
+    } else if (this.previousSessionId === null && currentSessionId !== null) {
+      this.previousSessionId = currentSessionId;
+    }
+
+    if (currentSessionId === null) {
       await this.sendAck(
         buildAck({
           state,
@@ -200,18 +232,21 @@ export class WorkspaceRuntime {
     if (!state.apply || state.targetPath === null) {
       // A state with no target cannot use the set route. Fence immediately so
       // an older Host set still in flight cannot commit after this state.
-      await this.fenceHost(state, sessionId);
+      const fence = await this.fenceHost(state, currentSessionId);
       if (this.stopped || !this.isStateCurrent(state)) return;
+      if (!isSettledFence(fence)) return;
     }
 
-    const status = await this.readHostStatus(sessionId);
-    if (this.stopped || !this.isStateCurrent(state)) return;
+    const status = await this.readHostStatus(currentSessionId);
+    if (this.stopped || !this.isStateCurrent(state) || !this.isSessionCurrent(currentSessionId)) {
+      return;
+    }
     if (status === "unavailable") {
       await this.sendAck(
         buildAck({
           state,
           status: "unsupported",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: null,
           targetPath: state.apply ? state.targetPath : null,
           external: null,
@@ -227,7 +262,7 @@ export class WorkspaceRuntime {
         buildAck({
           state,
           status: "failed",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: null,
           targetPath: state.apply ? state.targetPath : null,
           external: null,
@@ -243,7 +278,7 @@ export class WorkspaceRuntime {
         buildAck({
           state,
           status: "unsupported",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: status.cwd,
           targetPath: state.apply ? state.targetPath : null,
           external: status.external,
@@ -259,7 +294,7 @@ export class WorkspaceRuntime {
         buildAck({
           state,
           status: "no-session",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: null,
           targetPath: state.apply ? state.targetPath : null,
           external: null,
@@ -270,29 +305,25 @@ export class WorkspaceRuntime {
       );
       return;
     }
-    const previousSessionId = this.previousSessionId;
-    if (previousSessionId === null) {
-      this.previousSessionId = sessionId;
-    } else if (previousSessionId !== sessionId) {
-      this.previousSessionId = sessionId;
-      if (
-        !state.manual &&
-        state.apply &&
-        state.targetPath !== null &&
-        !samePathText(status.cwd, state.targetPath)
-      ) {
-        // The user opened a different DSH Session whose directory is not the
-        // VS Code workspace. Treat that as a manual workspace choice.
-        this.manualBlocked = true;
-        this.manualReason = "session-switched";
-      }
+    const manualState = this.manualStateFor(currentSessionId);
+    if (
+      switched &&
+      !state.manual &&
+      state.apply &&
+      state.targetPath !== null &&
+      !samePathText(status.cwd, state.targetPath)
+    ) {
+      // The user opened a different DSH Session whose directory is not the
+      // VS Code workspace. Treat that as a manual workspace choice.
+      manualState.manualBlocked = true;
+      manualState.manualReason = "session-switched";
     }
     if (state.manual) {
       await this.sendAck(
         buildAck({
           state,
           status: "manual",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: status.cwd,
           targetPath: state.apply ? state.targetPath : null,
           external: status.external,
@@ -304,30 +335,30 @@ export class WorkspaceRuntime {
       return;
     }
     if (status.external === null) {
-      this.manualBlockEpoch = null;
+      manualState.manualBlockEpoch = null;
     } else if (state.apply) {
-      if (this.manualBlockEpoch === null) this.manualBlockEpoch = state.resumeEpoch;
-      if (state.resumeEpoch <= this.manualBlockEpoch) {
-        this.manualBlocked = true;
-        this.manualReason = "external-cwd-change";
+      if (manualState.manualBlockEpoch === null) manualState.manualBlockEpoch = state.resumeEpoch;
+      if (state.resumeEpoch <= manualState.manualBlockEpoch) {
+        manualState.manualBlocked = true;
+        manualState.manualReason = "external-cwd-change";
       } else {
         // C published a new resume epoch after the manual choice: the user asked
         // to follow again, so the Host set route may clear its external marker.
-        this.manualBlocked = false;
-        this.manualReason = null;
+        manualState.manualBlocked = false;
+        manualState.manualReason = null;
       }
     }
-    if (this.manualBlocked) {
+    if (manualState.manualBlocked) {
       await this.sendAck(
         buildAck({
           state,
           status: "manual",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: status.cwd,
           targetPath: state.targetPath,
           external: status.external ?? { cwd: status.cwd ?? "", at: this.now() },
           verified: false,
-          reason: this.manualReason ?? "dsh-manual-override",
+          reason: manualState.manualReason ?? "dsh-manual-override",
           error: null,
         }),
       );
@@ -339,7 +370,7 @@ export class WorkspaceRuntime {
         buildAck({
           state,
           status: "observed",
-          sessionId,
+          sessionId: currentSessionId,
           cwd: status.cwd,
           targetPath: null,
           external: status.external,
@@ -350,13 +381,13 @@ export class WorkspaceRuntime {
       );
       return;
     }
-    const applyKey = this.stateKey(state);
+    const applyKey = `${currentSessionId}:${this.stateKey(state)}`;
     if (this.inFlightApplyKeys.has(applyKey)) return;
     this.inFlightApplyKeys.add(applyKey);
     try {
-      const applied = await this.applyTarget(state, sessionId, targetPath);
+      const applied = await this.applyTarget(state, currentSessionId, targetPath);
       if (this.stopped) return;
-      await this.acknowledgeApplyResult(state, status, sessionId, targetPath, applied);
+      await this.acknowledgeApplyResult(state, status, currentSessionId, targetPath, applied);
     } finally {
       this.inFlightApplyKeys.delete(applyKey);
     }
@@ -484,29 +515,33 @@ export class WorkspaceRuntime {
         error: null,
       }),
     );
-    if (this.isStateCurrent(state)) this.manualBlockEpoch = null;
+    if (this.isStateCurrent(state) && this.isSessionCurrent(sessionId)) {
+      const manualState = this.sessionManualStates.get(sessionId);
+      if (manualState !== undefined) manualState.manualBlockEpoch = null;
+    }
   }
 
-  private resetForState(state: WorkspaceState): void {
+  private resetForState(state: WorkspaceState, sessionId: string | null): void {
     if (this.lastInstanceId !== state.instanceId) {
       this.lastInstanceId = state.instanceId;
       this.lastBridgeGeneration = state.bridgeGeneration;
       this.previousSessionId = null;
-      this.manualBlocked = false;
-      this.manualReason = null;
-      this.manualBlockEpoch = null;
+      this.sessionManualStates.clear();
       this.lastResumeEpoch = state.resumeEpoch;
       this.lastSentSignature = null;
       this.lastAckStatus = null;
       return;
     }
+    const manualSessionId = sessionId ?? this.previousSessionId;
+    const manualState =
+      manualSessionId === null ? undefined : this.sessionManualStates.get(manualSessionId);
     if (this.lastBridgeGeneration !== state.bridgeGeneration) {
       // The C Extension Host reloaded. Its resume counter restarted while the
       // DSH page kept the user's manual choice: keep the block, rebase the
       // counter, and make the next real "follow again" action able to clear it.
       this.lastBridgeGeneration = state.bridgeGeneration;
-      if (this.manualBlockEpoch !== null) {
-        this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
+      if (manualState !== undefined && manualState.manualBlockEpoch !== null) {
+        manualState.manualBlockEpoch = Math.min(manualState.manualBlockEpoch, state.resumeEpoch);
       }
       this.lastResumeEpoch = state.resumeEpoch;
       this.lastSentSignature = null;
@@ -519,18 +554,45 @@ export class WorkspaceRuntime {
       // Explicit user "follow again": clear the manual block and allow the
       // current Session to be moved to C's current target.
       this.lastResumeEpoch = state.resumeEpoch;
-      this.manualBlocked = false;
-      this.manualReason = null;
-      this.previousSessionId = null;
+      if (manualState !== undefined) {
+        manualState.manualBlocked = false;
+        manualState.manualReason = null;
+      }
+      // Do not clear previousSessionId here: an unresolved switch fence must
+      // keep protecting the old Session across a C state update.
     } else if (state.resumeEpoch < this.lastResumeEpoch) {
       // C's state owner restarted (for example an Extension Host reload) and
       // its in-memory counter starts at zero. Do not mistake that reset for an
       // explicit resume: keep the manual block until the user actually resumes.
       this.lastResumeEpoch = state.resumeEpoch;
-      if (this.manualBlockEpoch !== null) {
-        this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
+      if (manualState !== undefined && manualState.manualBlockEpoch !== null) {
+        manualState.manualBlockEpoch = Math.min(manualState.manualBlockEpoch, state.resumeEpoch);
       }
     }
+  }
+
+  private manualStateFor(sessionId: string): SessionManualState {
+    const existing = this.sessionManualStates.get(sessionId);
+    if (existing !== undefined) return existing;
+    const created: SessionManualState = {
+      manualBlocked: false,
+      manualReason: null,
+      manualBlockEpoch: null,
+    };
+    this.sessionManualStates.set(sessionId, created);
+    return created;
+  }
+
+  private diagnosticsManualBlocked(): boolean {
+    const sessionId = this.env.getCurrentSessionId() ?? this.previousSessionId;
+    if (sessionId === null) return false;
+    return this.sessionManualStates.get(sessionId)?.manualBlocked ?? false;
+  }
+
+  private diagnosticsManualReason(): string | null {
+    const sessionId = this.env.getCurrentSessionId() ?? this.previousSessionId;
+    if (sessionId === null) return null;
+    return this.sessionManualStates.get(sessionId)?.manualReason ?? null;
   }
 
   private stateKey(state: WorkspaceState): string {
@@ -581,6 +643,10 @@ export class WorkspaceRuntime {
     return current !== null && this.stateKey(current) === this.stateKey(state);
   }
 
+  private isSessionCurrent(sessionId: string | null): boolean {
+    return this.env.getCurrentSessionId() === sessionId;
+  }
+
   private isAckCurrent(ack: WorkspaceAckPayload): boolean {
     const current = this.observedState;
     return (
@@ -594,15 +660,53 @@ export class WorkspaceRuntime {
   /**
    * Advance Host's revision fence for a state that will not use the set route.
    * This is the apply=false/manual/unsupported protection: it cancels an older
-   * in-flight native set before it can commit.
+   * in-flight native set before it can commit. A failure is never cached: the
+   * next poll retries it and callers withhold ACKs until the fence is settled.
    */
-  private async fenceHost(state: WorkspaceState | null, sessionId: string): Promise<void> {
-    if (this.stopped || state === null) return;
-    const key = `${sessionId}:${this.stateKey(state)}`;
-    if (this.fencedStateKeys.has(key) || this.inFlightFenceKeys.has(key)) return;
-    this.inFlightFenceKeys.add(key);
+  private async fenceHost(
+    state: WorkspaceState | null,
+    sessionId: string,
+    purpose: WorkspaceFencePurpose = "state",
+  ): Promise<WorkspaceFenceResult> {
+    if (this.stopped || state === null) {
+      return {
+        outcome: "RETRYABLE_FAILURE",
+        sessionId,
+        revision: state?.revision ?? null,
+        reason: this.stopped ? "stopped" : "no-state",
+        retryable: !this.stopped,
+      };
+    }
+    const key = `${sessionId}:${purpose}:${this.stateKey(state)}`;
+    if (this.settledFenceKeys.has(key)) {
+      return {
+        outcome: "ACCEPTED",
+        sessionId,
+        revision: state.revision,
+        reason: "already-settled",
+        retryable: false,
+      };
+    }
+    const existing = this.inFlightFences.get(key);
+    if (existing !== undefined) return existing;
+    const promise = this.performFence(state, sessionId, purpose, key);
+    this.inFlightFences.set(key, promise);
     try {
-      const result = await this.http(this.env.hostFenceUrl, {
+      return await promise;
+    } finally {
+      if (this.inFlightFences.get(key) === promise) this.inFlightFences.delete(key);
+    }
+  }
+
+  private async performFence(
+    state: WorkspaceState,
+    sessionId: string,
+    purpose: WorkspaceFencePurpose,
+    key: string,
+  ): Promise<WorkspaceFenceResult> {
+    let result: WorkspaceFenceResult;
+    try {
+      const response = await this.http(this.env.hostFenceUrl, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -615,20 +719,118 @@ export class WorkspaceRuntime {
           ackToken: state.ackToken,
           resumeEpoch: state.resumeEpoch,
           sessionId,
+          purpose,
         }),
       });
-      // 2xx is an accepted fence; 4xx means the Host already has a newer
-      // revision (or this older Host lacks the route). 5xx remains retryable.
-      if (result.ok || (result.status >= 400 && result.status < 500)) {
-        this.fencedStateKeys.add(key);
-      }
+      result = this.classifyFenceResponse(response, state, sessionId);
     } catch (error) {
-      this.log("caMode.workspace.fence-failed", {
+      result = {
+        outcome: "RETRYABLE_FAILURE",
+        sessionId,
+        revision: state.revision,
         reason: error instanceof Error ? error.message : String(error),
-      });
-    } finally {
-      this.inFlightFenceKeys.delete(key);
+        retryable: true,
+      };
     }
+    const previousFailures = this.fenceFailureCounts.get(key) ?? 0;
+    if (isSettledFence(result)) {
+      this.settledFenceKeys.add(key);
+      this.fenceFailureCounts.delete(key);
+      if (this.lastError?.startsWith("fence-") === true) this.lastError = null;
+      this.log("caMode.workspace.fence-confirmed", {
+        sessionId,
+        revision: state.revision,
+        purpose,
+        outcome: result.outcome,
+        reason: result.reason,
+        retried: previousFailures > 0,
+        attempts: previousFailures + 1,
+      });
+    } else {
+      const attempts = previousFailures + 1;
+      this.fenceFailureCounts.set(key, attempts);
+      this.lastError = `fence-${result.outcome.toLowerCase()}:${result.reason ?? "unknown"}`;
+      this.log("caMode.workspace.fence-failed", {
+        sessionId,
+        revision: state.revision,
+        purpose,
+        outcome: result.outcome,
+        reason: result.reason,
+        retryable: result.retryable,
+        attempts,
+      });
+    }
+    this.lastFence = result;
+    return result;
+  }
+
+  private classifyFenceResponse(
+    response: HttpResult,
+    state: WorkspaceState,
+    sessionId: string,
+  ): WorkspaceFenceResult {
+    const failed = (
+      outcome: WorkspaceFenceOutcome,
+      reason: string,
+      retryable = true,
+    ): WorkspaceFenceResult => ({
+      outcome,
+      sessionId,
+      revision: state.revision,
+      reason,
+      retryable,
+    });
+    if (response.ok) {
+      const parsed = parseHostFenceResponse(response.body);
+      if (parsed === null) return failed("CONFLICT", "fence-response-invalid");
+      if (
+        parsed.ok &&
+        parsed.supported &&
+        parsed.sessionId === sessionId &&
+        parsed.instanceId === state.instanceId &&
+        parsed.bridgeGeneration === state.bridgeGeneration &&
+        parsed.revision === state.revision &&
+        parsed.revisionIssuedAt === state.revisionIssuedAt &&
+        parsed.ackToken === state.ackToken
+      ) {
+        return {
+          outcome: "ACCEPTED",
+          sessionId,
+          revision: state.revision,
+          reason: "host-accepted",
+          retryable: false,
+        };
+      }
+      return failed("CONFLICT", "fence-response-mismatch");
+    }
+    const parsed = parseHostFenceResponse(response.body);
+    if (response.status === 404) {
+      return failed("UNSUPPORTED", "host-fence-route-missing");
+    }
+    if (response.status === 400) {
+      return failed("CONFLICT", parsed?.error ?? "bad-request");
+    }
+    if (response.status === 409) {
+      const error = parsed?.error ?? null;
+      if (error === "stale-revision") {
+        const latest = parsed?.latest ?? null;
+        if (latest !== null && fenceStampSupersedes(latest, state)) {
+          return {
+            outcome: "SUPERSEDED_BY_NEWER",
+            sessionId,
+            revision: state.revision,
+            reason: "stale-revision",
+            retryable: false,
+          };
+        }
+        return failed("CONFLICT", "stale-revision-unverified");
+      }
+      return failed("CONFLICT", error ?? "revision-conflict");
+    }
+    if (response.status === 503 || response.status >= 500) {
+      return failed("RETRYABLE_FAILURE", `host-fence-http-${response.status}`);
+    }
+    return failed("CONFLICT", parsed?.error ?? `host-fence-http-${response.status}`);
   }
 
   private async readState(): Promise<WorkspaceState | "absent" | "no-instance" | null> {
@@ -698,12 +900,24 @@ export class WorkspaceRuntime {
     // bridge reconnect) has already superseded. `ack` carries the revision it
     // was built from, so its identity is enough to reject it here.
     if (this.link !== "managed" || !this.isAckCurrent(ack)) return;
+    // An old Session's result must never acknowledge on behalf of the Session
+    // the user has switched to (or while no Session is selected).
+    if (!this.isSessionCurrent(ack.sessionId)) return;
     if (ack.status !== "applied" && ack.status !== "already-matched" && ack.sessionId !== null) {
       // Every C state that does not apply through the set route still advances
       // Host's revision fence so an older native set cannot commit after it.
-      await this.fenceHost(this.observedState, ack.sessionId);
+      const state = this.observedState;
+      if (state === null) return;
+      const fence = await this.fenceHost(state, ack.sessionId);
+      if (!isSettledFence(fence)) return;
     }
-    if (this.link !== "managed" || !this.isAckCurrent(ack)) return;
+    if (
+      this.link !== "managed" ||
+      !this.isAckCurrent(ack) ||
+      !this.isSessionCurrent(ack.sessionId)
+    ) {
+      return;
+    }
     const signature = JSON.stringify(ack);
     if (signature === this.lastSentSignature) return;
     const result = await this.http(this.env.ackUrl, {
@@ -783,6 +997,28 @@ export class WorkspaceRuntime {
   private log(event: string, data?: Record<string, unknown>): void {
     this.env.log?.(event, data);
   }
+}
+
+function isSettledFence(result: WorkspaceFenceResult): boolean {
+  return result.outcome === "ACCEPTED" || result.outcome === "SUPERSEDED_BY_NEWER";
+}
+
+/**
+ * Verify the Host's reported latest stamp really supersedes this state before
+ * accepting a 409 stale response. This mirrors the Host's revision ordering
+ * across C lifetimes instead of treating every conflict as success.
+ */
+function fenceStampSupersedes(latest: HostFenceStamp, state: WorkspaceState): boolean {
+  const sameLifetime =
+    latest.instanceId === state.instanceId && latest.bridgeGeneration === state.bridgeGeneration;
+  if (sameLifetime) {
+    if (latest.revision > state.revision) return true;
+    if (latest.revision < state.revision) {
+      return latest.revisionIssuedAt >= state.revisionIssuedAt;
+    }
+    return false;
+  }
+  return latest.revisionIssuedAt >= state.revisionIssuedAt;
 }
 
 /** Compare two paths well enough to detect an unchanged directory across hosts. */

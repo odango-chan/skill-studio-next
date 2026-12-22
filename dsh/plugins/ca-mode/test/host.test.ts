@@ -977,8 +977,99 @@ describe("ca-mode workspace Host revision fencing", () => {
       body: fenceBody(),
     });
     expect(staleFence.status).toBe(409);
-    expect(staleFence.body).toMatchObject({ ok: false, error: "stale-revision" });
+    expect(staleFence.body).toMatchObject({
+      ok: false,
+      error: "stale-revision",
+      latest: {
+        instanceId: "instance-1",
+        bridgeGeneration: "generation-1",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+        kind: "set",
+        fenceScope: null,
+      },
+    });
     expect(h.cwd.get("session-1")).toBe("/work/c");
+  });
+
+  it("lets a session-switch fence cancel a same-revision set and apply again on return", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      beforeSetCommit: async ({ path, signal }) => {
+        if (path !== "/work/b") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const older = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    await entered.promise;
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({ purpose: "session-switch" }),
+    });
+    expect(fence.status).toBe(200);
+    expect(fence.body).toMatchObject({
+      ok: true,
+      supported: true,
+      sessionId: "session-1",
+      instanceId: "instance-1",
+      bridgeGeneration: "generation-1",
+      revision: 1,
+      revisionIssuedAt: 1_700_000_000_000,
+      ackToken: "token-1",
+    });
+    release.resolve();
+    const olderResult = await older;
+    expect(olderResult.status).toBe(409);
+    expect(olderResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(h.cwd.get("session-1")).toBe("/work/a");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b"]);
+
+    const again = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    expect(again.status).toBe(200);
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b", "/work/b"]);
+  });
+
+  it("does not let a state fence at the same revision bypass a set conflict", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      beforeSetCommit: async ({ path, signal }) => {
+        if (path !== "/work/b") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const pending = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    await entered.promise;
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody(),
+    });
+    expect(fence.status).toBe(409);
+    expect(fence.body).toMatchObject({
+      ok: false,
+      error: "revision-conflict",
+      latest: { revision: 1, kind: "set", fenceScope: null },
+    });
+    release.resolve();
+    const result = await pending;
+    expect(result.status).toBe(200);
+    expect(h.cwd.get("session-1")).toBe("/work/b");
   });
 });
 

@@ -20,22 +20,32 @@ interface FakeWorld {
   state: Record<string, unknown>;
   stateStatus?: number;
   hostStatus: Record<string, unknown>;
+  hostStatusBySession?: Record<string, Record<string, unknown>>;
   hostSet: Record<string, unknown>;
+  hostSetBySession?: Record<string, Record<string, unknown>>;
   hostFence: Record<string, unknown>;
   sessionId: string | null;
   requests: RequestRecord[];
   ackReplies: number[];
+  logs: Array<{ event: string; data?: Record<string, unknown> }>;
   failHostStatus?: number;
   failHostSet?: number;
+  failHostSetBySession?: Record<string, number>;
   failHostFence?: number;
   hostSetStatus?: number;
   hostFenceStatus?: number;
-  hostSetGate?: {
-    revision: number;
-    entered: () => void;
-    release: Promise<void>;
-    used?: boolean;
-  };
+  hostFenceNetworkError?: boolean;
+  hostSetGate?: RequestGate;
+  hostSetResponseGate?: RequestGate;
+  hostFenceGate?: RequestGate;
+}
+
+interface RequestGate {
+  readonly revision?: number;
+  readonly sessionId?: string;
+  readonly entered: () => void;
+  readonly release: Promise<void>;
+  used?: boolean;
 }
 
 function state(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -112,40 +122,106 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         return json(null, reply, reply >= 200 && reply < 300);
       }
       if (url.startsWith(urls.hostStatusUrl)) {
+        const sessionId =
+          new URL(url, "http://ca-mode.invalid").searchParams.get("sessionId") ?? "";
         if (world.failHostStatus !== undefined) {
           return json({ error: "failed" }, world.failHostStatus, false);
         }
-        return json(world.hostStatus);
+        return json(world.hostStatusBySession?.[sessionId] ?? world.hostStatus);
       }
       if (url === urls.hostSetUrl) {
-        const requestRevision = (body as { revision?: unknown } | null)?.revision;
+        const request = (body ?? {}) as Record<string, unknown>;
+        const requestRevision = request.revision;
+        const requestSessionId = request.sessionId;
         if (
           world.hostSetGate !== undefined &&
           world.hostSetGate.used !== true &&
-          requestRevision === world.hostSetGate.revision
+          requestRevision === world.hostSetGate.revision &&
+          (world.hostSetGate.sessionId === undefined ||
+            world.hostSetGate.sessionId === requestSessionId)
         ) {
           world.hostSetGate.used = true;
           world.hostSetGate.entered();
           await world.hostSetGate.release;
         }
-        if (world.failHostSet !== undefined) {
-          return json({ error: "failed" }, world.failHostSet, false);
+        const sessionFailure =
+          typeof requestSessionId === "string"
+            ? world.failHostSetBySession?.[requestSessionId]
+            : undefined;
+        const failureStatus = sessionFailure ?? world.failHostSet;
+        if (failureStatus !== undefined) {
+          return json({ error: "failed" }, failureStatus, false);
         }
         const status = world.hostSetStatus ?? 200;
-        return json(world.hostSet, status, status >= 200 && status < 300);
+        const sessionBody =
+          typeof requestSessionId === "string"
+            ? world.hostSetBySession?.[requestSessionId]
+            : undefined;
+        const responseBody = sessionBody ?? world.hostSet;
+        if (
+          world.hostSetResponseGate !== undefined &&
+          world.hostSetResponseGate.used !== true &&
+          (world.hostSetResponseGate.sessionId === undefined ||
+            world.hostSetResponseGate.sessionId === requestSessionId) &&
+          (world.hostSetResponseGate.revision === undefined ||
+            world.hostSetResponseGate.revision === requestRevision)
+        ) {
+          world.hostSetResponseGate.used = true;
+          world.hostSetResponseGate.entered();
+          await world.hostSetResponseGate.release;
+        }
+        return json(responseBody, status, status >= 200 && status < 300);
       }
       if (url === urls.hostFenceUrl) {
+        const request = (body ?? {}) as Record<string, unknown>;
+        if (world.hostFenceNetworkError === true) {
+          throw new Error("network disconnected");
+        }
+        if (
+          world.hostFenceGate !== undefined &&
+          world.hostFenceGate.used !== true &&
+          (world.hostFenceGate.sessionId === undefined ||
+            world.hostFenceGate.sessionId === request.sessionId) &&
+          (world.hostFenceGate.revision === undefined ||
+            world.hostFenceGate.revision === request.revision)
+        ) {
+          world.hostFenceGate.used = true;
+          world.hostFenceGate.entered();
+          await world.hostFenceGate.release;
+        }
         if (world.failHostFence !== undefined) {
           return json({ error: "failed" }, world.failHostFence, false);
         }
         const status = world.hostFenceStatus ?? 200;
-        return json(world.hostFence, status, status >= 200 && status < 300);
+        return json(
+          {
+            ok: true,
+            supported: true,
+            sessionId: typeof request.sessionId === "string" ? request.sessionId : null,
+            cwd: "/work/a",
+            instanceId: typeof request.instanceId === "string" ? request.instanceId : null,
+            bridgeGeneration:
+              typeof request.bridgeGeneration === "string" ? request.bridgeGeneration : null,
+            revision: typeof request.revision === "number" ? request.revision : null,
+            revisionIssuedAt:
+              typeof request.revisionIssuedAt === "number" ? request.revisionIssuedAt : null,
+            ackToken: typeof request.ackToken === "string" ? request.ackToken : null,
+            error: null,
+            reason: null,
+            external: null,
+            ...world.hostFence,
+          },
+          status,
+          status >= 200 && status < 300,
+        );
       }
       return json({ error: "not-found" }, 404, false);
     },
     getCurrentSessionId: () => world.sessionId,
     now: () => 1000,
-    log: () => {},
+    log: (event, data) => {
+      world.logs.push({ event, data });
+    },
   };
 }
 
@@ -154,10 +230,11 @@ function world(overrides: Partial<FakeWorld> = {}): FakeWorld {
     state: state(),
     hostStatus: hostStatus(),
     hostSet: hostSet(),
-    hostFence: { ok: true, supported: true, sessionId: "session-1", cwd: "/work/a" },
+    hostFence: { ok: true, supported: true },
     sessionId: "session-1",
     requests: [],
     ackReplies: [],
+    logs: [],
     ...overrides,
   };
 }
@@ -178,6 +255,19 @@ function fences(world: FakeWorld): Array<Record<string, unknown>> {
   return world.requests
     .filter((request) => request.url.endsWith(WORKSPACE_HOST_FENCE_PATH))
     .map((request) => request.body as Record<string, unknown>);
+}
+
+function fenceStamp(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    instanceId: "instance-1",
+    bridgeGeneration: "generation-1",
+    revision: 2,
+    revisionIssuedAt: 1_700_000_000_001,
+    ackToken: "token-2",
+    kind: "fence",
+    fenceScope: "state",
+    ...overrides,
+  };
 }
 
 function deferred<T = void>(): {
@@ -578,5 +668,478 @@ describe("ca-mode WorkspaceRuntime", () => {
     release.resolve();
     await oldPoll;
     expect(acks(w).some((ack) => ack.revision === 1)).toBe(false);
+  });
+
+  describe("F06 fence failure handling", () => {
+    const unboundState = (): Record<string, unknown> =>
+      state({
+        apply: false,
+        targetPath: null,
+        bindingState: "UNBOUND",
+        state: "UNBOUND",
+        reason: "no-workspace",
+      });
+
+    it("treats a 404 fence as unsupported, withholds ACKs and retries after the route appears", async () => {
+      const w = world({ state: unboundState(), failHostFence: 404 });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "UNSUPPORTED",
+        sessionId: "session-1",
+        revision: 1,
+        retryable: true,
+      });
+      expect(w.logs).toContainEqual(
+        expect.objectContaining({
+          event: "caMode.workspace.fence-failed",
+          data: expect.objectContaining({
+            sessionId: "session-1",
+            revision: 1,
+            outcome: "UNSUPPORTED",
+            attempts: 1,
+          }),
+        }),
+      );
+
+      w.failHostFence = undefined;
+      await runtime.poll();
+      expect(fences(w)).toHaveLength(2);
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed", revision: 1 });
+      expect(runtime.diagnostics().lastFence).toMatchObject({ outcome: "ACCEPTED" });
+      expect(w.logs).toContainEqual(
+        expect.objectContaining({
+          event: "caMode.workspace.fence-confirmed",
+          data: expect.objectContaining({
+            sessionId: "session-1",
+            revision: 1,
+            retried: true,
+            attempts: 2,
+          }),
+        }),
+      );
+    });
+
+    it("does not treat a 400 fence as success", async () => {
+      const w = world({
+        state: unboundState(),
+        hostFenceStatus: 400,
+        hostFence: { ok: false, supported: true, error: "invalid-request", reason: null },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "CONFLICT",
+        reason: "invalid-request",
+        retryable: true,
+      });
+
+      w.hostFenceStatus = undefined;
+      w.hostFence = { ok: true, supported: true };
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed" });
+    });
+
+    it("accepts a verified 409 stale-revision as superseded by the newer Host stamp", async () => {
+      const w = world({
+        state: unboundState(),
+        hostFenceStatus: 409,
+        hostFence: {
+          ok: false,
+          supported: true,
+          error: "stale-revision",
+          reason: "stale-revision",
+          latest: fenceStamp({
+            revision: 2,
+            revisionIssuedAt: 1_700_000_000_001,
+            ackToken: "token-2",
+          }),
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "SUPERSEDED_BY_NEWER",
+        retryable: false,
+      });
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed", revision: 1 });
+    });
+
+    it("does not accept an unverified 409 stale-revision or a 409 revision-conflict", async () => {
+      const unverified = world({
+        state: unboundState(),
+        hostFenceStatus: 409,
+        hostFence: {
+          ok: false,
+          supported: true,
+          error: "stale-revision",
+          reason: "stale-revision",
+        },
+      });
+      const first = new WorkspaceRuntime(environment(unverified));
+      await first.poll();
+      expect(acks(unverified)).toHaveLength(0);
+      expect(first.diagnostics().lastFence).toMatchObject({
+        outcome: "CONFLICT",
+        reason: "stale-revision-unverified",
+      });
+
+      const conflict = world({
+        state: unboundState(),
+        hostFenceStatus: 409,
+        hostFence: {
+          ok: false,
+          supported: true,
+          error: "revision-conflict",
+          reason: "revision-conflict",
+        },
+      });
+      const second = new WorkspaceRuntime(environment(conflict));
+      await second.poll();
+      expect(acks(conflict)).toHaveLength(0);
+      expect(second.diagnostics().lastFence).toMatchObject({
+        outcome: "CONFLICT",
+        reason: "revision-conflict",
+      });
+    });
+
+    it("treats a 503 fence as retryable and completes after the Host recovers", async () => {
+      const w = world({ state: unboundState(), failHostFence: 503 });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "RETRYABLE_FAILURE",
+        retryable: true,
+      });
+
+      w.failHostFence = undefined;
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed" });
+      expect(runtime.diagnostics().lastFence).toMatchObject({ outcome: "ACCEPTED" });
+      expect(w.logs).toContainEqual(
+        expect.objectContaining({
+          event: "caMode.workspace.fence-confirmed",
+          data: expect.objectContaining({ retried: true, attempts: 2 }),
+        }),
+      );
+    });
+
+    it("retries a fence after a network disconnect and only then acknowledges", async () => {
+      const w = world({ state: unboundState(), hostFenceNetworkError: true });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "RETRYABLE_FAILURE",
+        reason: "network disconnected",
+        retryable: true,
+      });
+
+      w.hostFenceNetworkError = false;
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed" });
+      expect(w.logs).toContainEqual(
+        expect.objectContaining({
+          event: "caMode.workspace.fence-confirmed",
+          data: expect.objectContaining({ retried: true, attempts: 2 }),
+        }),
+      );
+    });
+
+    it("does not accept a 2xx fence whose response identity does not match the request", async () => {
+      const w = world({
+        state: unboundState(),
+        hostFence: { ok: true, supported: true, revision: 99, ackToken: "wrong-token" },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "CONFLICT",
+        reason: "fence-response-mismatch",
+      });
+
+      w.hostFence = { ok: true, supported: true };
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed" });
+    });
+
+    it("does not let a delayed older fence overwrite the newer revision acknowledgement", async () => {
+      const fenceEntered = deferred();
+      const fenceRelease = deferred();
+      const w = world({
+        state: unboundState(),
+        hostFenceGate: {
+          sessionId: "session-1",
+          revision: 1,
+          entered: () => fenceEntered.resolve(),
+          release: fenceRelease.promise,
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      const oldPoll = runtime.poll();
+      await fenceEntered.promise;
+
+      w.state = state({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+        apply: false,
+        targetPath: null,
+        bindingState: "UNBOUND",
+        state: "UNBOUND",
+        reason: "no-workspace",
+      });
+      await runtime.poll();
+      fenceRelease.resolve();
+      await oldPoll;
+
+      expect(acks(w).some((ack) => ack.revision === 1)).toBe(false);
+      expect(acks(w).at(-1)).toMatchObject({ status: "observed", revision: 2 });
+      expect(runtime.diagnostics().revision).toBe(2);
+    });
+  });
+
+  describe("F07 Session switch protection", () => {
+    function twoSessionWorld(extra: Partial<FakeWorld> = {}): FakeWorld {
+      return world({
+        sessionId: "session-a",
+        hostStatus: hostStatus({ sessionId: "session-a", cwd: "/work/a" }),
+        hostStatusBySession: {
+          "session-b": hostStatus({ sessionId: "session-b", cwd: "/work/b" }),
+        },
+        hostSet: hostSet({ sessionId: "session-a", cwd: "/work/b" }),
+        hostSetBySession: {
+          "session-b": hostSet({ sessionId: "session-b", cwd: "/work/b", changed: false }),
+        },
+        ...extra,
+      });
+    }
+
+    it("fences Session A before touching Session B while A's set is still executing", async () => {
+      const setEntered = deferred();
+      const setRelease = deferred();
+      const fenceEntered = deferred();
+      const fenceRelease = deferred();
+      const w = twoSessionWorld({
+        hostSetGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => setEntered.resolve(),
+          release: setRelease.promise,
+        },
+        hostFenceGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => fenceEntered.resolve(),
+          release: fenceRelease.promise,
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      const oldPoll = runtime.poll();
+      await setEntered.promise;
+
+      w.sessionId = "session-b";
+      const newPoll = runtime.poll();
+      await fenceEntered.promise;
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(0);
+      expect(runtime.diagnostics().sessionId).toBe("session-a");
+
+      fenceRelease.resolve();
+      await newPoll;
+      expect(fences(w)).toContainEqual(
+        expect.objectContaining({
+          sessionId: "session-a",
+          revision: 1,
+          purpose: "session-switch",
+        }),
+      );
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+
+      setRelease.resolve();
+      await oldPoll;
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("suppresses A's ACK when A committed but the response arrives after switching to B", async () => {
+      const responseEntered = deferred();
+      const responseRelease = deferred();
+      const w = twoSessionWorld({
+        hostSetResponseGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => responseEntered.resolve(),
+          release: responseRelease.promise,
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      const oldPoll = runtime.poll();
+      await responseEntered.promise;
+
+      w.sessionId = "session-b";
+      await runtime.poll();
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+
+      responseRelease.resolve();
+      await oldPoll;
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("keeps the switch pending and retries when Session A's fence returns 404", async () => {
+      const w = twoSessionWorld();
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ sessionId: "session-a", status: "applied" });
+
+      w.sessionId = "session-b";
+      w.failHostFence = 404;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(0);
+      expect(runtime.diagnostics().sessionId).toBe("session-a");
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "UNSUPPORTED",
+        sessionId: "session-a",
+        revision: 1,
+      });
+      expect(fences(w)).toContainEqual(
+        expect.objectContaining({
+          sessionId: "session-a",
+          revision: 1,
+          purpose: "session-switch",
+        }),
+      );
+
+      w.failHostFence = undefined;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("keeps the switch pending on a 503 fence and completes after the Host recovers", async () => {
+      const w = twoSessionWorld();
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+
+      w.sessionId = "session-b";
+      w.failHostFence = 503;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "RETRYABLE_FAILURE",
+        sessionId: "session-a",
+      });
+
+      w.failHostFence = undefined;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("retries Session A's fence after a network failure and then processes Session B", async () => {
+      const w = twoSessionWorld();
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+
+      w.sessionId = "session-b";
+      w.hostFenceNetworkError = true;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(0);
+      expect(runtime.diagnostics().sessionId).toBe("session-a");
+
+      w.hostFenceNetworkError = false;
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("keeps B's FOLLOW independent from A's MANUAL state across A -> B -> A", async () => {
+      const w = world({
+        sessionId: "session-a",
+        hostStatus: hostStatus({
+          sessionId: "session-a",
+          cwd: "/work/a",
+          external: { cwd: "/work/a", at: 10 },
+        }),
+        hostStatusBySession: {
+          "session-b": hostStatus({ sessionId: "session-b", cwd: "/work/b" }),
+        },
+        hostSetBySession: {
+          "session-b": hostSet({ sessionId: "session-b", cwd: "/work/b", changed: false }),
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({
+        sessionId: "session-a",
+        status: "manual",
+        reason: "external-cwd-change",
+      });
+      expect(sets(w)).toHaveLength(0);
+
+      w.sessionId = "session-b";
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ sessionId: "session-b", status: "already-matched" });
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+
+      w.sessionId = "session-a";
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ sessionId: "session-a", status: "manual" });
+      expect(sets(w).filter((set) => set.sessionId === "session-a")).toHaveLength(0);
+    });
+
+    it("gives B its own MANUAL state and returns A to FOLLOW", async () => {
+      const w = world({
+        sessionId: "session-a",
+        hostStatus: hostStatus({ sessionId: "session-a", cwd: "/work/a" }),
+        hostStatusBySession: {
+          "session-b": hostStatus({
+            sessionId: "session-b",
+            cwd: "/work/other",
+            external: { cwd: "/work/other", at: 5 },
+          }),
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ sessionId: "session-a", status: "applied" });
+
+      w.hostStatus = hostStatus({ sessionId: "session-a", cwd: "/work/b" });
+      w.hostSet = hostSet({ sessionId: "session-a", cwd: "/work/b", changed: false });
+
+      w.sessionId = "session-b";
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({
+        sessionId: "session-b",
+        status: "manual",
+        reason: "external-cwd-change",
+      });
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+
+      w.sessionId = "session-a";
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({
+        sessionId: "session-a",
+        status: "already-matched",
+      });
+      expect(runtime.diagnostics().manualBlocked).toBe(false);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bridgeUrls,
   buildAck,
+  parseHostFenceResponse,
   parseHostSetResult,
   parseHostStatus,
   parseWorkspaceState,
@@ -172,5 +173,58 @@ describe("ca-mode workspace contract", () => {
       }),
     ).toMatchObject({ ok: true, verified: true, cwd: "/work/b" });
     expect(parseHostSetResult({ ok: true })).toBeNull();
+  });
+
+  it("parses fence responses and refuses a malformed latest stamp", () => {
+    expect(
+      parseHostFenceResponse({
+        ok: true,
+        supported: true,
+        sessionId: "session-1",
+        cwd: "/work/a",
+        instanceId: "instance-1",
+        bridgeGeneration: "generation-1",
+        revision: 3,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-abc",
+        error: null,
+        reason: null,
+        external: null,
+      }),
+    ).toMatchObject({
+      ok: true,
+      supported: true,
+      sessionId: "session-1",
+      revision: 3,
+      ackToken: "token-abc",
+      latest: null,
+    });
+    expect(
+      parseHostFenceResponse({
+        ok: false,
+        supported: true,
+        sessionId: "session-1",
+        error: "stale-revision",
+        latest: {
+          instanceId: "instance-1",
+          bridgeGeneration: "generation-1",
+          revision: 4,
+          revisionIssuedAt: 1_700_000_000_001,
+          ackToken: "token-next",
+          kind: "set",
+          fenceScope: null,
+        },
+      }),
+    ).toMatchObject({
+      error: "stale-revision",
+      latest: { revision: 4, kind: "set", fenceScope: null },
+    });
+    expect(
+      parseHostFenceResponse({
+        ok: false,
+        supported: true,
+        latest: { revision: "four", kind: "set" },
+      }),
+    ).toBeNull();
   });
 });

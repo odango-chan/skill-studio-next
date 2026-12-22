@@ -21,6 +21,7 @@ import {
   WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
+  type WorkspaceFencePurpose,
 } from "./contract.js";
 
 /** Cordis waits for the Host web server so both routes can be registered. */
@@ -102,6 +103,7 @@ interface HostFenceRequest {
   readonly ackToken?: unknown;
   readonly resumeEpoch?: unknown;
   readonly sessionId?: unknown;
+  readonly purpose?: unknown;
 }
 
 /** A per-Session bridge target and the last non-bridge change observed. */
@@ -128,6 +130,11 @@ interface RequestStamp {
   readonly resumeEpoch: number;
   /** `set` asks for a directory; `fence` only invalidates older work. */
   readonly kind: "set" | "fence";
+  /**
+   * A session-switch fence may cancel a set issued for the same C revision.
+   * It does not let arbitrary fences/sets bypass the revision ordering.
+   */
+  readonly fenceScope: WorkspaceFencePurpose | null;
   readonly path: string | null;
 }
 
@@ -601,6 +608,7 @@ export function apply(ctx: HostContext): void {
       ackToken,
       resumeEpoch,
       kind: "set",
+      fenceScope: null,
       path,
     };
     const order = classifyRequest(state.latest, stamp);
@@ -876,6 +884,7 @@ export function apply(ctx: HostContext): void {
     const revisionIssuedAt = request.revisionIssuedAt;
     const ackToken = request.ackToken;
     const resumeEpoch = request.resumeEpoch;
+    const purpose = request.purpose;
     if (
       !isSessionId(sessionId) ||
       request.source !== WORKSPACE_ACK_SOURCE ||
@@ -884,7 +893,8 @@ export function apply(ctx: HostContext): void {
       !isNonNegativeInteger(revision) ||
       !isNonNegativeInteger(revisionIssuedAt) ||
       !isBoundedText(ackToken, 128) ||
-      !isNonNegativeInteger(resumeEpoch)
+      !isNonNegativeInteger(resumeEpoch) ||
+      (purpose !== undefined && purpose !== "state" && purpose !== "session-switch")
     ) {
       writeJson(res, 400, {
         ok: false,
@@ -895,6 +905,8 @@ export function apply(ctx: HostContext): void {
       });
       return;
     }
+    const fenceScope: WorkspaceFencePurpose =
+      purpose === "session-switch" ? "session-switch" : "state";
     const { agents, workingDirectory } = services();
     if (agents === undefined || workingDirectory === undefined) {
       writeJson(res, 501, {
@@ -928,9 +940,22 @@ export function apply(ctx: HostContext): void {
       ackToken,
       resumeEpoch,
       kind: "fence",
+      fenceScope,
       path: null,
     };
     const order = classifyRequest(state.latest, stamp);
+    const latestStamp =
+      state.latest === null
+        ? null
+        : {
+            instanceId: state.latest.instanceId,
+            bridgeGeneration: state.latest.bridgeGeneration,
+            revision: state.latest.revision,
+            revisionIssuedAt: state.latest.revisionIssuedAt,
+            ackToken: state.latest.ackToken,
+            kind: state.latest.kind,
+            fenceScope: state.latest.fenceScope,
+          };
     if (order === "stale" || order === "conflict") {
       writeJson(res, 409, {
         ok: false,
@@ -940,6 +965,7 @@ export function apply(ctx: HostContext): void {
         error: order === "stale" ? "stale-revision" : "revision-conflict",
         reason: order === "stale" ? "stale-revision" : "revision-conflict",
         external: publicExternal(state.external),
+        latest: latestStamp,
       });
       return;
     }
@@ -958,6 +984,11 @@ export function apply(ctx: HostContext): void {
       supported: true,
       sessionId,
       cwd: currentCwd(workingDirectory, agent),
+      instanceId: stamp.instanceId,
+      bridgeGeneration: stamp.bridgeGeneration,
+      revision: stamp.revision,
+      revisionIssuedAt: stamp.revisionIssuedAt,
+      ackToken: stamp.ackToken,
       error: null,
       reason: null,
       external: publicExternal(state.external),
@@ -1230,6 +1261,31 @@ function classifyRequest(
     return incoming.revisionIssuedAt < latest.revisionIssuedAt ? "stale" : "newer";
   }
   if (incoming.revision < latest.revision) return "stale";
+  if (sameRevisionIdentity(latest, incoming)) {
+    if (incoming.kind === "fence" && latest.kind === "fence") {
+      // A session-switch barrier and a state barrier for the same C revision
+      // can replace each other; the latest scope decides whether the state may
+      // use the set route again when the user returns to the Session.
+      return incoming.fenceScope === latest.fenceScope ? "same" : "newer";
+    }
+    if (
+      incoming.kind === "fence" &&
+      latest.kind === "set" &&
+      incoming.fenceScope === "session-switch"
+    ) {
+      // Leaving a Session must be able to cancel a queued/executing set that
+      // was issued for the still-current C revision.
+      return "newer";
+    }
+    if (
+      incoming.kind === "set" &&
+      latest.kind === "fence" &&
+      latest.fenceScope === "session-switch"
+    ) {
+      // Returning to that Session re-applies the same still-current state.
+      return "newer";
+    }
+  }
   if (
     incoming.ackToken !== latest.ackToken ||
     incoming.kind !== latest.kind ||
@@ -1238,6 +1294,17 @@ function classifyRequest(
     return "conflict";
   }
   return "same";
+}
+
+function sameRevisionIdentity(left: RequestStamp, right: RequestStamp): boolean {
+  return (
+    left.bridgeGeneration === right.bridgeGeneration &&
+    left.instanceId === right.instanceId &&
+    left.revision === right.revision &&
+    left.revisionIssuedAt === right.revisionIssuedAt &&
+    left.ackToken === right.ackToken &&
+    left.resumeEpoch === right.resumeEpoch
+  );
 }
 
 function sameRequest(left: RequestStamp, right: RequestStamp): boolean {
@@ -1249,6 +1316,7 @@ function sameRequest(left: RequestStamp, right: RequestStamp): boolean {
     left.ackToken === right.ackToken &&
     left.resumeEpoch === right.resumeEpoch &&
     left.kind === right.kind &&
+    left.fenceScope === right.fenceScope &&
     left.path === right.path
   );
 }
