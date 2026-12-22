@@ -258,7 +258,7 @@ F10 的 `GUI.11` 步骤总耗时是 `ms=32317`；其中从 `switchStartedAt` 到
   [`extension-output-multi-root.log`](f10-webview-lifecycle-diagnostic/extension-output-multi-root.log)
 
 诊断环境与 F10 一致：VS Code 1.151.1 / Windows / DSH 0.3.0-rc.2；使用隔离的 user-data、extensions 目录；
-不发送 Chat 消息、不调用模型；仅执行 `code --add` / `code --remove`、读取 CDP targets、
+不发送 Chat 消息、不执行 Agent 推理；仅执行 `code --add` / `code --remove`、读取 CDP targets、
 读取 Windows `exthost.log` 与扩展输出通道日志。
 
 #### 场景 A：与 F10 相同的“单 Folder A 加 B，再删除 A”
