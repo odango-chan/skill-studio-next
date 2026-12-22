@@ -9,21 +9,172 @@
 >
 > 本报告是**实施者报告**，不是独立复核结论。未声称已通过独立验收，也未合并 PR、转 Ready、
 > 打 Tag 或发布。
+>
+> 独立复核整改轮（F11-R01–R04）的最新结果见 **R 节**；B 节保留初始 F11 实施轮的历史证据。
 
 ## 0. 交付摘要
 
 | 项目 | 值 |
 | --- | --- |
 | PR base（main） | `35530a113eb23e5a944c1662bda25e4dfb043403` |
-| 本轮实施 Base SHA（PR #18 开始时 Head） | `6b6659aa34e4f26220dc732be73e3c7ec359c89c` |
-| 实施提交 | `e73ab87a5df37131dab41334d6a5b3f4ae88e88a` |
-| 证据 / 报告提交 | 见 PR #18 最新 Head；本地证据在 `extensions/dsh-for-vscode/evidence/f11-*` |
+| 初始 F11 实施 Base SHA（PR #18 开始时 Head） | `6b6659aa34e4f26220dc732be73e3c7ec359c89c` |
+| 初始 F11 实施提交 | `e73ab87a5df37131dab41334d6a5b3f4ae88e88a` |
+| R01–R04 整改 Base SHA（整改开始前 Head） | `20936097538097812516135b55303a489d37232c` |
+| 整改修复 + 验收脚本提交（实际 GUI 测试 Head） | `3ba95f40e35e629e88551297337431ec7a76b96e` |
+| 整改证据提交 | `2511eee2a421ab533ff63a452f8172acffd2beba` |
+| 整改证据目录 | `extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/` |
 | 目标分支 | `feat/c3-workspace-binding-dynamic-sync-20261221`（PR #18 原分支） |
-| 环境 | Windows NT 10.0.26300.0（win32-x64）、VS Code 1.151.1、DSH 0.3.0-rc.2、Node v24.18.0、pnpm 10.34.10 |
-| 主要结果 | T-J 16/16；T-F 24/24；extension unit 498 passed / 5 skipped；真实 DSH lifecycle 14/15（唯一失败为既有版本不匹配）；真实跨进程并发 12/12 |
+| 环境 | Windows NT 10.0.26300.0（win32-x64）、VS Code 1.151.1、Node v24.18.0、pnpm 10.34.10；初始轮 DSH 0.3.0-rc.2，整改轮 DSH 0.2.2-rc.5（pinned） |
+| 整改后主要结果 | 干净 VSIX T-J 16/16；干净 VSIX T-F 24/24；extension unit 503 passed / 5 skipped；真实 DSH lifecycle 15/15（pinned 0.2.2-rc.5，C1.02 PASS）；真实跨进程并发 12/12 |
 
 本轮没有修改 `main`，没有合并 PR、转 Ready、打 Tag、发布，也没有修改 CA Mode、ThemeSync、
 Skill 编辑器或其他无关功能。没有引入新的全局服务、DSH Runtime 或独立 Theme Manager。
+
+## R. 独立复核整改（R01–R04）
+
+### R.0 状态区分
+
+| 层级 | 状态 | 说明 |
+| --- | --- | --- |
+| 产品实现 | **PASS** | R02 / R03 已定点修复；R01 经真实版本分析确认 0.2.2 与 0.3.0 的选择机制一致，无需兼容分支 |
+| 自动测试 | **PASS** | 单元 503 passed / 5 skipped；生命周期 15/15；并发 12/12 |
+| 真实 GUI | **PASS** | 干净提交生成的 VSIX + 隔离 profile；T-J 16/16、T-F 24/24（DSH 0.2.2-rc.5）；DSH 0.3.0-rc.2 T-J 回归 16/16 |
+| 独立验收 | **NOT_RUN** | 以下均为实施者本地证据，不构成独立复核通过 |
+
+### R.1 F11-R01：正式支持版本兼容性
+
+1. **0.2.2-rc.5 实际前端机制**：检查 pinned
+   `@deepseek-ai/dsh-client-ui-workspace@0.2.2-rc.5/lib/client.js`
+   （SHA-256 `3ff4116dc91b7dc5cc57e7672e0d7935f992b339be3444a7a72992df218765ba`）。
+   0.2.2 的 `UiWorkspaceService` 使用
+   `createSnapshotStore({}, { persist: { name: "dsh.sessions.current" } })`，并在
+   `replaceMain()` 中写入 `{ sessionId: reference.sessionId, ...(subagentAddress?) }`。
+2. **Key、JSON 结构和初始化时机**：Key 与 0.3.0 相同，均为
+   `localStorage["dsh.sessions.current"]`；主键均为 `sessionId`（0.2.2 额外支持可选
+   `subagentAddress`）。两者都在模块初始化时同步执行 `localStorage.getItem` +
+   `JSON.parse` 再水合；`restoreSelection()` 在 workspace/session 列表挂载后读取
+   `selection.getSnapshot()`。因此 adapter 在 DSH 入口启动前写入
+   `{"sessionId": ...}` 的 bootstrap 对 0.2.2 同样有效。
+3. **真实 0.2.2 恢复测试**：在干净 checkout、干净 VSIX、DSH 0.2.2-rc.5 环境重新执行 T-J。
+   16/16 PASS；原 DSH PID、instanceId、windowId、Session ID 与 Chat 历史 token 均保持不变；
+   扩展日志出现 `activation-adoption=adopted` → `session.restore-requested` →
+   `session.restore-confirmed`。证据见
+   [`f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/`](f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/)。
+4. **是否需要兼容实现**：Key、JSON 结构、初始化时机均与 0.3.0 一致，因此**没有新增版本分支或
+   Key 切换逻辑**；仅在 `local-adapter.ts` 注释中记录 0.2.2-rc.5 / 0.3.0-rc.2 双版本已核实，
+   避免未来误以为只支持 0.3.0。
+5. **支持版本范围**：`SUPPORTED_DSH_SERIES` 仍为 `0.2.2`，未扩大、未缩小。旧 C1.02 版本探针
+   失败是初始轮误用机器默认 0.3.0 所致；整改轮用 pinned 0.2.2-rc.5 重跑生命周期，
+   **C1.01–C1.15 为 15/15 PASS**。
+
+### R.2 F11-R02：Session Store 严格存在性检查
+
+修改 `extensions/dsh-for-vscode/src/instance/session-store.ts`：
+
+- 目录名匹配不再直接返回 exists；对每个匹配目录只读取目录项/元数据，要求存在
+  `session.jsonl[.zstd]` 或 `session.vN.jsonl[.zstd]`（`N >= 1`）的**非空常规文件**。
+- 空目录返回 `session-directory-empty`；目录有内容但没有规范日志名返回
+  `session-log-missing`；规范日志名为目录、符号链接或零长度返回
+  `session-directory-incomplete`；均视为不可恢复。
+- 旧文件型布局 `<encodedId>.jsonl` / `.jsonl.zstd` / `.jsonl.gz` / `.json` 与
+  `<encodedId>` 文件继续保留。
+- 扫描上限覆盖项目目录、Session 目录及其内部条目；超限仍返回
+  `session-store-scan-limit`。不打开、不读取、不修改任何 Session 日志内容。
+
+新增/更新测试见 `test/unit/session-store.test.ts`：正常目录 + 日志、嵌套目录、空 Session
+目录、缺少规范日志、零长度/非普通文件不完整目录、正常旧格式文件、项目级与 Session 日志内部
+条目超扫。无法证明有效时均返回具体不可恢复原因；`manager.restorableSession()` 会透传该原因并
+记录 `instance.session.restore-unavailable`。
+
+### R.3 F11-R03：窗口身份降级安全性
+
+修改 `extensions/dsh-for-vscode/src/instance/window-identity.ts`：
+
+- 保留 `VSCODE_IPC_HOOK` 优先机制；只有携带每次主进程运行 GUID 的 `VSCODE_IPC_HOOK` 才把
+  `windowId` 派生为跨 Reload 稳定身份（`reloadStable = true`，source 为
+  `vscode-log-uri`）。
+- 移除 `VSCODE_PID` 与 log-run 名作为主进程运行标记的降级使用。缺少 `VSCODE_IPC_HOOK` 时，
+  无论 PID / log-run 名 / window 编号是否相同，都退化为 `vscode-session-id`（`reloadStable =
+  false`），不宣称跨重启身份。`VSCODE_PID` 仅作为诊断字段保留，不参与身份计算。
+- `reloadStable = false` 时当前 `windowId` 就是 renderer session id，旧 Reload 记录无法匹配；
+  未扩大候选匹配范围，也未修改进程身份校验、Claim 或生命周期机制。
+- `extension.ts` 记录 `windowIdentityReloadStable`，并在缺少 IPC hook 时记录
+  `main-process-run-marker-unavailable`，不再把仅凭 log 路径/PID 的降级描述为稳定窗口身份。
+
+测试见 `test/unit/window-identity.test.ts`：同一 PID 被复用且 log-run / window 号相同但 renderer
+session 不同时 identity 不同；相同 log-run 与 window 号不构成跨重启证明；并验证此时
+`chooseRestorable()` 拒绝接管上一次 Reload 的记录。
+
+### R.4 F11-R04：绑定干净提交 VSIX 的真实 GUI 证据
+
+在独立 detached git worktree 中检出实际测试 Head `3ba95f4…`，`pnpm install
+--frozen-lockfile` 后构建和打包；测试执行前 `git status --porcelain` 为空。T-F 也在恢复
+证据输出后的同一干净 Head 上重新运行。VSIX 通过隔离 profile 的 `--install-extension` 安装，
+启动 VS Code 时未使用 `--extensionDevelopmentPath`。
+
+| 项目 | T-J（DSH 0.2.2-rc.5） | T-F（DSH 0.2.2-rc.5） | T-J 回归（DSH 0.3.0-rc.2） |
+| --- | --- | --- | --- |
+| Base SHA | `35530a11…` | `35530a11…` | `35530a11…` |
+| 实际测试 Head SHA | `3ba95f40…` | `3ba95f40…` | `3ba95f40…` |
+| 执行前 `git status --porcelain` | 空 | 空 | 空（每次运行前恢复证据文件） |
+| VS Code | 1.151.1 | 1.151.1 | 1.151.1 |
+| DSH | 0.2.2-rc.5 | 0.2.2-rc.5 | 0.3.0-rc.2 |
+| VSIX SHA-256 | `0d79d25d73ba4dd96ac64b4af5c449d2e02783fb8b6b7a6207ac48f8dbffc9e3` | 同左 | 同左 |
+| VSIX 内 `extension.js` SHA-256 | `b1d7a79b…` | 同左 | 同左 |
+| 安装后 `extension.js` 匹配 VSIX 条目 | 是 | 是 | 是 |
+| 初始 / 最终 DSH PID | `69416` / `69416` | `18764` / `18764` | `51988` / `51988` |
+| instanceId | `463edd17b5f53286934f7c0e` | `3a7944fd3cdf3fca140110e8` | `9480361cd840666dd0f3b5ec` |
+| windowId | `vw-1654ac56618071439f83e4e1` | `vw-e670396f4d4aae4c66648e9b` | `vw-2cd88e7b98f0e3c806cc64d8` |
+| Session ID | `session-3a9782d2-8499-4755-ad88-938c6c53eaeb` | `session-02e17e17-1119-496e-85e4-504f7da534fb` | `session-9a418a39-e282-4002-8171-f54217c8a912` |
+| Chat 历史 token | `TJ-HISTORY-9e742286-0dc1-439e-8123-d0af7f37e821` | `TF-HISTORY-01aac244-00a2-452c-b6f1-3dd899a6e440` | `TJ-HISTORY-4e2c8c07-6087-417b-92c1-c6aa518181ee` |
+| 结果 | 16/16 PASS | 24/24 PASS | 16/16 PASS |
+
+完整测试日志与诊断 JSON：
+
+- 汇总：[`f11-remediation-3ba95f4/clean-vsix-evidence.json`](f11-remediation-3ba95f4/clean-vsix-evidence.json)
+- T-J 0.2.2：[`diagnostic.json`](f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/diagnostic.json)、
+  [`extension-output.log`](f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/extension-output.log)、
+  [`run.log`](f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/run.log)、
+  [`stdout.log`](f11-remediation-3ba95f4/tj-dsh-0.2.2-clean-vsix/stdout.log)
+- T-F 0.2.2：[`diagnostic.json`](f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/diagnostic.json)、
+  [`extension-output.log`](f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/extension-output.log)、
+  [`run.log`](f11-remediation-3ba95f4/tf-dsh-0.2.2-clean-vsix/run.log)
+- T-J 0.3.0 回归：[`diagnostic.json`](f11-remediation-3ba95f4/tj-dsh-0.3.0-clean-vsix/diagnostic.json)
+- 生命周期：[`instance-lifecycle.json`](f11-remediation-3ba95f4/lifecycle-dsh-0.2.2/instance-lifecycle.json)、
+  [`run.log`](f11-remediation-3ba95f4/lifecycle-dsh-0.2.2/run.log)
+- 构建/打包：`build.log`、`package-vsix.log`；可复现命令见
+  [`f11-remediation-3ba95f4/README.md`](f11-remediation-3ba95f4/README.md)
+
+### R.5 整改轮测试汇总
+
+| 层级 | 命令 / 证据 | 结果 |
+| --- | --- | --- |
+| 单元 | `pnpm exec vitest run extensions/dsh-for-vscode/test/unit` | 36 passed / 1 skipped 文件；503 passed / 5 skipped 测试 |
+| 类型检查 | `pnpm run typecheck` | PASS |
+| 范围 Lint | `pnpm exec biome check extensions/dsh-for-vscode/src extensions/dsh-for-vscode/test/unit scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs` | PASS；仅 2 条既有 warning |
+| 干净 VSIX T-J（0.2.2-rc.5） | 隔离 profile + pinned DSH | 16/16 PASS |
+| 干净 VSIX T-F（0.2.2-rc.5） | 同一干净 Head | 24/24 PASS |
+| 干净 VSIX T-J（0.3.0-rc.2） | 回归对照 | 16/16 PASS |
+| 真实 DSH 生命周期 | pinned DSH 0.2.2-rc.5 | 15/15 PASS（C1.02 PASS） |
+| 真实跨进程并发 | `instance-concurrency.mjs --no-evidence` | 12/12 PASS |
+
+### R.6 非目标与范围核对
+
+- 未修改 `main`、未合并 PR、未转 Ready、未打 Tag、未发布；PR #18 保持 OPEN / Draft，
+  Issue #17 保持 OPEN。
+- 未修改 Instance Manager 架构、进程身份校验、Claim / lifecycleEpoch 机制。
+- 未修改 T-F 产品实现或检查项；T-F 仅在干净 Head 上按原脚本重跑。
+- 未修改 ThemeSync、Local Bridge 协议、Webview / iframe 架构、CA Mode 产品功能。
+- 未修改 DSH 支持版本范围；当前支持系列仍为 `0.2.2`。
+- 修复仅限 `session-store.ts`、`window-identity.ts`、`extension.ts`、`local-adapter.ts`
+  注释、相关单元测试与验收脚本的启动/证据采集接线。
+
+### R.7 独立验收限制
+
+以上 PASS 均为实施者本地执行结果。独立复核本轮状态为 **NOT_RUN**；PR #18 仍为
+OPEN / Draft，不能把本报告当作独立验收通过。初始轮 B 节的 0.3.0-rc.2 证据保留用于历史追溯，
+不代表本轮干净 VSIX 绑定；本轮绑定以 R.4 与
+[`f11-remediation-3ba95f4/clean-vsix-evidence.json`](f11-remediation-3ba95f4/clean-vsix-evidence.json) 为准。
 
 ## A. 实施报告
 
@@ -336,10 +487,11 @@ ca-mode B 侧在每次 workspace ack 中携带主视图 Session ID；原有 `Wor
    GUI 窗口同时打开同一 Workspace”的独立自动化脚本；该场景的归属隔离由
    `identity` / `manager-session-restore` 单元测试（同 workspaceKey、不同 windowId）与真实
    两窗口 DSH 隔离测试共同覆盖。
-3. **DSH 内部选择键依赖**：恢复使用当前安装的 DSH 0.3.0-rc.2 Web 前端实际使用的
-   `localStorage["dsh.sessions.current"]` 结构；若未来 DSH 改变该内部键，ack mismatch /
-   timeout 会显式报告失败，不会伪造成功。仓库既有版本探针期望 0.2.2-rc.5，而本机安装是
-   0.3.0-rc.2（见 B.2），这是既有环境版本差异，不是本轮引入的回归。
+3. **DSH 内部选择键依赖**：恢复使用 `localStorage["dsh.sessions.current"]` 结构；整改轮已
+   对正式支持的 0.2.2-rc.5 做源码机制核对与真实 GUI 验证（见 R.1），其 Key / JSON 主键 /
+   同步再水合时机与 0.3.0-rc.2 一致。若未来 DSH 改变该内部键，ack mismatch / timeout 会
+   显式报告失败，不会伪造成功。仓库既有版本探针期望 0.2.2-rc.5；初始轮 B.2 的失败是误用
+   机器默认 0.3.0-rc.2 的环境差异，整改轮以 pinned 0.2.2-rc.5 重跑为 15/15 PASS。
 4. **平台 liveness 探针**：Owner / Window 进程存活探测沿用既有 tri-state 实现；无法取得
    liveness 时按 fail-closed 处理。Windows 桌面是本轮验收环境。
 5. **测试 harness 波动**：T-F 的一次早期复跑在扩展命令尚未就绪时由脚本提前选择命令面板，
@@ -347,6 +499,9 @@ ca-mode B 侧在每次 workspace ack 中携带主视图 Session ID；原有 `Wor
    问题不改变 T-F 的产品实现与检查内容。
 
 ## B. 测试报告
+
+> 说明：B.1–B.6 记录初始 F11 实施轮（DSH 0.3.0-rc.2）的历史证据。独立复核整改轮
+> （R01–R04）的最新测试、干净 VSIX 与 GUI 证据见 R.4 / R.5，以 R 节为准；B 节保留用于追溯。
 
 ### B.1 单元测试
 
@@ -563,6 +718,12 @@ T-F 关键检查（24/24）包括：
   `35530a113eb23e5a944c1662bda25e4dfb043403`。
 - 实施提交：`e73ab87a5df37131dab41334d6a5b3f4ae88e88a`
   （`fix(c3): adopt DSH instances across VS Code window reload`）。
+- 整改轮 Base SHA（整改开始前 PR #18 Head）：`20936097538097812516135b55303a489d37232c`。
+- 整改轮定点修复 + 验收脚本提交（实际测试 Head）：
+  `3ba95f40e35e629e88551297337431ec7a76b96e`
+  （`fix(c3): harden F11 session store and window identity`）。
+- 整改轮证据提交：`2511eee2a421ab533ff63a452f8172acffd2beba`
+  （`test(c3): add F11 remediation evidence for R01-R04`）。
 - 证据 / 报告提交及最终 Head SHA：见 PR #18 的最新 Head / 交付评论；本报告不伪造或预填
   CI 结论。
 - Commit 清单：
@@ -570,11 +731,16 @@ T-F 关键检查（24/24）包括：
   - 后续提交：F11 证据与本报告（以及 PR/Issue 交付说明）。
   - 后续测试夹具修复提交：`manager.test.ts` / `manager-stop-semantics.test.ts` 注入已死亡
     Owner 的确定性 `probeAlive`（产品代码不变）。
+  - 整改轮：`3ba95f4`（R02/R03 产品修复、单元测试、T-J/T-F 验收脚本可选干净 VSIX /
+    pinned DSH 接线）、`2511eee`（R01–R04 证据）、本报告更新提交。
 - CI：以 PR #18 当前 Head 的 GitHub Actions 结果为准；本报告本地执行了上述命令并记录
   退出码/汇总。未观察到 CI 结果前不标记 CI PASS。
-- 未解决问题 / 限制：见 A.6。
+- 未解决问题 / 限制：见 A.6、R.7；独立复核整改轮状态为 **NOT_RUN**。
 
 ## D. 验收矩阵
+
+> 说明：本矩阵为初始 F11 实施轮证据（DSH 0.3.0-rc.2）；整改轮干净 VSIX 证据与结果见 R.4 /
+> R.5。两者均为实施者本地验证，独立验收仍为 NOT_RUN。
 
 | 验收目标 | 结果 | 证据 |
 | --- | --- | --- |
