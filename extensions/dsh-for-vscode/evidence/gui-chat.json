@@ -2,7 +2,7 @@
   "schema": 1,
   "slice": "FD-C-01 / C2",
   "layer": "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
-  "at": "2026-12-21T11:11:51.461Z",
+  "at": "2026-12-22T02:22:14.991Z",
   "environment": {
     "vscode": "1.150.0",
     "platform": "win32-x64",
@@ -12,41 +12,20 @@
     "browser": "Chrome/150.0.7871.250",
     "electron": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
     "build": "dist built by `pnpm run build:extension` before this run",
-    "dshVersion": null,
+    "dshVersion": "0.3.0-rc.2",
+    "dshVersionSource": "SSN_DSH_VERSION",
     "pinnedLauncher": false
   },
   "command": "pnpm run test:extension-gui",
-  "recordedAt": "2026-12-21T11:11:51.667Z",
+  "recordedAt": "2026-12-22T02:22:15.314Z",
   "source": {
-    "commit": "891017c65b2b666855425dc18f8ee1ebef80297c",
+    "commit": "ffacea9b186315d6eb1b525b34aa32969d849857",
     "branch": "feat/c3-workspace-binding-dynamic-sync-20261221"
   },
   "worktree": {
-    "dirty": true,
-    "dirtyFileCount": 21,
-    "dirtyFiles": [
-      " M dsh/plugins/ca-mode/README.md",
-      " M dsh/plugins/ca-mode/lib/client.js",
-      " M dsh/plugins/ca-mode/lib/contract.js",
-      " M dsh/plugins/ca-mode/lib/index.js",
-      " M dsh/plugins/ca-mode/src/contract.ts",
-      " M dsh/plugins/ca-mode/src/index.ts",
-      " M dsh/plugins/ca-mode/src/runtime.ts",
-      " M dsh/plugins/ca-mode/test/contract.test.ts",
-      " M dsh/plugins/ca-mode/test/host.test.ts",
-      " M dsh/plugins/ca-mode/test/runtime.test.ts",
-      " M extensions/dsh-for-vscode/src/instance/identity.ts",
-      " M extensions/dsh-for-vscode/src/instance/manager.ts",
-      " M extensions/dsh-for-vscode/src/workspace/protocol.ts",
-      " M extensions/dsh-for-vscode/src/workspace/sync.ts",
-      " M extensions/dsh-for-vscode/test/unit/identity.test.ts",
-      " M extensions/dsh-for-vscode/test/unit/manager.test.ts",
-      " M extensions/dsh-for-vscode/test/unit/workspace-sync.test.ts",
-      " M scripts/dsh-for-vscode/gui-chat-acceptance.mjs",
-      " M scripts/dsh-for-vscode/workspace-managed-acceptance.mjs",
-      "?? .pnpm-store/",
-      "?? extensions/theme-vscode/evidence/visual-acceptance-0.1.6/"
-    ],
+    "dirty": false,
+    "dirtyFileCount": 0,
+    "dirtyFiles": [],
     "evidenceOutputsExcluded": true
   },
   "artifacts": [
@@ -386,7 +365,7 @@
     "status": "PASS",
     "requiredFailures": 0,
     "requiredBlocked": 0,
-    "ms": 194983
+    "ms": 284256
   },
   "claim": {
     "chatOpenedByRealKeyboardAutomation": true,
@@ -413,7 +392,7 @@
       "name": "the real VS Code 1.150.0 executable is located",
       "required": true,
       "status": "PASS",
-      "ms": 1,
+      "ms": 3,
       "detail": {
         "executable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
         "source": "download-cache",
@@ -425,9 +404,9 @@
       "name": "a real VS Code Desktop window runs the extension under development, CDP attached",
       "required": true,
       "status": "PASS",
-      "ms": 7470,
+      "ms": 9713,
       "detail": {
-        "debugPort": 61288,
+        "debugPort": 65159,
         "workbench": {
           "title": "[Extension Development Host] project-a - Visual Studio Code",
           "url": "vscode-file://vscode-app/<temp>/skill-studio-next-vscode-cache/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
@@ -441,7 +420,7 @@
       "name": "DSH Chat is opened by real keyboard automation (Command Palette)",
       "required": true,
       "status": "PASS",
-      "ms": 1606,
+      "ms": 4117,
       "detail": {
         "paletteRows": [
           "SKILL Studio: Open DSH Chat",
@@ -458,13 +437,13 @@
       "name": "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
       "required": true,
       "status": "PASS",
-      "ms": 23348,
+      "ms": 40919,
       "detail": {
-        "shellWebviewTarget": "vscode-webview://0ec3tfmg1hqecpdi95tf8rlspmvjcdsqka3s094bv1dk2spa1421/index.html?id=a9c9168b-c084-491a-8f6e-3bbd4cf8a565&parentId=1&origin=4cba149e-3e3a-4010-aa3b-775e5f4a9db5&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=6b9bf939-cfe9-4d9c-966e-6087ca95834b&purpose=webviewView",
+        "shellWebviewTarget": "vscode-webview://02g6suejifdptbq2abldt8j99nvg7sfdthp1rk62eg5b5cdgspft/index.html?id=77933580-637d-42ef-99e4-e9c21d38166d&parentId=1&origin=65489377-a68b-42d8-884e-2df6c004f3cc&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=14eca44d-74f7-406a-b261-16f464b18d6c&purpose=webviewView",
         "dshFrame": {
           "title": "DeepSeek Harness",
-          "origin": "http://127.0.0.1:54633",
-          "path": "/dsh-a6afb5c2a5dd1ab1c15d2de2/",
+          "origin": "http://127.0.0.1:61111",
+          "path": "/dsh-182fb3947c1a216f8ffdf794/",
           "adapterSecret": "<redacted>"
         },
         "shellFrameElement": {
@@ -474,13 +453,13 @@
         "dshWorkspace": "Choose workspace",
         "composerPresent": true,
         "instance": {
-          "instanceId": "fe4ba91f2ec41dabb24e9f07",
-          "servicePid": 63328,
-          "port": 61732,
+          "instanceId": "8099cc5f639e2821cd088551",
+          "servicePid": 48816,
+          "port": 52984,
           "state": "running",
-          "dshHome": "<temp>\\ssn-c2-gui-9zKYF0\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\fe4ba91f2ec41dabb24e9f07\\home",
-          "dshVersion": null,
-          "workspaceCwd": "<temp>\\ssn-c2-gui-9zKYF0\\project-a",
+          "dshHome": "<temp>\\ssn-c2-gui-HUwg6H\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\8099cc5f639e2821cd088551\\home",
+          "dshVersion": "0.3.0-rc.2",
+          "workspaceCwd": "<temp>\\ssn-c2-gui-HUwg6H\\project-a",
           "workspaceCwdSource": "active-root"
         }
       }
@@ -490,7 +469,7 @@
       "name": "a message is typed into the REAL DSH composer and submitted with a real key event",
       "required": true,
       "status": "PASS",
-      "ms": 7479,
+      "ms": 7339,
       "detail": {
         "composerSelector": "[data-composer-input=\"true\"]",
         "prompt": "Reply with exactly: FD-C-01-C2-GUI-OK",
@@ -500,7 +479,7 @@
           "chatVisible": true,
           "workingIndicatorSeen": true,
           "userMessageVisible": true,
-          "bodyTail": "Workspaces\nReply with exactly: FD-C-01-C2-GUI-OK\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n19:09\nContext injection\nworking-directory\nContext injection\nruntime-context\nContext injection\nskill-catalog\nContext injection\ntime-context\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
+          "bodyTail": "Workspaces\nReply with exactly: FD-C-01-C2-GUI-OK\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n10:18\nContext injection\nworking-directory\nContext injection\nruntime-context\nContext injection\nskill-catalog\nContext injection\ntime-context\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
         }
       }
     },
@@ -509,14 +488,14 @@
       "name": "the REAL Agent reply is rendered in the DSH UI",
       "required": true,
       "status": "PASS",
-      "ms": 2608,
+      "ms": 2604,
       "detail": {
         "expectedToken": "FD-C-01-C2-GUI-OK",
         "replyText": "FD-C-01-C2-GUI-OK",
         "exactTokenMatch": true,
         "assistantMatches": 1,
-        "elapsedMs": 2608,
-        "conversationTail": "Workspaces\nExact Reply Verification Test\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n19:09\nCompleted\nCompleted in 3s\n\nFD-C-01-C2-GUI-OK\n\n19:09\nMessage or run a task, / commands, @ files or sessions\n1 turns 1 steps·165 tok/s\n10.9K tok·Cache hit 89%\n1%"
+        "elapsedMs": 2604,
+        "conversationTail": "Workspaces\nExact Reply Compliance Check\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n10:18\nContext injection\nworking-directory\nContext injection\nruntime-context\nContext injection\nskill-catalog\nContext injection\ntime-context\n\nFD-C-01-C2-GUI-OK\n\nDeep diving\nDeep diving for 2s ···\nMessage or run a task, / commands, @ files or sessions"
       }
     },
     {
@@ -524,26 +503,26 @@
       "name": "the Chat<->DSH transport is HTTP + WebSocket, loopback only",
       "required": true,
       "status": "PASS",
-      "ms": 12,
+      "ms": 28,
       "detail": {
-        "adapterOrigin": "http://127.0.0.1:54633",
+        "adapterOrigin": "http://127.0.0.1:61111",
         "adapterPrefix": "<adapter-prefix>",
-        "upstreamAuthority": "127.0.0.1:61732",
+        "upstreamAuthority": "127.0.0.1:52984",
         "adapterStatus": {
-          "requests": 82,
-          "assets": 15,
-          "apiRequests": 52,
+          "requests": 79,
+          "assets": 17,
+          "apiRequests": 49,
           "webSocketOpens": 1,
           "refused": 0,
           "failures": 0
         },
         "http": {
-          "responses": 88,
+          "responses": 94,
           "statuses": {
-            "200": 84,
+            "200": 90,
             "204": 4
           },
-          "apiResponses": 50,
+          "apiResponses": 48,
           "documentResponses": 0,
           "eventStreams": 0,
           "samples": [
@@ -551,49 +530,49 @@
               "status": 200,
               "resourceType": "Script",
               "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.rolldown-runtime.js"
+              "path": "<adapter-prefix>/plugins/"
+            },
+            {
+              "status": 200,
+              "resourceType": "Stylesheet",
+              "mimeType": "text/css",
+              "path": "<adapter-prefix>/assets/index-B-Ft6Qw2.css"
             },
             {
               "status": 200,
               "resourceType": "Script",
               "mimeType": "text/javascript",
-              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom-client.js"
+              "path": "<adapter-prefix>/assets/index-DhwETCdw.js"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/__skill-studio/theme-state"
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/api/settings/describe"
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/__skill-studio/workspace-state"
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react.js"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/api/dynamicCordisRunner/syncInspectManifest"
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react-dom.js"
             },
             {
               "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/api/dynamicCordisRunner/inventory"
-            },
-            {
-              "status": 200,
-              "resourceType": "Fetch",
-              "mimeType": "application/json",
-              "path": "<adapter-prefix>/api/pluginInventory/list"
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react-jsx-runtime.js"
             }
           ]
         },
@@ -601,11 +580,11 @@
           "created": 1,
           "handshakes": 1,
           "framesSent": 12,
-          "framesReceived": 91
+          "framesReceived": 68
         },
         "loopbackOnly": true,
         "websocketCounter": 1,
-        "httpCounter": 52
+        "httpCounter": 49
       }
     },
     {
@@ -613,12 +592,12 @@
       "name": "optional: the Agent runs a trivial tool command",
       "required": false,
       "status": "PASS",
-      "ms": 7583,
+      "ms": 9667,
       "detail": {
         "matches": [
-          "The output was:\n\nFD-C-01-TOOL-OK"
+          "The command output was:\n\nCode block\nFD-C-01-TOOL-OK"
         ],
-        "bodyTail": "Workspaces\nExact Reply Verification Test\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n19:09\nCompleted\nCompleted in 3s\n\nFD-C-01-C2-GUI-OK\n\n19:09\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n19:09\nCompleted\nCompleted in 6s\n\nThe output was:\n\nFD-C-01-TOOL-OK\n\n19:09\nMessage or run a task, / commands, @ files or sessions\n2 turns 3 steps·176 tok/s\n33K tok·Cache hit 96%\n1%"
+        "bodyTail": "Workspaces\nExact Reply Compliance Check\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n10:18\nCompleted\nCompleted in 3s\n\nFD-C-01-C2-GUI-OK\n\n10:18\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n10:18\nThink\nThe user wants me to run the shell command `echo FD-C-01-TOOL-OK` and report its output. Straightforward. Use pwsh.\nPwsh\nEcho test token to stdout\n\nThe command output was:\n\nCode block\nFD-C-01-TOOL-OK\nDeep diving\nDeep diving for 8s ···\nMessage or run a task, / commands, @ files or sessions\n2 turns 2 steps·266 tok/s\n21.9K tok·Cache hit 94%\n1%"
       }
     },
     {
@@ -626,14 +605,14 @@
       "name": "A -> B folder change syncs the live Session without restarting DSH; Chat history is preserved",
       "required": true,
       "status": "PASS",
-      "ms": 34792,
+      "ms": 49708,
       "detail": {
-        "initialTarget": "<temp>\\ssn-c2-gui-9zKYF0\\project-a",
-        "finalTarget": "<temp>\\ssn-c2-gui-9zKYF0\\project-b",
+        "initialTarget": "<temp>\\ssn-c2-gui-HUwg6H\\project-a",
+        "finalTarget": "<temp>\\ssn-c2-gui-HUwg6H\\project-b",
         "finalState": "SYNCED",
         "revision": 2,
-        "dshPidBefore": 63328,
-        "dshPidAfter": 63328,
+        "dshPidBefore": 48816,
+        "dshPidAfter": 48816,
         "webviewPagePersisted": false,
         "chatStillRendered": true,
         "marker": "PROJECT-B-MARKER",
@@ -649,13 +628,13 @@
       "name": "B -> C folder change syncs the live Session without restarting DSH; Chat history is preserved",
       "required": true,
       "status": "PASS",
-      "ms": 23142,
+      "ms": 30210,
       "detail": {
-        "finalTarget": "<temp>\\ssn-c2-gui-9zKYF0\\project-c",
+        "finalTarget": "<temp>\\ssn-c2-gui-HUwg6H\\project-c",
         "finalState": "SYNCED",
         "revision": 2,
-        "dshPidBefore": 63328,
-        "dshPidAfter": 63328,
+        "dshPidBefore": 48816,
+        "dshPidAfter": 48816,
         "webviewPagePersisted": false,
         "chatStillRendered": true,
         "marker": "PROJECT-C-MARKER",
@@ -671,15 +650,15 @@
       "name": "a DSH-native workingDirectory.set outside the bridge enters MANUAL and a VS Code switch does not overwrite it",
       "required": true,
       "status": "PASS",
-      "ms": 24524,
+      "ms": 38385,
       "detail": {
         "nativeSet": {
           "status": 200,
           "body": {
             "ok": true,
-            "sessionId": "session-4cf8544f-5ad3-46f2-9b57-4b8bf935ec46",
-            "cwd": "<temp>\\ssn-c2-gui-9zKYF0\\project-a",
-            "committed": "<temp>\\ssn-c2-gui-9zKYF0\\project-a",
+            "sessionId": "session-fc5fdb57-19cd-4c19-b15d-422c756e1212",
+            "cwd": "<temp>\\ssn-c2-gui-HUwg6H\\project-a",
+            "committed": "<temp>\\ssn-c2-gui-HUwg6H\\project-a",
             "liveAgentCount": 1
           }
         },
@@ -694,9 +673,9 @@
       "name": "MANUAL survives a VS Code switch; Restore Follow syncs the latest workspace",
       "required": true,
       "status": "PASS",
-      "ms": 2859,
+      "ms": 3218,
       "detail": {
-        "target": "<temp>\\ssn-c2-gui-9zKYF0\\project-b",
+        "target": "<temp>\\ssn-c2-gui-HUwg6H\\project-b",
         "state": "SYNCED",
         "resumeEpoch": 2,
         "marker": "PROJECT-B-MARKER"
@@ -707,18 +686,18 @@
       "name": "two visible VS Code windows keep independent DSH instances and workspace bindings",
       "required": true,
       "status": "PASS",
-      "ms": 42765,
+      "ms": 65058,
       "detail": {
         "first": {
-          "instanceId": "fe4ba91f2ec41dabb24e9f07",
-          "pid": 63328,
-          "target": "<temp>\\ssn-c2-gui-9zKYF0\\project-b",
+          "instanceId": "8099cc5f639e2821cd088551",
+          "pid": 48816,
+          "target": "<temp>\\ssn-c2-gui-HUwg6H\\project-b",
           "state": "SYNCED"
         },
         "second": {
-          "instanceId": "d8617a04e8310879cae83f76",
-          "pid": 55172,
-          "target": "<temp>\\ssn-c2-gui-9zKYF0\\project-d",
+          "instanceId": "4e7e36ec54f4b1705dc301bb",
+          "pid": 54536,
+          "target": "<temp>\\ssn-c2-gui-HUwg6H\\project-d",
           "state": "SYNCED"
         },
         "distinctInstances": true,
@@ -730,11 +709,11 @@
       "name": "cleanup: managed instance stopped, window closed, temp data removed",
       "required": false,
       "status": "PASS",
-      "ms": 16309,
+      "ms": 22608,
       "detail": {
-        "instanceId": "fe4ba91f2ec41dabb24e9f07",
-        "servicePid": 63328,
-        "port": 61732,
+        "instanceId": "8099cc5f639e2821cd088551",
+        "servicePid": 48816,
+        "port": 52984,
         "stateBeforeStop": "running",
         "stopCommand": {
           "recordGone": false,
@@ -763,7 +742,7 @@
           "secret field"
         ],
         "leaks": [],
-        "evidenceBytes": 27988
+        "evidenceBytes": 27125
       }
     }
   ]

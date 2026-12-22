@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "c3-workspace-managed-acceptance",
-  "generatedAt": "2026-12-21T11:04:30.700Z",
+  "generatedAt": "2026-12-22T02:09:07.923Z",
   "environment": {
     "platform": "win32-x64",
     "node": "v24.22.3",
@@ -43,12 +43,12 @@
       "detail": {
         "bindingState": "FOLLOW",
         "state": "SYNCED",
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "hostReadBack": {
           "supported": true,
           "live": true,
-          "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
-          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-a",
+          "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-a",
           "external": null
         }
       }
@@ -60,7 +60,8 @@
       "detail": {
         "exact": true,
         "matches": [
-          "C3-PROJECT-A-OK"
+          "C3-PROJECT-A-OK",
+          "Exact reply C3-PROJECT-A-OK"
         ]
       }
     },
@@ -69,22 +70,22 @@
       "name": "A -> B updates the active DSH Session without restarting DSH",
       "status": "PASS",
       "detail": {
-        "sessionIdBefore": "session-c10f727b-1791-42c2-be84-052b17215f14",
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionIdBefore": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "sessionPreserved": true,
         "dshPidPreserved": true,
-        "dshPidBefore": 61488,
-        "dshPidAfter": 61488,
+        "dshPidBefore": 27768,
+        "dshPidAfter": 27768,
         "adapterPortPreserved": true,
-        "adapterPortBefore": 59678,
-        "adapterPortAfter": 59678,
+        "adapterPortBefore": 61153,
+        "adapterPortAfter": 61153,
         "pageNotReloaded": true,
         "chatStillRendered": true,
         "hostReadBack": {
           "supported": true,
           "live": true,
-          "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
-          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
+          "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
           "external": null
         }
       }
@@ -98,7 +99,7 @@
         "matches": [
           "PROJECT-B-MARKER"
         ],
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "sessionPreserved": true
       }
     },
@@ -107,9 +108,9 @@
       "name": "continuous A -> B -> C switching ends on the current VS Code workspace",
       "status": "PASS",
       "detail": {
-        "backA": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-a",
-        "final": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-c",
-        "finalSessionId": "session-c10f727b-1791-42c2-be84-052b17215f14"
+        "backA": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-a",
+        "final": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-c",
+        "finalSessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea"
       }
     },
     {
@@ -121,7 +122,7 @@
         "matches": [
           "PROJECT-C-MARKER"
         ],
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "sessionPreserved": true
       }
     },
@@ -132,8 +133,8 @@
       "detail": {
         "staleStatus": 409,
         "staleError": "stale-revision",
-        "hostCwdAfterStale": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-c",
-        "expectedCwd": "<temp>\\ssn-c3-workspace-lphIAs\\project-c",
+        "hostCwdAfterStale": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-c",
+        "expectedCwd": "<temp>\\ssn-c3-workspace-Sl4gxn\\project-c",
         "currentRevision": 5
       }
     },
@@ -147,8 +148,8 @@
         "hostCwdBeforeSelection": {
           "supported": true,
           "live": true,
-          "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
-          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-c",
+          "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-c",
           "external": null
         },
         "selectedState": "SYNCED"
@@ -165,9 +166,9 @@
           "state": "MANUAL",
           "manual": true
         },
-        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
+        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
         "resumedState": "SYNCED",
-        "resumedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-a"
+        "resumedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-a"
       }
     },
     {
@@ -179,25 +180,25 @@
           "status": 200,
           "body": {
             "ok": true,
-            "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
-            "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
-            "committed": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
+            "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+            "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
+            "committed": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
             "liveAgentCount": 0
           }
         },
         "manualState": "MANUAL",
         "manualSource": "dsh",
-        "manualCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
+        "manualCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
         "afterVSCodeChange": {
           "state": "MANUAL",
           "manual": true,
           "apply": false
         },
-        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-b",
-        "followedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-c",
+        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-b",
+        "followedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-c",
         "followedRevision": 12,
         "followedAck": "applied",
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14"
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea"
       }
     },
     {
@@ -209,12 +210,12 @@
         "state": "SYNC_FAILED",
         "reason": "root-missing",
         "apply": false,
-        "dshCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-invalid",
+        "dshCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-invalid",
         "hostReadBack": {
           "supported": true,
           "live": true,
-          "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
-          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-invalid",
+          "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-invalid",
           "external": null
         }
       }
@@ -225,7 +226,7 @@
       "status": "PASS",
       "detail": {
         "state": "SYNCED",
-        "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-lphIAs\\project-a"
+        "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-Sl4gxn\\project-a"
       }
     },
     {
@@ -237,7 +238,7 @@
         "reconnectedState": "SYNCED",
         "sameAdapterPrefix": true,
         "pageNotReloaded": true,
-        "sessionId": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionId": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "dshPidPreserved": true
       }
     },
@@ -246,11 +247,11 @@
       "name": "Chat and Session stay alive across workspace switches",
       "status": "PASS",
       "detail": {
-        "sessionIdBefore": "session-c10f727b-1791-42c2-be84-052b17215f14",
-        "sessionIdAfter": "session-c10f727b-1791-42c2-be84-052b17215f14",
+        "sessionIdBefore": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
+        "sessionIdAfter": "session-1a267e5f-7a2a-41e1-95a7-17cec73f3fea",
         "sessionPreserved": true,
-        "dshPidBefore": 61488,
-        "dshPidAfter": 61488,
+        "dshPidBefore": 27768,
+        "dshPidAfter": 27768,
         "adapterPortPreserved": true,
         "pageNotReloaded": true
       }
