@@ -67,7 +67,14 @@ export const ADAPTER_SECRET_PROTOCOL_PREFIX = "skill-studio-adapter.";
  * persisted Session selection before the real UI boots.
  */
 export const SESSION_RESUME_PARAM = "__skill-studio-resume-session";
-/** DSH's localStorage key for its main-view Session selection. */
+/**
+ * DSH's localStorage key for its main-view Session selection.
+ *
+ * Verified against both supported 0.2.2-rc.5 and 0.3.0-rc.2: the workspace
+ * client rehydrates this snapshot synchronously at module initialisation and
+ * reads `{sessionId}` during the initial restore. The bootstrap page can
+ * therefore write the same JSON shape before DSH boots on either version.
+ */
 export const DSH_SESSION_SELECTION_KEY = "dsh.sessions.current";
 
 /** Health probe timeout: the upstream is local and already verified. */

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { chooseRestorable } from "../../src/instance/identity.js";
 import {
   deriveWindowIdentity,
   parseVscodeWindowLogPath,
 } from "../../src/instance/window-identity.js";
+import { makeRecord } from "./helpers.js";
 
 const LOG_PATH =
   "C:\\Users\\user\\AppData\\Local\\Temp\\user-data\\logs\\20261222T183959\\window1\\exthost\\odango-chan.skill-studio-dsh";
@@ -36,6 +38,7 @@ describe("VS Code logical window identity", () => {
       mainPid: 66732,
     });
     expect(before.source).toBe("vscode-log-uri");
+    expect(before.reloadStable).toBe(true);
     expect(before.id).toBe(after.id);
     expect(before.logSession).toBe("20261222T183959");
     expect(before.logWindow).toBe("window1");
@@ -83,24 +86,64 @@ describe("VS Code logical window identity", () => {
     expect(otherLogRun.id).not.toBe(base.id);
   });
 
-  it("uses the main-process pid only when the IPC hook is unavailable", () => {
-    const first = deriveWindowIdentity({
+  it("fails closed when a reused main-process pid is the only run hint", () => {
+    const before = deriveWindowIdentity({
       logUriPath: LOG_PATH,
-      sessionId: "s",
+      sessionId: "renderer-session-before",
       mainPid: 100,
     });
-    const same = deriveWindowIdentity({
+    const after = deriveWindowIdentity({
       logUriPath: LOG_PATH,
-      sessionId: "s2",
+      sessionId: "renderer-session-after",
       mainPid: 100,
     });
-    const other = deriveWindowIdentity({
+    expect(before.source).toBe("vscode-session-id");
+    expect(before.reloadStable).toBe(false);
+    expect(before.mainRun).toBeNull();
+    expect(before.mainPid).toBe("100");
+    expect(before.id).toBe("renderer-session-before");
+    expect(after.id).toBe("renderer-session-after");
+    expect(before.id).not.toBe(after.id);
+  });
+
+  it("does not treat the same log-run name and window number as cross-restart proof", () => {
+    const before = deriveWindowIdentity({
       logUriPath: LOG_PATH,
-      sessionId: "s",
-      mainPid: 200,
+      sessionId: "renderer-session-before",
     });
-    expect(first.id).toBe(same.id);
-    expect(first.id).not.toBe(other.id);
+    const after = deriveWindowIdentity({
+      logUriPath: LOG_PATH,
+      sessionId: "renderer-session-after",
+    });
+    expect(before.logSession).toBe("20261222T183959");
+    expect(before.logWindow).toBe("window1");
+    expect(after.logSession).toBe(before.logSession);
+    expect(after.logWindow).toBe(before.logWindow);
+    expect(before.source).toBe("vscode-session-id");
+    expect(before.reloadStable).toBe(false);
+    expect(after.reloadStable).toBe(false);
+    expect(before.id).not.toBe(after.id);
+  });
+
+  it("refuses to adopt a previous reload's record when the identity is not reload-stable", () => {
+    const before = deriveWindowIdentity({
+      logUriPath: LOG_PATH,
+      sessionId: "renderer-session-before",
+      mainPid: 100,
+    });
+    const after = deriveWindowIdentity({
+      logUriPath: LOG_PATH,
+      sessionId: "renderer-session-after",
+      mainPid: 100,
+    });
+    const previous = makeRecord({ windowId: before.id });
+    expect(after.reloadStable).toBe(false);
+    expect(
+      chooseRestorable([previous], {
+        windowId: after.id,
+        legacyWindowId: after.legacyWindowId ?? undefined,
+      }),
+    ).toBeNull();
   });
 
   it("falls back to the renderer session id when VS Code supplies no window log path", () => {
@@ -110,6 +153,7 @@ describe("VS Code logical window identity", () => {
       ipcHook: "hook-a",
     });
     expect(identity.source).toBe("vscode-session-id");
+    expect(identity.reloadStable).toBe(false);
     expect(identity.id).toBe("renderer-session-1");
     expect(identity.legacyWindowId).toBeNull();
     expect(identity.logSession).toBeNull();

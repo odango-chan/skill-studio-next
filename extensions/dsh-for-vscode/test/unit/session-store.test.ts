@@ -34,11 +34,11 @@ describe("DSH Session store verification", () => {
     writeSession(home, "--project--", encodeSessionIdSegment("session:colon"));
     expect(sessionStoreContains(home, "session-1234")).toEqual({
       exists: true,
-      reason: "found-session-directory",
+      reason: "found-session-log-in-directory",
     });
     expect(sessionStoreContains(home, "session:colon")).toEqual({
       exists: true,
-      reason: "found-session-directory",
+      reason: "found-session-log-in-directory",
     });
   });
 
@@ -46,6 +46,55 @@ describe("DSH Session store verification", () => {
     const home = tempHome();
     writeSession(home, "--project--", path.join("session-parent", "session-child"));
     expect(sessionStoreContains(home, "session-child").exists).toBe(true);
+  });
+
+  it("rejects an empty Session directory", () => {
+    const home = tempHome();
+    writeSession(home, "--project--", "session-empty", "");
+    expect(sessionStoreContains(home, "session-empty")).toEqual({
+      exists: false,
+      reason: "session-directory-empty",
+    });
+  });
+
+  it("rejects a Session directory that has no canonical log", () => {
+    const home = tempHome();
+    writeSession(home, "--project--", "session-no-log", "");
+    const directory = path.join(home, "sessions", "--project--", "session-no-log");
+    fs.writeFileSync(path.join(directory, "notes.txt"), "not a session log");
+    fs.writeFileSync(path.join(directory, "session.v4.jsonl.zstd.tmp"), "partial");
+    expect(sessionStoreContains(home, "session-no-log")).toEqual({
+      exists: false,
+      reason: "session-log-missing",
+    });
+  });
+
+  it("rejects an incomplete Session directory whose canonical log is not durable", () => {
+    const home = tempHome();
+    writeSession(home, "--project--", "session-zero-byte", "");
+    fs.writeFileSync(
+      path.join(home, "sessions", "--project--", "session-zero-byte", "session.v4.jsonl.zstd"),
+      "",
+    );
+    expect(sessionStoreContains(home, "session-zero-byte")).toEqual({
+      exists: false,
+      reason: "session-directory-incomplete",
+    });
+
+    writeSession(home, "--project--", "session-log-is-a-directory", "");
+    fs.mkdirSync(
+      path.join(
+        home,
+        "sessions",
+        "--project--",
+        "session-log-is-a-directory",
+        "session.v4.jsonl.zstd",
+      ),
+    );
+    expect(sessionStoreContains(home, "session-log-is-a-directory")).toEqual({
+      exists: false,
+      reason: "session-directory-incomplete",
+    });
   });
 
   it("recognises the legacy file-shaped Session layout", () => {
@@ -90,6 +139,13 @@ describe("DSH Session store verification", () => {
       fs.mkdirSync(path.join(home, "sessions", `project-${index}`), { recursive: true });
     }
     expect(sessionStoreContains(home, "session-not-there", { maxEntries: 2 })).toEqual({
+      exists: false,
+      reason: "session-store-scan-limit",
+    });
+
+    const inner = tempHome();
+    writeSession(inner, "--project--", "session-inner-limit");
+    expect(sessionStoreContains(inner, "session-inner-limit", { maxEntries: 2 })).toEqual({
       exists: false,
       reason: "session-store-scan-limit",
     });

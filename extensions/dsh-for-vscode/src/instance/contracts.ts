@@ -247,7 +247,11 @@ export interface InstanceRecord {
   windowId: string;
   /** The current VS Code renderer session id (diagnostic; changes on reload). */
   windowSessionId?: string | null;
-  /** How `windowId` was derived (`vscode-log-uri` or the fallback `vscode-session-id`). */
+  /**
+   * How `windowId` was derived (`vscode-log-uri` only with a reliable
+   * main-process run marker, otherwise the non-reload-stable fallback
+   * `vscode-session-id`).
+   */
   windowIdentitySource?: string | null;
   windowProcessId: number;
   workspaceKey: string;

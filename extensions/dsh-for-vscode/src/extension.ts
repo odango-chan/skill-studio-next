@@ -203,11 +203,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowIdentitySource: windowIdentity.source,
     windowLogSession: windowIdentity.logSession,
     windowLogWindow: windowIdentity.logWindow,
+    windowMainPid: windowIdentity.mainPid,
+    windowIdentityReloadStable: windowIdentity.reloadStable,
     isTrusted: vscode.workspace.isTrusted,
   });
   if (windowIdentity.source !== "vscode-log-uri") {
     log("extension.window-identity.fallback", {
-      reason: "window-log-path-unavailable",
+      reason:
+        windowIdentity.logSession !== null
+          ? "main-process-run-marker-unavailable"
+          : "window-log-path-unavailable",
       source: windowIdentity.source,
     });
   }

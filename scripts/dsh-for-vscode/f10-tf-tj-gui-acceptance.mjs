@@ -19,6 +19,14 @@
  *   node scripts/dsh-for-vscode/f10-tf-tj-gui-acceptance.mjs
  *
  * Optional: SSN_F10_TF_TJ_SCENARIO=tf|tj|both (default both).
+ * Optional clean-commit evidence inputs:
+ *   SSN_F10_EXTENSION_VSIX=<path> install that VSIX into the isolated profile and
+ *     launch VS Code without --extensionDevelopmentPath;
+ *   SSN_F10_VSIX_ENTRY_SHA256=<sha256> expected digest of
+ *     extension/dist/src/extension.js inside the VSIX, compared with the installed
+ *     file;
+ *   SSN_DSH_LAUNCHER=<path> pin the managed DSH launcher via isolated settings;
+ *   SSN_DSH_VERSION=<version> record the exact DSH version in the environment.
  *
  * Evidence:
  *   extensions/dsh-for-vscode/evidence/f10-tf-gui-acceptance/
@@ -29,7 +37,7 @@
  * OS-level automation is the native folder dialog required by T-J.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -49,6 +57,19 @@ const codeExecutable =
     : path.join(process.env.LOCALAPPDATA ?? "", "Programs", "Microsoft VS Code", "Code.exe");
 const dialogHelper = path.join(root, "scripts", "dsh-for-vscode", "f10-native-folder-dialog.ps1");
 const scenarioSelection = process.env.SSN_F10_TF_TJ_SCENARIO?.trim() || "both";
+/**
+ * Optional clean-commit VSIX mode for evidence runs. When set, the unmodified
+ * extension source is NOT loaded through `--extensionDevelopmentPath`; the VSIX
+ * is installed into the isolated `--extensions-dir` and VS Code loads that
+ * installed copy. The entry digest can be supplied by the evidence runner so
+ * the installed file can be compared with the actual VSIX payload.
+ */
+const extensionVsixPath = process.env.SSN_F10_EXTENSION_VSIX?.trim() || "";
+const extensionVsixEntrySha256 = process.env.SSN_F10_VSIX_ENTRY_SHA256?.trim() || "";
+/** Optional pinned DSH launcher (the supported 0.2.2 baseline) for the managed instance. */
+const pinnedDshLauncher = process.env.SSN_DSH_LAUNCHER?.trim() || "";
+/** Exact DSH package version measured by the evidence runner, when available. */
+const measuredDshVersion = process.env.SSN_DSH_VERSION?.trim() || "";
 const OPEN_CHAT_COMMAND = "SKILL Studio: Open DSH Chat";
 const STOP_INSTANCE_COMMAND = "SKILL Studio: Stop the DSH Instance Started by This Extension";
 const SELECT_ROOT_COMMAND = "SKILL Studio: Select the DSH Active Workspace Root";
@@ -1220,31 +1241,124 @@ async function waitForCdpVersion(port, timeoutMs) {
     250,
   );
 }
+function sha256File(file) {
+  return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+}
+function findVscodeCliScript() {
+  const installRoot = path.dirname(codeExecutable);
+  const candidates = [path.join(installRoot, "resources", "app", "out", "cli.js")];
+  try {
+    for (const entry of fs.readdirSync(installRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      candidates.push(path.join(installRoot, entry.name, "resources", "app", "out", "cli.js"));
+    }
+  } catch {
+    // fall through to the direct layout candidate
+  }
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
+}
+function runVscodeCli(args) {
+  const cliScript = findVscodeCliScript();
+  if (cliScript === null) throw new Error("the VS Code CLI script was not found");
+  const result = spawnSync(codeExecutable, [cliScript, ...args], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 180_000,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      `the VS Code CLI failed (${result.status}): ${(result.stderr || result.stdout || "").trim()}`,
+    );
+  }
+  return result.stdout ?? "";
+}
+function writeIsolatedSettings(userDataDir) {
+  if (pinnedDshLauncher === "") return;
+  const directory = path.join(userDataDir, "User");
+  fs.mkdirSync(directory, { recursive: true });
+  const settings = {
+    "skillStudio.dshChat.autoStartCommand": pinnedDshLauncher,
+    "skillStudio.dshChat.autoStartTimeoutMs": 120000,
+  };
+  fs.writeFileSync(
+    path.join(directory, "settings.json"),
+    `${JSON.stringify(settings, null, 2)}\n`,
+    "utf8",
+  );
+}
+function installedExtensionFacts(extensionsDir) {
+  const matches = fs
+    .readdirSync(extensionsDir, { withFileTypes: true })
+    .filter(
+      (entry) => entry.isDirectory() && entry.name.startsWith("odango-chan.skill-studio-dsh-"),
+    );
+  if (matches.length !== 1) return null;
+  const installedDirectory = path.join(extensionsDir, matches[0].name);
+  const entry = path.join(installedDirectory, "dist", "src", "extension.js");
+  if (!fs.existsSync(entry)) return null;
+  const installedEntrySha256 = sha256File(entry);
+  return {
+    mode: "installed-vsix",
+    installedDirectory: matches[0].name,
+    installedEntrySha256,
+    packageVersion: JSON.parse(
+      fs.readFileSync(path.join(installedDirectory, "package.json"), "utf8"),
+    ).version,
+    vsixEntrySha256: extensionVsixEntrySha256 || null,
+    matchesVsixEntry:
+      extensionVsixEntrySha256 === "" ? null : installedEntrySha256 === extensionVsixEntrySha256,
+  };
+}
 async function launchIsolatedVscode(target, userDataDir, extensionsDir) {
   fs.mkdirSync(userDataDir, { recursive: true });
   fs.mkdirSync(extensionsDir, { recursive: true });
+  writeIsolatedSettings(userDataDir);
+  let installedExtension = null;
+  if (extensionVsixPath !== "") {
+    if (!fs.existsSync(extensionVsixPath)) {
+      throw new Error("the requested clean-commit VSIX does not exist");
+    }
+    runVscodeCli([
+      "--user-data-dir",
+      userDataDir,
+      "--extensions-dir",
+      extensionsDir,
+      "--install-extension",
+      extensionVsixPath,
+      "--force",
+    ]);
+    installedExtension = installedExtensionFacts(extensionsDir);
+    if (installedExtension === null) {
+      throw new Error("the clean-commit VSIX was not installed into the isolated profile");
+    }
+  }
   const port = await getFreePort();
   state.debugPort = port;
   state.userDataDir = userDataDir;
   state.extensionsDir = extensionsDir;
-  state.child = spawn(
-    codeExecutable,
-    [
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=${userDataDir}`,
-      `--extensions-dir=${extensionsDir}`,
-      `--extensionDevelopmentPath=${extensionPath}`,
-      "--disable-workspace-trust",
-      "--disable-updates",
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--no-sandbox",
-      "--disable-gpu-sandbox",
-      "--disable-gpu",
-      target,
-    ],
-    { env: vscodeCliEnvironment(), stdio: "ignore", windowsHide: true },
-  );
+  const launchArguments = [
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDataDir}`,
+    `--extensions-dir=${extensionsDir}`,
+    "--disable-workspace-trust",
+    "--disable-updates",
+    "--skip-welcome",
+    "--skip-release-notes",
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--disable-gpu",
+  ];
+  if (extensionVsixPath === "") {
+    launchArguments.push(`--extensionDevelopmentPath=${extensionPath}`);
+  }
+  launchArguments.push(target);
+  state.child = spawn(codeExecutable, launchArguments, {
+    env: vscodeCliEnvironment(),
+    stdio: "ignore",
+    windowsHide: true,
+  });
   if (!state.child.pid) throw new Error("the VS Code process did not start");
   const cdpVersion = await waitForCdpVersion(port, 90_000);
   if (!cdpVersion) throw new Error("the VS Code debugger endpoint did not come up");
@@ -1254,6 +1368,11 @@ async function launchIsolatedVscode(target, userDataDir, extensionsDir) {
     port,
     browser: String(cdpVersion.Browser ?? ""),
     userAgent: String(cdpVersion["User-Agent"] ?? ""),
+    dshLauncherConfigured: pinnedDshLauncher !== "",
+    extensionSource: installedExtension ?? {
+      mode: "development-path",
+      builtEntrySha256: sha256File(extensionEntry),
+    },
   };
 }
 async function ensureChatForWindow(client, wb, options = {}) {
@@ -1470,11 +1589,18 @@ function gitFacts() {
     encoding: "utf8",
     cwd: root,
   });
-  const status = spawnSync("git", ["status", "--short"], { encoding: "utf8", cwd: root });
+  const base = spawnSync("git", ["merge-base", "HEAD", "origin/main"], {
+    encoding: "utf8",
+    cwd: root,
+  });
+  const status = spawnSync("git", ["status", "--porcelain"], { encoding: "utf8", cwd: root });
+  const porcelain = (status.stdout ?? "").trimEnd();
   return {
     head: (head.stdout ?? "").trim(),
     branch: (branch.stdout ?? "").trim(),
-    dirty: (status.stdout ?? "").trim(),
+    base: (base.stdout ?? "").trim(),
+    dirty: porcelain.trim(),
+    porcelain,
   };
 }
 // ---------------------------------------------------------------------------
@@ -2899,7 +3025,10 @@ async function main() {
     pr: 18,
     branch: facts.branch,
     head: facts.head,
+    baseSha: facts.base || null,
     workingTreeDirty: facts.dirty !== "",
+    workingTreeStatusRecordedBeforeRun:
+      facts.porcelain === "" ? [] : facts.porcelain.split(/\r?\n/u),
     vscodeVersion: codeVersion,
     extensionVersion: JSON.parse(fs.readFileSync(path.join(extensionPath, "package.json"), "utf8"))
       .version,
@@ -2907,6 +3036,17 @@ async function main() {
     platform: `${process.platform}-${process.arch}`,
     osRelease: os.release(),
     scenarioSelection,
+    dshVersion: measuredDshVersion || null,
+    dshLauncher: pinnedDshLauncher === "" ? null : pinnedDshLauncher,
+    extensionTestMode: extensionVsixPath === "" ? "development-path" : "installed-vsix",
+    extensionVsix:
+      extensionVsixPath === ""
+        ? null
+        : {
+            file: path.relative(root, extensionVsixPath).replaceAll("\\", "/"),
+            sha256: sha256File(extensionVsixPath),
+            entrySha256: extensionVsixEntrySha256 || null,
+          },
     launch: {
       isolatedUserData: true,
       isolatedExtensions: true,
@@ -2969,9 +3109,15 @@ async function main() {
       process.exitCode = 1;
     }
   }
-  const tf = results.scenarios.tf;
-  const tj = results.scenarios.tj;
-  if (!tf || tf.fatalError || !tj || tj.fatalError) {
+  const requested = [
+    ...(scenarioSelection === "both" || scenarioSelection === "tf" ? ["tf"] : []),
+    ...(scenarioSelection === "both" || scenarioSelection === "tj" ? ["tj"] : []),
+  ];
+  const failed = requested.some((scenario) => {
+    const result = results.scenarios[scenario];
+    return !result || Boolean(result.fatalError) || (result.summary?.failed?.length ?? 0) > 0;
+  });
+  if (failed) {
     process.exitCode = 1;
   }
   log("F10 T-F/T-J acceptance finished");

@@ -14,13 +14,15 @@
  * `Developer: Reload Window` and a reused-window native Open Folder, and is
  * distinct for two windows in the same main process. `context.logUri` is the
  * supported extension API that exposes it. The main-process run marker
- * (`VSCODE_IPC_HOOK` carries a per-run GUID) and the log-run directory name keep
- * the identity from being reused after a full VS Code restart, when the log
- * directory name can collide at second resolution.
+ * (`VSCODE_IPC_HOOK` carries a per-run GUID) keeps the identity from being
+ * reused after a full VS Code restart, when the log directory name can collide
+ * at second resolution and `VSCODE_PID` can be reused by the OS.
  *
- * If VS Code ever stops exposing that shape, the identity falls back to the
- * renderer session id. That keeps the extension working but deliberately does
- * not claim a cross-reload identity it cannot prove (fail closed).
+ * If VS Code does not expose both that shape and a reliable main-process run
+ * marker, the identity falls back to the renderer session id. A PID, the same
+ * log-run directory name, or the same window number is not proof of a
+ * cross-restart identity: that fallback deliberately does not claim one, so a
+ * previous reload's record cannot be adopted by guessing (fail closed).
  */
 
 import { createHash } from "node:crypto";
@@ -45,8 +47,12 @@ export interface WindowIdentity {
   logSession: string | null;
   /** The per-window log directory name (`window1`), when parsed. */
   logWindow: string | null;
-  /** Opaque main-process run marker, when one is available. */
+  /** Opaque main-process run marker; null when no reliable marker is available. */
   mainRun: string | null;
+  /** Main-process pid for diagnostics only; never proof of a logical window. */
+  mainPid: string | null;
+  /** True only when a per-run main-process marker proves reload stability. */
+  reloadStable: boolean;
 }
 
 export interface WindowIdentityInput {
@@ -56,7 +62,10 @@ export interface WindowIdentityInput {
   sessionId?: string | null;
   /** `process.env.VSCODE_IPC_HOOK` (contains the main-process run GUID). */
   ipcHook?: string | null;
-  /** `process.env.VSCODE_PID` (fallback main-process run marker). */
+  /**
+   * `process.env.VSCODE_PID`. Kept for diagnostics and regression tests only:
+   * the OS reuses pids, so it never proves a cross-restart identity.
+   */
   mainPid?: string | number | null;
 }
 
@@ -96,17 +105,12 @@ function stableHash(parts: readonly string[]): string {
 export function deriveWindowIdentity(input: WindowIdentityInput): WindowIdentity {
   const sessionId = typeof input.sessionId === "string" ? input.sessionId.trim() : "";
   const parsed = parseVscodeWindowLogPath(input.logUriPath);
+  const ipcHook = typeof input.ipcHook === "string" ? input.ipcHook.trim() : "";
+  const mainPid =
+    input.mainPid === null || input.mainPid === undefined ? "" : String(input.mainPid).trim();
 
-  if (parsed !== null) {
-    const ipcHook = typeof input.ipcHook === "string" ? input.ipcHook.trim() : "";
-    const mainPid =
-      input.mainPid === null || input.mainPid === undefined ? "" : String(input.mainPid).trim();
-    const mainRun =
-      ipcHook !== ""
-        ? `hook-${stableHash([`vscode-ipc-hook:${ipcHook}`])}`
-        : mainPid !== ""
-          ? `pid-${mainPid}`
-          : `log-${parsed.logSession}`;
+  if (parsed !== null && ipcHook !== "") {
+    const mainRun = `hook-${stableHash([`vscode-ipc-hook:${ipcHook}`])}`;
     return {
       id: `vw-${stableHash(["window-identity-v1", mainRun, parsed.logSession, parsed.logWindow])}`,
       source: "vscode-log-uri",
@@ -115,16 +119,24 @@ export function deriveWindowIdentity(input: WindowIdentityInput): WindowIdentity
       logSession: parsed.logSession,
       logWindow: parsed.logWindow,
       mainRun,
+      mainPid: mainPid === "" ? null : mainPid,
+      reloadStable: true,
     };
   }
 
+  // Without a reliable main-process run marker, a log directory name (timestamp
+  // at second resolution), its window number, or a PID cannot prove that this
+  // is the same logical window after a restart. Fall back to the renderer
+  // session id so a pre-reload record is never adopted by a guess.
   return {
     id: sessionId === "" ? "vscode-session-id-unavailable" : sessionId,
     source: "vscode-session-id",
     sessionId,
     legacyWindowId: null,
-    logSession: null,
-    logWindow: null,
+    logSession: parsed?.logSession ?? null,
+    logWindow: parsed?.logWindow ?? null,
     mainRun: null,
+    mainPid: mainPid === "" ? null : mainPid,
+    reloadStable: false,
   };
 }

@@ -7,8 +7,10 @@
  * UI at a Session it cannot prove exists: doing so would let DSH fall back to
  * creating a fresh Session while a restore is reported as successful.
  *
- * The scan is bounded and only reads directory names. It never creates, opens,
- * migrates or edits a Session log.
+ * The scan is bounded and only reads directory entries and metadata. A matching
+ * directory is not enough: the durable canonical Session log must exist inside
+ * it as a non-empty regular file. It never creates, opens, migrates or edits a
+ * Session log.
  */
 
 import fs from "node:fs";
@@ -50,9 +52,72 @@ export function encodeSessionIdSegment(raw: string): string {
 
 const KNOWN_LOG_SUFFIXES = [".jsonl", ".jsonl.zstd", ".jsonl.gz", ".json"] as const;
 
+/**
+ * A committed Session log inside a Session directory. DSH writes
+ * `session.jsonl[.zstd]` for version 0 and `session.vN.jsonl[.zstd]` for every
+ * later generation; temporary/partial names are not proof of a durable Session.
+ */
+const CANONICAL_SESSION_LOG_FILENAME = /^session(?:\.v[1-9][0-9]*)?\.jsonl(?:\.zstd)?$/u;
+
+interface ScanState {
+  entriesSeen: number;
+  maxEntries: number;
+}
+
+class ScanLimitExceeded extends Error {}
+
+function countEntry(state: ScanState): void {
+  state.entriesSeen += 1;
+  if (state.entriesSeen > state.maxEntries) throw new ScanLimitExceeded();
+}
+
 function errorCode(error: unknown): string | undefined {
   const code = (error as { code?: unknown } | null)?.code;
   return typeof code === "string" ? code : undefined;
+}
+
+/**
+ * Inspect one directory that was named like the requested Session id.
+ *
+ * The directory name alone proves nothing. Return "valid" only for a non-empty
+ * canonical Session log that is a regular file. Non-regular or zero-length
+ * canonical paths are reported as an incomplete Session directory, and a
+ * directory with no canonical log name is reported as missing its log.
+ */
+function inspectSessionDirectory(
+  directory: string,
+  state: ScanState,
+): { exists: boolean; reason: string } {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") {
+      return { exists: false, reason: "session-directory-missing" };
+    }
+    return { exists: false, reason: "session-directory-unreadable" };
+  }
+  if (entries.length === 0) {
+    return { exists: false, reason: "session-directory-empty" };
+  }
+  let sawCanonicalName = false;
+  for (const entry of entries) {
+    countEntry(state);
+    if (!CANONICAL_SESSION_LOG_FILENAME.test(entry.name)) continue;
+    sawCanonicalName = true;
+    if (!entry.isFile()) continue;
+    try {
+      // Metadata only: stat never opens the log contents. A zero-length log
+      // cannot be a durable Session (DSH always writes at least a header).
+      if (fs.statSync(path.join(directory, entry.name)).size === 0) continue;
+    } catch {
+      continue;
+    }
+    return { exists: true, reason: "found-session-log-in-directory" };
+  }
+  return sawCanonicalName
+    ? { exists: false, reason: "session-directory-incomplete" }
+    : { exists: false, reason: "session-log-missing" };
 }
 
 /**
@@ -82,45 +147,58 @@ export function sessionStoreContains(
   }
   const maxDepth = Math.max(0, options.maxDepth ?? 3);
   const maxEntries = Math.max(1, options.maxEntries ?? 10_000);
-  let entriesSeen = 0;
+  const scan: ScanState = { entriesSeen: 0, maxEntries };
   const queue: Array<{ directory: string; depth: number }> = [{ directory: root, depth: 0 }];
-  while (queue.length > 0) {
-    const current = queue.shift() as { directory: string; depth: number };
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(current.directory, { withFileTypes: true });
-    } catch (error) {
-      if (errorCode(error) === "ENOENT") {
-        return {
-          exists: false,
-          reason: current.depth === 0 ? "session-store-missing" : "session-store-entry-missing",
-        };
-      }
-      return { exists: false, reason: "session-store-unreadable" };
-    }
-    for (const entry of entries) {
-      entriesSeen += 1;
-      if (entriesSeen > maxEntries) {
-        return { exists: false, reason: "session-store-scan-limit" };
-      }
-      // Do not follow symlinks or special files: only real DSH-owned entries
-      // count as proof that the recorded Session exists.
-      if (entry.isDirectory()) {
-        if (entry.name === encodedId) return { exists: true, reason: "found-session-directory" };
-        if (current.depth < maxDepth) {
-          queue.push({
-            directory: path.join(current.directory, entry.name),
-            depth: current.depth + 1,
-          });
+  let matchingDirectoryReason: string | null = null;
+  try {
+    while (queue.length > 0) {
+      const current = queue.shift() as { directory: string; depth: number };
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(current.directory, { withFileTypes: true });
+      } catch (error) {
+        if (errorCode(error) === "ENOENT") {
+          return {
+            exists: false,
+            reason: current.depth === 0 ? "session-store-missing" : "session-store-entry-missing",
+          };
         }
-        continue;
+        return { exists: false, reason: "session-store-unreadable" };
       }
-      if (!entry.isFile()) continue;
-      if (entry.name === encodedId) return { exists: true, reason: "found-session-file" };
-      if (KNOWN_LOG_SUFFIXES.some((suffix) => entry.name === `${encodedId}${suffix}`)) {
-        return { exists: true, reason: "found-session-log" };
+      for (const entry of entries) {
+        countEntry(scan);
+        // Do not follow symlinks or special files: only real DSH-owned entries
+        // count as proof that the recorded Session exists.
+        if (entry.isDirectory()) {
+          if (entry.name === encodedId) {
+            const check = inspectSessionDirectory(path.join(current.directory, entry.name), scan);
+            if (check.exists) return check;
+            matchingDirectoryReason ??= check.reason;
+            continue;
+          }
+          if (current.depth < maxDepth) {
+            queue.push({
+              directory: path.join(current.directory, entry.name),
+              depth: current.depth + 1,
+            });
+          }
+          continue;
+        }
+        if (!entry.isFile()) continue;
+        if (entry.name === encodedId) return { exists: true, reason: "found-session-file" };
+        if (KNOWN_LOG_SUFFIXES.some((suffix) => entry.name === `${encodedId}${suffix}`)) {
+          return { exists: true, reason: "found-session-log" };
+        }
       }
     }
+  } catch (error) {
+    if (error instanceof ScanLimitExceeded) {
+      return { exists: false, reason: "session-store-scan-limit" };
+    }
+    throw error;
   }
-  return { exists: false, reason: "session-not-found" };
+  return {
+    exists: false,
+    reason: matchingDirectoryReason ?? "session-not-found",
+  };
 }
