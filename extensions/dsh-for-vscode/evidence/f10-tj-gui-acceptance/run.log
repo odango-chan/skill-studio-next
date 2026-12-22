@@ -1,0 +1,9 @@
+2026-12-22T10:04:44.304Z T-J: launching real VS Code 1.151.1 on project A (isolated profile)
+2026-12-22T10:04:49.167Z T-J: opening the real Chat in project A and establishing a real Session
+2026-12-22T10:05:09.400Z T-J: creating verifiable Chat history in project A
+2026-12-22T10:05:16.452Z T-J: initial state dshPid=66416 instanceId=ce8ba6553f60360cfe54ce26 extHost=68856 session=session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0 shell=95AB079419903E5B25A6A4AB427CF9A1 dshTarget=41A8561E23138355B3E0F3C2EDEA542D
+2026-12-22T10:05:16.601Z T-J: invoking native File: Open Folder... from the real Command Palette
+2026-12-22T10:05:16.992Z T-J: driving the native Windows folder dialog to select project-b
+2026-12-22T10:05:23.527Z T-J: window behavior = same-window-reloaded-in-place (oldAlive=true, newWb=0)
+2026-12-22T10:05:24.859Z T-J: reused window workbench ready (+8258ms)
+2026-12-22T10:06:07.421Z T-J: completed checks passed=12/16 failed=DSH service PID/instanceId survive the reused window lifecycle,DSH Session id is preserved across the reused-window reload,Chat history is preserved across the reused-window reload,final instance registry matches the observed window behavior
