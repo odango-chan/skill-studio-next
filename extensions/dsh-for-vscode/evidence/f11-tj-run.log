@@ -1,0 +1,12 @@
+2026-12-22T12:16:30.583Z F10 T-F/T-J acceptance starting; selection=tj head=e73ab87a5df37131dab41334d6a5b3f4ae88e88a
+2026-12-22T12:16:30.587Z === T-J: native File: Open Folder... ===
+2026-12-22T12:16:30.596Z T-J: launching real VS Code 1.151.1 on project A (isolated profile)
+2026-12-22T12:16:36.479Z T-J: opening the real Chat in project A and establishing a real Session
+2026-12-22T12:17:01.250Z T-J: creating verifiable Chat history in project A
+2026-12-22T12:17:06.292Z T-J: initial state dshPid=23080 instanceId=1b1db0318ac6094ae482aaf0 extHost=67988 session=session-89d5da60-44ab-45ca-af90-0594433917ee shell=C9590876047B7540C70757DD6444BCEB dshTarget=246DF3FCD29178F7EE6A4AB82350DA3F
+2026-12-22T12:17:06.400Z T-J: invoking native File: Open Folder... from the real Command Palette
+2026-12-22T12:17:06.793Z T-J: driving the native Windows folder dialog to select project-b
+2026-12-22T12:17:13.704Z T-J: window behavior = same-window-reloaded-in-place (oldAlive=true, newWb=0)
+2026-12-22T12:17:15.490Z T-J: reused window workbench ready (+9090ms)
+2026-12-22T12:17:31.908Z T-J: completed checks passed=16/16 failed=none
+2026-12-22T12:17:40.261Z evidence written: extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/diagnostic.json
