@@ -50,6 +50,12 @@ const vscodeCachePath = path.join(os.tmpdir(), "skill-studio-next-vscode-cache")
 const vscodeVersion = "1.150.0";
 const tempPrefix = "ssn-c2-gui-";
 const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+/**
+ * The managed instance record normally carries the probed DSH version. Some
+ * launcher shapes cannot answer `--version`, so an acceptance runner that
+ * measured the installed package can pass the exact version explicitly.
+ */
+const measuredDshVersion = process.env.SSN_DSH_VERSION?.trim() || null;
 
 const replyToken = "FD-C-01-C2-GUI-OK";
 const toolToken = "FD-C-01-TOOL-OK";
@@ -1560,7 +1566,7 @@ async function runAcceptance() {
             port: state.instanceRecord.port,
             state: state.instanceRecord.state,
             dshHome: state.instanceRecord.dshHome,
-            dshVersion: state.instanceRecord.dshVersion ?? null,
+            dshVersion: state.instanceRecord.dshVersion ?? measuredDshVersion,
             workspaceCwd: state.instanceRecord.workspaceCwd ?? null,
             workspaceCwdSource: state.instanceRecord.workspaceCwdSource ?? null,
           }
@@ -2035,7 +2041,13 @@ function buildEvidence(extraStep = null) {
       browser: state.browserFacts ? state.browserFacts.browser : null,
       electron: state.browserFacts ? state.browserFacts.userAgent : null,
       build: "dist built by `pnpm run build:extension` before this run",
-      dshVersion: state.instanceRecord?.dshVersion ?? null,
+      dshVersion: state.instanceRecord?.dshVersion ?? measuredDshVersion,
+      dshVersionSource:
+        state.instanceRecord?.dshVersion !== null && state.instanceRecord?.dshVersion !== undefined
+          ? "instance-record"
+          : measuredDshVersion !== null
+            ? "SSN_DSH_VERSION"
+            : null,
       pinnedLauncher: pinnedLauncher !== "",
     },
     ...collectEvidenceMeta({ command: "pnpm run test:extension-gui" }),
