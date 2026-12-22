@@ -149,6 +149,8 @@ interface SessionState {
   latest: RequestStamp | null;
   lastEventSeq: number | null;
   active: ActiveProgramChange | null;
+  /** Exact Session event seqs appended by the bridge's own native sets. */
+  readonly programEventSeqs: Set<number>;
   /** Highest C resume epoch at which a manual change was observed. */
   manualEpoch: number;
   /** Serializes every workingDirectory.set for this Session. */
@@ -189,6 +191,7 @@ export function apply(ctx: HostContext): void {
       latest: null,
       lastEventSeq: null,
       active: null,
+      programEventSeqs: new Set<number>(),
       manualEpoch: 0,
       tail: Promise.resolve(),
     };
@@ -244,6 +247,30 @@ export function apply(ctx: HostContext): void {
   };
 
   /**
+   * Associate the Session event appended by our own `workingDirectory.set` with
+   * that RequestStamp. The Session log is the durable record: DSH's
+   * `session/event` is a post-commit notification, but a notification can be
+   * observed after a later request has already started (or duplicated), so the
+   * exact `seq` is recorded from the log rather than inferred from the cwd.
+   */
+  const recordProgramEvents = async (
+    session: unknown,
+    state: SessionState,
+    expectedCwd: string,
+    fromSeq: number | null,
+  ): Promise<void> => {
+    if (fromSeq === null) return;
+    const toSeq = sessionSeq(session);
+    if (toSeq === null || toSeq <= fromSeq) return;
+    const events = await readSessionEvents(session, fromSeq, toSeq);
+    for (const event of events) {
+      if (!isCwdEvent(event)) continue;
+      if (typeof event.seq !== "number" || !samePath(event.data.cwd, expectedCwd)) continue;
+      state.programEventSeqs.add(event.seq);
+    }
+  };
+
+  /**
    * A fence means the current C revision intentionally has no target. If the
    * older set committed before it noticed the fence, restore the directory that
    * existed before that set. Never overwrite a real manual change.
@@ -264,9 +291,11 @@ export function apply(ctx: HostContext): void {
       // Something other than our stale set owns the directory; do not restore.
       return "manual";
     }
+    const restoreSeq = sessionSeq(agent.session);
     active.restoreTarget = active.before;
     try {
       await workingDirectory.set(agent, active.before);
+      await recordProgramEvents(agent.session, state, active.before, restoreSeq);
       const restored = currentCwd(workingDirectory, agent);
       if (restored !== null && samePath(restored, active.before)) return "restored";
       ctx.logger?.warn?.("ca-mode: workspace fence restore read-back mismatch", agent.id);
@@ -335,6 +364,7 @@ export function apply(ctx: HostContext): void {
       if (state.lastEventSeq === null || seq > state.lastEventSeq) {
         state.lastEventSeq = seq;
       }
+      if (state.programEventSeqs.has(seq)) return;
     }
     const at =
       typeof candidate.time === "number" && Number.isFinite(candidate.time)
@@ -343,6 +373,7 @@ export function apply(ctx: HostContext): void {
     const active = state.active;
     if (active !== null && activeOwns(active, cwd)) {
       // This is the event appended by our own workingDirectory.set.
+      if (seq !== null) state.programEventSeqs.add(seq);
       return;
     }
     if (active !== null) {
@@ -646,6 +677,7 @@ export function apply(ctx: HostContext): void {
         let active: ActiveProgramChange | null = null;
         try {
           before = workingDirectory.get(agent.session);
+          const beforeSeq = sessionSeq(agent.session);
           active = {
             stamp,
             target: path,
@@ -657,6 +689,9 @@ export function apply(ctx: HostContext): void {
           };
           state.active = active;
           const cwd = await workingDirectory.set(agent, path, controller.signal);
+          if (before === null || !samePath(before, cwd)) {
+            await recordProgramEvents(agent.session, state, path, beforeSeq);
+          }
           const observed = workingDirectory.get(agent.session);
           if (state.latest?.kind === "fence") {
             // The C revision that issued this set was fenced while the native
@@ -1096,6 +1131,81 @@ function samePath(left: string, right: string): boolean {
 function sameStampPath(left: string | null, right: string | null): boolean {
   if (left === null || right === null) return left === right;
   return samePath(left, right);
+}
+
+interface SessionLike {
+  readonly seq?: unknown;
+  eventAt?(seq: number): unknown;
+  snapshotEvents?(from?: number, to?: number): readonly unknown[];
+  readEvents?(from?: number, to?: number): Promise<readonly unknown[]>;
+}
+
+interface CwdEventLike {
+  readonly type: string;
+  readonly seq: number;
+  readonly data: { readonly cwd: string };
+}
+
+function isCwdEvent(value: unknown): value is CwdEventLike {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as {
+    type?: unknown;
+    seq?: unknown;
+    data?: { cwd?: unknown };
+  };
+  return (
+    (candidate.type === "workspace-root/change" || candidate.type === "working-directory/change") &&
+    typeof candidate.seq === "number" &&
+    Number.isInteger(candidate.seq) &&
+    candidate.seq >= 0 &&
+    typeof candidate.data?.cwd === "string" &&
+    candidate.data.cwd !== ""
+  );
+}
+
+function sessionSeq(session: unknown): number | null {
+  if (typeof session !== "object" || session === null) return null;
+  const value = (session as SessionLike).seq;
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Read just the Session events in a sequence range. DSH's documented
+ * `session/event` feed is post-commit, and newer releases expose `readEvents`;
+ * older supported releases expose `snapshotEvents`/`eventAt`. The seq is the
+ * durable identity used to attribute bridge-owned changes even if the
+ * notification arrives late or out of order.
+ */
+async function readSessionEvents(
+  session: unknown,
+  from: number,
+  to: number,
+): Promise<readonly unknown[]> {
+  if (typeof session !== "object" || session === null) return [];
+  const candidate = session as SessionLike;
+  if (typeof candidate.readEvents === "function") {
+    try {
+      return await candidate.readEvents(from, to);
+    } catch {
+      // fall through to the older read surface
+    }
+  }
+  if (typeof candidate.snapshotEvents === "function") {
+    try {
+      return candidate.snapshotEvents(from, to) ?? [];
+    } catch {
+      // fall through to eventAt
+    }
+  }
+  if (typeof candidate.eventAt === "function") {
+    const events: unknown[] = [];
+    for (let seq = from; seq < to; seq += 1) {
+      const event = candidate.eventAt(seq);
+      if (event !== undefined) events.push(event);
+    }
+    return events;
+  }
+  return [];
 }
 
 /**

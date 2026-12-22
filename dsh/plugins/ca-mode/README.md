@@ -20,10 +20,11 @@ It is intentionally small:
   instead of the set route, so an older in-flight set is cancelled before it
   can commit. If a fenced native set committed anyway, the Host restores the
   directory observed before that set, unless a user change is detected.
-- cwd events are attributed by the bridge's expected target and native Session
-  event sequence. Any other event during a bridge set, including a user manual
-  choice, is recorded as external, aborts the native set, and is reported as
-  MANUAL instead of success.
+- cwd events are attributed by the exact native Session event `seq` recorded
+  from the post-commit Session log for the bridge's own sets, and by the active
+  expected target/restore target. A delayed old bridge event therefore does not
+  become MANUAL, while a real external event to an old target (with a new seq)
+  is still recorded as external and aborts the in-flight set.
 
 It does not create Sessions, copy project files, choose a root for a multi-root
 workspace, create a directory, fall back to the user's home directory, open a

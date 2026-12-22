@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Host-half tests for the ca-mode workspace bridge.
  *
  * A real loopback HTTP server dispatches into the two routes the plugin
@@ -979,6 +979,131 @@ describe("ca-mode workspace Host revision fencing", () => {
     expect(staleFence.status).toBe(409);
     expect(staleFence.body).toMatchObject({ ok: false, error: "stale-revision" });
     expect(h.cwd.get("session-1")).toBe("/work/c");
+  });
+});
+
+describe("ca-mode workspace Host program-event attribution", () => {
+  it("ignores a delayed old bridge-owned event while a newer set is executing", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      deliverSetEvents: (_sessionId, path) => path !== "/work/b",
+      beforeSetCommit: async ({ path, signal }) => {
+        if (path !== "/work/c") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const first = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    expect(first.status).toBe(200);
+    const oldEvent = h.events.get("session-1")?.find((event) => event.data.cwd === "/work/b");
+    expect(oldEvent).toBeDefined();
+
+    const second = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await entered.promise;
+    h.deliverEvent("session-1", oldEvent as FakeEvent);
+    h.deliverEvent("session-1", oldEvent as FakeEvent);
+    release.resolve();
+    const secondResult = await second;
+    expect(secondResult.status).toBe(200);
+    expect(secondResult.body).toMatchObject({ ok: true, cwd: "/work/c", verified: true });
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({ cwd: "/work/c", external: null });
+  });
+
+  it("still reports a real external event to a path used by an earlier bridge set", async () => {
+    const h = await fixture();
+    const first = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    expect(first.status).toBe(200);
+    const second = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(second.status).toBe(200);
+
+    // The user returns to B after the bridge has moved on to C. This is a new
+    // event with a new seq, so the old B bridge sequence must not hide it.
+    h.emit("session-1", "/work/b");
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({
+      cwd: "/work/b",
+      external: { cwd: "/work/b" },
+    });
+  });
+
+  it("ignores a delayed program event but keeps a concurrent user switch as MANUAL", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      deliverSetEvents: (_sessionId, path) => path !== "/work/b",
+      beforeSetCommit: async ({ path, signal }) => {
+        if (path !== "/work/c") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const first = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    expect(first.status).toBe(200);
+    const oldEvent = h.events.get("session-1")?.find((event) => event.data.cwd === "/work/b");
+    const second = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await entered.promise;
+    h.deliverEvent("session-1", oldEvent as FakeEvent);
+    h.emit("session-1", "/work/other");
+    release.resolve();
+    const secondResult = await second;
+    expect(secondResult.status).toBe(409);
+    expect(secondResult.body).toMatchObject({
+      ok: false,
+      error: "manual-override",
+      cwd: "/work/other",
+      external: { cwd: "/work/other" },
+    });
+    expect(h.cwd.get("session-1")).toBe("/work/other");
   });
 });
 
