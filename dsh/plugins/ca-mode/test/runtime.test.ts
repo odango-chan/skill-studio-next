@@ -3,6 +3,7 @@ import {
   WORKSPACE_ACK_PATH,
   WORKSPACE_BRIDGE_PROTOCOL_VERSION,
   WORKSPACE_BRIDGE_SOURCE,
+  WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
   WORKSPACE_STATE_PATH,
@@ -17,14 +18,24 @@ interface RequestRecord {
 
 interface FakeWorld {
   state: Record<string, unknown>;
+  stateStatus?: number;
   hostStatus: Record<string, unknown>;
   hostSet: Record<string, unknown>;
+  hostFence: Record<string, unknown>;
   sessionId: string | null;
   requests: RequestRecord[];
   ackReplies: number[];
   failHostStatus?: number;
   failHostSet?: number;
+  failHostFence?: number;
   hostSetStatus?: number;
+  hostFenceStatus?: number;
+  hostSetGate?: {
+    revision: number;
+    entered: () => void;
+    release: Promise<void>;
+    used?: boolean;
+  };
 }
 
 function state(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -79,6 +90,7 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
     ackUrl: `/dsh-abcdefgh1234/${WORKSPACE_ACK_PATH}`,
     hostSetUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_SET_PATH}`,
     hostStatusUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_STATUS_PATH}`,
+    hostFenceUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_FENCE_PATH}`,
   };
   return {
     ...urls,
@@ -91,7 +103,10 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         status,
         json: async () => value,
       });
-      if (url === urls.stateUrl) return json(world.state);
+      if (url === urls.stateUrl) {
+        const status = world.stateStatus ?? 200;
+        return json(world.state, status, status >= 200 && status < 300);
+      }
       if (url === urls.ackUrl) {
         const reply = world.ackReplies.shift() ?? 204;
         return json(null, reply, reply >= 200 && reply < 300);
@@ -103,11 +118,28 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         return json(world.hostStatus);
       }
       if (url === urls.hostSetUrl) {
+        const requestRevision = (body as { revision?: unknown } | null)?.revision;
+        if (
+          world.hostSetGate !== undefined &&
+          world.hostSetGate.used !== true &&
+          requestRevision === world.hostSetGate.revision
+        ) {
+          world.hostSetGate.used = true;
+          world.hostSetGate.entered();
+          await world.hostSetGate.release;
+        }
         if (world.failHostSet !== undefined) {
           return json({ error: "failed" }, world.failHostSet, false);
         }
         const status = world.hostSetStatus ?? 200;
         return json(world.hostSet, status, status >= 200 && status < 300);
+      }
+      if (url === urls.hostFenceUrl) {
+        if (world.failHostFence !== undefined) {
+          return json({ error: "failed" }, world.failHostFence, false);
+        }
+        const status = world.hostFenceStatus ?? 200;
+        return json(world.hostFence, status, status >= 200 && status < 300);
       }
       return json({ error: "not-found" }, 404, false);
     },
@@ -122,6 +154,7 @@ function world(overrides: Partial<FakeWorld> = {}): FakeWorld {
     state: state(),
     hostStatus: hostStatus(),
     hostSet: hostSet(),
+    hostFence: { ok: true, supported: true, sessionId: "session-1", cwd: "/work/a" },
     sessionId: "session-1",
     requests: [],
     ackReplies: [],
@@ -139,6 +172,26 @@ function sets(world: FakeWorld): Array<Record<string, unknown>> {
   return world.requests
     .filter((request) => request.url.endsWith(WORKSPACE_HOST_SET_PATH))
     .map((request) => request.body as Record<string, unknown>);
+}
+
+function fences(world: FakeWorld): Array<Record<string, unknown>> {
+  return world.requests
+    .filter((request) => request.url.endsWith(WORKSPACE_HOST_FENCE_PATH))
+    .map((request) => request.body as Record<string, unknown>);
+}
+
+function deferred<T = void>(): {
+  readonly promise: Promise<T>;
+  resolve(value: T | PromiseLike<T>): void;
+  reject(reason?: unknown): void;
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 describe("ca-mode WorkspaceRuntime", () => {
@@ -231,6 +284,7 @@ describe("ca-mode WorkspaceRuntime", () => {
     const runtime = new WorkspaceRuntime(environment(w));
     await runtime.poll();
     expect(sets(w)).toHaveLength(0);
+    expect(fences(w)).toHaveLength(1);
     expect(acks(w)[0]).toMatchObject({
       status: "manual",
       reason: "external-cwd-change",
@@ -316,6 +370,12 @@ describe("ca-mode WorkspaceRuntime", () => {
     const runtime = new WorkspaceRuntime(environment(w));
     await runtime.poll();
     expect(sets(w)).toHaveLength(0);
+    expect(fences(w)).toHaveLength(1);
+    expect(fences(w)[0]).toMatchObject({
+      revision: 1,
+      ackToken: "token-1",
+      sessionId: "session-1",
+    });
     expect(acks(w)[0]).toMatchObject({
       status: "observed",
       cwd: "/work/a",
@@ -398,5 +458,125 @@ describe("ca-mode WorkspaceRuntime", () => {
     w.failHostSet = undefined;
     await runtime.poll();
     expect(runtime.diagnostics().lastAck).toBe("applied");
+  });
+
+  it.each([
+    { bindingState: "UNBOUND", reason: "no-workspace" },
+    { bindingState: "UNBOUND_MULTI_ROOT", reason: "multiple-root-folders" },
+  ])("fences a blocked set when C becomes $bindingState", async ({ bindingState, reason }) => {
+    const entered = deferred();
+    const release = deferred();
+    const w = world({
+      hostSetGate: {
+        revision: 1,
+        entered: () => entered.resolve(),
+        release: release.promise,
+      },
+    });
+    const runtime = new WorkspaceRuntime(environment(w));
+    const oldPoll = runtime.poll();
+    await entered.promise;
+
+    w.state = state({
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+      apply: false,
+      targetPath: null,
+      bindingState,
+      state: bindingState,
+      reason,
+    });
+    await runtime.poll();
+    expect(fences(w)).toContainEqual(
+      expect.objectContaining({
+        revision: 2,
+        ackToken: "token-2",
+        sessionId: "session-1",
+      }),
+    );
+    expect(acks(w).some((ack) => ack.revision === 1 && ack.status === "applied")).toBe(false);
+
+    release.resolve();
+    await oldPoll;
+    expect(sets(w)).toHaveLength(1);
+    expect(acks(w).some((ack) => ack.status === "applied")).toBe(false);
+    expect(acks(w).at(-1)).toMatchObject({
+      status: "observed",
+      revision: 2,
+      targetPath: null,
+    });
+  });
+
+  it("does not let a delayed older set success overwrite a newer revision", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const w = world({
+      hostSetGate: {
+        revision: 1,
+        entered: () => entered.resolve(),
+        release: release.promise,
+      },
+    });
+    const runtime = new WorkspaceRuntime(environment(w));
+    const oldPoll = runtime.poll();
+    await entered.promise;
+
+    w.hostSet = hostSet({ cwd: "/work/c" });
+    w.state = state({
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+      targetPath: "/work/c",
+    });
+    await runtime.poll();
+    release.resolve();
+    await oldPoll;
+
+    expect(sets(w).map((body) => body.revision)).toEqual([1, 2]);
+    expect(acks(w).some((ack) => ack.revision === 1)).toBe(false);
+    expect(acks(w).at(-1)).toMatchObject({
+      status: "applied",
+      revision: 2,
+      cwd: "/work/c",
+      targetPath: "/work/c",
+    });
+  });
+
+  it("fences the old set after the bridge disconnects and reconnects with a new revision", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const w = world({
+      hostSetGate: {
+        revision: 1,
+        entered: () => entered.resolve(),
+        release: release.promise,
+      },
+    });
+    const runtime = new WorkspaceRuntime(environment(w));
+    const oldPoll = runtime.poll();
+    await entered.promise;
+
+    w.stateStatus = 503;
+    await runtime.poll();
+    expect(runtime.diagnostics().link).toBe("reconnecting");
+
+    w.stateStatus = undefined;
+    w.state = state({
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+      apply: false,
+      targetPath: null,
+      bindingState: "UNBOUND",
+      state: "UNBOUND",
+      reason: "no-workspace",
+    });
+    await runtime.poll();
+    expect(fences(w)).toContainEqual(expect.objectContaining({ revision: 2 }));
+
+    release.resolve();
+    await oldPoll;
+    expect(acks(w).some((ack) => ack.revision === 1)).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import {
   parseHostSetResult,
   parseHostStatus,
   parseWorkspaceState,
+  WORKSPACE_ACK_SOURCE,
   type WorkspaceAckPayload,
   type WorkspaceAckStatus,
   type WorkspaceState,
@@ -51,6 +52,7 @@ export interface WorkspaceRuntimeEnvironment {
   readonly ackUrl: string;
   readonly hostSetUrl: string;
   readonly hostStatusUrl: string;
+  readonly hostFenceUrl: string;
   readonly fetch: (url: string, init?: FetchInitLike) => Promise<FetchResponseLike>;
   /** The current DSH main-view Session id, or null when no Session is selected. */
   getCurrentSessionId(): string | null;
@@ -82,11 +84,18 @@ export class WorkspaceRuntime {
   private readonly now: () => number;
   private timer: unknown = null;
   private pollDelay = WORKSPACE_POLL_INTERVAL_MS;
-  private inFlight = false;
   private stopped = false;
-  private activeController: AbortController | null = null;
+  private readonly activeControllers = new Set<AbortController>();
   private failures = 0;
   private lastState: WorkspaceState | null = null;
+  /**
+   * The newest state this runtime observed. Older responses can arrive after
+   * newer ones because a Host set may be blocked; they must not win.
+   */
+  private observedState: WorkspaceState | null = null;
+  private readonly inFlightApplyKeys = new Set<string>();
+  private readonly inFlightFenceKeys = new Set<string>();
+  private readonly fencedStateKeys = new Set<string>();
   private lastSentSignature: string | null = null;
   private previousSessionId: string | null = null;
   private manualBlocked = false;
@@ -117,8 +126,8 @@ export class WorkspaceRuntime {
     if (this.stopped) return;
     this.stopped = true;
     this.stopPoll();
-    this.activeController?.abort();
-    this.activeController = null;
+    for (const controller of this.activeControllers) controller.abort();
+    this.activeControllers.clear();
   }
 
   /** Diagnostics for tests and the optional debug channel. */
@@ -137,14 +146,11 @@ export class WorkspaceRuntime {
 
   /** Fetch, reconcile and acknowledge once. Never throws. */
   async poll(): Promise<void> {
-    if (this.stopped || this.inFlight) return;
-    this.inFlight = true;
+    if (this.stopped) return;
     try {
       await this.pollInner();
     } catch (error) {
       this.noteFailure(error instanceof Error ? error.message : String(error));
-    } finally {
-      this.inFlight = false;
     }
   }
 
@@ -164,11 +170,18 @@ export class WorkspaceRuntime {
     this.link = "managed";
     this.failures = 0;
     this.lastError = null;
+    if (!this.observeState(state)) return;
     this.lastState = state;
     this.resetForState(state);
 
     const sessionId = this.env.getCurrentSessionId();
     if (sessionId === null) {
+      // No Session is selected now. Still fence the Session the runtime was
+      // following so an old in-flight set cannot commit after this state.
+      if (this.previousSessionId !== null) {
+        await this.fenceHost(state, this.previousSessionId);
+        if (this.stopped || !this.isStateCurrent(state)) return;
+      }
       await this.sendAck(
         buildAck({
           state,
@@ -184,9 +197,15 @@ export class WorkspaceRuntime {
       );
       return;
     }
+    if (!state.apply || state.targetPath === null) {
+      // A state with no target cannot use the set route. Fence immediately so
+      // an older Host set still in flight cannot commit after this state.
+      await this.fenceHost(state, sessionId);
+      if (this.stopped || !this.isStateCurrent(state)) return;
+    }
 
     const status = await this.readHostStatus(sessionId);
-    if (this.stopped) return;
+    if (this.stopped || !this.isStateCurrent(state)) return;
     if (status === "unavailable") {
       await this.sendAck(
         buildAck({
@@ -331,8 +350,25 @@ export class WorkspaceRuntime {
       );
       return;
     }
-    const applied = await this.applyTarget(state, sessionId, targetPath);
-    if (this.stopped) return;
+    const applyKey = this.stateKey(state);
+    if (this.inFlightApplyKeys.has(applyKey)) return;
+    this.inFlightApplyKeys.add(applyKey);
+    try {
+      const applied = await this.applyTarget(state, sessionId, targetPath);
+      if (this.stopped) return;
+      await this.acknowledgeApplyResult(state, status, sessionId, targetPath, applied);
+    } finally {
+      this.inFlightApplyKeys.delete(applyKey);
+    }
+  }
+
+  private async acknowledgeApplyResult(
+    state: WorkspaceState,
+    status: HostStatus,
+    sessionId: string,
+    targetPath: string,
+    applied: HostSetResult | "unavailable" | "failure",
+  ): Promise<void> {
     if (applied === "unavailable") {
       await this.sendAck(
         buildAck({
@@ -448,7 +484,7 @@ export class WorkspaceRuntime {
         error: null,
       }),
     );
-    this.manualBlockEpoch = null;
+    if (this.isStateCurrent(state)) this.manualBlockEpoch = null;
   }
 
   private resetForState(state: WorkspaceState): void {
@@ -494,6 +530,104 @@ export class WorkspaceRuntime {
       if (this.manualBlockEpoch !== null) {
         this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
       }
+    }
+  }
+
+  private stateKey(state: WorkspaceState): string {
+    return JSON.stringify([
+      state.instanceId,
+      state.bridgeGeneration,
+      state.revision,
+      state.revisionIssuedAt,
+      state.ackToken,
+      state.resumeEpoch,
+      state.apply,
+      state.targetPath,
+      state.manual,
+    ]);
+  }
+
+  /**
+   * Accept a state observation only when it is not older than the newest one
+   * already seen. Concurrent polls are intentional: a newer revision must be
+   * able to fence an older blocked set.
+   */
+  private observeState(incoming: WorkspaceState): boolean {
+    const current = this.observedState;
+    if (current === null) {
+      this.observedState = incoming;
+      return true;
+    }
+    const sameLifetime =
+      current.instanceId === incoming.instanceId &&
+      current.bridgeGeneration === incoming.bridgeGeneration;
+    if (sameLifetime) {
+      if (incoming.revision < current.revision) return false;
+      if (
+        incoming.revision === current.revision &&
+        incoming.revisionIssuedAt < current.revisionIssuedAt
+      ) {
+        return false;
+      }
+    } else if (incoming.revisionIssuedAt < current.revisionIssuedAt) {
+      return false;
+    }
+    this.observedState = incoming;
+    return true;
+  }
+
+  private isStateCurrent(state: WorkspaceState): boolean {
+    const current = this.observedState;
+    return current !== null && this.stateKey(current) === this.stateKey(state);
+  }
+
+  private isAckCurrent(ack: WorkspaceAckPayload): boolean {
+    const current = this.observedState;
+    return (
+      current !== null &&
+      current.instanceId === ack.instanceId &&
+      current.revision === ack.revision &&
+      current.ackToken === ack.ackToken
+    );
+  }
+
+  /**
+   * Advance Host's revision fence for a state that will not use the set route.
+   * This is the apply=false/manual/unsupported protection: it cancels an older
+   * in-flight native set before it can commit.
+   */
+  private async fenceHost(state: WorkspaceState | null, sessionId: string): Promise<void> {
+    if (this.stopped || state === null) return;
+    const key = `${sessionId}:${this.stateKey(state)}`;
+    if (this.fencedStateKeys.has(key) || this.inFlightFenceKeys.has(key)) return;
+    this.inFlightFenceKeys.add(key);
+    try {
+      const result = await this.http(this.env.hostFenceUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          protocolVersion: state.protocolVersion,
+          source: WORKSPACE_ACK_SOURCE,
+          instanceId: state.instanceId,
+          bridgeGeneration: state.bridgeGeneration,
+          revision: state.revision,
+          revisionIssuedAt: state.revisionIssuedAt,
+          ackToken: state.ackToken,
+          resumeEpoch: state.resumeEpoch,
+          sessionId,
+        }),
+      });
+      // 2xx is an accepted fence; 4xx means the Host already has a newer
+      // revision (or this older Host lacks the route). 5xx remains retryable.
+      if (result.ok || (result.status >= 400 && result.status < 500)) {
+        this.fencedStateKeys.add(key);
+      }
+    } catch (error) {
+      this.log("caMode.workspace.fence-failed", {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.inFlightFenceKeys.delete(key);
     }
   }
 
@@ -560,6 +694,16 @@ export class WorkspaceRuntime {
   }
 
   private async sendAck(ack: WorkspaceAckPayload): Promise<void> {
+    // Never let an older poll acknowledge a revision that a newer poll (or a
+    // bridge reconnect) has already superseded. `ack` carries the revision it
+    // was built from, so its identity is enough to reject it here.
+    if (this.link !== "managed" || !this.isAckCurrent(ack)) return;
+    if (ack.status !== "applied" && ack.status !== "already-matched" && ack.sessionId !== null) {
+      // Every C state that does not apply through the set route still advances
+      // Host's revision fence so an older native set cannot commit after it.
+      await this.fenceHost(this.observedState, ack.sessionId);
+    }
+    if (this.link !== "managed" || !this.isAckCurrent(ack)) return;
     const signature = JSON.stringify(ack);
     if (signature === this.lastSentSignature) return;
     const result = await this.http(this.env.ackUrl, {
@@ -581,7 +725,7 @@ export class WorkspaceRuntime {
 
   private async http(url: string, init: FetchInitLike): Promise<HttpResult> {
     const controller = new AbortController();
-    this.activeController = controller;
+    this.activeControllers.add(controller);
     const timer = (this.env.setTimeout ?? globalThis.setTimeout)(
       () => controller.abort(),
       WORKSPACE_REQUEST_TIMEOUT_MS,
@@ -597,7 +741,7 @@ export class WorkspaceRuntime {
       return { ok: response.ok, status: response.status, body };
     } finally {
       (this.env.clearTimeout ?? globalThis.clearTimeout)(timer as ReturnType<typeof setTimeout>);
-      if (this.activeController === controller) this.activeController = null;
+      this.activeControllers.delete(controller);
     }
   }
 

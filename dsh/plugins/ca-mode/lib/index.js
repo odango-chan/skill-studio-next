@@ -14,7 +14,7 @@
  */
 import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { WORKSPACE_ACK_SOURCE, WORKSPACE_BRIDGE_PROTOCOL_VERSION, WORKSPACE_HOST_SET_PATH, WORKSPACE_HOST_STATUS_PATH, } from "./contract.js";
+import { WORKSPACE_ACK_SOURCE, WORKSPACE_BRIDGE_PROTOCOL_VERSION, WORKSPACE_HOST_FENCE_PATH, WORKSPACE_HOST_SET_PATH, WORKSPACE_HOST_STATUS_PATH, } from "./contract.js";
 /** Cordis waits for the Host web server so both routes can be registered. */
 export const inject = ["webServer"];
 const MAX_BODY_BYTES = 64 * 1024;
@@ -81,6 +81,51 @@ export function apply(ctx) {
         active.abortReason = reason;
         active.controller.abort();
     };
+    const activeOwns = (active, cwd) => {
+        if (active === null)
+            return false;
+        if (samePath(active.target, cwd))
+            return true;
+        return active.restoreTarget !== null && samePath(active.restoreTarget, cwd);
+    };
+    /**
+     * A fence means the current C revision intentionally has no target. If the
+     * older set committed before it noticed the fence, restore the directory that
+     * existed before that set. Never overwrite a real manual change.
+     */
+    const restoreAfterFence = async (state, agent, workingDirectory, active) => {
+        if (state.latest?.kind !== "fence")
+            return "preserved";
+        if (active.before === null)
+            return "preserved";
+        const current = currentCwd(workingDirectory, agent);
+        if (current === null)
+            return "failed";
+        if (samePath(current, active.before))
+            return "preserved";
+        if (state.external !== active.externalBefore)
+            return "manual";
+        if (!samePath(current, active.target)) {
+            // Something other than our stale set owns the directory; do not restore.
+            return "manual";
+        }
+        active.restoreTarget = active.before;
+        try {
+            await workingDirectory.set(agent, active.before);
+            const restored = currentCwd(workingDirectory, agent);
+            if (restored !== null && samePath(restored, active.before))
+                return "restored";
+            ctx.logger?.warn?.("ca-mode: workspace fence restore read-back mismatch", agent.id);
+            return "failed";
+        }
+        catch {
+            ctx.logger?.warn?.("ca-mode: workspace fence restore failed", agent.id);
+            return "failed";
+        }
+        finally {
+            active.restoreTarget = null;
+        }
+    };
     const enqueue = (state, task) => {
         const run = state.tail.then(task, task);
         state.tail = run.then(() => undefined, () => undefined);
@@ -130,7 +175,7 @@ export function apply(ctx) {
             ? candidate.time
             : Date.now();
         const active = state.active;
-        if (active !== null && samePath(active.target, cwd)) {
+        if (active !== null && activeOwns(active, cwd)) {
             // This is the event appended by our own workingDirectory.set.
             return;
         }
@@ -210,9 +255,7 @@ export function apply(ctx) {
         const state = sessionState(sessionId);
         const target = state.target;
         const active = state.active;
-        if (target !== null &&
-            !samePath(target.cwd, cwd) &&
-            !(active !== null && samePath(active.target, cwd))) {
+        if (target !== null && !samePath(target.cwd, cwd) && !activeOwns(active, cwd)) {
             if (state.external === null || !samePath(state.external.cwd, cwd)) {
                 rememberExternal(state, cwd, null, Date.now());
             }
@@ -354,6 +397,7 @@ export function apply(ctx) {
             revisionIssuedAt,
             ackToken,
             resumeEpoch,
+            kind: "set",
             path,
         };
         const order = classifyRequest(state.latest, stamp);
@@ -435,11 +479,21 @@ export function apply(ctx) {
                         target: path,
                         controller,
                         externalBefore,
+                        before,
+                        restoreTarget: null,
                         abortReason: null,
                     };
                     state.active = active;
                     const cwd = await workingDirectory.set(agent, path, controller.signal);
                     const observed = workingDirectory.get(agent.session);
+                    if (state.latest?.kind === "fence") {
+                        // The C revision that issued this set was fenced while the native
+                        // set was executing. If the native call still committed, put the
+                        // pre-set directory back; the old revision is never a success.
+                        await restoreAfterFence(state, agent, workingDirectory, active);
+                        staleResponse("superseded", "fenced");
+                        return;
+                    }
                     if (!isCurrent(state, stamp)) {
                         staleResponse("superseded", "superseded");
                         return;
@@ -507,6 +561,13 @@ export function apply(ctx) {
                     });
                 }
                 catch (error) {
+                    if (state.latest?.kind === "fence" && active !== null) {
+                        // A native set can throw after it already committed (for example
+                        // an abort observed on the way out). Reconcile before reporting.
+                        await restoreAfterFence(state, agent, workingDirectory, active);
+                        staleResponse("superseded", "fenced");
+                        return;
+                    }
                     if (!isCurrent(state, stamp)) {
                         staleResponse("superseded", "superseded");
                         return;
@@ -558,6 +619,141 @@ export function apply(ctx) {
             if (typeof res.off === "function")
                 res.off("close", onClose);
         }
+    };
+    const fenceHandler = async (req, res) => {
+        if (req.method !== "POST") {
+            writeJson(res, 405, {
+                ok: false,
+                supported: true,
+                sessionId: "",
+                cwd: null,
+                error: "method-not-allowed",
+            });
+            return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.ok) {
+            writeJson(res, body.status, {
+                ok: false,
+                supported: true,
+                sessionId: "",
+                cwd: null,
+                error: body.error,
+            });
+            return;
+        }
+        if (body.value === null || typeof body.value !== "object" || Array.isArray(body.value)) {
+            writeJson(res, 400, {
+                ok: false,
+                supported: true,
+                sessionId: "",
+                cwd: null,
+                error: "invalid-body",
+            });
+            return;
+        }
+        const request = body.value;
+        if (request.protocolVersion !== WORKSPACE_BRIDGE_PROTOCOL_VERSION) {
+            writeJson(res, 400, {
+                ok: false,
+                supported: true,
+                sessionId: typeof request.sessionId === "string" ? request.sessionId : "",
+                cwd: null,
+                error: "unsupported-protocol",
+            });
+            return;
+        }
+        const sessionId = request.sessionId;
+        const instanceId = request.instanceId;
+        const bridgeGeneration = request.bridgeGeneration;
+        const revision = request.revision;
+        const revisionIssuedAt = request.revisionIssuedAt;
+        const ackToken = request.ackToken;
+        const resumeEpoch = request.resumeEpoch;
+        if (!isSessionId(sessionId) ||
+            request.source !== WORKSPACE_ACK_SOURCE ||
+            !isBoundedText(instanceId, 128) ||
+            !isBoundedText(bridgeGeneration, 128) ||
+            !isNonNegativeInteger(revision) ||
+            !isNonNegativeInteger(revisionIssuedAt) ||
+            !isBoundedText(ackToken, 128) ||
+            !isNonNegativeInteger(resumeEpoch)) {
+            writeJson(res, 400, {
+                ok: false,
+                supported: true,
+                sessionId: typeof sessionId === "string" ? sessionId : "",
+                cwd: null,
+                error: "invalid-request",
+            });
+            return;
+        }
+        const { agents, workingDirectory } = services();
+        if (agents === undefined || workingDirectory === undefined) {
+            writeJson(res, 501, {
+                ok: false,
+                supported: false,
+                sessionId,
+                cwd: null,
+                error: "working-directory-service-missing",
+                reason: "dsh-working-directory-unsupported",
+            });
+            return;
+        }
+        const agent = agents.get(sessionId);
+        if (agent === undefined) {
+            writeJson(res, 409, {
+                ok: false,
+                supported: true,
+                sessionId,
+                cwd: null,
+                error: "session-not-live",
+                reason: "session-not-live",
+            });
+            return;
+        }
+        const state = sessionState(sessionId);
+        const stamp = {
+            bridgeGeneration,
+            instanceId,
+            revision,
+            revisionIssuedAt,
+            ackToken,
+            resumeEpoch,
+            kind: "fence",
+            path: null,
+        };
+        const order = classifyRequest(state.latest, stamp);
+        if (order === "stale" || order === "conflict") {
+            writeJson(res, 409, {
+                ok: false,
+                supported: true,
+                sessionId,
+                cwd: currentCwd(workingDirectory, agent),
+                error: order === "stale" ? "stale-revision" : "revision-conflict",
+                reason: order === "stale" ? "stale-revision" : "revision-conflict",
+                external: publicExternal(state.external),
+            });
+            return;
+        }
+        if (order === "newer") {
+            const lifecycleChanged = state.latest !== null &&
+                (state.latest.bridgeGeneration !== stamp.bridgeGeneration ||
+                    state.latest.instanceId !== stamp.instanceId);
+            state.latest = stamp;
+            if (lifecycleChanged)
+                state.manualEpoch = 0;
+            // Fencing is the cancellation point for any older in-flight set.
+            abortActive(state, "fenced");
+        }
+        writeJson(res, 200, {
+            ok: true,
+            supported: true,
+            sessionId,
+            cwd: currentCwd(workingDirectory, agent),
+            error: null,
+            reason: null,
+            external: publicExternal(state.external),
+        });
     };
     const acceptanceNativeCwdHandler = async (req, res) => {
         if (req.method !== "POST") {
@@ -642,6 +838,12 @@ export function apply(ctx) {
             handler: setHandler,
             auth: "required",
         });
+        const disposeFence = webServer.register({
+            kind: "exact",
+            path: WORKSPACE_HOST_FENCE_PATH,
+            handler: fenceHandler,
+            auth: "required",
+        });
         const disposeAcceptanceNativeCwd = process.env.SSN_C3_ACCEPTANCE_NATIVE_CWD === "1"
             ? webServer.register({
                 kind: "exact",
@@ -653,6 +855,7 @@ export function apply(ctx) {
         return () => {
             disposeStatus();
             disposeSet();
+            disposeFence();
             disposeAcceptanceNativeCwd();
         };
     }, "ca-mode: workspace routes");
@@ -706,6 +909,11 @@ function samePath(left, right) {
         return false;
     }
 }
+function sameStampPath(left, right) {
+    if (left === null || right === null)
+        return left === right;
+    return samePath(left, right);
+}
 /**
  * Order two requests for the same Session.
  *
@@ -726,7 +934,9 @@ function classifyRequest(latest, incoming) {
     }
     if (incoming.revision < latest.revision)
         return "stale";
-    if (incoming.ackToken !== latest.ackToken || !samePath(incoming.path, latest.path)) {
+    if (incoming.ackToken !== latest.ackToken ||
+        incoming.kind !== latest.kind ||
+        !sameStampPath(incoming.path, latest.path)) {
         return "conflict";
     }
     return "same";
@@ -738,6 +948,7 @@ function sameRequest(left, right) {
         left.revisionIssuedAt === right.revisionIssuedAt &&
         left.ackToken === right.ackToken &&
         left.resumeEpoch === right.resumeEpoch &&
+        left.kind === right.kind &&
         left.path === right.path);
 }
 function isNonNegativeInteger(value) {

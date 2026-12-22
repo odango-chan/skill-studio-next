@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Host-half tests for the ca-mode workspace bridge.
  *
  * A real loopback HTTP server dispatches into the two routes the plugin
@@ -15,14 +15,30 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+  WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
 } from "../src/contract.js";
 import { apply } from "../src/index.js";
 
+interface FakeEvent {
+  readonly type: string;
+  readonly seq: number;
+  readonly time: number;
+  readonly data: { readonly cwd: string };
+}
+
+interface FakeSession {
+  readonly id: string;
+  readonly seq: number;
+  eventAt(seq: number): FakeEvent | undefined;
+  snapshotEvents(from?: number, to?: number): readonly FakeEvent[];
+  readEvents(from?: number, to?: number): Promise<readonly FakeEvent[]>;
+}
+
 interface FakeAgent {
   readonly id: string;
-  readonly session: { readonly id: string };
+  readonly session: FakeSession;
 }
 
 interface HostFixture {
@@ -30,9 +46,11 @@ interface HostFixture {
   readonly cwd: Map<string, string>;
   readonly setCalls: Array<{ readonly sessionId: string; readonly path: string }>;
   readonly agents: Map<string, FakeAgent>;
+  readonly events: Map<string, FakeEvent[]>;
   readonly routes: Map<string, (req: http.IncomingMessage, res: http.ServerResponse) => unknown>;
   emit(sessionId: string, cwd: string, type?: string, seq?: number): void;
   deliver(sessionId: string, cwd: string, seq: number, type?: string): void;
+  deliverEvent(sessionId: string, event: FakeEvent): void;
   close(): Promise<void>;
 }
 
@@ -100,6 +118,7 @@ async function fixture(
     directories?: readonly string[];
     resolvePath?: (path: string) => string;
     beforeSetCommit?: (context: SetContext) => Promise<void>;
+    deliverSetEvents?: (sessionId: string, path: string) => boolean;
   } = {},
 ): Promise<HostFixture> {
   const routes = new Map<
@@ -118,28 +137,50 @@ async function fixture(
     ...(options.directories ?? []),
   ]);
   const agents = new Map<string, FakeAgent>();
+  const events = new Map<string, FakeEvent[]>();
   if (options.withAgent !== false) {
-    for (const [id] of seed) agents.set(id, { id, session: { id } });
+    for (const [id] of seed) {
+      const log: FakeEvent[] = [];
+      const session: FakeSession = {
+        id,
+        get seq() {
+          return log.length;
+        },
+        eventAt: (seq) => log[seq],
+        snapshotEvents: (from = 0, to = log.length) => log.slice(from, to),
+        readEvents: async (from = 0, to = log.length) => log.slice(from, to),
+      };
+      agents.set(id, { id, session });
+      events.set(id, log);
+    }
   }
-  const eventSeq = new Map<string, number>();
   const emit = (
     sessionId: string,
     nextCwd: string,
     type = "workspace-root/change",
     seq?: number,
+    deliverNow = true,
   ) => {
     const target = agents.get(sessionId);
     if (target === undefined) return;
-    const previous = eventSeq.get(sessionId) ?? -1;
-    const next = seq ?? previous + 1;
-    eventSeq.set(sessionId, Math.max(previous, next));
-    cwd.set(sessionId, nextCwd);
-    listeners.get("session/event")?.(target.session, {
+    const log = events.get(sessionId);
+    if (log === undefined) return;
+    const next = seq ?? log.length;
+    const event: FakeEvent = {
       type,
       seq: next,
       time: Date.now(),
       data: { cwd: nextCwd },
-    });
+    };
+    if (next === log.length) log.push(event);
+    else log[next] = event;
+    cwd.set(sessionId, nextCwd);
+    if (deliverNow) listeners.get("session/event")?.(target.session, event);
+  };
+  const deliverEvent = (sessionId: string, event: FakeEvent) => {
+    const target = agents.get(sessionId);
+    if (target === undefined) return;
+    listeners.get("session/event")?.(target.session, event);
   };
   const deliver = (
     sessionId: string,
@@ -147,9 +188,7 @@ async function fixture(
     seq: number,
     type = "workspace-root/change",
   ) => {
-    const target = agents.get(sessionId);
-    if (target === undefined) return;
-    listeners.get("session/event")?.(target.session, {
+    deliverEvent(sessionId, {
       type,
       seq,
       time: Date.now(),
@@ -189,7 +228,13 @@ async function fixture(
             // Native DSH appends the cwd event only when the directory actually
             // changes; the projection and the returned cwd update together.
             if (!samePath(cwd.get(target.id) ?? "", resolvedPath)) {
-              emit(target.id, resolvedPath);
+              emit(
+                target.id,
+                resolvedPath,
+                "workspace-root/change",
+                undefined,
+                options.deliverSetEvents?.(target.id, path) ?? true,
+              );
             }
             cwd.set(target.id, resolvedPath);
             return resolvedPath;
@@ -250,9 +295,11 @@ async function fixture(
     cwd,
     setCalls,
     agents,
+    events,
     routes,
     emit,
     deliver,
+    deliverEvent,
     close,
   };
 }
@@ -305,6 +352,21 @@ function setBody(overrides: Record<string, unknown> = {}): Record<string, unknow
     resumeEpoch: 0,
     sessionId: "session-1",
     path: "/work/b",
+    ...overrides,
+  };
+}
+
+function fenceBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    protocolVersion: WORKSPACE_BRIDGE_PROTOCOL_VERSION,
+    source: "ca-mode",
+    instanceId: "instance-1",
+    bridgeGeneration: "generation-1",
+    revision: 1,
+    revisionIssuedAt: 1_700_000_000_000,
+    ackToken: "token-1",
+    resumeEpoch: 0,
+    sessionId: "session-1",
     ...overrides,
   };
 }
@@ -790,6 +852,134 @@ describe("ca-mode workspace Host concurrency", () => {
       expect(status.body).toMatchObject({ cwd: real, external: null });
     },
   );
+});
+
+describe("ca-mode workspace Host revision fencing", () => {
+  it("fences an executing set when C becomes UNBOUND", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const h = await fixture({
+      beforeSetCommit: async ({ path, signal }) => {
+        if (path !== "/work/b") return;
+        entered.resolve();
+        await abortableWait(signal, release.promise);
+      },
+    });
+    const older = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    await entered.promise;
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(200);
+    release.resolve();
+    const olderResult = await older;
+    expect(olderResult.status).toBe(409);
+    expect(olderResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(h.cwd.get("session-1")).toBe("/work/a");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b"]);
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({ cwd: "/work/a", external: null });
+  });
+
+  it("restores the pre-set directory if a fenced set already committed", async () => {
+    const committed = deferred();
+    const release = deferred();
+    let first = true;
+    const h = await fixture({
+      beforeSetCommit: async ({ path, emit }) => {
+        if (path !== "/work/b" || !first) return;
+        first = false;
+        emit(path);
+        committed.resolve();
+        await release.promise;
+      },
+    });
+    const older = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/b",
+        revision: 1,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-1",
+      }),
+    });
+    await committed.promise;
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(200);
+    release.resolve();
+    const olderResult = await older;
+    expect(olderResult.status).toBe(409);
+    expect(olderResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(h.cwd.get("session-1")).toBe("/work/a");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b", "/work/a"]);
+    const status = await request(`${h.base}${WORKSPACE_HOST_STATUS_PATH}?sessionId=session-1`);
+    expect(status.body).toMatchObject({ cwd: "/work/a", external: null });
+  });
+
+  it("preserves the current directory when a fence arrives after the set completed", async () => {
+    const h = await fixture();
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({ path: "/work/b" }),
+    });
+    expect(moved.status).toBe(200);
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(200);
+    expect(h.cwd.get("session-1")).toBe("/work/b");
+    expect(h.setCalls.map((call) => call.path)).toEqual(["/work/b"]);
+  });
+
+  it("rejects an old fence after a newer revision already won", async () => {
+    const h = await fixture();
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody({
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(moved.status).toBe(200);
+    const staleFence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody(),
+    });
+    expect(staleFence.status).toBe(409);
+    expect(staleFence.body).toMatchObject({ ok: false, error: "stale-revision" });
+    expect(h.cwd.get("session-1")).toBe("/work/c");
+  });
 });
 
 describe("ca-mode acceptance-only native cwd seam", () => {

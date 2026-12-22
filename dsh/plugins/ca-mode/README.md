@@ -4,7 +4,7 @@ This bundle owns the DSH-side half of C3 Workspace Binding.
 
 It is intentionally small:
 
-- the Host half registers two authenticated, same-origin routes under
+- the Host half registers three authenticated, same-origin routes under
   `/__skill-studio/ca/workspace/`;
 - the browser half reads the revision C serves through the existing loopback
   adapter and asks the Host to move the current DSH Session with the native
@@ -15,6 +15,11 @@ It is intentionally small:
   queued or in-flight older revision; a delayed request from an earlier
   Extension Host lifetime is rejected using C's bridge generation and revision
   ticket rather than its restarted revision counter.
+- every new C state, including `apply=false` states with no target, advances a
+  Host-verifiable revision fence. A state with no target uses the fence route
+  instead of the set route, so an older in-flight set is cancelled before it
+  can commit. If a fenced native set committed anyway, the Host restores the
+  directory observed before that set, unless a user change is detected.
 - cwd events are attributed by the bridge's expected target and native Session
   event sequence. Any other event during a bridge set, including a user manual
   choice, is recorded as external, aborts the native set, and is reported as

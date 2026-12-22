@@ -24,6 +24,13 @@ export const WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
 /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
 export const WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
 export const WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
+/**
+ * Host route that advances the Session's latest C revision without moving the
+ * directory. It is the fence for states that intentionally have no target
+ * (`apply=false`, manual, unsupported, no Session) and must invalidate an older
+ * in-flight set.
+ */
+export const WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
 function isRecord(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -188,5 +195,6 @@ export function bridgeUrls(pathname) {
         ackUrl: `${prefix}/${WORKSPACE_ACK_PATH}`,
         hostSetUrl: `${prefix}${WORKSPACE_HOST_SET_PATH}`,
         hostStatusUrl: `${prefix}${WORKSPACE_HOST_STATUS_PATH}`,
+        hostFenceUrl: `${prefix}${WORKSPACE_HOST_FENCE_PATH}`,
     };
 }

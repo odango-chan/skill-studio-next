@@ -26,6 +26,13 @@ export const WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
 /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
 export const WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
 export const WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
+/**
+ * Host route that advances the Session's latest C revision without moving the
+ * directory. It is the fence for states that intentionally have no target
+ * (`apply=false`, manual, unsupported, no Session) and must invalidate an older
+ * in-flight set.
+ */
+export const WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
 
 /** One workspace state revision served by C. */
 export interface WorkspaceState {
@@ -70,6 +77,19 @@ export interface WorkspaceSetRequest {
   readonly resumeEpoch: number;
   readonly sessionId: string;
   readonly path: string;
+}
+
+/** A revision-only request: it fences old work and preserves the current cwd. */
+export interface WorkspaceFenceRequest {
+  readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;
+  readonly source: typeof WORKSPACE_ACK_SOURCE;
+  readonly instanceId: string;
+  readonly bridgeGeneration: string;
+  readonly revision: number;
+  readonly revisionIssuedAt: number;
+  readonly ackToken: string;
+  readonly resumeEpoch: number;
+  readonly sessionId: string;
 }
 
 export interface HostStatus {
@@ -261,6 +281,7 @@ export function bridgeUrls(pathname: string): {
   ackUrl: string;
   hostSetUrl: string;
   hostStatusUrl: string;
+  hostFenceUrl: string;
 } | null {
   const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
   if (match === null) return null;
@@ -270,5 +291,6 @@ export function bridgeUrls(pathname: string): {
     ackUrl: `${prefix}/${WORKSPACE_ACK_PATH}`,
     hostSetUrl: `${prefix}${WORKSPACE_HOST_SET_PATH}`,
     hostStatusUrl: `${prefix}${WORKSPACE_HOST_STATUS_PATH}`,
+    hostFenceUrl: `${prefix}${WORKSPACE_HOST_FENCE_PATH}`,
   };
 }

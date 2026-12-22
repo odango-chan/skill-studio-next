@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
        * not implement an editor hook, a theme, a Session manager or a second port.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
       exports.parseWorkspaceState = parseWorkspaceState;
       exports.parseHostStatus = parseHostStatus;
       exports.parseHostSetResult = parseHostSetResult;
@@ -42,6 +42,13 @@ window.__ModuleLoader__.load({
       /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
       exports.WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
       exports.WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
+      /**
+       * Host route that advances the Session's latest C revision without moving the
+       * directory. It is the fence for states that intentionally have no target
+       * (`apply=false`, manual, unsupported, no Session) and must invalidate an older
+       * in-flight set.
+       */
+      exports.WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
       function isRecord(value) {
           return typeof value === "object" && value !== null && !Array.isArray(value);
       }
@@ -206,6 +213,7 @@ window.__ModuleLoader__.load({
               ackUrl: `${prefix}/${exports.WORKSPACE_ACK_PATH}`,
               hostSetUrl: `${prefix}${exports.WORKSPACE_HOST_SET_PATH}`,
               hostStatusUrl: `${prefix}${exports.WORKSPACE_HOST_STATUS_PATH}`,
+              hostFenceUrl: `${prefix}${exports.WORKSPACE_HOST_FENCE_PATH}`,
           };
       }
 
@@ -241,11 +249,18 @@ window.__ModuleLoader__.load({
           now;
           timer = null;
           pollDelay = exports.WORKSPACE_POLL_INTERVAL_MS;
-          inFlight = false;
           stopped = false;
-          activeController = null;
+          activeControllers = new Set();
           failures = 0;
           lastState = null;
+          /**
+           * The newest state this runtime observed. Older responses can arrive after
+           * newer ones because a Host set may be blocked; they must not win.
+           */
+          observedState = null;
+          inFlightApplyKeys = new Set();
+          inFlightFenceKeys = new Set();
+          fencedStateKeys = new Set();
           lastSentSignature = null;
           previousSessionId = null;
           manualBlocked = false;
@@ -275,8 +290,9 @@ window.__ModuleLoader__.load({
                   return;
               this.stopped = true;
               this.stopPoll();
-              this.activeController?.abort();
-              this.activeController = null;
+              for (const controller of this.activeControllers)
+                  controller.abort();
+              this.activeControllers.clear();
           }
           /** Diagnostics for tests and the optional debug channel. */
           diagnostics() {
@@ -293,17 +309,13 @@ window.__ModuleLoader__.load({
           }
           /** Fetch, reconcile and acknowledge once. Never throws. */
           async poll() {
-              if (this.stopped || this.inFlight)
+              if (this.stopped)
                   return;
-              this.inFlight = true;
               try {
                   await this.pollInner();
               }
               catch (error) {
                   this.noteFailure(error instanceof Error ? error.message : String(error));
-              }
-              finally {
-                  this.inFlight = false;
               }
           }
           async pollInner() {
@@ -323,10 +335,19 @@ window.__ModuleLoader__.load({
               this.link = "managed";
               this.failures = 0;
               this.lastError = null;
+              if (!this.observeState(state))
+                  return;
               this.lastState = state;
               this.resetForState(state);
               const sessionId = this.env.getCurrentSessionId();
               if (sessionId === null) {
+                  // No Session is selected now. Still fence the Session the runtime was
+                  // following so an old in-flight set cannot commit after this state.
+                  if (this.previousSessionId !== null) {
+                      await this.fenceHost(state, this.previousSessionId);
+                      if (this.stopped || !this.isStateCurrent(state))
+                          return;
+                  }
                   await this.sendAck((0, contract_js_1.buildAck)({
                       state,
                       status: "no-session",
@@ -340,8 +361,15 @@ window.__ModuleLoader__.load({
                   }));
                   return;
               }
+              if (!state.apply || state.targetPath === null) {
+                  // A state with no target cannot use the set route. Fence immediately so
+                  // an older Host set still in flight cannot commit after this state.
+                  await this.fenceHost(state, sessionId);
+                  if (this.stopped || !this.isStateCurrent(state))
+                      return;
+              }
               const status = await this.readHostStatus(sessionId);
-              if (this.stopped)
+              if (this.stopped || !this.isStateCurrent(state))
                   return;
               if (status === "unavailable") {
                   await this.sendAck((0, contract_js_1.buildAck)({
@@ -475,9 +503,21 @@ window.__ModuleLoader__.load({
                   }));
                   return;
               }
-              const applied = await this.applyTarget(state, sessionId, targetPath);
-              if (this.stopped)
+              const applyKey = this.stateKey(state);
+              if (this.inFlightApplyKeys.has(applyKey))
                   return;
+              this.inFlightApplyKeys.add(applyKey);
+              try {
+                  const applied = await this.applyTarget(state, sessionId, targetPath);
+                  if (this.stopped)
+                      return;
+                  await this.acknowledgeApplyResult(state, status, sessionId, targetPath, applied);
+              }
+              finally {
+                  this.inFlightApplyKeys.delete(applyKey);
+              }
+          }
+          async acknowledgeApplyResult(state, status, sessionId, targetPath, applied) {
               if (applied === "unavailable") {
                   await this.sendAck((0, contract_js_1.buildAck)({
                       state,
@@ -578,7 +618,8 @@ window.__ModuleLoader__.load({
                   reason: null,
                   error: null,
               }));
-              this.manualBlockEpoch = null;
+              if (this.isStateCurrent(state))
+                  this.manualBlockEpoch = null;
           }
           resetForState(state) {
               if (this.lastInstanceId !== state.instanceId) {
@@ -625,6 +666,100 @@ window.__ModuleLoader__.load({
                   if (this.manualBlockEpoch !== null) {
                       this.manualBlockEpoch = Math.min(this.manualBlockEpoch, state.resumeEpoch);
                   }
+              }
+          }
+          stateKey(state) {
+              return JSON.stringify([
+                  state.instanceId,
+                  state.bridgeGeneration,
+                  state.revision,
+                  state.revisionIssuedAt,
+                  state.ackToken,
+                  state.resumeEpoch,
+                  state.apply,
+                  state.targetPath,
+                  state.manual,
+              ]);
+          }
+          /**
+           * Accept a state observation only when it is not older than the newest one
+           * already seen. Concurrent polls are intentional: a newer revision must be
+           * able to fence an older blocked set.
+           */
+          observeState(incoming) {
+              const current = this.observedState;
+              if (current === null) {
+                  this.observedState = incoming;
+                  return true;
+              }
+              const sameLifetime = current.instanceId === incoming.instanceId &&
+                  current.bridgeGeneration === incoming.bridgeGeneration;
+              if (sameLifetime) {
+                  if (incoming.revision < current.revision)
+                      return false;
+                  if (incoming.revision === current.revision &&
+                      incoming.revisionIssuedAt < current.revisionIssuedAt) {
+                      return false;
+                  }
+              }
+              else if (incoming.revisionIssuedAt < current.revisionIssuedAt) {
+                  return false;
+              }
+              this.observedState = incoming;
+              return true;
+          }
+          isStateCurrent(state) {
+              const current = this.observedState;
+              return current !== null && this.stateKey(current) === this.stateKey(state);
+          }
+          isAckCurrent(ack) {
+              const current = this.observedState;
+              return (current !== null &&
+                  current.instanceId === ack.instanceId &&
+                  current.revision === ack.revision &&
+                  current.ackToken === ack.ackToken);
+          }
+          /**
+           * Advance Host's revision fence for a state that will not use the set route.
+           * This is the apply=false/manual/unsupported protection: it cancels an older
+           * in-flight native set before it can commit.
+           */
+          async fenceHost(state, sessionId) {
+              if (this.stopped || state === null)
+                  return;
+              const key = `${sessionId}:${this.stateKey(state)}`;
+              if (this.fencedStateKeys.has(key) || this.inFlightFenceKeys.has(key))
+                  return;
+              this.inFlightFenceKeys.add(key);
+              try {
+                  const result = await this.http(this.env.hostFenceUrl, {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({
+                          protocolVersion: state.protocolVersion,
+                          source: contract_js_1.WORKSPACE_ACK_SOURCE,
+                          instanceId: state.instanceId,
+                          bridgeGeneration: state.bridgeGeneration,
+                          revision: state.revision,
+                          revisionIssuedAt: state.revisionIssuedAt,
+                          ackToken: state.ackToken,
+                          resumeEpoch: state.resumeEpoch,
+                          sessionId,
+                      }),
+                  });
+                  // 2xx is an accepted fence; 4xx means the Host already has a newer
+                  // revision (or this older Host lacks the route). 5xx remains retryable.
+                  if (result.ok || (result.status >= 400 && result.status < 500)) {
+                      this.fencedStateKeys.add(key);
+                  }
+              }
+              catch (error) {
+                  this.log("caMode.workspace.fence-failed", {
+                      reason: error instanceof Error ? error.message : String(error),
+                  });
+              }
+              finally {
+                  this.inFlightFenceKeys.delete(key);
               }
           }
           async readState() {
@@ -687,6 +822,18 @@ window.__ModuleLoader__.load({
               return parsed;
           }
           async sendAck(ack) {
+              // Never let an older poll acknowledge a revision that a newer poll (or a
+              // bridge reconnect) has already superseded. `ack` carries the revision it
+              // was built from, so its identity is enough to reject it here.
+              if (this.link !== "managed" || !this.isAckCurrent(ack))
+                  return;
+              if (ack.status !== "applied" && ack.status !== "already-matched" && ack.sessionId !== null) {
+                  // Every C state that does not apply through the set route still advances
+                  // Host's revision fence so an older native set cannot commit after it.
+                  await this.fenceHost(this.observedState, ack.sessionId);
+              }
+              if (this.link !== "managed" || !this.isAckCurrent(ack))
+                  return;
               const signature = JSON.stringify(ack);
               if (signature === this.lastSentSignature)
                   return;
@@ -709,7 +856,7 @@ window.__ModuleLoader__.load({
           }
           async http(url, init) {
               const controller = new AbortController();
-              this.activeController = controller;
+              this.activeControllers.add(controller);
               const timer = (this.env.setTimeout ?? globalThis.setTimeout)(() => controller.abort(), exports.WORKSPACE_REQUEST_TIMEOUT_MS);
               try {
                   const response = await this.env.fetch(url, { ...init, signal: controller.signal });
@@ -724,8 +871,7 @@ window.__ModuleLoader__.load({
               }
               finally {
                   (this.env.clearTimeout ?? globalThis.clearTimeout)(timer);
-                  if (this.activeController === controller)
-                      this.activeController = null;
+                  this.activeControllers.delete(controller);
               }
           }
           noteFailure(reason) {

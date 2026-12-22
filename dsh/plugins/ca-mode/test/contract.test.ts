@@ -7,6 +7,7 @@ import {
   parseWorkspaceState,
   WORKSPACE_BRIDGE_PROTOCOL_VERSION,
   WORKSPACE_BRIDGE_SOURCE,
+  WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
   WORKSPACE_STATE_PATH,
@@ -39,6 +40,7 @@ describe("ca-mode workspace contract", () => {
       ackUrl: `/dsh-abcdefgh1234/__skill-studio/workspace-state/ack`,
       hostSetUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_SET_PATH}`,
       hostStatusUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_STATUS_PATH}`,
+      hostFenceUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_FENCE_PATH}`,
     });
     expect(bridgeUrls("/")).toBeNull();
     expect(bridgeUrls("/dsh-short/")).toBeNull();
