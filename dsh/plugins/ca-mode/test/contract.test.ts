@@ -222,6 +222,38 @@ describe("ca-mode workspace contract", () => {
     expect(
       parseHostFenceResponse({
         ok: false,
+        supported: false,
+        settled: true,
+        sessionId: "session-1",
+        cwd: null,
+        instanceId: "instance-1",
+        bridgeGeneration: "generation-1",
+        revision: 3,
+        revisionIssuedAt: 1_700_000_000_000,
+        ackToken: "token-abc",
+        error: "working-directory-service-missing",
+        reason: "dsh-working-directory-unsupported",
+        external: null,
+      }),
+    ).toMatchObject({
+      ok: false,
+      supported: false,
+      settled: true,
+      sessionId: "session-1",
+      instanceId: "instance-1",
+      revision: 3,
+      ackToken: "token-abc",
+    });
+    expect(
+      parseHostFenceResponse({
+        ok: false,
+        supported: false,
+        settled: "yes",
+      }),
+    ).toBeNull();
+    expect(
+      parseHostFenceResponse({
+        ok: false,
         supported: true,
         latest: { revision: "four", kind: "set" },
       }),

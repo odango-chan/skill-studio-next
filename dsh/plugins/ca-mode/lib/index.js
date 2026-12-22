@@ -725,29 +725,6 @@ export function apply(ctx) {
         }
         const fenceScope = purpose === "session-switch" ? "session-switch" : "state";
         const { agents, workingDirectory } = services();
-        if (agents === undefined || workingDirectory === undefined) {
-            writeJson(res, 501, {
-                ok: false,
-                supported: false,
-                sessionId,
-                cwd: null,
-                error: "working-directory-service-missing",
-                reason: "dsh-working-directory-unsupported",
-            });
-            return;
-        }
-        const agent = agents.get(sessionId);
-        if (agent === undefined) {
-            writeJson(res, 409, {
-                ok: false,
-                supported: true,
-                sessionId,
-                cwd: null,
-                error: "session-not-live",
-                reason: "session-not-live",
-            });
-            return;
-        }
         const state = sessionState(sessionId);
         const stamp = {
             bridgeGeneration,
@@ -761,27 +738,20 @@ export function apply(ctx) {
             path: null,
         };
         const order = classifyRequest(state.latest, stamp);
-        const latestStamp = state.latest === null
-            ? null
-            : {
-                instanceId: state.latest.instanceId,
-                bridgeGeneration: state.latest.bridgeGeneration,
-                revision: state.latest.revision,
-                revisionIssuedAt: state.latest.revisionIssuedAt,
-                ackToken: state.latest.ackToken,
-                kind: state.latest.kind,
-                fenceScope: state.latest.fenceScope,
-            };
+        const liveAgent = agents?.get(sessionId);
+        const reportCwd = () => workingDirectory !== undefined && liveAgent !== undefined
+            ? currentCwd(workingDirectory, liveAgent)
+            : null;
         if (order === "stale" || order === "conflict") {
             writeJson(res, 409, {
                 ok: false,
-                supported: true,
+                supported: agents !== undefined && workingDirectory !== undefined,
                 sessionId,
-                cwd: currentCwd(workingDirectory, agent),
+                cwd: reportCwd(),
                 error: order === "stale" ? "stale-revision" : "revision-conflict",
                 reason: order === "stale" ? "stale-revision" : "revision-conflict",
                 external: publicExternal(state.external),
-                latest: latestStamp,
+                latest: latestFenceStamp(state),
             });
             return;
         }
@@ -792,14 +762,97 @@ export function apply(ctx) {
             state.latest = stamp;
             if (lifecycleChanged)
                 state.manualEpoch = 0;
-            // Fencing is the cancellation point for any older in-flight set.
-            abortActive(state, "fenced");
+        }
+        // Fencing is the cancellation point for any older in-flight set. A closed
+        // Session still has to fence its old request state before it can settle.
+        abortActive(state, "fenced");
+        // A closed Session (or a Host without the native service) has no later set
+        // that would serialize behind the cancelled work. Wait until every set that
+        // was already queued or executing has finished its abort/restore before
+        // reporting the fence as settled; otherwise a late native commit could
+        // still land after the caller believed the old Session was safely fenced.
+        const drainPendingSets = async () => {
+            await state.tail;
+        };
+        const fenceWasSuperseded = () => !isCurrent(state, stamp);
+        const reportSupersededAfterDrain = () => {
+            writeJson(res, 409, {
+                ok: false,
+                supported: agents !== undefined && workingDirectory !== undefined,
+                sessionId,
+                cwd: reportCwd(),
+                error: "stale-revision",
+                reason: "stale-revision",
+                external: publicExternal(state.external),
+                latest: latestFenceStamp(state),
+            });
+        };
+        const identity = {
+            instanceId: stamp.instanceId,
+            bridgeGeneration: stamp.bridgeGeneration,
+            revision: stamp.revision,
+            revisionIssuedAt: stamp.revisionIssuedAt,
+            ackToken: stamp.ackToken,
+        };
+        if (workingDirectory === undefined || agents === undefined) {
+            // No native working-directory service: advance the Session's request
+            // state, confirm no older operation is outstanding, and explicitly prove
+            // the unsupported fence is settled with the complete request identity.
+            await drainPendingSets();
+            if (fenceWasSuperseded()) {
+                reportSupersededAfterDrain();
+                return;
+            }
+            writeJson(res, 501, {
+                ok: false,
+                supported: false,
+                settled: true,
+                sessionId,
+                cwd: null,
+                ...identity,
+                error: "working-directory-service-missing",
+                reason: "dsh-working-directory-unsupported",
+            });
+            return;
+        }
+        if (liveAgent === undefined) {
+            // A -> B closes A before the switch fence. The Session is no longer in
+            // DSH's agents set, but its request version, cancellation and drain still
+            // belong to this Session. Settle only after that drain and only when this
+            // fence is still the latest request.
+            await drainPendingSets();
+            if (fenceWasSuperseded()) {
+                reportSupersededAfterDrain();
+                return;
+            }
+            writeJson(res, 200, {
+                ok: true,
+                supported: true,
+                settled: true,
+                sessionId,
+                cwd: null,
+                ...identity,
+                error: null,
+                reason: null,
+                external: publicExternal(state.external),
+            });
+            return;
+        }
+        if (fenceScope === "session-switch") {
+            // Switching away from a live Session must not hand B a fence ACK while a
+            // queued/executing set can still append its (or its compensating restore)
+            // directory change. Wait for the cancellation/restore path to finish.
+            await drainPendingSets();
+            if (fenceWasSuperseded()) {
+                reportSupersededAfterDrain();
+                return;
+            }
         }
         writeJson(res, 200, {
             ok: true,
             supported: true,
             sessionId,
-            cwd: currentCwd(workingDirectory, agent),
+            cwd: currentCwd(workingDirectory, liveAgent),
             instanceId: stamp.instanceId,
             bridgeGeneration: stamp.bridgeGeneration,
             revision: stamp.revision,
@@ -1089,6 +1142,21 @@ function sameRequest(left, right) {
         left.kind === right.kind &&
         left.fenceScope === right.fenceScope &&
         left.path === right.path);
+}
+/** The public fence stamp for the newest request of one Session. */
+function latestFenceStamp(state) {
+    const latest = state.latest;
+    if (latest === null)
+        return null;
+    return {
+        instanceId: latest.instanceId,
+        bridgeGeneration: latest.bridgeGeneration,
+        revision: latest.revision,
+        revisionIssuedAt: latest.revisionIssuedAt,
+        ackToken: latest.ackToken,
+        kind: latest.kind,
+        fenceScope: latest.fenceScope,
+    };
 }
 function isNonNegativeInteger(value) {
     return typeof value === "number" && Number.isInteger(value) && value >= 0;

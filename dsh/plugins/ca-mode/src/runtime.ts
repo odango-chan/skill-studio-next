@@ -14,6 +14,7 @@
 
 import {
   buildAck,
+  type HostFenceResponse,
   type HostFenceStamp,
   type HostSetResult,
   type HostStatus,
@@ -780,19 +781,17 @@ export class WorkspaceRuntime {
       reason,
       retryable,
     });
+    const matchesIdentity = (parsed: HostFenceResponse): boolean =>
+      parsed.sessionId === sessionId &&
+      parsed.instanceId === state.instanceId &&
+      parsed.bridgeGeneration === state.bridgeGeneration &&
+      parsed.revision === state.revision &&
+      parsed.revisionIssuedAt === state.revisionIssuedAt &&
+      parsed.ackToken === state.ackToken;
     if (response.ok) {
       const parsed = parseHostFenceResponse(response.body);
       if (parsed === null) return failed("CONFLICT", "fence-response-invalid");
-      if (
-        parsed.ok &&
-        parsed.supported &&
-        parsed.sessionId === sessionId &&
-        parsed.instanceId === state.instanceId &&
-        parsed.bridgeGeneration === state.bridgeGeneration &&
-        parsed.revision === state.revision &&
-        parsed.revisionIssuedAt === state.revisionIssuedAt &&
-        parsed.ackToken === state.ackToken
-      ) {
+      if (parsed.ok && parsed.supported && matchesIdentity(parsed)) {
         return {
           outcome: "ACCEPTED",
           sessionId,
@@ -826,6 +825,31 @@ export class WorkspaceRuntime {
         return failed("CONFLICT", "stale-revision-unverified");
       }
       return failed("CONFLICT", error ?? "revision-conflict");
+    }
+    if (response.status === 501) {
+      if (parsed === null) return failed("CONFLICT", "fence-response-invalid");
+      if (
+        parsed.ok === false &&
+        parsed.supported === false &&
+        parsed.settled === true &&
+        matchesIdentity(parsed)
+      ) {
+        // The Host has no native working-directory service, but it advanced
+        // this Session's request state and confirmed that no older operation
+        // is outstanding. That explicit proof is the only way UNSUPPORTED may
+        // settle the fence; a generic 404/4xx or a foreign 501 must not.
+        return {
+          outcome: "UNSUPPORTED",
+          sessionId,
+          revision: state.revision,
+          reason: parsed.reason ?? parsed.error ?? "dsh-working-directory-unsupported",
+          retryable: false,
+        };
+      }
+      return failed(
+        "CONFLICT",
+        parsed.settled ? "fence-response-mismatch" : "fence-unsupported-unsettled",
+      );
     }
     if (response.status === 503 || response.status >= 500) {
       return failed("RETRYABLE_FAILURE", `host-fence-http-${response.status}`);
@@ -1000,7 +1024,11 @@ export class WorkspaceRuntime {
 }
 
 function isSettledFence(result: WorkspaceFenceResult): boolean {
-  return result.outcome === "ACCEPTED" || result.outcome === "SUPERSEDED_BY_NEWER";
+  return (
+    result.outcome === "ACCEPTED" ||
+    result.outcome === "SUPERSEDED_BY_NEWER" ||
+    (result.outcome === "UNSUPPORTED" && !result.retryable)
+  );
 }
 
 /**

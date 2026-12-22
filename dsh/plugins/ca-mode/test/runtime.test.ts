@@ -38,6 +38,7 @@ interface FakeWorld {
   hostSetGate?: RequestGate;
   hostSetResponseGate?: RequestGate;
   hostFenceGate?: RequestGate;
+  closedSessions?: Set<string>;
 }
 
 interface RequestGate {
@@ -127,6 +128,15 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         if (world.failHostStatus !== undefined) {
           return json({ error: "failed" }, world.failHostStatus, false);
         }
+        if (world.closedSessions?.has(sessionId) === true) {
+          return json({
+            supported: true,
+            live: false,
+            sessionId,
+            cwd: null,
+            external: null,
+          });
+        }
         return json(world.hostStatusBySession?.[sessionId] ?? world.hostStatus);
       }
       if (url === urls.hostSetUrl) {
@@ -174,6 +184,9 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
       }
       if (url === urls.hostFenceUrl) {
         const request = (body ?? {}) as Record<string, unknown>;
+        const closed =
+          typeof request.sessionId === "string" &&
+          world.closedSessions?.has(request.sessionId) === true;
         if (world.hostFenceNetworkError === true) {
           throw new Error("network disconnected");
         }
@@ -197,8 +210,9 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
           {
             ok: true,
             supported: true,
+            settled: closed,
             sessionId: typeof request.sessionId === "string" ? request.sessionId : null,
-            cwd: "/work/a",
+            cwd: closed ? null : "/work/a",
             instanceId: typeof request.instanceId === "string" ? request.instanceId : null,
             bridgeGeneration:
               typeof request.bridgeGeneration === "string" ? request.bridgeGeneration : null,
@@ -1140,6 +1154,270 @@ describe("ca-mode WorkspaceRuntime", () => {
         status: "already-matched",
       });
       expect(runtime.diagnostics().manualBlocked).toBe(false);
+    });
+  });
+
+  describe("F08 closed Session fencing", () => {
+    function twoSessionWorld(extra: Partial<FakeWorld> = {}): FakeWorld {
+      return world({
+        sessionId: "session-a",
+        hostStatus: hostStatus({ sessionId: "session-a", cwd: "/work/a" }),
+        hostStatusBySession: {
+          "session-b": hostStatus({ sessionId: "session-b", cwd: "/work/b" }),
+        },
+        hostSet: hostSet({ sessionId: "session-a", cwd: "/work/b" }),
+        hostSetBySession: {
+          "session-b": hostSet({ sessionId: "session-b", cwd: "/work/b", changed: false }),
+        },
+        ...extra,
+      });
+    }
+
+    it("accepts a closed A fence with full identity and null cwd, then syncs B", async () => {
+      const w = twoSessionWorld();
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ sessionId: "session-a", status: "applied" });
+
+      w.closedSessions = new Set(["session-a"]);
+      w.sessionId = "session-b";
+      await runtime.poll();
+      expect(fences(w)).toContainEqual(
+        expect.objectContaining({
+          sessionId: "session-a",
+          revision: 1,
+          purpose: "session-switch",
+        }),
+      );
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(1);
+      expect(sets(w).filter((set) => set.sessionId === "session-a")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("waits for closed A's executing set and never acknowledges A after switching", async () => {
+      const setEntered = deferred();
+      const setRelease = deferred();
+      const fenceEntered = deferred();
+      const fenceRelease = deferred();
+      const w = twoSessionWorld({
+        hostSetGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => setEntered.resolve(),
+          release: setRelease.promise,
+        },
+        hostFenceGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => fenceEntered.resolve(),
+          release: fenceRelease.promise,
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      const oldPoll = runtime.poll();
+      await setEntered.promise;
+      w.closedSessions = new Set(["session-a"]);
+      w.sessionId = "session-b";
+      const newPoll = runtime.poll();
+      await fenceEntered.promise;
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(0);
+
+      setRelease.resolve();
+      await oldPoll;
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(0);
+
+      fenceRelease.resolve();
+      await newPoll;
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(sets(w).filter((set) => set.sessionId === "session-a")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+
+    it("suppresses A's delayed committed response after B already synced", async () => {
+      const responseEntered = deferred();
+      const responseRelease = deferred();
+      const w = twoSessionWorld({
+        hostSetResponseGate: {
+          sessionId: "session-a",
+          revision: 1,
+          entered: () => responseEntered.resolve(),
+          release: responseRelease.promise,
+        },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      const oldPoll = runtime.poll();
+      await responseEntered.promise;
+      w.closedSessions = new Set(["session-a"]);
+      w.sessionId = "session-b";
+      await runtime.poll();
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-b")).toHaveLength(1);
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+
+      responseRelease.resolve();
+      await oldPoll;
+      expect(acks(w).filter((ack) => ack.sessionId === "session-a")).toHaveLength(0);
+      expect(sets(w).filter((set) => set.sessionId === "session-a")).toHaveLength(1);
+      expect(sets(w).filter((set) => set.sessionId === "session-b")).toHaveLength(1);
+      expect(runtime.diagnostics().sessionId).toBe("session-b");
+    });
+  });
+
+  describe("F09 unsupported fence settlement", () => {
+    const unsupportedStatus = () => hostStatus({ supported: false, live: false, cwd: null });
+    const unsupportedFence = (): Record<string, unknown> => ({
+      ok: false,
+      supported: false,
+      settled: true,
+      cwd: null,
+      error: "working-directory-service-missing",
+      reason: "dsh-working-directory-unsupported",
+    });
+    const unboundState = (): Record<string, unknown> =>
+      state({
+        apply: false,
+        targetPath: null,
+        bindingState: "UNBOUND",
+        state: "UNBOUND",
+        reason: "no-workspace",
+      });
+
+    it("settles a fully matched 501 unsupported fence and delivers the unsupported ACK", async () => {
+      const w = world({
+        hostStatus: unsupportedStatus(),
+        hostFenceStatus: 501,
+        hostFence: unsupportedFence(),
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(sets(w)).toHaveLength(0);
+      expect(fences(w)).toHaveLength(1);
+      expect(acks(w)).toHaveLength(1);
+      expect(acks(w)[0]).toMatchObject({
+        status: "unsupported",
+        revision: 1,
+        sessionId: "session-1",
+        cwd: null,
+        error: "dsh-working-directory-unsupported",
+        reason: "dsh-working-directory-unsupported",
+      });
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "UNSUPPORTED",
+        sessionId: "session-1",
+        revision: 1,
+        retryable: false,
+      });
+      expect(w.logs).toContainEqual(
+        expect.objectContaining({
+          event: "caMode.workspace.fence-confirmed",
+          data: expect.objectContaining({ outcome: "UNSUPPORTED" }),
+        }),
+      );
+
+      // C reacts to the unsupported ACK by serving a new apply=false revision.
+      w.state = state({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+        apply: false,
+        targetPath: null,
+        bindingState: "UNBOUND",
+        state: "UNSUPPORTED_WORKSPACE",
+        reason: "dsh-working-directory-unsupported",
+      });
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(2);
+      expect(acks(w).at(-1)).toMatchObject({
+        status: "unsupported",
+        revision: 2,
+        ackToken: "token-2",
+      });
+      expect(sets(w)).toHaveLength(0);
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(2);
+    });
+
+    it.each([
+      ["sessionId", "session-other"],
+      ["instanceId", "instance-other"],
+      ["bridgeGeneration", "generation-other"],
+      ["revision", 99],
+      ["revisionIssuedAt", 99],
+      ["ackToken", "token-other"],
+    ])("does not accept a 501 whose %s does not match the request", async (field, value) => {
+      const w = world({
+        hostStatus: unsupportedStatus(),
+        hostFenceStatus: 501,
+        hostFence: { ...unsupportedFence(), [field]: value },
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(acks(w)).toHaveLength(0);
+      expect(runtime.diagnostics().lastFence).toMatchObject({ outcome: "CONFLICT" });
+
+      w.hostFence = unsupportedFence();
+      await runtime.poll();
+      expect(acks(w).at(-1)).toMatchObject({ status: "unsupported" });
+      expect(runtime.diagnostics().lastFence).toMatchObject({
+        outcome: "UNSUPPORTED",
+        retryable: false,
+      });
+    });
+
+    it("does not treat an ordinary 404 or 400 fence as an unsupported settlement", async () => {
+      const missing = world({
+        state: unboundState(),
+        hostFenceStatus: 404,
+        hostFence: { ok: false, supported: true, error: "not-found" },
+      });
+      const missingRuntime = new WorkspaceRuntime(environment(missing));
+      await missingRuntime.poll();
+      expect(acks(missing)).toHaveLength(0);
+      expect(missingRuntime.diagnostics().lastFence).toMatchObject({
+        outcome: "UNSUPPORTED",
+        retryable: true,
+      });
+
+      const bad = world({
+        state: unboundState(),
+        hostFenceStatus: 400,
+        hostFence: { ok: false, supported: true, error: "invalid-request", reason: null },
+      });
+      const badRuntime = new WorkspaceRuntime(environment(bad));
+      await badRuntime.poll();
+      expect(acks(bad)).toHaveLength(0);
+      expect(badRuntime.diagnostics().lastFence).toMatchObject({
+        outcome: "CONFLICT",
+        retryable: true,
+      });
+    });
+
+    it("never applies a target when the Host is unsupported and C reports manual", async () => {
+      const w = world({
+        state: state({
+          apply: false,
+          targetPath: null,
+          bindingState: "MANUAL",
+          state: "MANUAL",
+          manual: true,
+          reason: "dsh-manual-override",
+        }),
+        hostStatus: unsupportedStatus(),
+        hostFenceStatus: 501,
+        hostFence: unsupportedFence(),
+      });
+      const runtime = new WorkspaceRuntime(environment(w));
+      await runtime.poll();
+      expect(sets(w)).toHaveLength(0);
+      expect(acks(w).at(-1)).toMatchObject({
+        status: "unsupported",
+        sessionId: "session-1",
+      });
     });
   });
 });

@@ -458,4 +458,44 @@ describe("C3 WorkspaceSync", () => {
     expect(second.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCED);
     expect(second.sync.diagnostics().manual).toBe(false);
   });
+
+  it("settles unsupported feedback out of SYNCING without losing a manual choice", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const first = body(h.sync);
+    accepted(h.sync, first, {
+      status: "manual",
+      verified: false,
+      cwd: "/work/other",
+      external: { cwd: "/work/other", at: 123 },
+      reason: "external-cwd-change",
+    });
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.MANUAL);
+
+    const manualState = body(h.sync);
+    expect(manualState).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.MANUAL,
+      manual: true,
+      apply: false,
+      targetPath: null,
+    });
+    accepted(h.sync, manualState, {
+      status: "unsupported",
+      verified: false,
+      cwd: null,
+      targetPath: null,
+      reason: "dsh-working-directory-unsupported",
+      error: "dsh-working-directory-unsupported",
+    });
+    const diagnostics = h.sync.diagnostics();
+    expect(diagnostics.state).toBe(WORKSPACE_SYNC_STATE.MANUAL);
+    expect(diagnostics.supported).toBe(false);
+    expect(diagnostics.dshWorkspace.path).toBe("/work/other");
+    expect(body(h.sync)).toMatchObject({ apply: false, targetPath: null });
+
+    h.sync.resumeFollowing("follow-again");
+    const resumed = body(h.sync);
+    expect(resumed).toMatchObject({ manual: false, apply: true, targetPath: "/work/a" });
+    expect(h.sync.diagnostics().supported).toBeNull();
+  });
 });

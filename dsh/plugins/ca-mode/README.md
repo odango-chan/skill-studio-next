@@ -25,13 +25,20 @@ It is intentionally small:
   expected target/restore target. A delayed old bridge event therefore does not
   become MANUAL, while a real external event to an old target (with a new seq)
   is still recorded as external and aborts the in-flight set.
-- a fence is considered settled only after a matching 2xx response or a verified
-  409 `stale-revision` whose echoed Host stamp is newer. 404, 400, 5xx, network
-  failures and unverified 409s stay retryable, withhold ACKs that would claim a
-  safe takeover, and log the Session, revision, outcome and retry result.
+- a fence is considered settled only after a matching 2xx response, a verified
+  409 `stale-revision` whose echoed Host stamp is newer, or a fully identified
+  501 `settled: true` unsupported response. A closed Session still receives a
+  fence: the Host advances its request state, cancels its queued/executing set,
+  waits for that work to drain or restore, and only then returns the
+  identity-matched result. When the native workingDirectory service is absent,
+  the Host advances the fence and returns the complete request identity with
+  `settled: true`; 404, 400, other 5xx, network failures, unverified 409s and
+  identity-mismatched 501s stay retryable, withhold ACKs that would claim a safe
+  takeover, and log the Session, revision, outcome and retry result.
 - switching DSH Sessions fences the old Session with the current C revision
-  before touching the new one, and keeps MANUAL/FOLLOW and external state per
-  Session so one Session never inherits another's manual choice.
+  before touching the new one, even when the old Session has already left DSH's
+  live agents set, and keeps MANUAL/FOLLOW and external state per Session so one
+  Session never inherits another's manual choice.
 
 It does not create Sessions, copy project files, choose a root for a multi-root
 workspace, create a directory, fall back to the user's home directory, open a

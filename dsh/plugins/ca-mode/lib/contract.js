@@ -211,6 +211,9 @@ export function parseHostFenceResponse(raw) {
         return null;
     if (typeof raw.ok !== "boolean" || typeof raw.supported !== "boolean")
         return null;
+    const settled = raw.settled === undefined ? false : raw.settled;
+    if (typeof settled !== "boolean")
+        return null;
     const sessionId = optionalBoundedText(raw.sessionId, 128);
     const cwd = optionalBoundedText(raw.cwd, 4096);
     const revision = optionalNonNegativeInteger(raw.revision);
@@ -243,6 +246,7 @@ export function parseHostFenceResponse(raw) {
     return {
         ok: raw.ok,
         supported: raw.supported,
+        settled,
         sessionId,
         cwd,
         revision,

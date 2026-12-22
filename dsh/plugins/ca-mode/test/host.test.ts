@@ -48,6 +48,7 @@ interface HostFixture {
   readonly agents: Map<string, FakeAgent>;
   readonly events: Map<string, FakeEvent[]>;
   readonly routes: Map<string, (req: http.IncomingMessage, res: http.ServerResponse) => unknown>;
+  setWorkingDirectoryAvailable(available: boolean): void;
   emit(sessionId: string, cwd: string, type?: string, seq?: number): void;
   deliver(sessionId: string, cwd: string, seq: number, type?: string): void;
   deliverEvent(sessionId: string, event: FakeEvent): void;
@@ -195,6 +196,7 @@ async function fixture(
       data: { cwd: eventCwd },
     });
   };
+  let workingDirectoryAvailable = options.withWorkingDirectory !== false;
   const workingDirectory =
     options.withWorkingDirectory === false
       ? undefined
@@ -253,7 +255,9 @@ async function fixture(
     get<T>(name: string): T | undefined {
       if (name === "webServer") return webServer as T;
       if (name === "agents") return { get: (id: string) => agents.get(id) } as T;
-      if (name === "workingDirectory") return workingDirectory as T;
+      if (name === "workingDirectory") {
+        return workingDirectoryAvailable ? (workingDirectory as T) : undefined;
+      }
       return undefined;
     },
     effect(fn: () => (() => void) | undefined): () => void {
@@ -297,6 +301,9 @@ async function fixture(
     agents,
     events,
     routes,
+    setWorkingDirectoryAvailable(available: boolean): void {
+      workingDirectoryAvailable = available;
+    },
     emit,
     deliver,
     deliverEvent,
@@ -996,9 +1003,11 @@ describe("ca-mode workspace Host revision fencing", () => {
   it("lets a session-switch fence cancel a same-revision set and apply again on return", async () => {
     const entered = deferred();
     const release = deferred();
+    const aborted = deferred();
     const h = await fixture({
       beforeSetCommit: async ({ path, signal }) => {
         if (path !== "/work/b") return;
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
         entered.resolve();
         await abortableWait(signal, release.promise);
       },
@@ -1009,10 +1018,13 @@ describe("ca-mode workspace Host revision fencing", () => {
     });
     await entered.promise;
 
-    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+    const pendingFence = request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
       method: "POST",
       body: fenceBody({ purpose: "session-switch" }),
     });
+    await aborted.promise;
+    release.resolve();
+    const [fence, olderResult] = await Promise.all([pendingFence, older]);
     expect(fence.status).toBe(200);
     expect(fence.body).toMatchObject({
       ok: true,
@@ -1024,8 +1036,6 @@ describe("ca-mode workspace Host revision fencing", () => {
       revisionIssuedAt: 1_700_000_000_000,
       ackToken: "token-1",
     });
-    release.resolve();
-    const olderResult = await older;
     expect(olderResult.status).toBe(409);
     expect(olderResult.body).toMatchObject({ ok: false, error: "superseded" });
     expect(h.cwd.get("session-1")).toBe("/work/a");
@@ -1244,6 +1254,407 @@ describe("ca-mode workspace Host program-event attribution", () => {
       external: { cwd: "/work/other" },
     });
     expect(h.cwd.get("session-1")).toBe("/work/other");
+  });
+});
+
+describe("F08 closed Session fencing", () => {
+  const sessions: ReadonlyArray<readonly [string, string]> = [
+    ["session-a", "/work/a"],
+    ["session-b", "/work/a"],
+  ];
+  const setFor = (sessionId: string, overrides: Record<string, unknown> = {}) =>
+    setBody({ sessionId, ...overrides });
+  const fenceFor = (sessionId: string, overrides: Record<string, unknown> = {}) =>
+    fenceBody({ sessionId, purpose: "session-switch", ...overrides });
+
+  it("fences a live A before switching and keeps its directory while B syncs", async () => {
+    const h = await fixture({ sessions });
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", { path: "/work/b" }),
+    });
+    expect(moved.status).toBe(200);
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(200);
+    expect(fence.body).toMatchObject({
+      ok: true,
+      supported: true,
+      sessionId: "session-a",
+      instanceId: "instance-1",
+      bridgeGeneration: "generation-1",
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+    });
+
+    const b = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-b", {
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_002,
+        ackToken: "token-2",
+      }),
+    });
+    expect(b.status).toBe(200);
+    expect(h.cwd.get("session-a")).toBe("/work/b");
+    expect(h.cwd.get("session-b")).toBe("/work/c");
+  });
+
+  it("drains a live A's executing set before confirming the session-switch fence", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const aborted = deferred();
+    const h = await fixture({
+      sessions,
+      beforeSetCommit: async ({ sessionId, path, signal }) => {
+        if (sessionId !== "session-a" || path !== "/work/b") return;
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
+        entered.resolve();
+        await release.promise;
+      },
+    });
+    const pendingSet = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", { path: "/work/b" }),
+    });
+    await entered.promise;
+    const pendingFence = request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await aborted.promise;
+    release.resolve();
+    const first = await Promise.race([
+      pendingSet.then(() => "set"),
+      pendingFence.then(() => "fence"),
+    ]);
+    expect(first).toBe("set");
+    const [setResult, fenceResult] = await Promise.all([pendingSet, pendingFence]);
+    expect(setResult.status).toBe(409);
+    expect(setResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(fenceResult.status).toBe(200);
+    expect(fenceResult.body).toMatchObject({
+      ok: true,
+      supported: true,
+      sessionId: "session-a",
+      revision: 2,
+      ackToken: "token-2",
+    });
+    expect(h.cwd.get("session-a")).toBe("/work/a");
+    expect(h.setCalls).toEqual([{ sessionId: "session-a", path: "/work/b" }]);
+  });
+
+  it("settles a closed Session fence with full identity when no set is active", async () => {
+    const h = await fixture({ sessions });
+    const moved = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", { path: "/work/b" }),
+    });
+    expect(moved.status).toBe(200);
+    h.agents.delete("session-a");
+
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(200);
+    expect(fence.body).toMatchObject({
+      ok: true,
+      supported: true,
+      settled: true,
+      sessionId: "session-a",
+      cwd: null,
+      instanceId: "instance-1",
+      bridgeGeneration: "generation-1",
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+    });
+    expect(h.cwd.get("session-a")).toBe("/work/b");
+
+    const stale = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", { revision: 1, ackToken: "token-1" }),
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      ok: false,
+      error: "stale-revision",
+      latest: {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+        kind: "fence",
+        fenceScope: "session-switch",
+      },
+    });
+
+    const b = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-b", {
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_002,
+        ackToken: "token-2",
+      }),
+    });
+    expect(b.status).toBe(200);
+    expect(h.cwd.get("session-a")).toBe("/work/b");
+    expect(h.cwd.get("session-b")).toBe("/work/c");
+  });
+
+  it("aborts and drains an executing set before settling a closed Session fence", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const aborted = deferred();
+    const h = await fixture({
+      sessions,
+      beforeSetCommit: async ({ sessionId, path, signal }) => {
+        if (sessionId !== "session-a" || path !== "/work/b") return;
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
+        entered.resolve();
+        // Deliberately do not observe the abort: the fence must wait for the
+        // native call itself to finish before it can claim a safe settlement.
+        await release.promise;
+      },
+    });
+    const pendingSet = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", { path: "/work/b" }),
+    });
+    await entered.promise;
+    h.agents.delete("session-a");
+
+    const pendingFence = request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await aborted.promise;
+    release.resolve();
+    const first = await Promise.race([
+      pendingSet.then(() => "set"),
+      pendingFence.then(() => "fence"),
+    ]);
+    expect(first).toBe("set");
+    const [setResult, fenceResult] = await Promise.all([pendingSet, pendingFence]);
+    expect(setResult.status).toBe(409);
+    expect(setResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(fenceResult.status).toBe(200);
+    expect(fenceResult.body).toMatchObject({
+      ok: true,
+      supported: true,
+      settled: true,
+      sessionId: "session-a",
+      revision: 2,
+      ackToken: "token-2",
+    });
+    expect(h.cwd.get("session-a")).toBe("/work/a");
+    expect(h.setCalls).toEqual([{ sessionId: "session-a", path: "/work/b" }]);
+  });
+
+  it("restores a committed set after a closed Session is fenced before B syncs", async () => {
+    const committed = deferred();
+    const release = deferred();
+    const aborted = deferred();
+    let firstSet = true;
+    const h = await fixture({
+      sessions,
+      beforeSetCommit: async ({ sessionId, path, emit, signal }) => {
+        if (sessionId !== "session-a" || path !== "/work/b" || !firstSet) return;
+        firstSet = false;
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
+        emit(path);
+        committed.resolve();
+        // The response is still blocked after the native commit.
+        await release.promise;
+      },
+    });
+    const pendingSet = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", { path: "/work/b" }),
+    });
+    await committed.promise;
+    expect(h.cwd.get("session-a")).toBe("/work/b");
+    h.agents.delete("session-a");
+
+    const pendingFence = request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceFor("session-a", {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await aborted.promise;
+    release.resolve();
+    const first = await Promise.race([
+      pendingSet.then(() => "set"),
+      pendingFence.then(() => "fence"),
+    ]);
+    expect(first).toBe("set");
+    const [setResult, fenceResult] = await Promise.all([pendingSet, pendingFence]);
+    expect(setResult.status).toBe(409);
+    expect(setResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(fenceResult.status).toBe(200);
+    expect(fenceResult.body).toMatchObject({
+      ok: true,
+      supported: true,
+      settled: true,
+      sessionId: "session-a",
+      revision: 2,
+      ackToken: "token-2",
+    });
+    expect(h.cwd.get("session-a")).toBe("/work/a");
+
+    const b = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-b", {
+        path: "/work/c",
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_002,
+        ackToken: "token-2",
+      }),
+    });
+    expect(b.status).toBe(200);
+    expect(h.cwd.get("session-b")).toBe("/work/c");
+
+    // A closed Session cannot modify its directory again through a late retry.
+    const lateRetry = await request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setFor("session-a", {
+        path: "/work/c",
+        revision: 3,
+        revisionIssuedAt: 1_700_000_000_003,
+        ackToken: "token-3",
+      }),
+    });
+    expect(lateRetry.status).toBe(409);
+    expect(lateRetry.body).toMatchObject({ ok: false, error: "session-not-live" });
+    expect(h.cwd.get("session-a")).toBe("/work/a");
+    expect(h.setCalls).toEqual([
+      { sessionId: "session-a", path: "/work/b" },
+      { sessionId: "session-a", path: "/work/a" },
+      { sessionId: "session-b", path: "/work/c" },
+    ]);
+  });
+});
+
+describe("F09 Host unsupported fence settlement", () => {
+  it("returns a settled 501 with full identity and advances the fence without the native service", async () => {
+    const h = await fixture({ withWorkingDirectory: false });
+    const fence = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    expect(fence.status).toBe(501);
+    expect(fence.body).toMatchObject({
+      ok: false,
+      supported: false,
+      settled: true,
+      sessionId: "session-1",
+      cwd: null,
+      instanceId: "instance-1",
+      bridgeGeneration: "generation-1",
+      revision: 2,
+      revisionIssuedAt: 1_700_000_000_001,
+      ackToken: "token-2",
+      error: "working-directory-service-missing",
+      reason: "dsh-working-directory-unsupported",
+    });
+    expect(h.setCalls).toEqual([]);
+
+    const stale = await request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({ revision: 1, ackToken: "token-1" }),
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({
+      ok: false,
+      error: "stale-revision",
+      latest: {
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+        kind: "fence",
+        fenceScope: "state",
+      },
+    });
+  });
+
+  it("drains an outstanding set before answering an unsupported fence", async () => {
+    const entered = deferred();
+    const release = deferred();
+    const aborted = deferred();
+    const h = await fixture({
+      beforeSetCommit: async ({ sessionId, path, signal }) => {
+        if (sessionId !== "session-1" || path !== "/work/b") return;
+        signal?.addEventListener("abort", () => aborted.resolve(), { once: true });
+        entered.resolve();
+        // This native call ignores the abort: the fence may not claim that no
+        // old operation remains until the call has actually finished.
+        await release.promise;
+      },
+    });
+    const pendingSet = request(`${h.base}${WORKSPACE_HOST_SET_PATH}`, {
+      method: "POST",
+      body: setBody(),
+    });
+    await entered.promise;
+    h.setWorkingDirectoryAvailable(false);
+
+    const pendingFence = request(`${h.base}${WORKSPACE_HOST_FENCE_PATH}`, {
+      method: "POST",
+      body: fenceBody({
+        revision: 2,
+        revisionIssuedAt: 1_700_000_000_001,
+        ackToken: "token-2",
+      }),
+    });
+    await aborted.promise;
+    release.resolve();
+    const first = await Promise.race([
+      pendingSet.then(() => "set"),
+      pendingFence.then(() => "fence"),
+    ]);
+    expect(first).toBe("set");
+    const [setResult, fenceResult] = await Promise.all([pendingSet, pendingFence]);
+    expect(setResult.status).toBe(409);
+    expect(setResult.body).toMatchObject({ ok: false, error: "superseded" });
+    expect(fenceResult.status).toBe(501);
+    expect(fenceResult.body).toMatchObject({
+      ok: false,
+      supported: false,
+      settled: true,
+      sessionId: "session-1",
+      revision: 2,
+      ackToken: "token-2",
+    });
+    expect(h.cwd.get("session-1")).toBe("/work/a");
   });
 });
 

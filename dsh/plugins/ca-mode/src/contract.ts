@@ -115,6 +115,12 @@ export interface HostFenceStamp {
 export interface HostFenceResponse {
   readonly ok: boolean;
   readonly supported: boolean;
+  /**
+   * True only when the Host explicitly proved that this fence is safely
+   * settled. An unsupported fence (HTTP 501) is accepted only with this flag
+   * and a complete matching identity.
+   */
+  readonly settled: boolean;
   readonly sessionId: string | null;
   readonly cwd: string | null;
   readonly revision: number | null;
@@ -320,6 +326,8 @@ function parseHostFenceStamp(value: unknown): HostFenceStamp | null {
 export function parseHostFenceResponse(raw: unknown): HostFenceResponse | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.ok !== "boolean" || typeof raw.supported !== "boolean") return null;
+  const settled = raw.settled === undefined ? false : raw.settled;
+  if (typeof settled !== "boolean") return null;
   const sessionId = optionalBoundedText(raw.sessionId, 128);
   const cwd = optionalBoundedText(raw.cwd, 4096);
   const revision = optionalNonNegativeInteger(raw.revision);
@@ -353,6 +361,7 @@ export function parseHostFenceResponse(raw: unknown): HostFenceResponse | null {
   return {
     ok: raw.ok,
     supported: raw.supported,
+    settled,
     sessionId,
     cwd,
     revision,

@@ -230,6 +230,9 @@ window.__ModuleLoader__.load({
               return null;
           if (typeof raw.ok !== "boolean" || typeof raw.supported !== "boolean")
               return null;
+          const settled = raw.settled === undefined ? false : raw.settled;
+          if (typeof settled !== "boolean")
+              return null;
           const sessionId = optionalBoundedText(raw.sessionId, 128);
           const cwd = optionalBoundedText(raw.cwd, 4096);
           const revision = optionalNonNegativeInteger(raw.revision);
@@ -262,6 +265,7 @@ window.__ModuleLoader__.load({
           return {
               ok: raw.ok,
               supported: raw.supported,
+              settled,
               sessionId,
               cwd,
               revision,
@@ -975,18 +979,17 @@ window.__ModuleLoader__.load({
                   reason,
                   retryable,
               });
+              const matchesIdentity = (parsed) => parsed.sessionId === sessionId &&
+                  parsed.instanceId === state.instanceId &&
+                  parsed.bridgeGeneration === state.bridgeGeneration &&
+                  parsed.revision === state.revision &&
+                  parsed.revisionIssuedAt === state.revisionIssuedAt &&
+                  parsed.ackToken === state.ackToken;
               if (response.ok) {
                   const parsed = (0, contract_js_1.parseHostFenceResponse)(response.body);
                   if (parsed === null)
                       return failed("CONFLICT", "fence-response-invalid");
-                  if (parsed.ok &&
-                      parsed.supported &&
-                      parsed.sessionId === sessionId &&
-                      parsed.instanceId === state.instanceId &&
-                      parsed.bridgeGeneration === state.bridgeGeneration &&
-                      parsed.revision === state.revision &&
-                      parsed.revisionIssuedAt === state.revisionIssuedAt &&
-                      parsed.ackToken === state.ackToken) {
+                  if (parsed.ok && parsed.supported && matchesIdentity(parsed)) {
                       return {
                           outcome: "ACCEPTED",
                           sessionId,
@@ -1020,6 +1023,27 @@ window.__ModuleLoader__.load({
                       return failed("CONFLICT", "stale-revision-unverified");
                   }
                   return failed("CONFLICT", error ?? "revision-conflict");
+              }
+              if (response.status === 501) {
+                  if (parsed === null)
+                      return failed("CONFLICT", "fence-response-invalid");
+                  if (parsed.ok === false &&
+                      parsed.supported === false &&
+                      parsed.settled === true &&
+                      matchesIdentity(parsed)) {
+                      // The Host has no native working-directory service, but it advanced
+                      // this Session's request state and confirmed that no older operation
+                      // is outstanding. That explicit proof is the only way UNSUPPORTED may
+                      // settle the fence; a generic 404/4xx or a foreign 501 must not.
+                      return {
+                          outcome: "UNSUPPORTED",
+                          sessionId,
+                          revision: state.revision,
+                          reason: parsed.reason ?? parsed.error ?? "dsh-working-directory-unsupported",
+                          retryable: false,
+                      };
+                  }
+                  return failed("CONFLICT", parsed.settled ? "fence-response-mismatch" : "fence-unsupported-unsettled");
               }
               if (response.status === 503 || response.status >= 500) {
                   return failed("RETRYABLE_FAILURE", `host-fence-http-${response.status}`);
@@ -1186,7 +1210,9 @@ window.__ModuleLoader__.load({
       }
       exports.WorkspaceRuntime = WorkspaceRuntime;
       function isSettledFence(result) {
-          return result.outcome === "ACCEPTED" || result.outcome === "SUPERSEDED_BY_NEWER";
+          return (result.outcome === "ACCEPTED" ||
+              result.outcome === "SUPERSEDED_BY_NEWER" ||
+              (result.outcome === "UNSUPPORTED" && !result.retryable));
       }
       /**
        * Verify the Host's reported latest stamp really supersedes this state before
