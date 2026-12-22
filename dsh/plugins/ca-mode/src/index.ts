@@ -1268,13 +1268,10 @@ function classifyRequest(
       // use the set route again when the user returns to the Session.
       return incoming.fenceScope === latest.fenceScope ? "same" : "newer";
     }
-    if (
-      incoming.kind === "fence" &&
-      latest.kind === "set" &&
-      incoming.fenceScope === "session-switch"
-    ) {
-      // Leaving a Session must be able to cancel a queued/executing set that
-      // was issued for the still-current C revision.
+    if (incoming.kind === "fence" && latest.kind === "set") {
+      // A state that no longer uses the set route (manual/unsupported/apply=false)
+      // or a Session switch must be able to cancel a queued/executing set issued
+      // for the still-current C revision before it can change the directory.
       return "newer";
     }
     if (
