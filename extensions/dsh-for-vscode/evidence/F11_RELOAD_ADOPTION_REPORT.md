@@ -21,7 +21,7 @@
 | 初始 F11 实施提交 | `e73ab87a5df37131dab41334d6a5b3f4ae88e88a` |
 | R01–R04 整改 Base SHA（整改开始前 Head） | `20936097538097812516135b55303a489d37232c` |
 | 整改修复 + 验收脚本提交（实际 GUI 测试 Head） | `3ba95f40e35e629e88551297337431ec7a76b96e` |
-| 整改证据提交 | `2511eee2a421ab533ff63a452f8172acffd2beba` |
+| 整改证据提交 | `2511eee2a421ab533ff63a452f8172acffd2beba`；日志编码规范化 `c3005802fe528c1908ffc550a1a4477682a41008` |
 | 整改证据目录 | `extensions/dsh-for-vscode/evidence/f11-remediation-3ba95f4/` |
 | 目标分支 | `feat/c3-workspace-binding-dynamic-sync-20261221`（PR #18 原分支） |
 | 环境 | Windows NT 10.0.26300.0（win32-x64）、VS Code 1.151.1、Node v24.18.0、pnpm 10.34.10；初始轮 DSH 0.3.0-rc.2，整改轮 DSH 0.2.2-rc.5（pinned） |
@@ -723,7 +723,8 @@ T-F 关键检查（24/24）包括：
   `3ba95f40e35e629e88551297337431ec7a76b96e`
   （`fix(c3): harden F11 session store and window identity`）。
 - 整改轮证据提交：`2511eee2a421ab533ff63a452f8172acffd2beba`
-  （`test(c3): add F11 remediation evidence for R01-R04`）。
+  （`test(c3): add F11 remediation evidence for R01-R04`）；`c300580` 将 PowerShell
+  重定向产生的 UTF-16 日志规范为 UTF-8 并刷新证据哈希。
 - 证据 / 报告提交及最终 Head SHA：见 PR #18 的最新 Head / 交付评论；本报告不伪造或预填
   CI 结论。
 - Commit 清单：
@@ -732,7 +733,8 @@ T-F 关键检查（24/24）包括：
   - 后续测试夹具修复提交：`manager.test.ts` / `manager-stop-semantics.test.ts` 注入已死亡
     Owner 的确定性 `probeAlive`（产品代码不变）。
   - 整改轮：`3ba95f4`（R02/R03 产品修复、单元测试、T-J/T-F 验收脚本可选干净 VSIX /
-    pinned DSH 接线）、`2511eee`（R01–R04 证据）、本报告更新提交。
+    pinned DSH 接线）、`2511eee`（R01–R04 证据）、`c300580`（证据日志编码规范化）、
+    本报告更新提交。
 - CI：以 PR #18 当前 Head 的 GitHub Actions 结果为准；本报告本地执行了上述命令并记录
   退出码/汇总。未观察到 CI 结果前不标记 CI PASS。
 - 未解决问题 / 限制：见 A.6、R.7；独立复核整改轮状态为 **NOT_RUN**。
