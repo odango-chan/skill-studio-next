@@ -457,6 +457,16 @@ export class WorkspaceSync {
     };
   }
 
+  /**
+   * Session id carried by the most recently accepted ack, or null when that ack
+   * had none. Unlike the diagnostic last-known id this never carries an older
+   * Session through a `no-session` ack, so the restore confirmation can rely on
+   * it; it is side-effect free.
+   */
+  lastAcceptedSessionId(): string | null {
+    return this.lastAck?.ack.sessionId ?? null;
+  }
+
   /** Stop accepting bridge requests and drop the ack conversation. */
   dispose(): void {
     this.disposed = true;

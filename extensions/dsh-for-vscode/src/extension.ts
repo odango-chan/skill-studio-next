@@ -15,6 +15,8 @@ import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import type { WindowIdentity } from "./instance/window-identity.js";
+import { deriveWindowIdentity } from "./instance/window-identity.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
@@ -128,13 +130,22 @@ export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
   getActiveWorkspaceRoot: () => string | null = () => null,
+  windowIdentity: WindowIdentity = deriveWindowIdentity({
+    logUriPath: context.logUri?.fsPath ?? null,
+    sessionId: vscode.env.sessionId,
+    ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
+    mainPid: process.env.VSCODE_PID ?? null,
+  }),
 ): DshInstanceManager {
   const folders = workspaceFolderFacts();
   const pluginMode = pluginResourceMode(context);
   return new DshInstanceManager({
     extensionPath: context.extensionPath,
     globalStoragePath: context.globalStorageUri.fsPath,
-    windowId: String(vscode.env.sessionId),
+    windowId: windowIdentity.id,
+    windowSessionId: windowIdentity.sessionId,
+    windowIdentitySource: windowIdentity.source,
+    legacyWindowId: windowIdentity.legacyWindowId ?? undefined,
     windowProcessId: process.pid,
     workspaceFolders: folders.folders,
     getActiveWorkspaceRoot,
@@ -177,20 +188,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL);
   context.subscriptions.push(output);
   const log = createLogger(output);
+  const windowIdentity = deriveWindowIdentity({
+    logUriPath: context.logUri?.fsPath ?? null,
+    sessionId: vscode.env.sessionId,
+    ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
+    mainPid: process.env.VSCODE_PID ?? null,
+  });
   log("extension.activate", {
     extensionVersion: context.extension.packageJSON.version,
     vscodeVersion: vscode.version,
     platform: `${process.platform}-${process.arch}`,
     sessionId: vscode.env.sessionId,
+    windowId: windowIdentity.id,
+    windowIdentitySource: windowIdentity.source,
+    windowLogSession: windowIdentity.logSession,
+    windowLogWindow: windowIdentity.logWindow,
     isTrusted: vscode.workspace.isTrusted,
   });
+  if (windowIdentity.source !== "vscode-log-uri") {
+    log("extension.window-identity.fallback", {
+      reason: "window-log-path-unavailable",
+      source: windowIdentity.source,
+    });
+  }
 
   const binding = new WorkspaceBinding({
     folders: workspaceRoots(),
     log: (event, data) => log(event, data),
   });
   // The manager follows the binding's active root as the real DSH cwd.
-  const manager = createManager(context, log, () => activeWorkspaceRoot(binding));
+  const manager = createManager(context, log, () => activeWorkspaceRoot(binding), windowIdentity);
   // C3: the dynamic workspace channel. It never restarts the instance; it
   // serves the binding's current revision through the existing Local Bridge.
   const workspaceSync = new WorkspaceSync({

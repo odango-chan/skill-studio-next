@@ -20,6 +20,19 @@ export const OWNER_VALUE = "skill-studio-vscode";
 export const INSTANCE_ENV = "DSH_SKILL_STUDIO_INSTANCE";
 /** This extension's id, recorded as the instance owner. */
 export const OWNER_ID = "odango-chan.skill-studio-dsh";
+/**
+ * A DSH Session id as observed through the validated workspace bridge. Session
+ * ids are used to address DSH's own persisted selection, so an id is accepted
+ * only as a bounded, path-safe segment. This is not an instance-identity field.
+ */
+export const SESSION_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/u;
+
+/** Whether a value is safe to carry as a DSH Session id. */
+export function isSafeSessionId(value: unknown): value is string {
+  return (
+    typeof value === "string" && value !== "." && value !== ".." && SESSION_ID_PATTERN.test(value)
+  );
+}
 /** Current persisted instance-record schema. Legacy records are not migrated. */
 export const RECORD_SCHEMA = 2;
 /** Name of the DSH profile created inside every managed instance home. */
@@ -225,7 +238,17 @@ export interface InstanceRecord {
   instanceId: string;
   owner: string;
   ownerMarker: string;
+  /**
+   * Stable logical VS Code window identity. It is derived from the window's
+   * VS Code log directory and survives a window reload / workspace-folder switch.
+   * Older records stored `vscode.env.sessionId` here; the manager migrates those
+   * only while the current renderer session still proves that value.
+   */
   windowId: string;
+  /** The current VS Code renderer session id (diagnostic; changes on reload). */
+  windowSessionId?: string | null;
+  /** How `windowId` was derived (`vscode-log-uri` or the fallback `vscode-session-id`). */
+  windowIdentitySource?: string | null;
   windowProcessId: number;
   workspaceKey: string;
   workspaceFolders: string[];
@@ -253,6 +276,13 @@ export interface InstanceRecord {
   fromDefaultProfile?: string | null;
   patchPaths?: string[];
   adapterPort?: number;
+  /**
+   * The last DSH main-view Session id reported by the validated B workspace
+   * bridge. DSH's own UI selection is persisted in the webview origin's
+   * localStorage; this record is the authoritative, reload-safe source used to
+   * restore that selection after the webview is rebuilt.
+   */
+  activeSessionId?: string | null;
   startedAt: string;
   heartbeatAt: string;
   state: string;

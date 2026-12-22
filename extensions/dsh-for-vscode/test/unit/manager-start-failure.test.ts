@@ -490,6 +490,9 @@ describe("IR-01 startup failure cleanup", () => {
         secretStore: secrets,
         probeProcess: async () => (killed ? null : matchingFacts(record)),
         probeListener: async () => null,
+        // The old Extension Host is dead in a real reload; this record only
+        // needs its unfinished cleanup recovered.
+        probeAlive: async () => false,
         killProcess: killProcess as never,
         stopGoneTimeoutMs: 20,
         stopGonePollMs: 5,

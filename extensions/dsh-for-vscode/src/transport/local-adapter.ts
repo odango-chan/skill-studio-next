@@ -22,6 +22,14 @@
  *  - It never rewrites the DSH HTML or injects styles/scripts into it. The DSH
  *    document is proxied byte-for-byte.
  *
+ * ## Session restore entry
+ *
+ * A frame entry may carry `SESSION_RESUME_PARAM`. The adapter then serves one
+ * adapter-origin bootstrap page that writes DSH's own localStorage selection
+ * pointer and redirects to the unmodified DSH entry. That page renders no chat,
+ * creates no Session and never opens a Session log. The secret-bearing entry
+ * navigation is still required, and the DSH document itself is never modified.
+ *
  * ## Access control (ported verbatim)
  *
  * A random path token is not a sufficient boundary on its own: a token in a URL
@@ -43,7 +51,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
-import type { LogSink } from "../instance/contracts.js";
+import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
 import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
@@ -54,6 +62,13 @@ export const ADAPTER_SECRET_HEADER = "x-skill-studio-adapter";
 export const ADAPTER_SECRET_PARAM = "__adapter";
 /** Sub-protocol token prefix carrying the secret on a WebSocket handshake. */
 export const ADAPTER_SECRET_PROTOCOL_PREFIX = "skill-studio-adapter.";
+/**
+ * Optional entry-navigation marker that asks the adapter to write DSH's own
+ * persisted Session selection before the real UI boots.
+ */
+export const SESSION_RESUME_PARAM = "__skill-studio-resume-session";
+/** DSH's localStorage key for its main-view Session selection. */
+export const DSH_SESSION_SELECTION_KEY = "dsh.sessions.current";
 
 /** Health probe timeout: the upstream is local and already verified. */
 const PROBE_TIMEOUT_MS = 800;
@@ -170,6 +185,12 @@ export interface LocalAdapter {
   /** Entry URL carrying the per-start secret; the iframe `src`. */
   baseUrl: string;
   frameUrl: string;
+  /**
+   * Entry URL that first sets DSH's own persisted selection to `sessionId` in a
+   * same-origin bootstrap page and then redirects to the unmodified entry.
+   * Invalid/absent ids return the ordinary `baseUrl`.
+   */
+  resumeUrl(sessionId: string | null | undefined): string;
   statusUrl: string;
   secret: string;
   health(): Promise<AdapterHealth>;
@@ -388,6 +409,10 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     response.end("adapter access denied");
   }
 
+  // Filled once the listener has bound. The server closure only reads it after
+  // that point; an early request before the bind therefore fails closed.
+  let resumeTargetUrl = "";
+
   const server = http.createServer((incoming, response) => {
     const parsedUrl = new URL(incoming.url ?? "/", "http://adapter.invalid");
     if (parsedUrl.pathname === `${prefix}/__status`) {
@@ -442,6 +467,50 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         refuse(response, access.reason);
         return;
       }
+    }
+
+    // One-shot Session selection bootstrap. Only the secret-bearing entry
+    // navigation may ask for it; the real DSH document is still proxied
+    // byte-for-byte after the redirect.
+    const requestedResumeSession = new URLSearchParams(rawQuery).get(SESSION_RESUME_PARAM);
+    if (requestedResumeSession !== null) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("method not allowed");
+        return;
+      }
+      if (!isEntryNavigation || !entryAdmits) {
+        refuse(response, "session-resume-requires-entry-secret");
+        return;
+      }
+      if (!isSafeSessionId(requestedResumeSession)) {
+        response.writeHead(400, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("invalid session id");
+        return;
+      }
+      if (resumeTargetUrl === "") {
+        response.writeHead(503, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("adapter is not ready");
+        return;
+      }
+      serveSessionRestorePage(
+        response,
+        requestedResumeSession,
+        resumeTargetUrl,
+        incoming.method === "HEAD",
+      );
+      bump("requests");
+      return;
     }
 
     // The controlled DSH page's own theme channel. It is same-origin with the
@@ -699,12 +768,18 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const adapterOrigin = `http://127.0.0.1:${bound.port}`;
   accessPolicy.adapterOrigin = adapterOrigin;
   accessPolicy.upstreamOrigins = [`http://${host.authority}`];
+  const baseUrl = `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`;
+  resumeTargetUrl = baseUrl;
   return {
     origin: adapterOrigin,
     port: bound.port,
     prefix,
-    baseUrl: `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`,
-    frameUrl: `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`,
+    baseUrl,
+    frameUrl: baseUrl,
+    resumeUrl(sessionId: string | null | undefined): string {
+      if (!isSafeSessionId(sessionId)) return baseUrl;
+      return `${baseUrl}&${SESSION_RESUME_PARAM}=${encodeURIComponent(sessionId)}`;
+    },
     statusUrl: `${adapterOrigin}${prefix}/__status`,
     secret,
     health,
@@ -805,6 +880,65 @@ function handleBridgeAck(
     }
     answer(decision.status, decision.body);
   });
+}
+
+/**
+ * JSON-encode a value for an inline classic script. Escaping `<`/`>` prevents a
+ * literal `</script>` (or `<!--`) from terminating the block; U+2028/U+2029 are
+ * legal JSON but line terminators in JavaScript.
+ */
+function scriptString(value: string): string {
+  return JSON.stringify(String(value))
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+/**
+ * Serve the adapter-origin page that writes DSH's persisted main-view Session
+ * selection and then redirects to the unmodified DSH entry URL.
+ */
+function serveSessionRestorePage(
+  response: http.ServerResponse,
+  sessionId: string,
+  targetUrl: string,
+  headOnly: boolean,
+): void {
+  const nonce = randomBytes(16).toString("base64");
+  const storedSelection = JSON.stringify({ sessionId });
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restoring DSH Session</title>
+</head>
+<body>
+<script nonce="${nonce}">
+(function () {
+  try {
+    window.localStorage.setItem(${scriptString(DSH_SESSION_SELECTION_KEY)}, ${scriptString(storedSelection)});
+  } catch (error) {
+    // The redirect below still lands on the real DSH UI. A failed restoration is
+    // diagnosed from the validated Session observation, never assumed.
+  }
+  window.location.replace(${scriptString(targetUrl)});
+})();
+</script>
+</body>
+</html>`;
+  const body = Buffer.from(html, "utf8");
+  response.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "content-length": body.byteLength,
+    "cache-control": "no-store",
+    pragma: "no-cache",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+  });
+  response.end(headOnly ? undefined : body);
 }
 
 /** Split a RAW request target into path and query without normalising the tail. */

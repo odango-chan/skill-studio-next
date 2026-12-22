@@ -644,43 +644,24 @@ describe("cleanupStoppedRecord", () => {
   });
 });
 
-describe("cross-window adoption and janitor policy", () => {
+describe("logical-window adoption and janitor policy", () => {
   const now = Date.parse("2026-12-14T10:10:00.000Z");
 
   it("adopts this window's own record regardless of heartbeat", () => {
-    expect(canAdopt(makeRecord({ windowId: "window-a" }), { windowId: "window-a", now })).toBe(
-      true,
-    );
+    expect(canAdopt(makeRecord({ windowId: "window-a" }), { windowId: "window-a" })).toBe(true);
   });
 
-  it("never adopts a live other window's record", () => {
-    expect(
-      canAdopt(makeRecord({ windowId: "window-b", heartbeatAt: "2026-12-14T09:00:00.000Z" }), {
-        windowId: "window-a",
-        windowAlive: true,
-        now,
-      }),
-    ).toBe(false);
-  });
-
-  it("adopts a provably dead window's stale record", () => {
-    expect(
-      canAdopt(makeRecord({ windowId: "window-b", heartbeatAt: "2026-12-14T09:00:00.000Z" }), {
-        windowId: "window-a",
-        windowAlive: false,
-        now,
-      }),
-    ).toBe(true);
-  });
-
-  it("never adopts a dead window's fresh-heartbeat record (a reload is in progress)", () => {
-    expect(
-      canAdopt(makeRecord({ windowId: "window-b", heartbeatAt: "2026-12-14T10:09:50.000Z" }), {
-        windowId: "window-a",
-        windowAlive: false,
-        now,
-      }),
-    ).toBe(false);
+  it("never adopts another window's record, whether it looks live or dead", () => {
+    const live = makeRecord({
+      windowId: "window-b",
+      heartbeatAt: "2026-12-14T10:09:59.000Z",
+    });
+    const stale = makeRecord({
+      windowId: "window-b",
+      heartbeatAt: "2026-12-14T09:00:00.000Z",
+    });
+    expect(canAdopt(live, { windowId: "window-a" })).toBe(false);
+    expect(canAdopt(stale, { windowId: "window-a" })).toBe(false);
   });
 
   it("never adopts retired records or other owners", () => {
@@ -693,24 +674,53 @@ describe("cross-window adoption and janitor policy", () => {
     expect(canAdopt(makeRecord({ owner: "x" }), { windowId: "window-a" })).toBe(false);
   });
 
-  it("ranks this window's own record above a newer foreign record", () => {
-    const own = makeRecord({
-      instanceId: "own",
+  it("migrates only a legacy record whose windowId is the current renderer session", () => {
+    const legacy = makeRecord({ windowId: "renderer-session-1" });
+    expect(
+      canAdopt(legacy, {
+        windowId: "stable-window-a",
+        legacyWindowId: "renderer-session-1",
+      }),
+    ).toBe(true);
+    expect(
+      canAdopt(legacy, {
+        windowId: "stable-window-a",
+        legacyWindowId: "renderer-session-2",
+      }),
+    ).toBe(false);
+  });
+
+  it("ranks this window's stable record above a legacy match and any foreign record", () => {
+    const stable = makeRecord({
+      instanceId: "stable",
       windowId: "window-a",
       heartbeatAt: "2026-12-14T10:00:00.000Z",
+    });
+    const legacy = makeRecord({
+      instanceId: "legacy",
+      windowId: "renderer-session-1",
+      heartbeatAt: "2026-12-14T10:09:00.000Z",
     });
     const foreign = makeRecord({
       instanceId: "foreign",
       windowId: "window-b",
-      heartbeatAt: "2026-12-14T10:09:00.000Z",
+      heartbeatAt: "2026-12-14T10:09:30.000Z",
     });
-    const chosen = chooseRestorable([foreign, own], {
-      workspaceKey: "workspace-key",
+    const chosen = chooseRestorable([foreign, legacy, stable], {
       windowId: "window-a",
-      windowAlive: (record) => record.windowId === "window-a",
-      now,
+      legacyWindowId: "renderer-session-1",
     });
-    expect(chosen?.instanceId).toBe("own");
+    expect(chosen?.instanceId).toBe("stable");
+  });
+
+  it("chooses the current renderer-session legacy record when no stable record exists", () => {
+    const legacy = makeRecord({ instanceId: "legacy", windowId: "renderer-session-1" });
+    const foreign = makeRecord({ instanceId: "foreign", windowId: "window-b" });
+    const chosen = chooseRestorable([foreign, legacy], {
+      windowId: "stable-window-a",
+      legacyWindowId: "renderer-session-1",
+    });
+    expect(chosen?.instanceId).toBe("legacy");
   });
 
   it("keeps this window's record adoptable after workspace folders change", () => {
@@ -725,12 +735,26 @@ describe("cross-window adoption and janitor policy", () => {
       workspaceKey: "new-workspace-key",
     });
     const chosen = chooseRestorable([foreign, own], {
-      workspaceKey: "new-workspace-key",
       windowId: "window-a",
-      windowAlive: (record) => record.windowId === "window-a",
-      now,
     });
     expect(chosen?.instanceId).toBe("own-reloaded");
+  });
+
+  it("never uses a shared workspaceKey to select another window's record", () => {
+    const own = makeRecord({
+      instanceId: "own",
+      windowId: "window-a",
+      workspaceKey: "shared-workspace",
+    });
+    const otherWindowSameWorkspace = makeRecord({
+      instanceId: "other-window",
+      windowId: "window-b",
+      workspaceKey: "shared-workspace",
+    });
+    expect(
+      chooseRestorable([otherWindowSameWorkspace, own], { windowId: "window-a" }),
+    ).toMatchObject({ instanceId: "own" });
+    expect(chooseRestorable([otherWindowSameWorkspace], { windowId: "window-a" })).toBeNull();
   });
 
   it("janitor stops only stale own records or provably dead foreign records", () => {

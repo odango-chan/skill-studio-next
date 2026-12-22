@@ -28,10 +28,12 @@
  *
  * ## Windows and cross-window ownership
  *
- * A record also carries the id of the VS Code window that wrote it (`windowId`) and
- * that window's extension-host process id. The janitor and adoption only ever touch
- * a record this window owns, or a foreign record whose owning window process is
- * **provably dead**; a live other window's instance is never killed or stolen. Any
+ * A record also carries the stable id of the logical VS Code window that wrote it
+ * (`windowId`) and that window's current extension-host process id. Adoption is
+ * strictly same-window: a record written by another VS Code window is never
+ * adopted, even when its process is dead. The janitor may clean a foreign record
+ * only when its owning window process is **provably dead** and its heartbeat is
+ * stale; a live or unknown other window's instance is never touched. Any
  * uncertainty about liveness means "do nothing".
  */
 
@@ -986,7 +988,7 @@ export function dshCompatibility(
   };
 }
 
-/** A record whose owning window may still exist (or whose liveness is unknown). */
+/** A record already retired by a verified stop/reaper (never restorable). */
 function isRetiredState(record: InstanceRecord): boolean {
   return record.state === INSTANCE_STATE.STOPPED || record.state === INSTANCE_STATE.STALE;
 }
@@ -994,82 +996,78 @@ function isRetiredState(record: InstanceRecord): boolean {
 /**
  * Whether this window may adopt a registry record.
  *
- * Only two cases are allowed:
- *  (a) a record this same window wrote (a Chat reopen, or the previous extension
- *      host after a reload — `windowId` survives an extension-host reload);
- *  (b) a foreign record whose owning window process is **provably dead** (a
- *      crashed window), which would otherwise leak its orphaned instance.
- *
- * A live other window's instance is never adopted, and unknown liveness counts as
- * live.
+ * Only a record written by this same logical window is adoptable. A record from
+ * another window is never adopted, even when that window's extension host is
+ * provably dead: the janitor may clean such an orphan, but using it would mix
+ * another window's Session/Chat into this one. "Same window" is the stable
+ * logical window id, plus the current renderer session id only as the one-time
+ * migration aid for records written by the previous build.
  */
 export function canAdopt(
   record: InstanceRecord | null,
   options: {
     windowId?: string;
-    windowAlive?: boolean | null;
-    now?: number;
-    staleMs?: number;
+    legacyWindowId?: string;
   } = {},
 ): boolean {
   if (!record || record.owner !== OWNER_ID) return false;
   if (typeof record.instanceId !== "string") return false;
   if (isRetiredState(record)) return false;
-  if (options.windowId && record.windowId === options.windowId) return true;
-  if (options.windowAlive !== false) return false;
-  // A foreign record's dead extension-host PID is not enough during a reload: the
-  // old host is dead but the new one is about to adopt this record. Require the
-  // heartbeat to be stale too, so another window cannot steal a reloading window's
-  // live instance and rewrite its owner mid-reload.
-  const heartbeat = Date.parse(String(record.heartbeatAt ?? record.startedAt ?? ""));
-  const now = options.now ?? Date.now();
-  const staleMs = options.staleMs ?? STALE_HEARTBEAT_MS;
-  return !Number.isFinite(heartbeat) || now - heartbeat > staleMs;
+  return windowIdMatches(record.windowId, options);
+}
+
+/**
+ * Whether a persisted window id belongs to the current logical window.
+ *
+ * `legacyWindowId` is only supplied for the one-time migration from the previous
+ * record format, where `windowId` was the renderer session id. It must never be
+ * used for a live cross-window decision.
+ */
+export function windowIdMatches(
+  windowId: unknown,
+  options: { windowId?: string; legacyWindowId?: string },
+): boolean {
+  if (typeof windowId !== "string" || windowId === "") return false;
+  if (
+    typeof options.windowId === "string" &&
+    options.windowId !== "" &&
+    windowId === options.windowId
+  ) {
+    return true;
+  }
+  // The legacy id is the current renderer session id. Treat it as a migration
+  // aid only; it is not stable across a window reload.
+  return (
+    typeof options.legacyWindowId === "string" &&
+    options.legacyWindowId !== "" &&
+    windowId === options.legacyWindowId
+  );
 }
 
 /**
  * Pick the record this window should try to restore.
  *
- * Candidates are the current workspace's records plus the same window's records
- * across a VS Code workspace-folder change, then filtered by {@link canAdopt}
- * (no foreign live window is ever stolen) and ranked: this window's own record
- * first, then the most recently heartbeated one (the previous extension host of
- * this same window after a reload). Ownership is still re-verified before use.
+ * Candidates are strictly the current logical window's records (plus the
+ * one-time legacy renderer-session match), independent of the current workspace
+ * key: the workspace can change without changing the logical window, and two
+ * windows can share a workspace. Ownership is still re-verified before use.
  */
 export function chooseRestorable(
   records: readonly InstanceRecord[],
   options: {
-    workspaceKey: string;
     windowId?: string;
-    windowAlive?: (record: InstanceRecord) => boolean | null;
-    now?: number;
-    staleMs?: number;
+    /** Previous-format `windowId` (the current renderer session id), if any. */
+    legacyWindowId?: string;
   },
 ): InstanceRecord | null {
   const windowId = options.windowId;
-  const windowAliveFor =
-    typeof options.windowAlive === "function" ? options.windowAlive : () => null;
   const candidates = (records ?? [])
     .filter((record) => record && record.owner === OWNER_ID)
-    .filter(
-      (record) =>
-        record.workspaceKey === options.workspaceKey ||
-        // Adding/removing a workspace folder changes workspaceKey, and VS Code
-        // may restart the Extension Host while the same VS Code window remains.
-        // The window id is the stable ownership fact across that reload.
-        (windowId !== undefined && record.windowId === windowId),
-    )
     .filter((record) => typeof record.instanceId === "string")
-    .filter((record) =>
-      canAdopt(record, {
-        windowId,
-        windowAlive: windowAliveFor(record),
-        now: options.now,
-        staleMs: options.staleMs,
-      }),
-    );
+    .filter((record) => canAdopt(record, options));
   if (candidates.length === 0) return null;
   candidates.sort((left, right) => {
+    // Prefer the stable window identity over a legacy renderer-session match.
     const ownLeft = windowId && left.windowId === windowId ? 1 : 0;
     const ownRight = windowId && right.windowId === windowId ? 1 : 0;
     if (ownLeft !== ownRight) return ownRight - ownLeft;
@@ -1093,6 +1091,7 @@ export function janitorDecision(
   record: InstanceRecord | null,
   options: {
     windowId?: string;
+    legacyWindowId?: string;
     windowAlive?: boolean | null;
     now?: number;
     staleMs?: number;
@@ -1105,7 +1104,7 @@ export function janitorDecision(
   const heartbeat = Date.parse(String(record.heartbeatAt ?? record.startedAt ?? ""));
   const stale = !Number.isFinite(heartbeat) || now - heartbeat > staleMs;
   if (!stale) return "skip";
-  const own = typeof options.windowId === "string" && record.windowId === options.windowId;
+  const own = windowIdMatches(record.windowId, options);
   if (!own && options.windowAlive !== false) return "skip";
   return "stop";
 }

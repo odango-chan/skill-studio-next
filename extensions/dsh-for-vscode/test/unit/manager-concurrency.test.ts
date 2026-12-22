@@ -138,6 +138,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
         managerOptions(storage, secrets, {
           windowId: "window-b",
           windowProcessId: 2222,
+          probeAlive: async () => false,
           ...probes,
         }),
       ),
@@ -236,6 +237,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
         managerOptions(storage, secrets, {
           windowId: "window-b",
           windowProcessId: 2222,
+          probeAlive: async () => false,
           probeProcess: async () => null,
           probeListener: async () => null,
         }),
@@ -404,7 +406,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     const seed = makeRecord({
       instanceId,
       workspaceKey: "no-workspace",
-      windowId: "window-a",
+      windowId: "window-b",
       windowProcessId: 1111,
       state: INSTANCE_STATE.RUNNING,
       heartbeatAt: "2026-12-15T10:00:00.000Z",
@@ -412,7 +414,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     const managerA = track(
       new DshInstanceManager(
         managerOptions(storage, secrets, {
-          windowId: "window-a",
+          windowId: "window-b",
           windowProcessId: 1111,
         }),
       ),
@@ -455,7 +457,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     const staleMemory = makeRecord({
       instanceId,
       workspaceKey: "no-workspace",
-      windowId: "window-a",
+      windowId: "window-b",
       windowProcessId: 1111,
       state: INSTANCE_STATE.RUNNING,
       heartbeatAt: "2026-12-15T10:00:00.000Z",
@@ -570,10 +572,10 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     expect(manager.registry.get(instanceId)?.lastStopAttempt).toBeUndefined();
   });
 
-  it("F03: a waiting window revalidates ownership under the claim and does not steal B's instance", async () => {
-    const storage = tempDirectory("ssn-f03-race-");
+  it("F03: two Extension Hosts of one logical window cannot both adopt the same instance", async () => {
+    const storage = tempDirectory("ssn-f03-same-window-");
     const secrets = new MemorySecrets();
-    const instanceId = "f03-adopt-race";
+    const instanceId = "f03-same-window-race";
     const seed = makeRecord({
       instanceId,
       workspaceKey: "no-workspace",
@@ -592,12 +594,13 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     });
     const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
     const probeProcess = async (pid: number) => (pid === seed.pid ? matchingFacts(seed) : null);
-    const managerB = track(
+    const probeAlive = async (pid: number) => pid === 2222 || pid === 3333;
+    const managerA = track(
       new DshInstanceManager(
         managerOptions(storage, secrets, {
-          windowId: "window-b",
+          windowId: "window-a",
           windowProcessId: 2222,
-          probeAlive: async (pid) => (pid === 1111 ? false : pid === 2222),
+          probeAlive,
           probeProcess,
           probeListener: async () => null,
           redeemLaunchToken: redeem,
@@ -607,32 +610,12 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
       ),
       storage,
     );
-
-    let releaseC = (): void => {};
-    let enteredC = (): void => {};
-    const gate = new Promise<void>((resolve) => {
-      releaseC = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      enteredC = resolve;
-    });
-    let gated = false;
-    const cAlive = vi.fn(async (pid: number) => {
-      if (pid === 1111 && !gated) {
-        gated = true;
-        enteredC();
-        await gate;
-        return false;
-      }
-      if (pid === 2222 || pid === 3333) return true;
-      return false;
-    });
-    const managerC = track(
+    const managerB = track(
       new DshInstanceManager(
         managerOptions(storage, secrets, {
-          windowId: "window-c",
+          windowId: "window-a",
           windowProcessId: 3333,
-          probeAlive: cAlive,
+          probeAlive,
           probeProcess,
           probeListener: async () => null,
           redeemLaunchToken: redeem,
@@ -641,40 +624,34 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
         }),
       ),
     );
-    managerB.registry.save(seed);
+    managerA.registry.save(seed);
     await secrets.store(
       `skillStudio.dshInstance.${instanceId}.launchToken`,
       "http://127.0.0.1:54321/?token=t",
     );
 
-    // C read the old window-A record and is deciding about its dead owner while B
-    // is about to adopt it. B completes its claim-protected adoption first.
-    const cAdopt = managerC.adopt();
-    await entered;
-    const adoptedB = await managerB.adopt();
-    expect(adoptedB).toMatchObject({ status: "adopted", instanceId });
-    releaseC();
-    const adoptedC = await cAdopt;
-
-    expect(adoptedC.status).toBe("none");
-    // C's post-claim ownership check used the fresh owning-window PID (B's 2222),
-    // not only the pre-claim window-A snapshot (1111).
-    expect(cAlive).toHaveBeenCalledWith(2222);
-    expect(managerB.registry.get(instanceId)).toMatchObject({
-      state: INSTANCE_STATE.RUNNING,
-      windowId: "window-b",
-      windowProcessId: 2222,
-    });
-    expect(managerB.ownsHost).toBe(true);
-    expect(managerC.record).toBeNull();
-    expect(managerC.hostInfo).toBeNull();
-    expect(managerC.ownsHost).toBe(false);
+    // Both hosts believe the record is theirs (same stable window id) and race
+    // for adoption. The per-window lifecycle claim serializes them, and the
+    // winner's live Extension Host PID prevents the loser from taking it over.
+    const results = await Promise.all([managerA.adopt(), managerB.adopt()]);
+    const adopted = results.filter((result) => result.status === "adopted");
+    const none = results.filter((result) => result.status === "none");
+    expect(adopted).toHaveLength(1);
+    expect(none).toHaveLength(1);
+    const record = managerA.registry.get(instanceId);
+    expect(record).toMatchObject({ state: INSTANCE_STATE.RUNNING, windowId: "window-a" });
+    expect([2222, 3333]).toContain(record?.windowProcessId);
+    const winners = [managerA, managerB].filter((manager) => manager.ownsHost);
+    expect(winners).toHaveLength(1);
+    expect(managerA.registry.get(instanceId)?.windowProcessId).toBe(
+      winners[0]?.record?.windowProcessId,
+    );
     expect(killProcess).not.toHaveBeenCalled();
     expect(spawnProcess).not.toHaveBeenCalled();
     expect(secrets.values.has(`skillStudio.dshInstance.${instanceId}.launchToken`)).toBe(true);
   });
 
-  it("F03: UNKNOWN owning-window liveness keeps the stale record and never adopts it", async () => {
+  it("F03: UNKNOWN owner liveness keeps the stale record and never adopts it", async () => {
     const storage = tempDirectory("ssn-f03-unknown-");
     const secrets = new MemorySecrets();
     const instanceId = "f03-adopt-unknown";
@@ -693,7 +670,7 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     const manager = track(
       new DshInstanceManager(
         managerOptions(storage, secrets, {
-          windowId: "window-c",
+          windowId: "window-a",
           windowProcessId: 3333,
           probeAlive: async () => null,
           probeProcess: async () => matchingFacts(seed),
@@ -794,28 +771,12 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     const spawnProcess = vi.fn(() => {
       throw new Error("a deleted record must not be restored or started");
     });
-    let releaseC = (): void => {};
-    let enteredC = (): void => {};
-    const gate = new Promise<void>((resolve) => {
-      releaseC = resolve;
-    });
-    const entered = new Promise<void>((resolve) => {
-      enteredC = resolve;
-    });
-    let gated = false;
     const managerC = track(
       new DshInstanceManager(
         managerOptions(storage, secrets, {
-          windowId: "window-c",
+          windowId: "window-a",
           windowProcessId: 3333,
-          probeAlive: async () => {
-            if (!gated) {
-              gated = true;
-              enteredC();
-              await gate;
-            }
-            return false;
-          },
+          probeAlive: async () => false,
           probeProcess: async () => matchingFacts(seed),
           probeListener: async () => null,
           redeemLaunchToken: async (_url, authority) => ({
@@ -833,11 +794,9 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
       `skillStudio.dshInstance.${instanceId}.launchToken`,
       "http://127.0.0.1:54321/?token=t",
     );
-    const cAdopt = managerC.adopt();
-    await entered;
-
-    // Another coordinator holds the claim, deletes the record under it, and only
-    // then releases; C's wait must end with a fresh read of "no record".
+    // Another coordinator holds the per-instance claim before this host starts
+    // its adoption wait. The record is deleted while the host is blocked on the
+    // claim, so its post-claim fresh read must observe "no record".
     const held = await acquireInstanceClaim({
       directory: managerC.registry.directory,
       instanceId,
@@ -860,10 +819,10 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     };
     const originalAcquire = internalsC.acquireClaim.bind(managerC);
     internalsC.acquireClaim = async (id, waitMs, nestedIn) => {
-      if (!nestedIn) claimAttempted();
+      if (id === instanceId && !nestedIn) claimAttempted();
       return originalAcquire(id, waitMs, nestedIn);
     };
-    releaseC();
+    const cAdopt = managerC.adopt();
     await attempted;
     managerC.registry.remove(instanceId);
     await releaseInstanceClaim(held.claim, { log: silentLog });
