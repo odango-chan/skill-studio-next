@@ -157,6 +157,55 @@ describe("WorkspaceSessionNavigation", () => {
     stop();
   });
 
+  it("supersedes a pending Workspace open when VS Code switches again", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [
+        { workspaceId: "wc", path: "/work/c", sessionIds: [] },
+        { workspaceId: "wd", path: "/work/d", sessionIds: [] },
+      ],
+      archivedSessionIds: [],
+    });
+    const sessions = source({ byId: {} });
+    const calls: string[] = [];
+    let finishFirst!: () => void;
+    let markFirstStarted!: () => void;
+    const firstStarted = new Promise<void>((resolve) => {
+      markFirstStarted = resolve;
+    });
+    const firstOpen = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
+      sessions: { list: sessions },
+      uiWorkspace: {
+        openSession: () => {},
+        openWorkspace: async (workspaceId) => {
+          calls.push(workspaceId);
+          if (workspaceId === "wc") {
+            markFirstStarted();
+            await firstOpen;
+          }
+        },
+      },
+      getCurrentSessionId: () => null,
+      platform: "linux",
+    });
+    const stop = navigation.start();
+    const first = navigation.setTargetPath("/work/c");
+    await firstStarted;
+    const second = navigation.setTargetPath("/work/d");
+    await second;
+    expect(calls).toEqual(["wc", "wd"]);
+    finishFirst();
+    await first;
+    stop();
+  });
+
   it("remembers a manually selected Session under its owning Workspace", async () => {
     const workspaces = source({
       phase: "ready",
