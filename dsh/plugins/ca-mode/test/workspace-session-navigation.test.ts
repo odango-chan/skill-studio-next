@@ -30,7 +30,7 @@ describe("WorkspaceSessionNavigation", () => {
       ],
       archivedSessionIds: [],
     });
-    const sessions = source({ byId: { a1: {}, a2: {}, b1: {} } });
+    const sessions = source({ phase: "ready", byId: { a1: {}, a2: {}, b1: {} } });
     const current = source({ key: "a1" });
     const storage = new Map<string, string>([
       ["skill-studio.ca-mode.workspace-session.v1", JSON.stringify({ wa: "a2" })],
@@ -85,7 +85,7 @@ describe("WorkspaceSessionNavigation", () => {
       items: [{ workspaceId: "wb", path: "/work/b", sessionIds: ["b1"] }],
       archivedSessionIds: ["b1"],
     });
-    const sessions = source({ byId: { b1: {} } });
+    const sessions = source({ phase: "ready", byId: { b1: {} } });
     const current = source({ key: "outside" });
     const opened: string[] = [];
     const connected: string[] = [];
@@ -124,7 +124,7 @@ describe("WorkspaceSessionNavigation", () => {
       items: [{ workspaceId: "wc", path: "/work/c", sessionIds: [] }],
       archivedSessionIds: [],
     });
-    const sessions = source({ byId: {} });
+    const sessions = source({ phase: "ready", byId: {} });
     let finishOpen!: () => void;
     const opened = new Promise<void>((resolve) => {
       finishOpen = resolve;
@@ -166,7 +166,7 @@ describe("WorkspaceSessionNavigation", () => {
       ],
       archivedSessionIds: [],
     });
-    const sessions = source({ byId: {} });
+    const sessions = source({ phase: "ready", byId: {} });
     const calls: string[] = [];
     let finishFirst!: () => void;
     let markFirstStarted!: () => void;
@@ -212,7 +212,7 @@ describe("WorkspaceSessionNavigation", () => {
       items: [{ workspaceId: "wa", path: "/work/a", sessionIds: ["a1", "a2"] }],
       archivedSessionIds: [],
     });
-    const sessions = source({ byId: { a1: {}, a2: {} } });
+    const sessions = source({ phase: "ready", byId: { a1: {}, a2: {} } });
     const current = source({ key: "a1" });
     const storage = new Map<string, string>();
     const navigation = new WorkspaceSessionNavigation({
