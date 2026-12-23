@@ -212,28 +212,40 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
     () => locale.register(CA_MODE_LOCALE_NAMESPACE, { zh, en }),
     "ca-mode: locale dictionary",
   );
-  slots.inject("conversation.input.placeholder", () =>
-    slots.register(
-      {
-        name: "conversation.input.placeholder",
-        id: "skill-studio-ca-mode-guide",
-        locale: CA_MODE_LOCALE_NAMESPACE,
-        select: (owner: SlotComponentProps) =>
-          isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
-      },
-      CaModeGuide,
-    ),
+  // `slots.inject()` returns the controller for one declaration-bound
+  // contribution, and the callback returns the registration disposer. Both
+  // disposers must belong to the plugin effect so a plugin unload / re-enable
+  // tears the contribution down before the next activation registers it.
+  ctx.effect(
+    () =>
+      slots.inject("conversation.input.placeholder", () =>
+        slots.register(
+          {
+            name: "conversation.input.placeholder",
+            id: "skill-studio-ca-mode-guide",
+            locale: CA_MODE_LOCALE_NAMESPACE,
+            select: (owner: SlotComponentProps) =>
+              isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
+          },
+          CaModeGuide,
+        ),
+      ),
+    "ca-mode: conversation guide slot",
   );
-  slots.inject("conversation.input.dock", () =>
-    slots.register(
-      {
-        name: "conversation.input.dock",
-        id: "skill-studio-ca-mode-home",
-        order: 5,
-        locale: CA_MODE_LOCALE_NAMESPACE,
-      },
-      CaModeHomeDock,
-    ),
+  ctx.effect(
+    () =>
+      slots.inject("conversation.input.dock", () =>
+        slots.register(
+          {
+            name: "conversation.input.dock",
+            id: "skill-studio-ca-mode-home",
+            order: 5,
+            locale: CA_MODE_LOCALE_NAMESPACE,
+          },
+          CaModeHomeDock,
+        ),
+      ),
+    "ca-mode: conversation home dock slot",
   );
 }
 

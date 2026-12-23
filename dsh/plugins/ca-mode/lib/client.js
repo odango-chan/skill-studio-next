@@ -1626,18 +1626,22 @@ window.__ModuleLoader__.load({
               }, t("home.tagline")));
           };
           ctx.effect(() => locale.register(i18n_js_1.CA_MODE_LOCALE_NAMESPACE, { zh: i18n_js_1.zh, en: i18n_js_1.en }), "ca-mode: locale dictionary");
-          slots.inject("conversation.input.placeholder", () => slots.register({
+          // `slots.inject()` returns the controller for one declaration-bound
+          // contribution, and the callback returns the registration disposer. Both
+          // disposers must belong to the plugin effect so a plugin unload / re-enable
+          // tears the contribution down before the next activation registers it.
+          ctx.effect(() => slots.inject("conversation.input.placeholder", () => slots.register({
               name: "conversation.input.placeholder",
               id: "skill-studio-ca-mode-guide",
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
               select: (owner) => isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
-          }, CaModeGuide));
-          slots.inject("conversation.input.dock", () => slots.register({
+          }, CaModeGuide)), "ca-mode: conversation guide slot");
+          ctx.effect(() => slots.inject("conversation.input.dock", () => slots.register({
               name: "conversation.input.dock",
               id: "skill-studio-ca-mode-home",
               order: 5,
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
-          }, CaModeHomeDock));
+          }, CaModeHomeDock)), "ca-mode: conversation home dock slot");
       }
       const plugin = {
           name: "skill-studio-ca-mode",
