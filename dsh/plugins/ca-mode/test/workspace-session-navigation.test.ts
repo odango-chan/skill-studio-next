@@ -6,11 +6,19 @@ function source<T>(initial: T) {
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => value,
-    subscribe(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
-    set(next: T) { value = next; for (const listener of listeners) listener(); },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    set(next: T) {
+      value = next;
+      for (const listener of listeners) listener();
+    },
   };
 }
-function tick(): Promise<void> { return new Promise(resolve => setTimeout(resolve, 0)); }
+function tick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 describe("WorkspaceSessionNavigation", () => {
   it("restores the last used Session only when it remains a member and is not archived", async () => {
@@ -30,11 +38,19 @@ describe("WorkspaceSessionNavigation", () => {
     const opened: string[] = [];
     const connected: string[] = [];
     const navigation = new WorkspaceSessionNavigation({
-      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
       sessions: { list: sessions },
       uiWorkspace: {
-        openSession: id => { opened.push(id); current.set({ key: id }); },
-        openWorkspace: async id => { connected.push(id); },
+        openSession: (id) => {
+          opened.push(id);
+          current.set({ key: id });
+        },
+        openWorkspace: async (id) => {
+          connected.push(id);
+        },
       },
       getCurrentSessionId: () => {
         const value = current.getSnapshot() as { key?: string };
@@ -42,9 +58,13 @@ describe("WorkspaceSessionNavigation", () => {
       },
       currentSelection: current,
       storage: {
-        getItem: key => storage.get(key) ?? null,
-        setItem: (key, value) => { storage.set(key, value); },
-        removeItem: key => { storage.delete(key); },
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => {
+          storage.set(key, value);
+        },
+        removeItem: (key) => {
+          storage.delete(key);
+        },
       },
       platform: "win32",
     });
@@ -53,7 +73,9 @@ describe("WorkspaceSessionNavigation", () => {
     await tick();
     expect(opened).toEqual(["a2"]);
     expect(connected).toEqual([]);
-    expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toMatchObject({ wa: "a2" });
+    expect(
+      JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}"),
+    ).toMatchObject({ wa: "a2" });
     stop();
   });
 
@@ -99,20 +121,26 @@ describe("WorkspaceSessionNavigation", () => {
     });
     const sessions = source({ byId: {} });
     let finishOpen!: () => void;
-    const opened = new Promise<void>(resolve => { finishOpen = resolve; });
+    const opened = new Promise<void>((resolve) => {
+      finishOpen = resolve;
+    });
     let settled = false;
     const navigation = new WorkspaceSessionNavigation({
       workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
       sessions: { list: sessions },
       uiWorkspace: {
         openSession: () => {},
-        openWorkspace: async () => { await opened; },
+        openWorkspace: async () => {
+          await opened;
+        },
       },
       getCurrentSessionId: () => null,
       platform: "linux",
     });
     const stop = navigation.start();
-    const target = navigation.setTargetPath("/work/c").then(() => { settled = true; });
+    const target = navigation.setTargetPath("/work/c").then(() => {
+      settled = true;
+    });
     await tick();
     expect(settled).toBe(false);
     finishOpen();
@@ -146,7 +174,9 @@ describe("WorkspaceSessionNavigation", () => {
     const stop = navigation.start();
     await navigation.setTargetPath("/work/a");
     current.set({ key: "a2" });
-    expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toEqual({ wa: "a2" });
+    expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toEqual({
+      wa: "a2",
+    });
     stop();
   });
 });
