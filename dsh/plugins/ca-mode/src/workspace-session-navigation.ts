@@ -202,4 +202,5 @@ export class WorkspaceSessionNavigation {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-  }}
+  }
+}
