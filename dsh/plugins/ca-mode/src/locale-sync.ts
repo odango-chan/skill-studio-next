@@ -52,6 +52,7 @@ interface FetchInitLike {
   readonly method?: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
+  readonly signal?: AbortSignal;
 }
 
 export interface DshLocaleServiceLike {
@@ -148,9 +149,14 @@ export function localeBridgeUrls(pathname: string): {
 export class LocaleSyncRuntime {
   private readonly environment: LocaleSyncEnvironment;
   private readonly pluginVersion: string;
-  private timer: unknown;
-  private stopped = true;
-  private inFlight = false;
+  private timer: unknown = null;
+  private clearIntervalFn: ((handle: unknown) => void) | null = null;
+  private running = false;
+  /** Every start (and stop) advances this; a poll may only write for its own generation. */
+  private generation = 0;
+  /** Generations with a poll still awaiting a network/JSON response. */
+  private readonly inFlightGenerations = new Set<number>();
+  private readonly controllers = new Map<number, AbortController>();
   private lastAckSignature: string | null = null;
   private lastError: string | null = null;
   private lastApplied: { revision: number; active: string; applied: boolean } | null = null;
@@ -161,27 +167,37 @@ export class LocaleSyncRuntime {
   }
 
   start(): () => void {
-    if (!this.stopped) return () => this.stop();
-    this.stopped = false;
+    if (this.running) return this.disposerFor(this.generation);
+    this.running = true;
+    const generation = ++this.generation;
     const setIntervalFn =
       this.environment.setInterval ??
       ((callback: () => void, ms: number) => setInterval(callback, ms));
     const clearIntervalFn =
       this.environment.clearInterval ??
       ((handle: unknown) => clearInterval(handle as ReturnType<typeof setInterval>));
-    void this.poll();
+    this.clearIntervalFn = clearIntervalFn;
     this.timer = setIntervalFn(() => {
-      void this.poll();
+      if (!this.isCurrent(generation)) return;
+      void this.poll(generation);
     }, LOCALE_POLL_INTERVAL_MS);
-    return () => {
-      this.stop();
-      clearIntervalFn(this.timer);
-    };
+    void this.poll(generation);
+    return this.disposerFor(generation);
   }
 
   stop(): void {
-    this.stopped = true;
-    this.inFlight = false;
+    if (!this.running) {
+      this.clearTimer();
+      return;
+    }
+    this.running = false;
+    this.generation += 1;
+    // Abort outstanding requests, but keep their generation records until
+    // their polls settle: clearing an in-flight marker would hide a request
+    // that is still running and let a stop/start pair lose track of it.
+    for (const controller of this.controllers.values()) controller.abort();
+    this.controllers.clear();
+    this.clearTimer();
   }
 
   diagnostics(): Record<string, unknown> {
@@ -194,15 +210,35 @@ export class LocaleSyncRuntime {
     };
   }
 
-  private async poll(): Promise<void> {
-    if (this.stopped || this.inFlight) return;
-    this.inFlight = true;
+  private disposerFor(generation: number): () => void {
+    return () => {
+      if (this.running && this.generation === generation) this.stop();
+    };
+  }
+
+  private clearTimer(): void {
+    if (this.timer === null) return;
+    const timer = this.timer;
+    this.timer = null;
+    this.clearIntervalFn?.(timer);
+  }
+
+  private isCurrent(generation: number): boolean {
+    return this.running && this.generation === generation;
+  }
+
+  private async poll(generation: number): Promise<void> {
+    if (!this.isCurrent(generation) || this.inFlightGenerations.has(generation)) return;
+    this.inFlightGenerations.add(generation);
+    const controller = new AbortController();
+    this.controllers.set(generation, controller);
     try {
       const response = await this.environment.fetch(this.environment.stateUrl, {
         method: "GET",
         headers: { accept: "application/json" },
+        signal: controller.signal,
       });
-      if (this.stopped) return;
+      if (!this.isCurrent(generation)) return;
       if (response.status !== 200) {
         // 404 is the expected standalone answer; 503 means C has no live
         // instance yet. Neither may change the native DSH preference.
@@ -212,9 +248,10 @@ export class LocaleSyncRuntime {
       try {
         raw = await response.json();
       } catch {
-        this.lastError = "state-json";
+        if (this.isCurrent(generation)) this.lastError = "state-json";
         return;
       }
+      if (!this.isCurrent(generation)) return;
       const parsed = parseManagedLocaleState(raw);
       if (!parsed.ok) {
         this.lastError = parsed.reason;
@@ -231,12 +268,14 @@ export class LocaleSyncRuntime {
         applied = false;
         error = caught instanceof Error ? caught.message : String(caught);
       }
+      if (!this.isCurrent(generation)) return;
       const active = this.environment.locale.getLocale().active;
       if (active !== state.locale) applied = false;
       this.lastApplied = { revision: state.revision, active, applied };
       this.lastError = error;
       const signature = `${state.instanceId}:${state.bridgeGeneration}:${state.revision}:${state.ackToken}:${state.locale}:${active}`;
       if (this.lastAckSignature === signature && applied) return;
+      if (!this.isCurrent(generation)) return;
       const ackResponse = await this.environment.fetch(this.environment.ackUrl, {
         method: "POST",
         headers: {
@@ -256,8 +295,9 @@ export class LocaleSyncRuntime {
           pluginVersion: this.pluginVersion,
           error,
         }),
+        signal: controller.signal,
       });
-      if (this.stopped) return;
+      if (!this.isCurrent(generation)) return;
       if (ackResponse.status === 204) {
         this.lastAckSignature = signature;
         this.lastError = applied ? null : error;
@@ -269,9 +309,11 @@ export class LocaleSyncRuntime {
         });
       }
     } catch (caught) {
+      if (!this.isCurrent(generation)) return;
       this.lastError = caught instanceof Error ? caught.message : String(caught);
     } finally {
-      this.inFlight = false;
+      this.inFlightGenerations.delete(generation);
+      if (this.controllers.get(generation) === controller) this.controllers.delete(generation);
     }
   }
 }

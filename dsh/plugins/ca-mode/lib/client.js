@@ -1377,9 +1377,14 @@ window.__ModuleLoader__.load({
       class LocaleSyncRuntime {
           environment;
           pluginVersion;
-          timer;
-          stopped = true;
-          inFlight = false;
+          timer = null;
+          clearIntervalFn = null;
+          running = false;
+          /** Every start (and stop) advances this; a poll may only write for its own generation. */
+          generation = 0;
+          /** Generations with a poll still awaiting a network/JSON response. */
+          inFlightGenerations = new Set();
+          controllers = new Map();
           lastAckSignature = null;
           lastError = null;
           lastApplied = null;
@@ -1388,25 +1393,37 @@ window.__ModuleLoader__.load({
               this.pluginVersion = environment.pluginVersion ?? exports.PLUGIN_VERSION;
           }
           start() {
-              if (!this.stopped)
-                  return () => this.stop();
-              this.stopped = false;
+              if (this.running)
+                  return this.disposerFor(this.generation);
+              this.running = true;
+              const generation = ++this.generation;
               const setIntervalFn = this.environment.setInterval ??
                   ((callback, ms) => setInterval(callback, ms));
               const clearIntervalFn = this.environment.clearInterval ??
                   ((handle) => clearInterval(handle));
-              void this.poll();
+              this.clearIntervalFn = clearIntervalFn;
               this.timer = setIntervalFn(() => {
-                  void this.poll();
+                  if (!this.isCurrent(generation))
+                      return;
+                  void this.poll(generation);
               }, exports.LOCALE_POLL_INTERVAL_MS);
-              return () => {
-                  this.stop();
-                  clearIntervalFn(this.timer);
-              };
+              void this.poll(generation);
+              return this.disposerFor(generation);
           }
           stop() {
-              this.stopped = true;
-              this.inFlight = false;
+              if (!this.running) {
+                  this.clearTimer();
+                  return;
+              }
+              this.running = false;
+              this.generation += 1;
+              // Abort outstanding requests, but keep their generation records until
+              // their polls settle: clearing an in-flight marker would hide a request
+              // that is still running and let a stop/start pair lose track of it.
+              for (const controller of this.controllers.values())
+                  controller.abort();
+              this.controllers.clear();
+              this.clearTimer();
           }
           diagnostics() {
               return {
@@ -1417,16 +1434,35 @@ window.__ModuleLoader__.load({
                   lastError: this.lastError,
               };
           }
-          async poll() {
-              if (this.stopped || this.inFlight)
+          disposerFor(generation) {
+              return () => {
+                  if (this.running && this.generation === generation)
+                      this.stop();
+              };
+          }
+          clearTimer() {
+              if (this.timer === null)
                   return;
-              this.inFlight = true;
+              const timer = this.timer;
+              this.timer = null;
+              this.clearIntervalFn?.(timer);
+          }
+          isCurrent(generation) {
+              return this.running && this.generation === generation;
+          }
+          async poll(generation) {
+              if (!this.isCurrent(generation) || this.inFlightGenerations.has(generation))
+                  return;
+              this.inFlightGenerations.add(generation);
+              const controller = new AbortController();
+              this.controllers.set(generation, controller);
               try {
                   const response = await this.environment.fetch(this.environment.stateUrl, {
                       method: "GET",
                       headers: { accept: "application/json" },
+                      signal: controller.signal,
                   });
-                  if (this.stopped)
+                  if (!this.isCurrent(generation))
                       return;
                   if (response.status !== 200) {
                       // 404 is the expected standalone answer; 503 means C has no live
@@ -1438,9 +1474,12 @@ window.__ModuleLoader__.load({
                       raw = await response.json();
                   }
                   catch {
-                      this.lastError = "state-json";
+                      if (this.isCurrent(generation))
+                          this.lastError = "state-json";
                       return;
                   }
+                  if (!this.isCurrent(generation))
+                      return;
                   const parsed = parseManagedLocaleState(raw);
                   if (!parsed.ok) {
                       this.lastError = parsed.reason;
@@ -1458,6 +1497,8 @@ window.__ModuleLoader__.load({
                       applied = false;
                       error = caught instanceof Error ? caught.message : String(caught);
                   }
+                  if (!this.isCurrent(generation))
+                      return;
                   const active = this.environment.locale.getLocale().active;
                   if (active !== state.locale)
                       applied = false;
@@ -1465,6 +1506,8 @@ window.__ModuleLoader__.load({
                   this.lastError = error;
                   const signature = `${state.instanceId}:${state.bridgeGeneration}:${state.revision}:${state.ackToken}:${state.locale}:${active}`;
                   if (this.lastAckSignature === signature && applied)
+                      return;
+                  if (!this.isCurrent(generation))
                       return;
                   const ackResponse = await this.environment.fetch(this.environment.ackUrl, {
                       method: "POST",
@@ -1485,8 +1528,9 @@ window.__ModuleLoader__.load({
                           pluginVersion: this.pluginVersion,
                           error,
                       }),
+                      signal: controller.signal,
                   });
-                  if (this.stopped)
+                  if (!this.isCurrent(generation))
                       return;
                   if (ackResponse.status === 204) {
                       this.lastAckSignature = signature;
@@ -1500,10 +1544,14 @@ window.__ModuleLoader__.load({
                   }
               }
               catch (caught) {
+                  if (!this.isCurrent(generation))
+                      return;
                   this.lastError = caught instanceof Error ? caught.message : String(caught);
               }
               finally {
-                  this.inFlight = false;
+                  this.inFlightGenerations.delete(generation);
+                  if (this.controllers.get(generation) === controller)
+                      this.controllers.delete(generation);
               }
           }
       }
