@@ -1,0 +1,5 @@
+{
+  "name": "visual-acceptance-error-fixture",
+  "purpose": "shows the native JSON error decoration and the Problems panel",
+  "items": [1, 2, 3,],
+}
