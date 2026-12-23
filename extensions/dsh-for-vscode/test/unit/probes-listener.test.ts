@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { ExecFileFn } from "../../src/instance/probes.js";
 import { PROBE_FAILED } from "../../src/instance/contracts.js";
 import { probeWindowsListener } from "../../src/instance/probes.js";
@@ -6,10 +6,10 @@ import { probeWindowsListener } from "../../src/instance/probes.js";
 describe("probeWindowsListener", () => {
   it("uses the built-in netstat fallback and parses the listening service identity", async () => {
     let command = "";
-    const execFile = vi.fn(((_file, args, _options, callback) => {
+    const execFile: ExecFileFn = (_file, args, _options, callback) => {
       command = args.join(" ");
       callback(null, "4321||2026-12-23T00:00:00.000Z||C:\\Program Files\\node.exe||node dsh --patch C:\\instance\\profile.yml", "");
-    }) as unknown as ExecFileFn);
+    };
 
     const result = await probeWindowsListener(43123, {
       platform: "win32",
@@ -28,9 +28,9 @@ describe("probeWindowsListener", () => {
   });
 
   it("keeps a failed listener probe UNKNOWN rather than treating it as absent", async () => {
-    const execFile = vi.fn(((_file, _args, _options, callback) => {
+    const execFile: ExecFileFn = (_file, _args, _options, callback) => {
       callback(null, "PROBE_FAILED", "");
-    }) as unknown as ExecFileFn);
+    };
 
     await expect(
       probeWindowsListener(43123, { platform: "win32", execFile }),
@@ -38,9 +38,9 @@ describe("probeWindowsListener", () => {
   });
 
   it("treats a successful empty listener query as absent", async () => {
-    const execFile = vi.fn(((_file, _args, _options, callback) => {
+    const execFile: ExecFileFn = (_file, _args, _options, callback) => {
       callback(null, "MISSING", "");
-    }) as unknown as ExecFileFn);
+    };
 
     await expect(
       probeWindowsListener(43123, { platform: "win32", execFile }),
