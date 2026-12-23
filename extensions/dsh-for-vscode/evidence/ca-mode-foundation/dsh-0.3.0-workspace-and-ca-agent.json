@@ -1,0 +1,275 @@
+{
+  "schema": 1,
+  "kind": "c3-workspace-managed-acceptance",
+  "generatedAt": "2026-12-23T02:17:07.865Z",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "dshInstallDir": "<dsh-install>",
+    "dshVersion": "0.3.0-rc.2",
+    "chrome": "headless Chrome"
+  },
+  "summary": {
+    "passed": 16,
+    "failed": 0,
+    "notRun": 2,
+    "requiredFailed": 0
+  },
+  "results": [
+    {
+      "id": "C3.00",
+      "name": "isolated DSH profile, ca-mode bundle and user model/credential overlays are ready",
+      "status": "PASS",
+      "detail": {
+        "profile": "skillstudio",
+        "launcher": "dsh-desktop-cli",
+        "caModePluginState": "installed",
+        "credentialsOverlayApplied": true,
+        "modelPatchCount": 1
+      }
+    },
+    {
+      "id": "C3.00b",
+      "name": "the controlled DSH boot document serves the ca-mode client entry",
+      "status": "PASS",
+      "detail": {
+        "caModeBootEntry": true
+      }
+    },
+    {
+      "id": "C3-01",
+      "name": "single-root workspace auto-binds and DSH reads back project A",
+      "status": "PASS",
+      "detail": {
+        "bindingState": "FOLLOW",
+        "state": "SYNCED",
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "hostReadBack": {
+          "supported": true,
+          "live": true,
+          "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-a",
+          "external": null
+        }
+      }
+    },
+    {
+      "id": "C3-01b",
+      "name": "a real Agent chat works in project A",
+      "status": "PASS",
+      "detail": {
+        "exact": true,
+        "matches": [
+          "C3-PROJECT-A-OK"
+        ]
+      }
+    },
+    {
+      "id": "C3-02",
+      "name": "A -> B updates the active DSH Session without restarting DSH",
+      "status": "PASS",
+      "detail": {
+        "sessionIdBefore": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionPreserved": true,
+        "dshPidPreserved": true,
+        "dshPidBefore": 69604,
+        "dshPidAfter": 69604,
+        "adapterPortPreserved": true,
+        "adapterPortBefore": 54373,
+        "adapterPortAfter": 54373,
+        "pageNotReloaded": true,
+        "chatStillRendered": true,
+        "hostReadBack": {
+          "supported": true,
+          "live": true,
+          "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+          "external": null
+        }
+      }
+    },
+    {
+      "id": "C3-02b",
+      "name": "the same Session's real Agent reads project B, not project A",
+      "status": "PASS",
+      "detail": {
+        "exact": true,
+        "matches": [
+          "PROJECT-B-MARKER"
+        ],
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionPreserved": true
+      }
+    },
+    {
+      "id": "C3-03",
+      "name": "continuous A -> B -> C switching ends on the current VS Code workspace",
+      "status": "PASS",
+      "detail": {
+        "backA": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-a",
+        "final": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-c",
+        "finalSessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab"
+      }
+    },
+    {
+      "id": "C3-03b",
+      "name": "the same Session's real Agent reads the final project C",
+      "status": "PASS",
+      "detail": {
+        "exact": true,
+        "matches": [
+          "PROJECT-C-MARKER"
+        ],
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionPreserved": true
+      }
+    },
+    {
+      "id": "C3-03c",
+      "name": "a delayed old-revision Host set is refused and cannot move DSH back to A",
+      "status": "PASS",
+      "detail": {
+        "staleStatus": 409,
+        "staleError": "stale-revision",
+        "hostCwdAfterStale": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-c",
+        "expectedCwd": "<temp>\\ssn-c3-workspace-PgTg9A\\project-c",
+        "currentRevision": 5
+      }
+    },
+    {
+      "id": "C3-07",
+      "name": "multi-root stays UNBOUND_MULTI_ROOT until an explicit active root is selected",
+      "status": "PASS",
+      "detail": {
+        "multiState": "UNBOUND_MULTI_ROOT",
+        "multiApply": false,
+        "hostCwdBeforeSelection": {
+          "supported": true,
+          "live": true,
+          "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-c",
+          "external": null
+        },
+        "selectedState": "SYNCED"
+      }
+    },
+    {
+      "id": "C3-04/05/06",
+      "name": "MANUAL blocks a VS Code change without overwriting DSH; resume follows current VS Code",
+      "status": "PASS",
+      "detail": {
+        "ackStatus": 204,
+        "manualState": "MANUAL",
+        "afterVSCodeChange": {
+          "state": "MANUAL",
+          "manual": true
+        },
+        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+        "resumedState": "SYNCED",
+        "resumedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-a"
+      }
+    },
+    {
+      "id": "C3-04d",
+      "name": "a native DSH workingDirectory.set outside the C3 bridge enters MANUAL; VS Code switches do not overwrite it and FOLLOW re-syncs the latest workspace",
+      "status": "PASS",
+      "detail": {
+        "nativeSet": {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+            "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+            "committed": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+            "liveAgentCount": 0
+          }
+        },
+        "manualState": "MANUAL",
+        "manualSource": "dsh",
+        "manualCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+        "afterVSCodeChange": {
+          "state": "MANUAL",
+          "manual": true,
+          "apply": false
+        },
+        "hostCwdAfterVSCodeChange": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-b",
+        "followedCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-c",
+        "followedRevision": 12,
+        "followedAck": "applied",
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab"
+      }
+    },
+    {
+      "id": "C3-08",
+      "name": "a deleted active root keeps the current DSH workspace and reports the failure",
+      "status": "PASS",
+      "detail": {
+        "invalidBoundState": "SYNCED",
+        "state": "SYNC_FAILED",
+        "reason": "root-missing",
+        "apply": false,
+        "dshCwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-invalid",
+        "hostReadBack": {
+          "supported": true,
+          "live": true,
+          "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+          "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-invalid",
+          "external": null
+        }
+      }
+    },
+    {
+      "id": "C3-08b",
+      "name": "a restored valid root syncs again without a restart",
+      "status": "PASS",
+      "detail": {
+        "state": "SYNCED",
+        "cwd": "<user-home>\\AppData\\Local\\Temp\\ssn-c3-workspace-PgTg9A\\project-a"
+      }
+    },
+    {
+      "id": "C3-11",
+      "name": "a bridge disconnect is reported and the same DSH Session resyncs after reconnect",
+      "status": "PASS",
+      "detail": {
+        "disconnectedReported": true,
+        "reconnectedState": "SYNCED",
+        "sameAdapterPrefix": true,
+        "pageNotReloaded": true,
+        "sessionId": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "dshPidPreserved": true
+      }
+    },
+    {
+      "id": "C3-10",
+      "name": "Chat and Session stay alive across workspace switches",
+      "status": "PASS",
+      "detail": {
+        "sessionIdBefore": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionIdAfter": "session-4b49d76e-8cfa-4a91-b26c-01536c21b2ab",
+        "sessionPreserved": true,
+        "dshPidBefore": 69604,
+        "dshPidAfter": 69604,
+        "adapterPortPreserved": true,
+        "pageNotReloaded": true
+      }
+    },
+    {
+      "id": "C3-09",
+      "name": "two VS Code windows keep independent workspace bindings",
+      "status": "NOT_RUN",
+      "detail": {
+        "reason": "a second real VS Code window is not launched by this headless DSH/Local Bridge acceptance; each window owns its own Extension Host, instance id, adapter and WorkspaceSync state."
+      }
+    },
+    {
+      "id": "C3-12",
+      "name": "DSH without the dynamic workspace interface reports BLOCKED, never success",
+      "status": "NOT_RUN",
+      "detail": {
+        "reason": "both tested real DSH versions (0.2.2-rc.5 and the installed 0.3.0-rc.2) provide ctx.workingDirectory; the unsupported branch is exercised by Host/runtime unit tests with an explicit missing-service response."
+      }
+    }
+  ]
+}
