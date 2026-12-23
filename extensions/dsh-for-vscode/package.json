@@ -155,22 +155,22 @@
         {
           "command": "skillStudio.reconnectDshChat",
           "when": "view == skillStudio.dshChat",
-          "group": "navigation@1"
+          "group": "dshManagement@1"
         },
         {
           "command": "skillStudio.restartDsh",
           "when": "view == skillStudio.dshChat",
-          "group": "navigation@2"
+          "group": "dshManagement@2"
         },
         {
           "command": "skillStudio.stopDsh",
           "when": "view == skillStudio.dshChat",
-          "group": "navigation@3"
+          "group": "dshManagement@3"
         },
         {
           "command": "skillStudio.dshDiagnostics",
           "when": "view == skillStudio.dshChat",
-          "group": "navigation@4"
+          "group": "dshManagement@4"
         }
       ]
     },
