@@ -17,8 +17,8 @@ describe("WorkspaceSessionNavigation", () => {
     const workspaces = source({
       phase: "ready",
       items: [
-        { workspaceId: "wa", path: "C:\\\\work\\\\a", sessionIds: ["a1", "a2"] },
-        { workspaceId: "wb", path: "C:\\\\work\\\\b", sessionIds: ["b1"] },
+        { workspaceId: "wa", path: "C:\\work\\a", sessionIds: ["a1", "a2"] },
+        { workspaceId: "wb", path: "C:\\work\\b", sessionIds: ["b1"] },
       ],
       archivedSessionIds: [],
     });
