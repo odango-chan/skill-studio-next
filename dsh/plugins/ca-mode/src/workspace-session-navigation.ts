@@ -64,7 +64,6 @@ export class WorkspaceSessionNavigation {
   private targetPath: string | null = null;
   private appliedWorkspaceId: string | null = null;
   private disposed = false;
-  private reconciling = false;
   private reconcileAgain = false;
   private activeReconcile: Promise<void> | null = null;
   private readonly readyWaiters = new Set<() => void>();
@@ -134,9 +133,7 @@ export class WorkspaceSessionNavigation {
       this.reconcileAgain = true;
       return this.activeReconcile;
     }
-    this.reconciling = true;
     this.activeReconcile = this.runReconcile().finally(() => {
-      this.reconciling = false;
       this.activeReconcile = null;
       if (this.reconcileAgain && !this.disposed) void this.reconcile();
     });
