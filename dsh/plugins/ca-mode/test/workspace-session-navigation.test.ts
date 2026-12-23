@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { WorkspaceSessionNavigation } from "../src/workspace-session-navigation.js";
+
+function source<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => value,
+    subscribe(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    set(next: T) { value = next; for (const listener of listeners) listener(); },
+  };
+}
+function tick(): Promise<void> { return new Promise(resolve => setTimeout(resolve, 0)); }
+
+describe("WorkspaceSessionNavigation", () => {
+  it("restores the last used Session only when it remains a member and is not archived", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [
+        { workspaceId: "wa", path: "C:\\\\work\\\\a", sessionIds: ["a1", "a2"] },
+        { workspaceId: "wb", path: "C:\\\\work\\\\b", sessionIds: ["b1"] },
+      ],
+      archivedSessionIds: [],
+    });
+    const sessions = source({ byId: { a1: {}, a2: {}, b1: {} } });
+    const current = source({ key: "a1" });
+    const storage = new Map<string, string>([
+      ["skill-studio.ca-mode.workspace-session.v1", JSON.stringify({ wa: "a2" })],
+    ]);
+    const opened: string[] = [];
+    const connected: string[] = [];
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: { list: workspaces },
+      sessions: { list: sessions },
+      uiWorkspace: {
+        openSession: id => { opened.push(id); current.set({ key: id }); },
+        openWorkspace: async id => { connected.push(id); },
+      },
+      getCurrentSessionId: () => {
+        const value = current.getSnapshot() as { key?: string };
+        return value.key ?? null;
+      },
+      currentSelection: current,
+      storage: {
+        getItem: key => storage.get(key) ?? null,
+        setItem: (key, value) => { storage.set(key, value); },
+        removeItem: key => { storage.delete(key); },
+      },
+      platform: "win32",
+    });
+    const stop = navigation.start();
+    navigation.setTargetPath("c:/WORK/A/");
+    await tick();
+    expect(opened).toEqual(["a2"]);
+    expect(connected).toEqual([]);
+    expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toMatchObject({ wa: "a2" });
+    stop();
+  });
+
+  it("uses DSH native Workspace opening when no remembered Session is valid", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [{ workspaceId: "wb", path: "/work/b", sessionIds: ["b1"] }],
+      archivedSessionIds: ["b1"],
+    });
+    const sessions = source({ byId: { b1: {} } });
+    const current = source({ key: "outside" });
+    const opened: string[] = [];
+    const connected: string[] = [];
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: { list: workspaces },
+      sessions: { list: sessions },
+      uiWorkspace: {
+        openSession: id => opened.push(id),
+        openWorkspace: async id => { connected.push(id); },
+      },
+      getCurrentSessionId: () => (current.getSnapshot() as { key?: string }).key ?? null,
+      currentSelection: current,
+      storage: {
+        getItem: () => JSON.stringify({ wb: "b1" }),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      platform: "linux",
+    });
+    const stop = navigation.start();
+    navigation.setTargetPath("/work/b");
+    await tick();
+    expect(opened).toEqual([]);
+    expect(connected).toEqual(["wb"]);
+    stop();
+  });
+
+  it("remembers a manually selected Session under its owning Workspace", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [{ workspaceId: "wa", path: "/work/a", sessionIds: ["a1", "a2"] }],
+      archivedSessionIds: [],
+    });
+    const sessions = source({ byId: { a1: {}, a2: {} } });
+    const current = source({ key: "a1" });
+    const storage = new Map<string, string>();
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: { list: workspaces },
+      sessions: { list: sessions },
+      uiWorkspace: { openSession: () => {}, openWorkspace: async () => {} },
+      getCurrentSessionId: () => (current.getSnapshot() as { key?: string }).key ?? null,
+      currentSelection: current,
+      storage: {
+        getItem: key => storage.get(key) ?? null,
+        setItem: (key, value) => { storage.set(key, value); },
+        removeItem: key => { storage.delete(key); },
+      },
+      platform: "linux",
+    });
+    const stop = navigation.start();
+    current.set({ key: "a2" });
+    expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toEqual({ wa: "a2" });
+    stop();
+  });
+});
