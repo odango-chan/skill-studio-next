@@ -1,0 +1,843 @@
+{
+  "schema": 1,
+  "slice": "FD-C-01 / C2",
+  "layer": "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
+  "at": "2026-12-23T04:30:23.947Z",
+  "environment": {
+    "vscode": "1.150.0",
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "extensionPath": "<extension>",
+    "codeExecutable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
+    "browser": "Chrome/150.0.7871.250",
+    "electron": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+    "build": "dist built by `pnpm run build:extension` before this run",
+    "dshVersion": "0.3.0-rc.2",
+    "dshVersionSource": "SSN_DSH_VERSION",
+    "pinnedLauncher": true
+  },
+  "command": "pnpm run test:extension-gui",
+  "recordedAt": "2026-12-23T04:30:24.176Z",
+  "source": {
+    "commit": "2ef063c4aaf6233aafff5a684ef6121716a7d87d",
+    "branch": "feat/ca-mode-foundation-locale-20261223"
+  },
+  "worktree": {
+    "dirty": false,
+    "dirtyFileCount": 0,
+    "dirtyFiles": [],
+    "evidenceOutputsExcluded": true
+  },
+  "artifacts": [
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/editor-bridge.js",
+      "sha256": "1f49c3afaee3043cfb03cdd78566fba0d7dc6d418ce3255bfb3111f3321e36f7",
+      "bytes": 9073
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/bridge/protocol.js",
+      "sha256": "d52465bd61777e2cdbc626c12403f570d16a3542dd22c28774a1a4004260044e",
+      "bytes": 12599
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/chat-view.js",
+      "sha256": "b09accb59bb9ac4f98674672adafeb8df2f7328db6ed9be0c7c6a01ea35f03fc",
+      "bytes": 39132
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/shell.js",
+      "sha256": "f372ffc415805152ede72ef6aa00ef3a9b19bd536d2a1440308849f227cc9bf2",
+      "bytes": 23265
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/chat/stop-outcome.js",
+      "sha256": "5cf284a4e7bbb599c5992eacbfbb016374f25c927a1a85696d13717bc3bc701b",
+      "bytes": 2389
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/evidence-status.js",
+      "sha256": "c2443d3daca718e82bcb25ea822836188da6e4345e51dcabf4b28feedb2df7df",
+      "bytes": 1797
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/extension.js",
+      "sha256": "26fe9fd1976ed507465b08ba062165f3465832bac97ef3421c22cab0baa61db2",
+      "bytes": 32096
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/claim.js",
+      "sha256": "d163cf573566ef3da1f89392c10bb251af8bf6ea2533a50255239a1e114313a6",
+      "bytes": 35604
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/config-overlay.js",
+      "sha256": "6b320711023210dda7ee7562005964d5f5d97724cbb0d12baa9b42bbe3d7d8fb",
+      "bytes": 11121
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/contracts.js",
+      "sha256": "d1c2a6b0df28408cc42841bfab18b2a4844a0c2d602af8f956d7785127706d43",
+      "bytes": 5695
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/identity.js",
+      "sha256": "c9a4dc0373ad5350526c59b46af17c32990ea721b21ca3af2799c13d88dea8cf",
+      "bytes": 43817
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/launcher.js",
+      "sha256": "a2041e77c0997a8c547ed53f3860ade1296cf16ea3c3c63c6b08ac53aa126d60",
+      "bytes": 47104
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/manager.js",
+      "sha256": "a8bf92908651de16412aebdb06890cda8fc5fa52f008b2523c1bbaa666c23e50",
+      "bytes": 222460
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/probes.js",
+      "sha256": "ed8c7bb3fb115f086f3256f744b8ed941b4fc70eb0d516f04498cfe80bd37a7a",
+      "bytes": 15890
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/reaper.js",
+      "sha256": "fe1d353d484f24492dc0d1d13070658e6a5ade7106d9f134adb0f22b600802b9",
+      "bytes": 3723
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/record-merge.js",
+      "sha256": "50c3c7c5c763cdec736f32b0b2957a405e28c3d3a8eeda149216ba227c15fb2a",
+      "bytes": 5721
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/record-validation.js",
+      "sha256": "4a613d6fafcff38e0e54230c0b76600282a2fc088ab73acf25d483643b880aff",
+      "bytes": 15396
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/registry.js",
+      "sha256": "773a03523e787164c053ac01805893f2c787c7ed16d146582ad5683ecbdeaae0",
+      "bytes": 12130
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/session-store.js",
+      "sha256": "a62b9fdb1e100d2a6cac0007472db86fbfe614ab60107a11ab49266d074a7bc8",
+      "bytes": 8254
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/instance/window-identity.js",
+      "sha256": "2b42f3f12c63b2aab421f795435c87681d6f3dd2a28aa1c8e79d42e6055b3b9c",
+      "bytes": 4473
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/locale/protocol.js",
+      "sha256": "fcc7b9f74983b387be059f078c6dd51f9105d7fe0176d7a236a787cd7b230edb",
+      "bytes": 4576
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/locale/sync.js",
+      "sha256": "7c452cd0195a565c0ef94b5682993931daeeab2b55b65554cd28598d4c0ed98e",
+      "bytes": 7313
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/bundled-plugin-path.js",
+      "sha256": "fc977e7c9dae35cff544a864436791f1b29f5a88822d6cea9870c2384ed69649",
+      "bytes": 2484
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js",
+      "sha256": "2b21e9f231d2754821bc4b101500e2f7af8f320fbcdc8fcfe2afdb989020f712",
+      "bytes": 43922
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/theme/protocol.js",
+      "sha256": "a2c030e1593c430d68121afe71c06ec630453b75cca0715620f5cfde115e8eaf",
+      "bytes": 12203
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/theme/sync.js",
+      "sha256": "993406172cc2aaa6824ac222fe5a95d7e990082cf2a92877a29b4b77c2278a81",
+      "bytes": 17524
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js",
+      "sha256": "e3b333670f2de32adfd811fa01487be3384e18ed74385678d99af58d668eed9c",
+      "bytes": 7831
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js",
+      "sha256": "9d9c5dd29db986f53c7037ed70c7a4bbe58609dfac3f5545266e34d1390b6ad5",
+      "bytes": 40044
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/workspace/protocol.js",
+      "sha256": "19096de98711e62a3ad09ca533370b1d46b841bd15483fa21f0c884480fad596",
+      "bytes": 6493
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/workspace/sync.js",
+      "sha256": "0b9f486bdd46b50cb1e554fff8841cd85e47e1dd48648912c457bd5ecb68e3e8",
+      "bytes": 21873
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/src/workspace/workspace-binding.js",
+      "sha256": "747cb005d14b168fd4cace3e39a183282da2a0eb5354c266aabba4bd4c42357b",
+      "bytes": 12249
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/host/index.js",
+      "sha256": "2cc507d06ae6557dd5a1f09d5c554c3800b4cd833b42077f338186b222f7e5ee",
+      "bytes": 57192
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/installed/index.js",
+      "sha256": "1030df3cf178dc9a6299993dc302e928239fcb984cd2788aafa6a521802c9374",
+      "bytes": 45681
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/theme-host/index.js",
+      "sha256": "c38e0b291608f363d613e21738c2190ded948e0f1fae1278044c81b2706a3a21",
+      "bytes": 8948
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bridge-protocol.test.js",
+      "sha256": "c22d624cc58a77f2f4ade39cc097c72206d143ca159631aca38b1bab116f52ba",
+      "bytes": 18194
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/bundled-plugin-path.test.js",
+      "sha256": "20bcada5d4c2866ae055a6d77ec8e9f87db81f55ad023bf922a13f0b2b077207",
+      "bytes": 8082
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/chat-view-lifecycle.test.js",
+      "sha256": "717557a138a96b2cd1a0b2918bc652d985057c61e5d0d7f623d4d5692ace17e4",
+      "bytes": 3864
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/claim-lease-round2.test.js",
+      "sha256": "79760925ff4cb423849c5cd6858588212063c2aacc25afb8a8e15bd852b02190",
+      "bytes": 7642
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/claim.test.js",
+      "sha256": "b1b3972b86471fc7141695a3b1f171c5141ce43d203cab191d05f6a381d31454",
+      "bytes": 19552
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/config-overlay.test.js",
+      "sha256": "e0240ddd33ec8d138416db0c7d83033d5c930e1101e5d2736eb0fb1dc4d14625",
+      "bytes": 12816
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/dsh-auth.test.js",
+      "sha256": "02d63e8ccc58e7a39c0917fd84d92f4e4834ac85a0a4148607baf196a6bda0f0",
+      "bytes": 7070
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/editor-bridge.test.js",
+      "sha256": "6ff365de42c68e5acb0cc84de4b16538d2968690ae05001224f03b59e2981303",
+      "bytes": 24924
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/helpers.js",
+      "sha256": "884778ae0802ebb6c3760c282216bcbea6e5bb58e9a4d55e6b4aa7a6b7c63a36",
+      "bytes": 5374
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/identity.test.js",
+      "sha256": "e07c2a32dbf28bb8a30e9aec0d555f558d9fdd62cd5085e3801d1630b9cb6edf",
+      "bytes": 35330
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-consistency.test.js",
+      "sha256": "b155b5ca74e04c1b175b0a507446d529d7359b67118c65a7012dfce962a851c9",
+      "bytes": 28626
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-round2.test.js",
+      "sha256": "3bf5c541f4ea06ef5e93e79aa6d76be537868fb800623ff641e403435326bc49",
+      "bytes": 27554
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/instance-lifecycle-round3.test.js",
+      "sha256": "d464648ff17a4f5391dcde72039c1d3e51d0fb4d67f9aebefac00c3550acea74",
+      "bytes": 31390
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher-stop.test.js",
+      "sha256": "f4202f3ac81e31c2071f91aa9c1751d2ff705df83c6765bd16abf6f308b66534",
+      "bytes": 26769
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/launcher.test.js",
+      "sha256": "a778a13d877c4a0153e71c55964d2d6627b929ef44f1f6604737bf9d4c12df19",
+      "bytes": 9019
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter-locale.test.js",
+      "sha256": "765b83b391de15f4de4de1e0e6a0a44e784011a6231a38ca4947cec461acedb3",
+      "bytes": 5300
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter-theme.test.js",
+      "sha256": "f5b65be5aa83603972e33cab98a52091f702229ae2b204daf1e4f2ff0a1d7e49",
+      "bytes": 10652
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter-workspace.test.js",
+      "sha256": "5d6abc9ee8ef7798cbfeb208408165d2dcadef99d65ba4570be260489cded8d2",
+      "bytes": 6753
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/local-adapter.test.js",
+      "sha256": "ef1eb4c8df7dfb378d6b61bb12068f1557585ed382efa9054bf927d58da7a6c0",
+      "bytes": 25386
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/locale-sync.test.js",
+      "sha256": "fe94aa879851ae2740b83cc2a17d113cfe4cf5bf055ae52e9746e053f76db075",
+      "bytes": 5388
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-concurrency.test.js",
+      "sha256": "163fb29ab01e3c015458fe79e21007d246047d0ad5b0154483415bb7c2f2489d",
+      "bytes": 35893
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-session-restore.test.js",
+      "sha256": "759ad58792b7e2033d6b92499bd7b9793a271c07f87e7831fa21b271a270c04f",
+      "bytes": 15114
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-start-failure.test.js",
+      "sha256": "1dbc440ab2ea592432b71c49afc28f23d8247757e6ec20a712ea1d88490950a1",
+      "bytes": 34476
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-stop-claim.test.js",
+      "sha256": "181492e7f30a67fc18a97f72d489ba238a155866f0b87eccf44d85da831c98dd",
+      "bytes": 13370
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-stop-semantics.test.js",
+      "sha256": "6769716de6ca4f819f990bdce5d7d93ade4ae03f857b1031bcd458aa4d292b6a",
+      "bytes": 9181
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager-workspace-root.test.js",
+      "sha256": "cc47f23bea013c307e75a633260a294fbc8084a21087cfc0b9edcd6646c80e70",
+      "bytes": 9801
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/manager.test.js",
+      "sha256": "51f97d819f78a25c356e61c28224b596e88e9271f389f1cdedace9b101511431",
+      "bytes": 38772
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/plugin-manager.test.js",
+      "sha256": "d7217af4116619d69e0264751d343a454548ac49e8315c9b6937a8c2542ce7d3",
+      "bytes": 39684
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/record-merge.test.js",
+      "sha256": "c12d6eac75d58d16144b6934920d6de23e15a5ad18cebd5898faba4f84b7f9c2",
+      "bytes": 11895
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/registry-round3.test.js",
+      "sha256": "ebeccc4561460af63e8f9cad4ecd315478ff396e2763cb4f282591a8d6f22783",
+      "bytes": 7512
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/registry-structure-round2.test.js",
+      "sha256": "c729b7b057f37693663b37f87758845edf0f5668ae199a32bb6e7117cc651629",
+      "bytes": 9608
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/registry.test.js",
+      "sha256": "8e18bb92c07e457b7a79991f0e2b27d794e24c7991acd8c4bafcfee57739a589",
+      "bytes": 7992
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/session-store.test.js",
+      "sha256": "9b33792e735a4b6e3d70bddb4b7107e7f4fd5b34aba0273091d90fed34ed63ae",
+      "bytes": 8227
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/shell.test.js",
+      "sha256": "5c672f6f5125c1a963cfc43a9e1b22e8ffecba1aa16973cb7cb2e0c3f2dd4f6b",
+      "bytes": 14044
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/stop-outcome.test.js",
+      "sha256": "48eb37bea1997f5b36351432488118a0670f4f26a7bd345794278b9995e775ec",
+      "bytes": 4241
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/theme-protocol.test.js",
+      "sha256": "915e74d1617b1d2173592fc25d1efd44775e093c09c1e02947f4575c9f69cb2f",
+      "bytes": 7251
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/theme-sync.test.js",
+      "sha256": "f891f76fa63769e2a2760154d790062d837938c7f309f193447e9509b2b5ada5",
+      "bytes": 13593
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/window-identity.test.js",
+      "sha256": "21638f20ee0eaba1ba72904ea2a3eef2d21d6d9866c44f3d68ea54836d10fdbb",
+      "bytes": 7655
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-binding.test.js",
+      "sha256": "73f3f6c52451e4ca730ce5bc3e1904ae9b4789f4d9e86c2c055322afa025a2de",
+      "bytes": 19966
+    },
+    {
+      "path": "extensions/dsh-for-vscode/dist/test/unit/workspace-sync.test.js",
+      "sha256": "a085f7b208578d237663b0474ec2b0c56bfa42cf065b5d177be68ba37192aece",
+      "bytes": 21224
+    }
+  ],
+  "summary": {
+    "total": 17,
+    "passed": 17,
+    "failed": 0,
+    "partial": 0,
+    "blocked": 0,
+    "notRun": 0,
+    "status": "PASS",
+    "requiredFailures": 0,
+    "requiredBlocked": 0,
+    "ms": 217826
+  },
+  "claim": {
+    "chatOpenedByRealKeyboardAutomation": true,
+    "realDshDocumentFramedInChatWebview": true,
+    "userMessageTypedIntoCdsComposer": true,
+    "realAgentReplyVisibleInDshUi": true,
+    "httpTransportThroughLoopbackAdapter": true,
+    "webSocketTransportThroughLoopbackAdapter": true,
+    "loopbackOnly": true
+  },
+  "steps": [
+    {
+      "id": "GUI.00",
+      "name": "the built extension entry point is present",
+      "required": true,
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "entry": "<extension>/dist/src/extension.js"
+      }
+    },
+    {
+      "id": "GUI.01",
+      "name": "the real VS Code 1.150.0 executable is located",
+      "required": true,
+      "status": "PASS",
+      "ms": 1,
+      "detail": {
+        "executable": "<temp>\\skill-studio-next-vscode-cache\\vscode-win32-x64-archive-1.150.0\\Code.exe",
+        "source": "download-cache",
+        "version": "1.150.0"
+      }
+    },
+    {
+      "id": "GUI.02",
+      "name": "a real VS Code Desktop window runs the extension under development, CDP attached",
+      "required": true,
+      "status": "PASS",
+      "ms": 7104,
+      "detail": {
+        "debugPort": 53255,
+        "workbench": {
+          "title": "[Extension Development Host] project-a - Visual Studio Code",
+          "url": "vscode-file://vscode-app/<temp>/skill-studio-next-vscode-cache/vscode-win32-x64-archive-1.150.0/c1c08d4bc3/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
+        },
+        "browser": "Chrome/150.0.7871.250",
+        "electron": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.150.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36"
+      }
+    },
+    {
+      "id": "GUI.03",
+      "name": "DSH Chat is opened by real keyboard automation (Command Palette)",
+      "required": true,
+      "status": "PASS",
+      "ms": 1164,
+      "detail": {
+        "paletteRows": [
+          "SKILL Studio: Open DSH Chat",
+          "DSH Chat: Focus on DSH Chat View similar commands",
+          "SKILL Studio: Open the Managed DSH in a Browser",
+          "SKILL Studio: Reconnect DSH Chat",
+          "SKILL Studio: Show DSH Chat Diagnostics"
+        ],
+        "webviewTargetLoaded": true
+      }
+    },
+    {
+      "id": "GUI.04",
+      "name": "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
+      "required": true,
+      "status": "PASS",
+      "ms": 23683,
+      "detail": {
+        "shellWebviewTarget": "vscode-webview://1soj5gv4s31pd56cm8odgdd08fk4rahsg21k26b7r7a3a3bmgblk/index.html?id=b003eda5-da3f-4707-903a-61f2b9fe0163&parentId=1&origin=64e336c4-7b57-40ef-a499-6f787d3596f4&swVersion=8&extensionId=odango-chan.skill-studio-dsh&platform=electron&vscode-resource-base-authority=vscode-resource.vscode-cdn.net&parentOrigin=vscode-file%3A%2F%2Fvscode-app&mountId=eb9b2506-f073-4025-b92d-b051618ec079&purpose=webviewView",
+        "dshFrame": {
+          "title": "DeepSeek Harness",
+          "origin": "http://127.0.0.1:65275",
+          "path": "/dsh-b87a3f8e5db84bed8d3d9bef/",
+          "adapterSecret": "<redacted>"
+        },
+        "shellFrameElement": {
+          "note": "shell iframe element was not readable over CDP"
+        },
+        "dshModel": null,
+        "dshWorkspace": "Choose workspace",
+        "composerPresent": true,
+        "instance": {
+          "instanceId": "23db2dcfc288e89973acdda5",
+          "servicePid": 66348,
+          "port": 63197,
+          "state": "running",
+          "dshHome": "<temp>\\ssn-c2-gui-XpMYHW\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\23db2dcfc288e89973acdda5\\home",
+          "dshVersion": "0.3.0-rc.2",
+          "workspaceCwd": "<temp>\\ssn-c2-gui-XpMYHW\\project-a",
+          "workspaceCwdSource": "active-root"
+        }
+      }
+    },
+    {
+      "id": "GUI.16",
+      "name": "CA Mode entry contribution and managed locale follow are visible in the real VS Code host",
+      "required": false,
+      "status": "PASS",
+      "ms": 8151,
+      "detail": {
+        "documentLang": "en",
+        "bridgeLocale": "en",
+        "bridgeVscodeLanguage": "en",
+        "bridgeRevision": 1,
+        "preset": "CA Mode",
+        "hasCaHome": true,
+        "homeText": "From Business Intent to Deterministic Execution\nAgentic Core · Skill Authoring · Execution Verification",
+        "guideText": "Describe your core network requirements. CA Agent helps you design, implement, and validate Skills.",
+        "headlineStillNative": true,
+        "expectedLocale": "en",
+        "screenshots": {
+          "dsh": null,
+          "workbench": {
+            "path": "extensions/dsh-for-vscode/evidence/ca-mode-lifecycle/screenshots/ca-home-workbench.png",
+            "bytes": 85640
+          }
+        },
+        "note": "Native new-session headline is still present (pinned DSH has no official main-home headline slot)."
+      }
+    },
+    {
+      "id": "GUI.05",
+      "name": "a message is typed into the REAL DSH composer and submitted with a real key event",
+      "required": true,
+      "status": "PASS",
+      "ms": 1510,
+      "detail": {
+        "composerSelector": "[data-composer-input=\"true\"]",
+        "prompt": "Reply with exactly: FD-C-01-C2-GUI-OK",
+        "submittedVia": "enter-key",
+        "composerEmptied": true,
+        "conversation": {
+          "chatVisible": true,
+          "workingIndicatorSeen": true,
+          "userMessageVisible": true,
+          "bodyTail": "Workspaces\nReply with exactly: FD-C-01-C2-GUI-OK\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n12:27\nContext injection\nworking-directory\nContext injection\nruntime-context\nContext injection\ntime-context\nDeep diving\nDeep diving for 1s ···\nMessage or run a task, / commands, @ files or sessions"
+        }
+      }
+    },
+    {
+      "id": "GUI.06",
+      "name": "the REAL Agent reply is rendered in the DSH UI",
+      "required": true,
+      "status": "PASS",
+      "ms": 2614,
+      "detail": {
+        "expectedToken": "FD-C-01-C2-GUI-OK",
+        "replyText": "FD-C-01-C2-GUI-OK",
+        "exactTokenMatch": true,
+        "assistantMatches": 1,
+        "elapsedMs": 2614,
+        "conversationTail": "Workspaces\nReply with exact verification code\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n12:27\nCompleted\nCompleted in 2s\n\nFD-C-01-C2-GUI-OK\n\n12:27\nMessage or run a task, / commands, @ files or sessions\n1 turns 1 steps·48 tok/s\n6.5K tok·Cache hit 63%\n1%"
+      }
+    },
+    {
+      "id": "GUI.07",
+      "name": "the Chat<->DSH transport is HTTP + WebSocket, loopback only",
+      "required": true,
+      "status": "PASS",
+      "ms": 15,
+      "detail": {
+        "adapterOrigin": "http://127.0.0.1:65275",
+        "adapterPrefix": "<adapter-prefix>",
+        "upstreamAuthority": "127.0.0.1:63197",
+        "adapterStatus": {
+          "requests": 75,
+          "assets": 14,
+          "apiRequests": 50,
+          "webSocketOpens": 1,
+          "refused": 0,
+          "failures": 0
+        },
+        "http": {
+          "responses": 103,
+          "statuses": {
+            "200": 98,
+            "204": 5
+          },
+          "apiResponses": 49,
+          "documentResponses": 0,
+          "eventStreams": 0,
+          "samples": [
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
+            },
+            {
+              "status": 200,
+              "resourceType": "Stylesheet",
+              "mimeType": "text/css",
+              "path": "<adapter-prefix>/assets/index-B-Ft6Qw2.css"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/assets/index-DhwETCdw.js"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react.js"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react-virtual.js"
+            },
+            {
+              "status": 200,
+              "resourceType": "Script",
+              "mimeType": "text/javascript",
+              "path": "<adapter-prefix>/plugins/@deepseek-ai/dsh-client-ui-react/client.react-jsx-runtime.js"
+            }
+          ]
+        },
+        "webSocket": {
+          "created": 1,
+          "handshakes": 1,
+          "framesSent": 12,
+          "framesReceived": 75
+        },
+        "loopbackOnly": true,
+        "websocketCounter": 1,
+        "httpCounter": 50
+      }
+    },
+    {
+      "id": "GUI.08",
+      "name": "optional: the Agent runs a trivial tool command",
+      "required": false,
+      "status": "PASS",
+      "ms": 6489,
+      "detail": {
+        "matches": [
+          "Output: FD-C-01-TOOL-OK"
+        ],
+        "bodyTail": "Workspaces\nReply with exact verification code\nSession panel\nChat\nReply with exactly: FD-C-01-C2-GUI-OK\n12:27\nCompleted\nCompleted in 2s\n\nFD-C-01-C2-GUI-OK\n\n12:27\nRun the shell command echo FD-C-01-TOOL-OK and tell me its output.\n12:27\nCompleted\nCompleted in 4s\n\nOutput: FD-C-01-TOOL-OK\n\n12:27\nMessage or run a task, / commands, @ files or sessions\n2 turns 3 steps·154 tok/s\n19.7K tok·Cache hit 87%\n1%"
+      }
+    },
+    {
+      "id": "GUI.11",
+      "name": "A -> B folder change syncs the live Session without restarting DSH; Chat history is preserved",
+      "required": true,
+      "status": "PASS",
+      "ms": 37569,
+      "detail": {
+        "initialTarget": "<temp>\\ssn-c2-gui-XpMYHW\\project-a",
+        "finalTarget": "<temp>\\ssn-c2-gui-XpMYHW\\project-b",
+        "finalState": "SYNCED",
+        "revision": 2,
+        "dshPidBefore": 66348,
+        "dshPidAfter": 66348,
+        "webviewPagePersisted": false,
+        "webviewRebuilt": true,
+        "chatStillRendered": true,
+        "sessionIdBefore": "session-c31b2c44-e895-4513-a4ec-97fbcb820fe5",
+        "sessionIdAfter": "session-c31b2c44-e895-4513-a4ec-97fbcb820fe5",
+        "sessionPreserved": true,
+        "recovery": {
+          "switchStartedAt": "2026-12-23T04:27:37.279Z",
+          "syncedElapsedMs": 32171,
+          "interactiveElapsedMs": 32172,
+          "interactive": true
+        },
+        "screenshots": {
+          "initialWorkbench": {
+            "path": "extensions/dsh-for-vscode/evidence/ca-mode-lifecycle/screenshots/f10-workbench-initial.png",
+            "bytes": 89285
+          },
+          "initialDsh": null,
+          "afterSwitchWorkbench": {
+            "path": "extensions/dsh-for-vscode/evidence/ca-mode-lifecycle/screenshots/f10-workbench-after-switch-b.png",
+            "bytes": 93350
+          },
+          "afterSwitchDsh": null
+        },
+        "marker": "PROJECT-B-MARKER",
+        "addResult": {
+          "status": 0,
+          "error": null,
+          "stderr": ""
+        }
+      }
+    },
+    {
+      "id": "GUI.12",
+      "name": "B -> C folder change syncs the live Session without restarting DSH; Chat history is preserved",
+      "required": true,
+      "status": "PASS",
+      "ms": 26563,
+      "detail": {
+        "finalTarget": "<temp>\\ssn-c2-gui-XpMYHW\\project-c",
+        "finalState": "SYNCED",
+        "revision": 2,
+        "dshPidBefore": 66348,
+        "dshPidAfter": 66348,
+        "webviewPagePersisted": false,
+        "chatStillRendered": true,
+        "marker": "PROJECT-C-MARKER",
+        "addResult": {
+          "status": 0,
+          "error": null,
+          "stderr": ""
+        }
+      }
+    },
+    {
+      "id": "GUI.13",
+      "name": "a DSH-native workingDirectory.set outside the bridge enters MANUAL and a VS Code switch does not overwrite it",
+      "required": true,
+      "status": "PASS",
+      "ms": 30240,
+      "detail": {
+        "nativeSet": {
+          "status": 200,
+          "body": {
+            "ok": true,
+            "sessionId": "session-c31b2c44-e895-4513-a4ec-97fbcb820fe5",
+            "cwd": "<temp>\\ssn-c2-gui-XpMYHW\\project-a",
+            "committed": "<temp>\\ssn-c2-gui-XpMYHW\\project-a",
+            "liveAgentCount": 1
+          }
+        },
+        "manualRevision": 3,
+        "afterSwitchRevision": 3,
+        "afterSwitchTarget": null,
+        "markerAfterManual": "PROJECT-A-MARKER"
+      }
+    },
+    {
+      "id": "GUI.14",
+      "name": "MANUAL survives a VS Code switch; Restore Follow syncs the latest workspace",
+      "required": true,
+      "status": "PASS",
+      "ms": 2369,
+      "detail": {
+        "target": "<temp>\\ssn-c2-gui-XpMYHW\\project-b",
+        "state": "SYNCED",
+        "resumeEpoch": 2,
+        "marker": "PROJECT-B-MARKER"
+      }
+    },
+    {
+      "id": "GUI.15",
+      "name": "two visible VS Code windows keep independent DSH instances and workspace bindings",
+      "required": true,
+      "status": "PASS",
+      "ms": 50447,
+      "detail": {
+        "first": {
+          "instanceId": "23db2dcfc288e89973acdda5",
+          "pid": 66348,
+          "target": "<temp>\\ssn-c2-gui-XpMYHW\\project-b",
+          "state": "SYNCED"
+        },
+        "second": {
+          "instanceId": "f30c1b2f2209b67d42ab9440",
+          "pid": 22568,
+          "target": "<temp>\\ssn-c2-gui-XpMYHW\\project-d",
+          "state": "SYNCED"
+        },
+        "distinctInstances": true,
+        "distinctPids": true
+      }
+    },
+    {
+      "id": "GUI.09",
+      "name": "cleanup: managed instance stopped, window closed, temp data removed",
+      "required": false,
+      "status": "PASS",
+      "ms": 18815,
+      "detail": {
+        "instanceId": "23db2dcfc288e89973acdda5",
+        "servicePid": 66348,
+        "port": 63197,
+        "stateBeforeStop": "running",
+        "stopCommand": {
+          "recordGone": false,
+          "processGone": true
+        },
+        "managedServiceGone": true,
+        "windowExited": true,
+        "secondWindowClosed": true,
+        "removed": true,
+        "attempts": 1
+      }
+    },
+    {
+      "id": "GUI.10",
+      "name": "the evidence contains no credential material",
+      "required": true,
+      "status": "PASS",
+      "ms": 0,
+      "detail": {
+        "checkedPatterns": [
+          "adapter entry secret",
+          "launch token",
+          "session cookie",
+          "user home path",
+          "repository path",
+          "secret field"
+        ],
+        "leaks": [],
+        "evidenceBytes": 30539
+      }
+    }
+  ]
+}
