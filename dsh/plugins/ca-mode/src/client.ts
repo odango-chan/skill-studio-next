@@ -72,7 +72,7 @@ interface CaModeSlotsService {
 /** The subset of the Cordis client context this plugin uses. */
 export interface CaModeClientContext {
   readonly sessions?: SessionsServiceLike;
-  readonly workspaces?: { readonly list: { getSnapshot(): { readonly items: readonly { readonly workspaceId: string; readonly path: string; readonly sessionIds: readonly string[] }[]; readonly archivedSessionIds: readonly string[]; readonly phase?: string }; subscribe(listener: () => void): () => void } };
+  readonly workspaces?: { readonly list: { getSnapshot(): { readonly items: readonly { readonly workspaceId: string; readonly path: string; readonly sessionIds: readonly string[] }[]; readonly archivedSessionIds: readonly string[]; readonly phase?: string }; subscribe(listener: () => void): () => void }; create(input: { path: string }): Promise<{ readonly workspaceId: string; readonly path: string; readonly sessionIds: readonly string[] }> };
   readonly uiWorkspace?: { openSession(target: string): void; openWorkspace(workspaceId: string): Promise<void> };
   readonly slots?: CaModeSlotsService;
   readonly locale?: CaModeLocaleService;
