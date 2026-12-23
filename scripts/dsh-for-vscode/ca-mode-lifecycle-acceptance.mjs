@@ -101,12 +101,25 @@ function recordNotRun(id, name, reason) {
 function cleanText(value) {
   if (typeof value !== "string") return value;
   let text = value;
-  for (const [needle, replacement] of [
+  const home = os.homedir();
+  const localTemp = path.join(home, "AppData", "Local", "Temp");
+  const pathForms = (candidate) => [...new Set([candidate, candidate.replaceAll("\\", "/")])];
+  const replacements = [];
+  for (const candidate of [localTemp, os.tmpdir()]) {
+    if (typeof candidate === "string" && candidate !== "") {
+      for (const form of pathForms(candidate)) replacements.push([form, "<temp>"]);
+    }
+  }
+  for (const [candidate, replacement] of [
     [root, "<repo>"],
-    [os.homedir(), "<user-home>"],
-    [dshInstallDir, "<dsh-install>"],
-    [os.tmpdir(), "<temp>"],
+    [home, "<user-home>"],
   ]) {
+    if (typeof candidate === "string" && candidate !== "") {
+      for (const form of pathForms(candidate)) replacements.push([form, replacement]);
+    }
+  }
+  replacements.push([dshInstallDir, "<dsh-install>"]);
+  for (const [needle, replacement] of replacements) {
     if (typeof needle === "string" && needle !== "") text = text.split(needle).join(replacement);
   }
   return text
