@@ -251,9 +251,9 @@ export async function probeWindowsListener(
     "$owners=@(); $probeFailed=$false; " +
     "try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort " + port + " -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; " +
     "if($owners.Count -eq 0) { try { " +
-    '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; ' +
+    '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; if($LASTEXITCODE -ne 0) { throw "netstat failed" }; ' +
     "foreach($row in $rows) { $parts=@($row.Trim() -split '\\s+'); " +
-    "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and $parts[3] -eq 'LISTENING') { " +
+    "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and ($parts[2] -eq '0.0.0.0:0' -or $parts[2] -eq '[::]:0')) { " +
     "$local=$parts[1]; $colon=$local.LastIndexOf(':'); " +
     "if($colon -ge 0 -and $local.Substring($colon+1) -eq '" + port + "') { $owners += [int]$parts[4] } } } " +
     "} catch { $probeFailed=$true } }; " +
@@ -262,8 +262,8 @@ export async function probeWindowsListener(
     "$p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$ownerPid) -ErrorAction Stop; " +
     "if($p) { $facts += ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
     "else { $probeFailed=$true } } catch { $probeFailed=$true } }; " +
-    "if($facts.Count -gt 0) { Write-Output $facts[0] } " +
-    "elseif($probeFailed) { Write-Output 'PROBE_FAILED' } else { Write-Output 'MISSING' }";
+    "if($facts.Count -eq 1 -and -not $probeFailed -and $owners.Count -eq 1) { Write-Output $facts[0] } " +
+    "elseif($probeFailed -or $owners.Count -gt 0) { Write-Output 'PROBE_FAILED' } else { Write-Output 'MISSING' }";
   const output = await runPowerShell(script, options, 256 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
