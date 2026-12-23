@@ -111,10 +111,60 @@ Key observations:
 - CA-L09/L10: a clean re-enable boot loads one CA boot entry and exactly one
   CA home, retaining the earlier Session history.
 
-The single `NOT_RUN` step is the LocaleSync stop-during-request case on a
-managed page. The standalone lifecycle host has no C locale bridge; that race
-is covered by the deferred-Promise unit tests, and the managed locale channel
-is covered by the real VS Code GUI probe.
+The single `NOT_RUN` step in this standalone-host run is `CA-L11`
+(LocaleSync stop-during-request on a managed page). The standalone lifecycle
+host has no C locale bridge, so that step stays `NOT_RUN` in `lifecycle.json`;
+it is now covered by the separate managed-host run below.
+
+### Managed locale stop-during-request — real DSH 0.3.0-rc.2 + real C Local Bridge
+
+Evidence: `locale-managed.json` — 5 passed, 0 failed.
+Source commit `840844c283732d50171d382cab17b20af3085f94`, clean worktree.
+Run on 2026-12-23 (`win32-x64`, Node `v24.18.0`, DSH `0.3.0-rc.2`,
+headless Chrome), command
+`node scripts/dsh-for-vscode/ca-mode-locale-managed-acceptance.mjs` with
+`DSH_INSTALL_DIR`, `DSH_NODE_EXECUTABLE` and `CHROME_PATH` set.
+
+The harness layers real components end to end:
+
+- a real DSH Web host booted on an isolated `DSH_HOME`;
+- the real `@skill-studio-next/ca-mode` bundle installed and selected through
+  DSH's native plugin CLI;
+- the real C Local Bridge (`startLocalAdapter`) in front of that host with the
+  real C `LocaleSync` state/ACK owner as `localeBridge`;
+- a real headless Chrome driven over CDP into the adapter-served managed page
+  (`/dsh-<token>/...`), with CDP `Fetch` interception holding real locale-state
+  and ACK requests in flight.
+
+Observed steps:
+
+- `LOC-01`: the real managed CA Mode home loads while the first
+  `GET __skill-studio/locale-state` request is held in flight; bridge revision
+  is 1 (`zh`), no ACK yet, document language still `en`.
+- `CA-L11a`: disabling the CA bundle through DSH's native Plugins page during
+  that held state fetch stops the runtime. The held request is aborted (CDP
+  release returns `Invalid InterceptionId`, recorded as `not-delivered`); DSH
+  document language stays `en`, no `setLocale`, no ACK, and the state GET count
+  stays frozen over a 2.6 s poll window. The page did not reload.
+- `LOC-02`: re-enabling the bundle starts a new generation that applies the
+  managed locale, converges to `zh-CN`, and produces exactly one accepted
+  revision-1 ACK (`requested=zh`, `active=zh`, `applied=true`).
+- `CA-L11c`: after the C locale changes to revision 2 (`en`), the real ACK
+  POST is held in flight and the bundle is disabled. Stop aborts the request;
+  no revision-2 ACK is accepted or even reaches the bridge, no later ACK or
+  state poll appears in the poll window, and the document language stays `en`.
+- `CA-L11d`: a revision-3 state response is held at the response stage while
+  the bundle is disabled and re-enabled for revision 4 (`en`). The old request
+  is aborted on stop; the new generation converges to `en` with exactly one
+  accepted revision-4 ACK and zero revision-3 ACKs/attempts.
+
+Limitation of the real-host phase: because the runtime aborts the in-flight
+`AbortController` on stop, the old request never resolves in the browser, so
+the post-await generation fence for JSON parsing / pre-`setLocale` is not
+triggered independently there. Those windows remain covered by the
+deferred-Promise unit tests in `dsh/plugins/ca-mode/test/locale-sync.test.ts`,
+and the managed locale channel in real VS Code remains covered by `GUI.16` in
+`gui-full.json`. Together these close `CA-L11`.
 
 ### Real VS Code + managed DSH GUI
 
