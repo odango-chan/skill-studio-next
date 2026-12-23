@@ -470,8 +470,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
       version: this.version(),
       frameUrl: this.frameUrl ?? "",
       colorIds: VSCODE_COLOR_IDS,
-      title: "Connecting to local DSH...",
-      detail: "Starting this window's isolated DSH instance.",
+      title: "Connecting to DSH...",
+      detail: "Checking this window's existing instance and restoring the connection.",
     });
   }
 
