@@ -13,9 +13,8 @@
  *    `applied` without an ack.
  *
  * The B-side application on a real DSH host is proven separately by
- * `scripts/dsh-for-vscode/theme-managed-acceptance.mjs`, because this macOS host
- * cannot start C's managed instance (the pre-existing instance probes are
- * Windows/Linux-only and refuse to record an identity without a creation time).
+ * `scripts/dsh-for-vscode/theme-managed-acceptance.mjs`; this focused
+ * theme-capture suite does not start C's managed DSH instance.
  */
 
 import assert from "node:assert/strict";
@@ -169,7 +168,7 @@ export async function run(): Promise<void> {
       lastAck: hooks.themeSync().lastAck,
     },
     limitation:
-      "This macOS host cannot start C's managed DSH instance: the pre-existing instance probes are Windows/Linux-only and refuse an identity without a process creation time. B-side managed application is proven by scripts/dsh-for-vscode/theme-managed-acceptance.mjs.",
+      "This theme-capture-only suite does not start C's managed DSH instance. B-side managed application is proven by scripts/dsh-for-vscode/theme-managed-acceptance.mjs.",
   };
   const directory = path.join(extension.extensionPath, "evidence");
   fs.mkdirSync(directory, { recursive: true });
