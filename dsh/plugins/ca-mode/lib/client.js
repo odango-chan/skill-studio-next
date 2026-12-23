@@ -446,6 +446,9 @@ window.__ModuleLoader__.load({
               if (!this.observeState(state))
                   return;
               this.lastState = state;
+              // Resolve the DSH-native Workspace and restore its own last-used Session
+              // before reading the active Session identity for the C3 fence/set protocol.
+              // MANUAL and apply=false states deliberately do not navigate.
               try {
                   await this.env.prepareWorkspaceTarget?.(state.apply && !state.manual ? state.targetPath : null);
               }
@@ -1989,16 +1992,16 @@ window.__ModuleLoader__.load({
                   storage = undefined;
               }
               const workspaceNavigation = workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
-                ? new workspace_session_navigation_js_1.WorkspaceSessionNavigation({
-                    workspaces: workspaceService,
-                    sessions: ctx.sessions,
-                    uiWorkspace,
-                    getCurrentSessionId: () => currentSessionId(ctx),
-                    currentSelection: uiSession?.adapter?.current,
-                    storage,
-                    platform: typeof process === "undefined" ? "" : process.platform,
-                  })
-                : undefined;
+                  ? new workspace_session_navigation_js_1.WorkspaceSessionNavigation({
+                      workspaces: workspaceService,
+                      sessions: ctx.sessions,
+                      uiWorkspace,
+                      getCurrentSessionId: () => currentSessionId(ctx),
+                      currentSelection: uiSession?.adapter?.current,
+                      storage,
+                      platform: typeof process === "undefined" ? "" : process.platform,
+                    })
+                  : undefined;
               if (workspaceNavigation !== undefined) {
                   ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
               }
@@ -2009,8 +2012,7 @@ window.__ModuleLoader__.load({
                           ...urls,
                           fetch: (url, init) => page.fetch(url, init),
                           getCurrentSessionId: () => currentSessionId(ctx),
-                          prepareWorkspaceTarget: (targetPath) =>
-                              workspaceNavigation?.setTargetPath(targetPath ?? null),
+                          prepareWorkspaceTarget: (targetPath) => workspaceNavigation?.setTargetPath(targetPath ?? null),
                           now: () => Date.now(),
                           setInterval: (callback, ms) => setInterval(callback, ms),
                           clearInterval: (handle) => clearInterval(handle),
