@@ -56,6 +56,7 @@ const explicitCodeExecutable = process.env.SSN_VSCODE_EXECUTABLE?.trim() || "";
 const screenshotOverride = process.env.SSN_GUI_SCREENSHOT_DIR?.trim() || "";
 const screenshotDir = screenshotOverride === "" ? null : path.resolve(root, screenshotOverride);
 const tempPrefix = "ssn-c2-gui-";
+let ownedTempRoot = null;
 const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
 /** Optional display-language and theme for the isolated VS Code user data. */
 const vscodeLocale = process.env.SSN_GUI_VSCODE_LOCALE?.trim() || "";
@@ -1465,6 +1466,32 @@ async function closeWindow() {
 function removeTempData() {
   if (!state.tempRoot) return { removed: true, note: "no temp directory was created" };
   for (let attempt = 0; attempt < 4; attempt += 1) {
+    // Fail closed: never recursively remove a caller-supplied or redirected path.
+    try {
+      const target = state.tempRoot;
+      if (
+        ownedTempRoot === null ||
+        target !== ownedTempRoot.path ||
+        !path.isAbsolute(target) ||
+        path.dirname(target) !== ownedTempRoot.parent ||
+        !path.basename(target).startsWith(tempPrefix) ||
+        path.basename(target).length <= tempPrefix.length
+      ) {
+        return { removed: false, note: "cleanup refused: unowned temporary directory" };
+      }
+      const identity = fs.lstatSync(target);
+      if (
+        !identity.isDirectory() ||
+        identity.isSymbolicLink() ||
+        identity.dev !== ownedTempRoot.dev ||
+        identity.ino !== ownedTempRoot.ino ||
+        fs.realpathSync(target) !== target
+      ) {
+        return { removed: false, note: "cleanup refused: temporary directory identity changed" };
+      }
+    } catch {
+      return { removed: false, note: "cleanup refused: cannot verify temporary directory" };
+    }
     try {
       fs.rmSync(state.tempRoot, { recursive: true, force: true });
     } catch {
@@ -1543,7 +1570,15 @@ async function runAcceptance() {
   if (!codeStep.ok) return;
 
   const launchStep = await runStep("GUI.02", async () => {
-    state.tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), tempPrefix));
+    const tempParent = fs.realpathSync(os.tmpdir());
+    state.tempRoot = fs.mkdtempSync(path.join(tempParent, tempPrefix));
+    const identity = fs.lstatSync(state.tempRoot);
+    ownedTempRoot = {
+      path: state.tempRoot,
+      parent: tempParent,
+      dev: identity.dev,
+      ino: identity.ino,
+    };
     state.workspace = path.join(state.tempRoot, "project-a");
     state.workspaceB = path.join(state.tempRoot, "project-b");
     state.workspaceC = path.join(state.tempRoot, "project-c");
