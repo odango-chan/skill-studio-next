@@ -72,8 +72,31 @@ interface CaModeSlotsService {
 /** The subset of the Cordis client context this plugin uses. */
 export interface CaModeClientContext {
   readonly sessions?: SessionsServiceLike;
-  readonly workspaces?: { readonly list: { getSnapshot(): { readonly items: readonly { readonly workspaceId: string; readonly path: string; readonly sessionIds: readonly string[] }[]; readonly archivedSessionIds: readonly string[]; readonly phase?: string }; subscribe(listener: () => void): () => void }; create(input: { path: string }): Promise<{ readonly workspaceId: string; readonly path: string; readonly sessionIds: readonly string[] }> };
-  readonly uiWorkspace?: { openSession(target: string): void; openWorkspace(workspaceId: string): Promise<void> };
+  readonly workspaces?: {
+    readonly list: {
+      getSnapshot(): {
+        readonly items: readonly {
+          readonly workspaceId: string;
+          readonly path: string;
+          readonly sessionIds: readonly string[];
+        }[];
+        readonly archivedSessionIds: readonly string[];
+        readonly phase?: string;
+      };
+      subscribe(listener: () => void): () => void;
+    };
+    create(input: {
+      path: string;
+    }): Promise<{
+      readonly workspaceId: string;
+      readonly path: string;
+      readonly sessionIds: readonly string[];
+    }>;
+  };
+  readonly uiWorkspace?: {
+    openSession(target: string): void;
+    openWorkspace(workspaceId: string): Promise<void>;
+  };
   readonly slots?: CaModeSlotsService;
   readonly locale?: CaModeLocaleService;
   get?<T>(name: string): T | undefined;
@@ -265,18 +288,27 @@ const plugin: CaModeClientPlugin = {
     mountCaModeHome(ctx);
 
     const workspaceService =
-      typeof ctx.get === "function" ? ctx.get<NonNullable<CaModeClientContext["workspaces"]>>("workspaces") : undefined;
+      typeof ctx.get === "function"
+        ? ctx.get<NonNullable<CaModeClientContext["workspaces"]>>("workspaces")
+        : undefined;
     const uiWorkspace =
-      typeof ctx.get === "function" ? ctx.get<NonNullable<CaModeClientContext["uiWorkspace"]>>("uiWorkspace") : undefined;
+      typeof ctx.get === "function"
+        ? ctx.get<NonNullable<CaModeClientContext["uiWorkspace"]>>("uiWorkspace")
+        : undefined;
     const uiSession =
       typeof ctx.get === "function" ? ctx.get<UiSessionLike>("uiSession") : undefined;
     let storage: Storage | undefined;
-    try { storage = page.localStorage as unknown as Storage; } catch { storage = undefined; }
+    try {
+      storage = page.localStorage as unknown as Storage;
+    } catch {
+      storage = undefined;
+    }
     const workspaceNavigation =
       workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
         ? new WorkspaceSessionNavigation({
             workspaces: workspaceService,
-            sessions: ctx.sessions as unknown as import("./workspace-session-navigation.js").WorkspaceSessionNavigationEnvironment["sessions"],
+            sessions:
+              ctx.sessions as unknown as import("./workspace-session-navigation.js").WorkspaceSessionNavigationEnvironment["sessions"],
             uiWorkspace,
             getCurrentSessionId: () => currentSessionId(ctx),
             currentSelection: uiSession?.adapter?.current,
@@ -285,10 +317,7 @@ const plugin: CaModeClientPlugin = {
           })
         : undefined;
     if (workspaceNavigation !== undefined) {
-      ctx.effect(
-        () => workspaceNavigation.start(),
-        "ca-mode: per-workspace Session navigation",
-      );
+      ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
     }
 
     const urls = bridgeUrls(page.location.pathname);
@@ -298,7 +327,8 @@ const plugin: CaModeClientPlugin = {
           ...urls,
           fetch: (url, init) => page.fetch(url, init as Record<string, unknown> | undefined),
           getCurrentSessionId: () => currentSessionId(ctx),
-          prepareWorkspaceTarget: (targetPath) => workspaceNavigation?.setTargetPath(targetPath ?? null),
+          prepareWorkspaceTarget: (targetPath) =>
+            workspaceNavigation?.setTargetPath(targetPath ?? null),
           now: () => Date.now(),
           setInterval: (callback, ms) => setInterval(callback, ms),
           clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
