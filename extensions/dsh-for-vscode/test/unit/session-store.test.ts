@@ -108,6 +108,29 @@ describe("DSH Session store verification", () => {
     });
   });
 
+  it("rejects empty and non-Session files in the legacy file-shaped layout", () => {
+    const home = tempHome();
+    const project = path.join(home, "sessions", "--project--");
+    fs.mkdirSync(project, { recursive: true });
+
+    fs.writeFileSync(path.join(project, "session-empty.jsonl"), "");
+    fs.writeFileSync(path.join(project, "session-unrelated.jsonl.tmp"), "partial");
+    fs.writeFileSync(path.join(project, "session-raw-empty"), "");
+
+    expect(sessionStoreContains(home, "session-empty")).toEqual({
+      exists: false,
+      reason: "session-not-found",
+    });
+    expect(sessionStoreContains(home, "session-unrelated")).toEqual({
+      exists: false,
+      reason: "session-not-found",
+    });
+    expect(sessionStoreContains(home, "session-raw-empty")).toEqual({
+      exists: false,
+      reason: "session-not-found",
+    });
+  });
+
   it("reports a missing store, a missing Session and unsafe ids without guessing", () => {
     const home = tempHome();
     expect(sessionStoreContains(home, "session-missing")).toEqual({
