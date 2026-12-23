@@ -30,7 +30,7 @@ describe("WorkspaceSessionNavigation", () => {
     const opened: string[] = [];
     const connected: string[] = [];
     const navigation = new WorkspaceSessionNavigation({
-      workspaces: { list: workspaces },
+      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
       sessions: { list: sessions },
       uiWorkspace: {
         openSession: id => { opened.push(id); current.set({ key: id }); },
