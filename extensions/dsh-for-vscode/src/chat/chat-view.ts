@@ -33,6 +33,7 @@ import {
 } from "../bridge/protocol.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
+import type { LocaleSync } from "../locale/sync.js";
 import {
   parseThemeMetrics,
   THEME_METRICS_MESSAGE,
@@ -90,6 +91,8 @@ export interface ChatViewOptions {
   themeSync?: ThemeSync;
   /** Per-window dynamic workspace binding owner (C3 WorkspaceSync). */
   workspaceSync?: WorkspaceSync;
+  /** Per-window VS Code display-language state owner (locale channel). */
+  localeSync?: LocaleSync;
 }
 
 export interface ConnectResult {
@@ -113,6 +116,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private readonly getAdapterPort: () => number;
   private readonly themeSync: ThemeSync | null;
   private readonly workspaceSync: WorkspaceSync | null;
+  private readonly localeSync: LocaleSync | null;
   private readonly bridge: EditorBridge;
   /** Routing nonce the controlled DSH client must echo in bridge messages. */
   readonly bridgeNonce: string;
@@ -161,6 +165,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.getAdapterPort = options.getAdapterPort ?? (() => 0);
     this.themeSync = options.themeSync ?? null;
     this.workspaceSync = options.workspaceSync ?? null;
+    this.localeSync = options.localeSync ?? null;
     this.activationAdoption = options.activationAdoption ?? null;
     this.bridgeNonce = randomBytes(16).toString("hex");
     this.bridge = new EditorBridge({
@@ -633,6 +638,18 @@ export class DshChatView implements vscode.WebviewViewProvider {
                   return answer;
                 },
               },
+        localeBridge:
+          this.localeSync === null
+            ? undefined
+            : {
+                state: () =>
+                  this.localeSync?.state() ?? { status: 503, body: { status: "no-instance" } },
+                ack: (raw) =>
+                  this.localeSync?.acceptAck(raw) ?? {
+                    status: 409,
+                    body: { error: "no-instance" },
+                  },
+              },
       });
       if (superseded()) {
         adapter.dispose();
@@ -641,6 +658,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.adapter = adapter;
       this.themeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       this.workspaceSync?.setBridge(true, this.manager.record?.instanceId ?? null);
+      this.localeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       await this.manager.touchRecord({ adapterPort: adapter.port });
     } catch (error) {
       if (this.adapter === adapter) this.adapter = null;
@@ -798,6 +816,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     if (!this.adapter) return;
     this.themeSync?.setBridge(false, null);
     this.workspaceSync?.setBridge(false, null);
+    this.localeSync?.setBridge(false, null);
     try {
       this.adapter.dispose();
     } catch {
@@ -953,6 +972,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       },
       themeSync: this.themeSync?.diagnostics() ?? null,
       workspaceSync: this.workspaceSync?.diagnostics() ?? null,
+      localeSync: this.localeSync?.diagnostics() ?? null,
       workspaceBinding: this.binding.snapshot(),
       instance: await this.manager.diagnostics(),
       health,

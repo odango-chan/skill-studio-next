@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CA Mode",
+    "description": "Adds the CA Agent preset, a localized CA Mode home contribution, and managed VS Code display-language synchronization to DSH.",
+    "detail": "DETAIL.md"
+  }
+}

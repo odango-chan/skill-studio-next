@@ -17,6 +17,7 @@ import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { WindowIdentity } from "./instance/window-identity.js";
 import { deriveWindowIdentity } from "./instance/window-identity.js";
+import { LocaleSync } from "./locale/sync.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
@@ -237,6 +238,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     getInstanceId: () => manager.record?.instanceId ?? null,
     log: (event, data) => log(event, data),
   });
+  // C locale channel: the VS Code display language is a per-window fact. It is
+  // read when the Extension Host activates (a language change reloads VS Code),
+  // then served through the existing Local Bridge. No DSH restart or iframe
+  // rebuild follows from a language change.
+  const localeSync = new LocaleSync({
+    getVsCodeLanguage: () => vscode.env.language,
+    getInstanceId: () => manager.record?.instanceId ?? null,
+    log: (event, data) => log(event, data),
+  });
   let bindingEventCount = 0;
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders((event) => {
@@ -300,6 +310,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       Number(vscode.workspace.getConfiguration("skillStudio.dshChat").get("adapterPort", 0)),
     themeSync,
     workspaceSync,
+    localeSync,
   });
   context.subscriptions.push(view.register());
   const requestThemeMetrics = (): void => {
@@ -340,6 +351,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       view.dispose();
       themeSync.dispose();
       workspaceSync.dispose();
+      localeSync.dispose();
       void manager.dispose();
     },
   });

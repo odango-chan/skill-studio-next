@@ -57,7 +57,11 @@ export const REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES = Object.freeze([
   "lib/contract.js",
   "lib/client.js",
   "cordis.patch.yml",
+  "locale/en.json",
+  "locale/zh.json",
+  "icon.svg",
   "README.md",
+  "DETAIL.md",
 ]);
 
 /** All bundled plugin allowlists in packaging order. */
@@ -76,7 +80,7 @@ export const BUNDLED_PLUGINS = Object.freeze([
     sourceRelative: CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
     resourcesRelative: CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
     requiredFiles: REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES,
-    allowedRootFiles: ["cordis.patch.yml", "README.md"],
+    allowedRootFiles: ["cordis.patch.yml", "README.md", "DETAIL.md", "icon.svg"],
   },
 ]);
 

@@ -52,6 +52,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
+import { LOCALE_ACK_PATH, LOCALE_STATE_PATH } from "../locale/protocol.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
 import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
@@ -149,6 +150,11 @@ export interface LocalAdapterOptions {
    * loopback listener as the DSH page; no second port is opened.
    */
   workspaceBridge?: WorkspaceBridge;
+  /**
+   * Optional same-origin locale bridge. C serves the VS Code display language
+   * here and records the B plugin's observed DSH locale acknowledgement.
+   */
+  localeBridge?: LocaleBridge;
 }
 
 /** The theme bridge surface the adapter serves (kept `vscode`-free). */
@@ -160,6 +166,12 @@ export interface ThemeBridge {
 
 /** The workspace bridge surface the adapter serves (kept `vscode`-free). */
 export interface WorkspaceBridge {
+  state(): { status: number; body: unknown };
+  ack(raw: unknown): { status: number; body: unknown };
+}
+
+/** The locale bridge surface the adapter serves (kept `vscode`-free). */
+export interface LocaleBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
 }
@@ -355,6 +367,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const log: LogSink = options.log ?? (() => {});
   const themeBridge = options.themeBridge;
   const workspaceBridge = options.workspaceBridge;
+  const localeBridge = options.localeBridge;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -609,6 +622,49 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         return;
       }
       void handleBridgeAck(incoming, response, (raw) => workspaceBridge.ack(raw), log);
+      return;
+    }
+
+    // The C↔B display-language channel. It uses the same admitted loopback
+    // listener and same-origin metadata policy as theme and workspace.
+    if (localeBridge !== undefined && suffix === `/${LOCALE_STATE_PATH}`) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      let answer: { status: number; body: unknown };
+      try {
+        answer = localeBridge.state();
+      } catch (error) {
+        log("adapter.locale-state-error", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+        answer = { status: 500, body: { error: "locale-state-failed" } };
+      }
+      const body = answer.body === null ? null : JSON.stringify(answer.body);
+      response.writeHead(answer.status, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(incoming.method === "HEAD" ? undefined : (body ?? "null"));
+      return;
+    }
+    if (localeBridge !== undefined && suffix === `/${LOCALE_ACK_PATH}`) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      void handleBridgeAck(incoming, response, (raw) => localeBridge.ack(raw), log);
       return;
     }
 
