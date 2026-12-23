@@ -470,8 +470,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
       version: this.version(),
       frameUrl: this.frameUrl ?? "",
       colorIds: VSCODE_COLOR_IDS,
-      title: "Connecting to local DSH...",
-      detail: "Starting this window's isolated DSH instance.",
+      title: "Connecting to DSH...",
+      detail: "Checking this window's existing instance and restoring the connection.",
     });
   }
 
@@ -527,6 +527,13 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.lastError = null;
     this.postState({ status: "connecting", label: "Connecting to local DSH..." });
     this.log("dshChat.connect.started", { reason, force });
+    if (reason === "resolve" || reason === "visible" || reason === "reconnect") {
+      this.log("dshChat.webview-reconnect", {
+        reason,
+        instanceId: this.manager.record?.instanceId ?? null,
+        pid: this.manager.status().pid,
+      });
+    }
 
     if (!force && this.adapter && this.hostInfo) {
       const health = await this.adapter.health();
@@ -551,6 +558,16 @@ export class DshChatView implements vscode.WebviewViewProvider {
     let instance: ManagerHostInfo;
     try {
       instance = await this.manager.ensureInstance();
+      // A Webview reconnect is not necessarily a process start. Keep the actual
+      // lifecycle outcome explicit so diagnostics can distinguish adoption/reuse
+      // from a newly spawned DSH process.
+      const status = this.manager.status();
+      this.log("dshChat.instance.ready", {
+        instanceId: instance.instanceId,
+        pid: status.pid,
+        started: instance.started,
+        outcome: instance.started ? "process-started" : "instance-reused",
+      });
     } catch (error) {
       if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
