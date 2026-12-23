@@ -72,6 +72,8 @@ export class WorkspaceSessionNavigation {
   private reconcileAgain = false;
   private activeReconcile: Promise<void> | null = null;
   private readonly readyWaiters = new Set<() => void>();
+  private targetRevision = 0;
+  private readonly targetChangeWaiters = new Set<() => void>();
   constructor(environment: WorkspaceSessionNavigationEnvironment) {
     this.env = environment;
     this.platform =
@@ -98,11 +100,19 @@ export class WorkspaceSessionNavigation {
       this.disposed = true;
       for (const stop of stops) stop();
       this.resolveReadyWaiters();
+      for (const resolve of this.targetChangeWaiters) resolve();
+      this.targetChangeWaiters.clear();
     };
   }
   setTargetPath(path: string | null): Promise<void> {
     if (this.disposed) return Promise.resolve();
-    this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
+    const nextPath = typeof path === "string" && path.trim() !== "" ? path : null;
+    if (nextPath !== this.targetPath) {
+      this.targetPath = nextPath;
+      this.targetRevision += 1;
+      for (const resolve of this.targetChangeWaiters) resolve();
+      this.targetChangeWaiters.clear();
+    }
     if (this.targetPath === null) this.appliedWorkspaceId = null;
     return this.reconcile();
   }
@@ -117,6 +127,16 @@ export class WorkspaceSessionNavigation {
       this.readyWaiters.add(resolve);
       // Close the subscribe/check race if the baseline arrived just before registration.
       this.resolveReadyWaiters();
+    });
+  }
+  private async waitForTargetChange(revision: number): Promise<void> {
+    if (this.disposed || revision !== this.targetRevision) return;
+    await new Promise<void>((resolve) => {
+      this.targetChangeWaiters.add(resolve);
+      if (this.disposed || revision !== this.targetRevision) {
+        this.targetChangeWaiters.delete(resolve);
+        resolve();
+      }
     });
   }
   private persist(): void {
@@ -156,6 +176,7 @@ export class WorkspaceSessionNavigation {
   }
   private async reconcileOnce(): Promise<void> {
     const path = this.targetPath;
+    const revision = this.targetRevision;
     if (path === null) return;
     await this.waitForWorkspaceReady();
     if (this.disposed || this.targetPath !== path) return;
@@ -214,7 +235,10 @@ export class WorkspaceSessionNavigation {
       source: "native-workspace",
     });
     try {
-      await this.env.uiWorkspace.openWorkspace(target.workspaceId);
+      await Promise.race([
+        this.env.uiWorkspace.openWorkspace(target.workspaceId),
+        this.waitForTargetChange(revision),
+      ]);
     } catch (error) {
       if (this.targetPath === path && !this.disposed) this.appliedWorkspaceId = null;
       this.env.log?.("ca-mode.workspace-session.connect-failed", {
