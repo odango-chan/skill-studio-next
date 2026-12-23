@@ -64,6 +64,8 @@ const vscodeColorTheme = process.env.SSN_GUI_COLOR_THEME?.trim() || "";
 const explicitExtensionsDir = process.env.SSN_GUI_EXTENSIONS_DIR?.trim() || "";
 /** Optional CA Mode home/locale probe for the CA foundation acceptance. */
 const caProbe = process.env.SSN_GUI_CA_PROBE === "1";
+/** Stop after the CA probe, keeping the rest of the matrix NOT_RUN. */
+const caOnly = process.env.SSN_GUI_CA_ONLY === "1";
 /**
  * The managed instance record normally carries the probed DSH version. Some
  * launcher shapes cannot answer `--version`, so an acceptance runner that
@@ -1764,6 +1766,7 @@ async function runAcceptance() {
       };
     });
   }
+  if (caProbe && caOnly) return;
 
   const sendStep = await runStep("GUI.05", async () => {
     const submitted = await sendChatMessage(state.dsh, replyPrompt);
