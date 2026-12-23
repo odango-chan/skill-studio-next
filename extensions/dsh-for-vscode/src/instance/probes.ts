@@ -246,12 +246,29 @@ export async function probeWindowsListener(
   const script =
     PS_UTF8_STDOUT +
     "$ErrorActionPreference='Stop'; " +
-    // Prefer the NetTCPIP cmdlet, but do not make it a hard dependency: some
-    // Windows images omit/disable that module. netstat is part of Windows and
-    // provides the same listening PID as a conservative fallback.
-    `$owners=@(); $probeFailed=$false; ` +
-    `try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; ` +
-    `if($owners.Count -eq 0) { try { $rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; foreach($row in $rows) { if($row -match '^\\s*TCP\\s+\\S+:${port}\\s+\\S+\\s+LISTENING\\s+(\\d+)\\s*
+    // Prefer NetTCPIP, but fall back to netstat on Windows images where the
+    // NetTCPIP module is unavailable or cannot enumerate listeners.
+    "$owners=@(); $probeFailed=$false; " +
+    "try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort " + port + " -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; " +
+    "if($owners.Count -eq 0) { try { " +
+    '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; ' +
+    "foreach($row in $rows) { $parts=@($row -split '\\s+'); " +
+    "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and $parts[3] -eq 'LISTENING') { " +
+    "$local=$parts[1]; $colon=$local.LastIndexOf(':'); " +
+    "if($colon -ge 0 -and $local.Substring($colon+1) -eq '" + port + "') { $owners += [int]$parts[4] } } } " +
+    "} catch { $probeFailed=$true } }; " +
+    "$owners=@($owners | Sort-Object -Unique); $facts=@(); " +
+    "foreach($ownerPid in $owners) { try { " +
+    "$p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$ownerPid) -ErrorAction Stop; " +
+    "if($p) { $facts += ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
+    "else { $probeFailed=$true } } catch { $probeFailed=$true } }; " +
+    "if($facts.Count -gt 0) { Write-Output $facts[0] } " +
+    "elseif($probeFailed) { Write-Output 'PROBE_FAILED' } else { Write-Output 'MISSING' }";
+  const output = await runPowerShell(script, options, 256 * 1024);
+  if (output.error) return PROBE_FAILED;
+  const text = output.stdout.trim();
+  if (text === "PROBE_FAILED") return PROBE_FAILED;
+  if (text === "MISSING") return null;
   const parts = text.split("||");
   const pid = Number.parseInt(parts[0] ?? "", 10);
   const creationTime = parts[1];
@@ -262,7 +279,7 @@ export async function probeWindowsListener(
     creationTime === undefined ||
     executablePath === undefined
   ) {
-    return PROBE_FAILED;
+    return PROBE_FAILD;
   }
   const facts: ListenerFacts = {
     pid,
@@ -273,7 +290,7 @@ export async function probeWindowsListener(
   return facts;
 }
 
-/**
+?/**
  * Whether a process with this PID is alive, as a tri-state answer.
  *
  * `true` proves a process owns the PID; `false` proves none does (so the owning
