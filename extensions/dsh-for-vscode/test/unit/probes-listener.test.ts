@@ -8,7 +8,11 @@ describe("probeWindowsListener", () => {
     let command = "";
     const execFile: ExecFileFn = (_file, args, _options, callback) => {
       command = args.join(" ");
-      callback(null, "4321||2026-12-23T00:00:00.000Z||C:\\Program Files\\node.exe||node dsh --patch C:\\instance\\profile.yml", "");
+      callback(
+        null,
+        "4321||2026-12-23T00:00:00.000Z||C:\\Program Files\\node.exe||node dsh --patch C:\\instance\\profile.yml",
+        "",
+      );
     };
 
     const result = await probeWindowsListener(43123, {
@@ -18,7 +22,9 @@ describe("probeWindowsListener", () => {
 
     expect(command).toContain("Get-NetTCPConnection");
     expect(command).toContain("netstat.exe");
-    expect(command).toContain("LISTENING");
+    expect(command).toContain("0.0.0.0:0");
+    expect(command).toContain("$LASTEXITCODE");
+    expect(command).toContain("$owners.Count -eq 1");
     expect(result).toEqual({
       pid: 4321,
       creationTime: "2026-12-23T00:00:00.000Z",
