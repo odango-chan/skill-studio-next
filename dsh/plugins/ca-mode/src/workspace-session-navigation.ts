@@ -17,6 +17,7 @@ export interface WorkspaceSnapshotLike {
 }
 export interface SessionSnapshotLike {
   readonly byId: Readonly<Record<string, unknown>>;
+  readonly phase?: "pending" | "ready";
 }
 export interface SnapshotSource<T> {
   getSnapshot(): T;
@@ -72,6 +73,7 @@ export class WorkspaceSessionNavigation {
   private reconcileAgain = false;
   private activeReconcile: Promise<void> | null = null;
   private readonly readyWaiters = new Set<() => void>();
+  private readonly sessionReadyWaiters = new Set<() => void>();
   private targetRevision = 0;
   private readonly targetChangeWaiters = new Set<() => void>();
   constructor(environment: WorkspaceSessionNavigationEnvironment) {
@@ -87,6 +89,7 @@ export class WorkspaceSessionNavigation {
         void this.reconcile();
       }),
       this.env.sessions.list.subscribe(() => {
+        this.resolveSessionReadyWaiters();
         this.rememberCurrent();
         void this.reconcile();
       }),
@@ -100,6 +103,7 @@ export class WorkspaceSessionNavigation {
       this.disposed = true;
       for (const stop of stops) stop();
       this.resolveReadyWaiters();
+      this.resolveSessionReadyWaiters();
       for (const resolve of this.targetChangeWaiters) resolve();
       this.targetChangeWaiters.clear();
     };
@@ -127,6 +131,18 @@ export class WorkspaceSessionNavigation {
       this.readyWaiters.add(resolve);
       // Close the subscribe/check race if the baseline arrived just before registration.
       this.resolveReadyWaiters();
+    });
+  }
+  private resolveSessionReadyWaiters(): void {
+    if (this.env.sessions.list.getSnapshot().phase !== "ready" && !this.disposed) return;
+    for (const resolve of this.sessionReadyWaiters) resolve();
+    this.sessionReadyWaiters.clear();
+  }
+  private async waitForSessionReady(): Promise<void> {
+    if (this.disposed || this.env.sessions.list.getSnapshot().phase === "ready") return;
+    await new Promise<void>((resolve) => {
+      this.sessionReadyWaiters.add(resolve);
+      this.resolveSessionReadyWaiters();
     });
   }
   private async waitForTargetChange(revision: number): Promise<void> {
@@ -179,6 +195,7 @@ export class WorkspaceSessionNavigation {
     const revision = this.targetRevision;
     if (path === null) return;
     await this.waitForWorkspaceReady();
+    await this.waitForSessionReady();
     if (this.disposed || this.targetPath !== path) return;
     const snapshot = this.env.workspaces.list.getSnapshot();
     let target = snapshot.items.find(
