@@ -83,7 +83,6 @@ export class WorkspaceSessionNavigation {
     // The current main-view selection is an Observable snapshot owned by DSH UI.
     const current = this.env.currentSelection;
     if (current) stops.push(current.subscribe(() => this.rememberCurrent()));
-    this.rememberCurrent();
     void this.reconcile();
     return () => {
       if (this.disposed) return;
@@ -117,12 +116,12 @@ export class WorkspaceSessionNavigation {
   private rememberCurrent(): void {
     if (this.disposed) return;
     const sessionId = this.env.getCurrentSessionId();
-    if (!sessionId) return;
+    if (!sessionId || this.appliedWorkspaceId === null) return;
     const snapshot = this.env.workspaces.list.getSnapshot();
     if (snapshot.phase === "pending") return;
     if (snapshot.archivedSessionIds.includes(sessionId)) return;
     const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
-    if (!workspace) return;
+    if (!workspace || workspace.workspaceId !== this.appliedWorkspaceId) return;
     if (this.lastUsed[workspace.workspaceId] === sessionId) return;
     this.lastUsed[workspace.workspaceId] = sessionId;
     this.persist();
