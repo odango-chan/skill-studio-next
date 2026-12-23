@@ -37,7 +37,7 @@ describe("GUI temporary directory cleanup", () => {
         path: owned,
         parent,
         dev: identity.dev,
-        ino: changed ? identity.ino + 1 : identity.ino,
+        ino: changed ? (identity.ino === 0 ? 1 : 0) : identity.ino,
       },
       tempPrefix: prefix,
       path,
