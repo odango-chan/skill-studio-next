@@ -1627,7 +1627,6 @@ window.__ModuleLoader__.load({
               const current = this.env.currentSelection;
               if (current)
                   stops.push(current.subscribe(() => this.rememberCurrent()));
-              this.rememberCurrent();
               void this.reconcile();
               return () => {
                   if (this.disposed)
@@ -1672,7 +1671,7 @@ window.__ModuleLoader__.load({
               if (this.disposed)
                   return;
               const sessionId = this.env.getCurrentSessionId();
-              if (!sessionId)
+              if (!sessionId || this.appliedWorkspaceId === null)
                   return;
               const snapshot = this.env.workspaces.list.getSnapshot();
               if (snapshot.phase === "pending")
@@ -1680,7 +1679,7 @@ window.__ModuleLoader__.load({
               if (snapshot.archivedSessionIds.includes(sessionId))
                   return;
               const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
-              if (!workspace)
+              if (!workspace || workspace.workspaceId !== this.appliedWorkspaceId)
                   return;
               if (this.lastUsed[workspace.workspaceId] === sessionId)
                   return;
