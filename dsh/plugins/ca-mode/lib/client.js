@@ -1574,142 +1574,207 @@ window.__ModuleLoader__.load({
       exports.WorkspaceSessionNavigation = void 0;
       const STORAGE_KEY = "skill-studio.ca-mode.workspace-session.v1";
       function normalizePath(value, platform) {
-        let result = value.replaceAll("\\", "/").replace(/\/+$/, "");
-        if (platform === "win32") result = result.toLocaleLowerCase("en-US");
-        return result;
+          let result = value.replaceAll("\\", "/").replace(/\/+$/, "");
+          if (platform === "win32")
+              result = result.toLocaleLowerCase("en-US");
+          return result;
       }
       function readMap(storage) {
-        if (!storage) return {};
-        try {
-          const raw = storage.getItem(STORAGE_KEY);
-          if (!raw) return {};
-          const parsed = JSON.parse(raw);
-          if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-          const result = {};
-          for (const [key, value] of Object.entries(parsed)) {
-            if (typeof value === "string" && key !== "" && value !== "") result[key] = value;
+          if (!storage)
+              return {};
+          try {
+              const raw = storage.getItem(STORAGE_KEY);
+              if (!raw)
+                  return {};
+              const parsed = JSON.parse(raw);
+              if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+                  return {};
+              const result = {};
+              for (const [key, value] of Object.entries(parsed)) {
+                  if (typeof value === "string" && key !== "" && value !== "")
+                      result[key] = value;
+              }
+              return result;
           }
-          return result;
-        } catch { return {}; }
+          catch {
+              return {};
+          }
       }
       class WorkspaceSessionNavigation {
-        env;
-        platform;
-        lastUsed;
-        targetPath = null;
-        appliedWorkspaceId = null;
-        disposed = false;
-        reconciling = false;
-        reconcileAgain = false;
-        constructor(environment) {
-          this.env = environment;
-          this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
-          this.lastUsed = readMap(environment.storage);
-        }
-        start() {
-          const stops = [
-            this.env.workspaces.list.subscribe(() => { void this.reconcile(); }),
-            this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
-          ];
-          const current = this.env.currentSelection;
-          if (current) stops.push(current.subscribe(() => this.rememberCurrent()));
-          this.rememberCurrent();
-          void this.reconcile();
-          return () => {
-            if (this.disposed) return;
-            this.disposed = true;
-            for (const stop of stops) stop();
-          };
-        }
-        setTargetPath(path) {
-          if (this.disposed) return;
-          this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
-          if (this.targetPath === null) this.appliedWorkspaceId = null;
-          void this.reconcile();
-        }
-        persist() {
-          try { this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed)); } catch {}
-        }
-        rememberCurrent() {
-          if (this.disposed) return;
-          const sessionId = this.env.getCurrentSessionId();
-          if (!sessionId) return;
-          const snapshot = this.env.workspaces.list.getSnapshot();
-          if (snapshot.phase === "pending") return;
-          if (snapshot.archivedSessionIds.includes(sessionId)) return;
-          const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
-          if (!workspace || this.lastUsed[workspace.workspaceId] === sessionId) return;
-          this.lastUsed[workspace.workspaceId] = sessionId;
-          this.persist();
-        }
-        async reconcile() {
-          if (this.disposed) return;
-          if (this.reconciling) { this.reconcileAgain = true; return; }
-          this.reconciling = true;
-          try {
-            do {
-              this.reconcileAgain = false;
-              const path = this.targetPath;
-              if (path === null) continue;
-              const snapshot = this.env.workspaces.list.getSnapshot();
-              if (snapshot.phase === "pending") continue;
-              const target = snapshot.items.find(item =>
-                normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
-              if (!target) {
-                this.appliedWorkspaceId = null;
-                this.env.log?.("ca-mode.workspace-session.register", {});
-                try {
-                  await this.env.workspaces.create({ path });
-                  if (this.targetPath === path && !this.disposed)
-                    this.reconcileAgain = true;
-                }
-                catch (error) {
-                  this.env.log?.("ca-mode.workspace-session.register-failed", {
-                    error: error instanceof Error ? error.message : String(error),
-                  });
-                }
-                continue;
-              }
-              if (this.appliedWorkspaceId === target.workspaceId) continue;
-              const current = this.env.getCurrentSessionId();
-              const archived = new Set(snapshot.archivedSessionIds);
-              if (current && target.sessionIds.includes(current) && !archived.has(current)) {
-                this.appliedWorkspaceId = target.workspaceId;
-                this.rememberCurrent();
-                continue;
-              }
-              const remembered = this.lastUsed[target.workspaceId];
-              const rememberedExists = remembered !== undefined
-                && target.sessionIds.includes(remembered)
-                && !archived.has(remembered)
-                && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
-              this.appliedWorkspaceId = target.workspaceId;
-              if (rememberedExists) {
-                this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
-                this.env.uiWorkspace.openSession(remembered);
-                continue;
-              }
-              if (remembered !== undefined) {
-                delete this.lastUsed[target.workspaceId];
-                this.persist();
-              }
-              this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
-              try {
-                await this.env.uiWorkspace.openWorkspace(target.workspaceId);
-              } catch (error) {
-                if (this.targetPath === path && !this.disposed) this.appliedWorkspaceId = null;
-                this.env.log?.("ca-mode.workspace-session.connect-failed", {
-                  workspaceId: target.workspaceId,
-                  error: error instanceof Error ? error.message : String(error),
-                });
-              }
-            } while (this.reconcileAgain && !this.disposed);
-          } finally {
-            this.reconciling = false;
+          env;
+          platform;
+          lastUsed;
+          targetPath = null;
+          appliedWorkspaceId = null;
+          disposed = false;
+          reconcileAgain = false;
+          activeReconcile = null;
+          readyWaiters = new Set();
+          constructor(environment) {
+              this.env = environment;
+              this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
+              this.lastUsed = readMap(environment.storage);
           }
-        }
+          start() {
+              const stops = [
+                  this.env.workspaces.list.subscribe(() => {
+                      this.resolveReadyWaiters();
+                      void this.reconcile();
+                  }),
+                  this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
+              ];
+              // The current main-view selection is an Observable snapshot owned by DSH UI.
+              const current = this.env.currentSelection;
+              if (current)
+                  stops.push(current.subscribe(() => this.rememberCurrent()));
+              this.rememberCurrent();
+              void this.reconcile();
+              return () => {
+                  if (this.disposed)
+                      return;
+                  this.disposed = true;
+                  for (const stop of stops)
+                      stop();
+                  this.resolveReadyWaiters();
+              };
+          }
+          setTargetPath(path) {
+              if (this.disposed)
+                  return Promise.resolve();
+              this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
+              if (this.targetPath === null)
+                  this.appliedWorkspaceId = null;
+              return this.reconcile();
+          }
+          resolveReadyWaiters() {
+              if (this.env.workspaces.list.getSnapshot().phase !== "ready" && !this.disposed)
+                  return;
+              for (const resolve of this.readyWaiters)
+                  resolve();
+              this.readyWaiters.clear();
+          }
+          async waitForWorkspaceReady() {
+              if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready")
+                  return;
+              await new Promise(resolve => {
+                  this.readyWaiters.add(resolve);
+                  // Close the subscribe/check race if the baseline arrived just before registration.
+                  this.resolveReadyWaiters();
+              });
+          }
+          persist() {
+              try {
+                  this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed));
+              }
+              catch { /* storage is optional */ }
+          }
+          rememberCurrent() {
+              if (this.disposed)
+                  return;
+              const sessionId = this.env.getCurrentSessionId();
+              if (!sessionId)
+                  return;
+              const snapshot = this.env.workspaces.list.getSnapshot();
+              if (snapshot.phase === "pending")
+                  return;
+              if (snapshot.archivedSessionIds.includes(sessionId))
+                  return;
+              const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
+              if (!workspace)
+                  return;
+              if (this.lastUsed[workspace.workspaceId] === sessionId)
+                  return;
+              this.lastUsed[workspace.workspaceId] = sessionId;
+              this.persist();
+          }
+          reconcile() {
+              if (this.disposed)
+                  return Promise.resolve();
+              if (this.activeReconcile !== null) {
+                  this.reconcileAgain = true;
+                  return this.activeReconcile;
+              }
+              this.activeReconcile = this.runReconcile().finally(() => {
+                  this.activeReconcile = null;
+                  if (this.reconcileAgain && !this.disposed)
+                      void this.reconcile();
+              });
+              return this.activeReconcile;
+          }
+          async runReconcile() {
+              try {
+                  do {
+                      this.reconcileAgain = false;
+                      const path = this.targetPath;
+                      if (path === null)
+                          continue;
+                      await this.waitForWorkspaceReady();
+                      if (this.disposed || this.targetPath !== path)
+                          continue;
+                      const snapshot = this.env.workspaces.list.getSnapshot();
+                      let target = snapshot.items.find(item => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+                      if (!target) {
+                          this.appliedWorkspaceId = null;
+                          this.env.log?.("ca-mode.workspace-session.register", {});
+                          try {
+                              // DSH's native Workspace Controller is idempotent by canonical path.
+                              target = await this.env.workspaces.create({ path });
+                              if (this.targetPath !== path || this.disposed)
+                                  continue;
+                          }
+                          catch (error) {
+                              this.env.log?.("ca-mode.workspace-session.register-failed", {
+                                  error: error instanceof Error ? error.message : String(error),
+                              });
+                          }
+                          if (!target)
+                              continue;
+                      }
+                      if (this.appliedWorkspaceId === target.workspaceId)
+                          continue;
+                      const current = this.env.getCurrentSessionId();
+                      const archived = new Set(snapshot.archivedSessionIds);
+                      if (current && target.sessionIds.includes(current) && !archived.has(current)) {
+                          this.appliedWorkspaceId = target.workspaceId;
+                          this.rememberCurrent();
+                          continue;
+                      }
+                      const remembered = this.lastUsed[target.workspaceId];
+                      const rememberedExists = remembered !== undefined
+                          && target.sessionIds.includes(remembered)
+                          && !archived.has(remembered)
+                          && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+                      this.appliedWorkspaceId = target.workspaceId;
+                      if (rememberedExists) {
+                          this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
+                          this.env.uiWorkspace.openSession(remembered);
+                          continue;
+                      }
+                      if (remembered !== undefined) {
+                          delete this.lastUsed[target.workspaceId];
+                          this.persist();
+                      }
+                      this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
+                      try {
+                          await this.env.uiWorkspace.openWorkspace(target.workspaceId);
+                      }
+                      catch (error) {
+                          if (this.targetPath === path && !this.disposed)
+                              this.appliedWorkspaceId = null;
+                          this.env.log?.("ca-mode.workspace-session.connect-failed", {
+                              workspaceId: target.workspaceId,
+                              error: error instanceof Error ? error.message : String(error),
+                          });
+                      }
+                  } while (this.reconcileAgain && !this.disposed);
+              }
+              finally {
+                  // The outer reconcile owner clears the in-flight marker.
+              }
+          }
       }
       exports.WorkspaceSessionNavigation = WorkspaceSessionNavigation;
+
     };
     __modules["./client.js"] = function (module, exports, require) {
       "use strict";
