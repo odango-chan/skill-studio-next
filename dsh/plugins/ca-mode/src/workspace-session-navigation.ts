@@ -125,12 +125,19 @@ export class WorkspaceSessionNavigation {
     for (const resolve of this.readyWaiters) resolve();
     this.readyWaiters.clear();
   }
-  private async waitForWorkspaceReady(): Promise<void> {
+  private async waitForWorkspaceReady(revision: number): Promise<void> {
     if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready") return;
     await new Promise<void>((resolve) => {
-      this.readyWaiters.add(resolve);
+      const finish = () => {
+        this.readyWaiters.delete(finish);
+        this.targetChangeWaiters.delete(finish);
+        resolve();
+      };
+      this.readyWaiters.add(finish);
+      this.targetChangeWaiters.add(finish);
       // Close the subscribe/check race if the baseline arrived just before registration.
       this.resolveReadyWaiters();
+      if (this.disposed || revision !== this.targetRevision) finish();
     });
   }
   private resolveSessionReadyWaiters(): void {
@@ -138,11 +145,18 @@ export class WorkspaceSessionNavigation {
     for (const resolve of this.sessionReadyWaiters) resolve();
     this.sessionReadyWaiters.clear();
   }
-  private async waitForSessionReady(): Promise<void> {
+  private async waitForSessionReady(revision: number): Promise<void> {
     if (this.disposed || this.env.sessions.list.getSnapshot().phase === "ready") return;
     await new Promise<void>((resolve) => {
-      this.sessionReadyWaiters.add(resolve);
+      const finish = () => {
+        this.sessionReadyWaiters.delete(finish);
+        this.targetChangeWaiters.delete(finish);
+        resolve();
+      };
+      this.sessionReadyWaiters.add(finish);
+      this.targetChangeWaiters.add(finish);
       this.resolveSessionReadyWaiters();
+      if (this.disposed || revision !== this.targetRevision) finish();
     });
   }
   private async waitForTargetChange(revision: number): Promise<void> {
@@ -194,9 +208,10 @@ export class WorkspaceSessionNavigation {
     const path = this.targetPath;
     const revision = this.targetRevision;
     if (path === null) return;
-    await this.waitForWorkspaceReady();
-    await this.waitForSessionReady();
-    if (this.disposed || this.targetPath !== path) return;
+    await this.waitForWorkspaceReady(revision);
+    if (this.disposed || this.targetPath !== path || this.targetRevision !== revision) return;
+    await this.waitForSessionReady(revision);
+    if (this.disposed || this.targetPath !== path || this.targetRevision !== revision) return;
     const snapshot = this.env.workspaces.list.getSnapshot();
     let target = snapshot.items.find(
       (item) => normalizePath(item.path, this.platform) === normalizePath(path, this.platform),
@@ -213,7 +228,7 @@ export class WorkspaceSessionNavigation {
         });
         return;
       }
-      if (this.disposed || this.targetPath !== path) return;
+      if (this.disposed || this.targetPath !== path || this.targetRevision !== revision) return;
     }
     if (this.appliedWorkspaceId === target.workspaceId) return;
     const current = this.env.getCurrentSessionId();
