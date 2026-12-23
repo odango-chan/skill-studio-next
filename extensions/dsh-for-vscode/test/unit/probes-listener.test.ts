@@ -6,7 +6,7 @@ import { probeWindowsListener } from "../../src/instance/probes.js";
 describe("probeWindowsListener", () => {
   it("uses the built-in netstat fallback and parses the listening service identity", async () => {
     let command = "";
-    const execFile = vi.fn(((file, args, _options, callback) => {
+    const execFile = vi.fn(((_file, args, _options, callback) => {
       command = args.join(" ");
       callback(null, "4321||2026-12-23T00:00:00.000Z||C:\\Program Files\\node.exe||node dsh --patch C:\\instance\\profile.yml", "");
     }) as unknown as ExecFileFn);
