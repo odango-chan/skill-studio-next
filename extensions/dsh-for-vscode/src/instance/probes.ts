@@ -246,17 +246,28 @@ export async function probeWindowsListener(
   const script =
     PS_UTF8_STDOUT +
     "$ErrorActionPreference='Stop'; " +
-    // Port-only: DSH is launched with `--host 127.0.0.1`, but a forced/legacy
-    // wildcard bind must still be found instead of silently looking "gone".
-    `$c=Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object -First 1; ` +
-    "if($c){ " +
-    "  $p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$c.OwningProcess); " +
-    "  if($p){ Write-Output ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
-    "  else { Write-Output 'MISSING' } " +
-    "} else { Write-Output 'MISSING' }";
+    // Prefer NetTCPIP, but fall back to netstat on Windows images where the
+    // NetTCPIP module is unavailable or cannot enumerate listeners.
+    "$owners=@(); $probeFailed=$false; " +
+    `try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; ` +
+    "if($owners.Count -eq 0) { try { " +
+    '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; if($LASTEXITCODE -ne 0) { throw "netstat failed" }; ' +
+    "foreach($row in $rows) { $parts=@($row.Trim() -split '\\s+'); " +
+    "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and ($parts[2] -eq '0.0.0.0:0' -or $parts[2] -eq '[::]:0')) { " +
+    "$local=$parts[1]; $colon=$local.LastIndexOf(':'); " +
+    `if($colon -ge 0 -and $local.Substring($colon+1) -eq '${port}') { $owners += [int]$parts[4] } } } ` +
+    "} catch { $probeFailed=$true } }; " +
+    "$owners=@($owners | Sort-Object -Unique); $facts=@(); " +
+    "foreach($ownerPid in $owners) { try { " +
+    "$p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$ownerPid) -ErrorAction Stop; " +
+    "if($p) { $facts += ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
+    "else { $probeFailed=$true } } catch { $probeFailed=$true } }; " +
+    "if($facts.Count -eq 1 -and -not $probeFailed -and $owners.Count -eq 1) { Write-Output $facts[0] } " +
+    "elseif($probeFailed -or $owners.Count -gt 0) { Write-Output 'PROBE_FAILED' } else { Write-Output 'MISSING' }";
   const output = await runPowerShell(script, options, 256 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
+  if (text === "PROBE_FAILED") return PROBE_FAILED;
   if (text === "MISSING") return null;
   const parts = text.split("||");
   const pid = Number.parseInt(parts[0] ?? "", 10);
