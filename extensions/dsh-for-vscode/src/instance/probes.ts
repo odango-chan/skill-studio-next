@@ -279,7 +279,7 @@ export async function probeWindowsListener(
     creationTime === undefined ||
     executablePath === undefined
   ) {
-    return PROBE_FAILD;
+    return PROBE_FAILED;
   }
   const facts: ListenerFacts = {
     pid,
