@@ -23,7 +23,7 @@ export interface SnapshotSource<T> {
   subscribe(listener: () => void): () => void;
 }
 export interface WorkspaceSessionNavigationEnvironment {
-  readonly workspaces: { readonly list: SnapshotSource<WorkspaceSnapshotLike> };
+  readonly workspaces: { readonly list: SnapshotSource<WorkspaceSnapshotLike>; create(input: { path: string }): Promise<WorkspaceSessionView> };
   readonly sessions: { readonly list: SnapshotSource<SessionSnapshotLike> };
   readonly uiWorkspace: {
     openSession(target: string): void;
@@ -124,7 +124,16 @@ export class WorkspaceSessionNavigation {
           normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
         if (!target) {
           this.appliedWorkspaceId = null;
-          this.env.log?.("ca-mode.workspace-session.unregistered-target", {});
+          this.env.log?.("ca-mode.workspace-session.register", {});
+          try {
+            // DSH's native Workspace Controller is idempotent by canonical path.
+            await this.env.workspaces.create({ path });
+            if (this.targetPath === path && !this.disposed) this.reconcileAgain = true;
+          } catch (error) {
+            this.env.log?.("ca-mode.workspace-session.register-failed", {
+              error: error instanceof Error ? error.message : String(error),
+            });
+          }
           continue;
         }
         if (this.appliedWorkspaceId === target.workspaceId) continue;
