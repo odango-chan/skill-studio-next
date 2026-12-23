@@ -60,10 +60,38 @@ It is intentionally small:
   live agents set, and keeps MANUAL/FOLLOW and external state per Session so one
   Session never inherits another's manual choice.
 
-It does not create Sessions, copy project files, choose a root for a multi-root
-workspace, create a directory, fall back to the user's home directory, open a
-second port, or manage themes. The durable DSH Workspace registry is a separate
-concept from the Session working directory this bridge updates.
+## Native Workspace and per-Workspace Session navigation
+
+The managed VS Code target is resolved against DSH's native Workspace registry,
+not treated as a Session cwd alias:
+
+- each VS Code root is idempotently registered through
+  \`ctx.workspaces.create({ path })\` when it is not already registered;
+- the active target is matched by the Workspace's canonical path. The original
+  Session Workspace membership is never rewritten;
+- the last Session selected in each Workspace is remembered separately in the
+  managed DSH browser profile, keyed by the native Workspace id. The value is
+  only a preference: before restoration, the Session must still exist, remain
+  a member of that Workspace, and not be archived;
+- a valid remembered Session is opened through DSH's native
+  \`ctx.uiWorkspace.openSession(sessionId)\` navigation. If there is no valid
+  remembered Session, \`openWorkspace(workspaceId)\` uses DSH's native
+  connect/create path rather than manufacturing a Session in the bridge;
+- manual Session selection updates that Workspace's remembered Session. A
+  switch to another VS Code project does not overwrite the first project's
+  Session choice;
+- C3 working-directory synchronization remains separate and runs only after
+  native Workspace/Session navigation has settled. The Host still verifies the
+  actual Session cwd before acknowledging the target.
+
+This preference does not migrate Session history or change its original
+Workspace membership. It is local to the managed DSH browser profile; it is
+not synchronized across devices or DSH profiles. When a Workspace or Session
+has been removed, archived, or moved, stale preference entries are ignored and
+replaced only after a later valid selection.
+
+It does not copy project files, choose a root for a multi-root workspace, fall
+back to the user's home directory, open a second port, or manage themes.
 
 The editor (`ca/editor.open`) hook is not implemented by this bundle.
 
