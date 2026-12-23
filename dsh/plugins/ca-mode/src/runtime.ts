@@ -60,6 +60,8 @@ export interface WorkspaceRuntimeEnvironment {
   readonly fetch: (url: string, init?: FetchInitLike) => Promise<FetchResponseLike>;
   /** The current DSH main-view Session id, or null when no Session is selected. */
   getCurrentSessionId(): string | null;
+  /** Navigate through DSH-native Workspace/Session APIs before reconciling cwd. */
+  prepareWorkspaceTarget?(targetPath: string | null): void | Promise<void>;
   readonly now?: () => number;
   readonly setInterval?: (callback: () => void, ms: number) => unknown;
   readonly clearInterval?: (handle: unknown) => void;
@@ -195,6 +197,19 @@ export class WorkspaceRuntime {
     this.lastError = null;
     if (!this.observeState(state)) return;
     this.lastState = state;
+    // Resolve the DSH-native Workspace and restore its own last-used Session
+    // before reading the active Session identity for the C3 fence/set protocol.
+    // MANUAL and apply=false states deliberately do not navigate.
+    try {
+      await this.env.prepareWorkspaceTarget?.(
+        state.apply && !state.manual ? state.targetPath : null,
+      );
+    } catch (error) {
+      this.env.log?.("workspace.navigation.failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    if (this.stopped || !this.isStateCurrent(state)) return;
     const currentSessionId = this.env.getCurrentSessionId();
     this.resetForState(state, currentSessionId);
 
