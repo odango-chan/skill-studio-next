@@ -1610,6 +1610,7 @@ window.__ModuleLoader__.load({
           reconcileAgain = false;
           activeReconcile = null;
           readyWaiters = new Set();
+          sessionReadyWaiters = new Set();
           targetRevision = 0;
           targetChangeWaiters = new Set();
           constructor(environment) {
@@ -1625,6 +1626,7 @@ window.__ModuleLoader__.load({
                       void this.reconcile();
                   }),
                   this.env.sessions.list.subscribe(() => {
+                      this.resolveSessionReadyWaiters();
                       this.rememberCurrent();
                       void this.reconcile();
                   }),
@@ -1641,6 +1643,7 @@ window.__ModuleLoader__.load({
                   for (const stop of stops)
                       stop();
                   this.resolveReadyWaiters();
+                  this.resolveSessionReadyWaiters();
                   for (const resolve of this.targetChangeWaiters)
                       resolve();
                   this.targetChangeWaiters.clear();
@@ -1675,6 +1678,21 @@ window.__ModuleLoader__.load({
                   this.readyWaiters.add(resolve);
                   // Close the subscribe/check race if the baseline arrived just before registration.
                   this.resolveReadyWaiters();
+              });
+          }
+          resolveSessionReadyWaiters() {
+              if (this.env.sessions.list.getSnapshot().phase !== "ready" && !this.disposed)
+                  return;
+              for (const resolve of this.sessionReadyWaiters)
+                  resolve();
+              this.sessionReadyWaiters.clear();
+          }
+          async waitForSessionReady() {
+              if (this.disposed || this.env.sessions.list.getSnapshot().phase === "ready")
+                  return;
+              await new Promise((resolve) => {
+                  this.sessionReadyWaiters.add(resolve);
+                  this.resolveSessionReadyWaiters();
               });
           }
           async waitForTargetChange(revision) {
@@ -1739,6 +1757,7 @@ window.__ModuleLoader__.load({
               if (path === null)
                   return;
               await this.waitForWorkspaceReady();
+              await this.waitForSessionReady();
               if (this.disposed || this.targetPath !== path)
                   return;
               const snapshot = this.env.workspaces.list.getSnapshot();
@@ -1803,6 +1822,7 @@ window.__ModuleLoader__.load({
                   if (this.targetPath === path && !this.disposed)
                       this.appliedWorkspaceId = null;
                   this.env.log?.("ca-mode.workspace-session.connect-failed", {
+                      workspaceId: target.workspaceId,
                       error: error instanceof Error ? error.message : String(error),
                   });
               }
