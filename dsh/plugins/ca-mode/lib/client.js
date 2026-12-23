@@ -1610,6 +1610,8 @@ window.__ModuleLoader__.load({
           reconcileAgain = false;
           activeReconcile = null;
           readyWaiters = new Set();
+          targetRevision = 0;
+          targetChangeWaiters = new Set();
           constructor(environment) {
               this.env = environment;
               this.platform =
@@ -1639,12 +1641,22 @@ window.__ModuleLoader__.load({
                   for (const stop of stops)
                       stop();
                   this.resolveReadyWaiters();
+                  for (const resolve of this.targetChangeWaiters)
+                      resolve();
+                  this.targetChangeWaiters.clear();
               };
           }
           setTargetPath(path) {
               if (this.disposed)
                   return Promise.resolve();
-              this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
+              const nextPath = typeof path === "string" && path.trim() !== "" ? path : null;
+              if (nextPath !== this.targetPath) {
+                  this.targetPath = nextPath;
+                  this.targetRevision += 1;
+                  for (const resolve of this.targetChangeWaiters)
+                      resolve();
+                  this.targetChangeWaiters.clear();
+              }
               if (this.targetPath === null)
                   this.appliedWorkspaceId = null;
               return this.reconcile();
@@ -1663,6 +1675,17 @@ window.__ModuleLoader__.load({
                   this.readyWaiters.add(resolve);
                   // Close the subscribe/check race if the baseline arrived just before registration.
                   this.resolveReadyWaiters();
+              });
+          }
+          async waitForTargetChange(revision) {
+              if (this.disposed || revision !== this.targetRevision)
+                  return;
+              await new Promise((resolve) => {
+                  this.targetChangeWaiters.add(resolve);
+                  if (this.disposed || revision !== this.targetRevision) {
+                      this.targetChangeWaiters.delete(resolve);
+                      resolve();
+                  }
               });
           }
           persist() {
@@ -1712,6 +1735,7 @@ window.__ModuleLoader__.load({
           }
           async reconcileOnce() {
               const path = this.targetPath;
+              const revision = this.targetRevision;
               if (path === null)
                   return;
               await this.waitForWorkspaceReady();
@@ -1770,7 +1794,10 @@ window.__ModuleLoader__.load({
                   source: "native-workspace",
               });
               try {
-                  await this.env.uiWorkspace.openWorkspace(target.workspaceId);
+                  await Promise.race([
+                      this.env.uiWorkspace.openWorkspace(target.workspaceId),
+                      this.waitForTargetChange(revision),
+                  ]);
               }
               catch (error) {
                   if (this.targetPath === path && !this.disposed)
