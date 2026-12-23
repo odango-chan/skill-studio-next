@@ -30,6 +30,7 @@ export interface WorkspaceSessionNavigationEnvironment {
     openWorkspace(workspaceId: string): Promise<void>;
   };
   getCurrentSessionId(): string | null;
+  readonly currentSelection?: SnapshotSource<unknown>;
   readonly storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   readonly platform?: string;
   readonly log?: (event: string, data?: Record<string, unknown>) => void;
@@ -76,9 +77,7 @@ export class WorkspaceSessionNavigation {
       this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
     ];
     // The current main-view selection is an Observable snapshot owned by DSH UI.
-    const current = (this.env as WorkspaceSessionNavigationEnvironment & {
-      currentSelection?: SnapshotSource<unknown>;
-    }).currentSelection;
+    const current = this.env.currentSelection;
     if (current) stops.push(current.subscribe(() => this.rememberCurrent()));
     this.rememberCurrent();
     void this.reconcile();
