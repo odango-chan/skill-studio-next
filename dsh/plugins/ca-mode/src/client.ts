@@ -16,6 +16,7 @@ import { WorkspaceSessionNavigation } from "./workspace-session-navigation.js";
 
 interface BrowserWindowLike {
   readonly location: { readonly pathname: string };
+  readonly localStorage?: Storage;
   fetch(
     url: string,
     init?: Record<string, unknown>,
@@ -272,7 +273,7 @@ const plugin: CaModeClientPlugin = {
     let storage: Storage | undefined;
     try { storage = page.localStorage as unknown as Storage; } catch { storage = undefined; }
     const workspaceNavigation =
-      workspaceService !== undefined && uiWorkspace !== undefined
+      workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
         ? new WorkspaceSessionNavigation({
             workspaces: workspaceService,
             sessions: ctx.sessions as unknown as import("./workspace-session-navigation.js").WorkspaceSessionNavigationEnvironment["sessions"],
