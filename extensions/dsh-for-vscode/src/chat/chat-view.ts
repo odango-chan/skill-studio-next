@@ -551,6 +551,14 @@ export class DshChatView implements vscode.WebviewViewProvider {
     let instance: ManagerHostInfo;
     try {
       instance = await this.manager.ensureInstance();
+      // A Webview reconnect is not necessarily a process start. Keep the actual
+      // lifecycle outcome explicit so diagnostics can distinguish adoption/reuse
+      // from a newly spawned DSH process.
+      this.log("dshChat.instance.ready", {
+        instanceId: instance.instanceId,
+        started: instance.started,
+        outcome: instance.started ? "process-started" : "existing-instance",
+      });
     } catch (error) {
       if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
