@@ -1612,7 +1612,8 @@ window.__ModuleLoader__.load({
           readyWaiters = new Set();
           constructor(environment) {
               this.env = environment;
-              this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
+              this.platform =
+                  environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
               this.lastUsed = readMap(environment.storage);
           }
           start() {
@@ -1621,7 +1622,10 @@ window.__ModuleLoader__.load({
                       this.resolveReadyWaiters();
                       void this.reconcile();
                   }),
-                  this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
+                  this.env.sessions.list.subscribe(() => {
+                      this.rememberCurrent();
+                      void this.reconcile();
+                  }),
               ];
               // The current main-view selection is an Observable snapshot owned by DSH UI.
               const current = this.env.currentSelection;
@@ -1655,7 +1659,7 @@ window.__ModuleLoader__.load({
           async waitForWorkspaceReady() {
               if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready")
                   return;
-              await new Promise(resolve => {
+              await new Promise((resolve) => {
                   this.readyWaiters.add(resolve);
                   // Close the subscribe/check race if the baseline arrived just before registration.
                   this.resolveReadyWaiters();
@@ -1665,7 +1669,9 @@ window.__ModuleLoader__.load({
               try {
                   this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed));
               }
-              catch { /* storage is optional */ }
+              catch {
+                  /* storage is optional */
+              }
           }
           rememberCurrent() {
               if (this.disposed)
@@ -1678,7 +1684,7 @@ window.__ModuleLoader__.load({
                   return;
               if (snapshot.archivedSessionIds.includes(sessionId))
                   return;
-              const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
+              const workspace = snapshot.items.find((item) => item.sessionIds.includes(sessionId));
               if (!workspace || workspace.workspaceId !== this.appliedWorkspaceId)
                   return;
               if (this.lastUsed[workspace.workspaceId] === sessionId)
@@ -1712,7 +1718,7 @@ window.__ModuleLoader__.load({
               if (this.disposed || this.targetPath !== path)
                   return;
               const snapshot = this.env.workspaces.list.getSnapshot();
-              let target = snapshot.items.find(item => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+              let target = snapshot.items.find((item) => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
               if (!target) {
                   this.appliedWorkspaceId = null;
                   this.env.log?.("ca-mode.workspace-session.register", {});
@@ -1734,21 +1740,24 @@ window.__ModuleLoader__.load({
               const current = this.env.getCurrentSessionId();
               const archived = new Set(snapshot.archivedSessionIds);
               const remembered = this.lastUsed[target.workspaceId];
-              const rememberedExists = remembered !== undefined
-                  && target.sessionIds.includes(remembered)
-                  && !archived.has(remembered)
-                  && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
-              if (current
-                  && target.sessionIds.includes(current)
-                  && !archived.has(current)
-                  && (!rememberedExists || remembered === current)) {
+              const rememberedExists = remembered !== undefined &&
+                  target.sessionIds.includes(remembered) &&
+                  !archived.has(remembered) &&
+                  this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+              if (current &&
+                  target.sessionIds.includes(current) &&
+                  !archived.has(current) &&
+                  (!rememberedExists || remembered === current)) {
                   this.appliedWorkspaceId = target.workspaceId;
                   this.rememberCurrent();
                   return;
               }
               this.appliedWorkspaceId = target.workspaceId;
               if (rememberedExists) {
-                  this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
+                  this.env.log?.("ca-mode.workspace-session.restore", {
+                      workspaceId: target.workspaceId,
+                      source: "last-used",
+                  });
                   this.env.uiWorkspace.openSession(remembered);
                   return;
               }
@@ -1756,7 +1765,10 @@ window.__ModuleLoader__.load({
                   delete this.lastUsed[target.workspaceId];
                   this.persist();
               }
-              this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
+              this.env.log?.("ca-mode.workspace-session.connect", {
+                  workspaceId: target.workspaceId,
+                  source: "native-workspace",
+              });
               try {
                   await this.env.uiWorkspace.openWorkspace(target.workspaceId);
               }
