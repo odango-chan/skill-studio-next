@@ -301,11 +301,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.log("dshChat.view.render-failed", { error: this.renderError });
     }
     this.log("dshChat.view.assigned", { viewId: VIEW_ID, htmlAssigned: this.htmlAssigned });
-    this.log("dshChat.webview-reconnect", {
-      reason: "view-resolved",
-      instanceId: this.manager.record?.instanceId ?? null,
-      pid: this.manager.status().pid,
-    });
     this.startWatchdog();
     // Restoring the view must restore the conversation: connect immediately
     // instead of waiting for a click.
