@@ -1690,86 +1690,83 @@ window.__ModuleLoader__.load({
           reconcile() {
               if (this.disposed)
                   return Promise.resolve();
-              if (this.activeReconcile !== null) {
-                  this.reconcileAgain = true;
+              this.reconcileAgain = true;
+              if (this.activeReconcile !== null)
                   return this.activeReconcile;
-              }
-              this.activeReconcile = this.runReconcile().finally(() => {
+              this.activeReconcile = (async () => {
+                  while (this.reconcileAgain && !this.disposed) {
+                      this.reconcileAgain = false;
+                      await this.reconcileOnce();
+                  }
+              })().finally(() => {
                   this.activeReconcile = null;
                   if (this.reconcileAgain && !this.disposed)
                       void this.reconcile();
               });
               return this.activeReconcile;
           }
-          async runReconcile() {
-              try {
-                  do {
-                      this.reconcileAgain = false;
-                      const path = this.targetPath;
-                      if (path === null)
-                          continue;
-                      await this.waitForWorkspaceReady();
-                      if (this.disposed || this.targetPath !== path)
-                          continue;
-                      const snapshot = this.env.workspaces.list.getSnapshot();
-                      let target = snapshot.items.find(item => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
-                      if (!target) {
-                          this.appliedWorkspaceId = null;
-                          this.env.log?.("ca-mode.workspace-session.register", {});
-                          try {
-                              // DSH's native Workspace Controller is idempotent by canonical path.
-                              target = await this.env.workspaces.create({ path });
-                              if (this.targetPath !== path || this.disposed)
-                                  continue;
-                          }
-                          catch (error) {
-                              this.env.log?.("ca-mode.workspace-session.register-failed", {
-                                  error: error instanceof Error ? error.message : String(error),
-                              });
-                          }
-                          if (!target)
-                              continue;
-                      }
-                      if (this.appliedWorkspaceId === target.workspaceId)
-                          continue;
-                      const current = this.env.getCurrentSessionId();
-                      const archived = new Set(snapshot.archivedSessionIds);
-                      if (current && target.sessionIds.includes(current) && !archived.has(current)) {
-                          this.appliedWorkspaceId = target.workspaceId;
-                          this.rememberCurrent();
-                          continue;
-                      }
-                      const remembered = this.lastUsed[target.workspaceId];
-                      const rememberedExists = remembered !== undefined
-                          && target.sessionIds.includes(remembered)
-                          && !archived.has(remembered)
-                          && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
-                      this.appliedWorkspaceId = target.workspaceId;
-                      if (rememberedExists) {
-                          this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
-                          this.env.uiWorkspace.openSession(remembered);
-                          continue;
-                      }
-                      if (remembered !== undefined) {
-                          delete this.lastUsed[target.workspaceId];
-                          this.persist();
-                      }
-                      this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
-                      try {
-                          await this.env.uiWorkspace.openWorkspace(target.workspaceId);
-                      }
-                      catch (error) {
-                          if (this.targetPath === path && !this.disposed)
-                              this.appliedWorkspaceId = null;
-                          this.env.log?.("ca-mode.workspace-session.connect-failed", {
-                              workspaceId: target.workspaceId,
-                              error: error instanceof Error ? error.message : String(error),
-                          });
-                      }
-                  } while (this.reconcileAgain && !this.disposed);
+          async reconcileOnce() {
+              const path = this.targetPath;
+              if (path === null)
+                  return;
+              await this.waitForWorkspaceReady();
+              if (this.disposed || this.targetPath !== path)
+                  return;
+              const snapshot = this.env.workspaces.list.getSnapshot();
+              let target = snapshot.items.find(item => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+              if (!target) {
+                  this.appliedWorkspaceId = null;
+                  this.env.log?.("ca-mode.workspace-session.register", {});
+                  try {
+                      // DSH's native Workspace Controller is idempotent by canonical path.
+                      target = await this.env.workspaces.create({ path });
+                  }
+                  catch (error) {
+                      this.env.log?.("ca-mode.workspace-session.register-failed", {
+                          error: error instanceof Error ? error.message : String(error),
+                      });
+                      return;
+                  }
+                  if (this.disposed || this.targetPath !== path)
+                      return;
               }
-              finally {
-                  // The outer reconcile owner clears the in-flight marker.
+              if (this.appliedWorkspaceId === target.workspaceId)
+                  return;
+              const current = this.env.getCurrentSessionId();
+              const archived = new Set(snapshot.archivedSessionIds);
+              const remembered = this.lastUsed[target.workspaceId];
+              const rememberedExists = remembered !== undefined
+                  && target.sessionIds.includes(remembered)
+                  && !archived.has(remembered)
+                  && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+              if (current
+                  && target.sessionIds.includes(current)
+                  && !archived.has(current)
+                  && (!rememberedExists || remembered === current)) {
+                  this.appliedWorkspaceId = target.workspaceId;
+                  this.rememberCurrent();
+                  return;
+              }
+              this.appliedWorkspaceId = target.workspaceId;
+              if (rememberedExists) {
+                  this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
+                  this.env.uiWorkspace.openSession(remembered);
+                  return;
+              }
+              if (remembered !== undefined) {
+                  delete this.lastUsed[target.workspaceId];
+                  this.persist();
+              }
+              this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
+              try {
+                  await this.env.uiWorkspace.openWorkspace(target.workspaceId);
+              }
+              catch (error) {
+                  if (this.targetPath === path && !this.disposed)
+                      this.appliedWorkspaceId = null;
+                  this.env.log?.("ca-mode.workspace-session.connect-failed", {
+                      error: error instanceof Error ? error.message : String(error),
+                  });
               }
           }
       }
