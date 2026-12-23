@@ -47,10 +47,11 @@ function generate() {
   const runtime = transpile("src/runtime.ts", ts.ModuleKind.CommonJS);
   const i18n = transpile("src/i18n.ts", ts.ModuleKind.CommonJS);
   const localeSync = transpile("src/locale-sync.ts", ts.ModuleKind.CommonJS);
+  const workspaceNavigation = transpile("src/workspace-session-navigation.ts", ts.ModuleKind.CommonJS);
   const client = transpile("src/client.ts", ts.ModuleKind.CommonJS);
   const browserBundle = [
     "// GENERATED FILE - do not edit.",
-    "// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,client}.ts",
+    "// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,workspace-session-navigation,client}.ts",
     "// Regenerate with: pnpm run build:ca-mode-plugin",
     "window.__ModuleLoader__.load({",
     `  id: ${JSON.stringify(MODULE_ID)},`,
@@ -69,6 +70,9 @@ function generate() {
     "    };",
     '    __modules["./locale-sync.js"] = function (module, exports, require) {',
     indent(localeSync, 6),
+    "    };",
+    '    __modules["./workspace-session-navigation.js"] = function (module, exports, require) {',
+    indent(workspaceNavigation, 6),
     "    };",
     '    __modules["./client.js"] = function (module, exports, require) {',
     indent(client, 6),

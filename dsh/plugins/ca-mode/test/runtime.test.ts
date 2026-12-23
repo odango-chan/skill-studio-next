@@ -323,6 +323,27 @@ describe("ca-mode WorkspaceRuntime", () => {
     });
   });
 
+  it("navigates to the DSH-native Workspace before reading the active Session identity", async () => {
+    const w = world();
+    const calls: string[] = [];
+    const base = environment(w);
+    const runtime = new WorkspaceRuntime({
+      ...base,
+      prepareWorkspaceTarget: async (path) => {
+        calls.push(path ?? "none");
+        await Promise.resolve();
+        calls.push("navigation-settled");
+      },
+      getCurrentSessionId: () => {
+        calls.push("current-session");
+        return w.sessionId;
+      },
+    });
+    await runtime.poll();
+    expect(calls.slice(0, 3)).toEqual(["/work/b", "navigation-settled", "current-session"]);
+    expect(sets(w)[0]).toMatchObject({ sessionId: "session-1", path: "/work/b" });
+  });
+
   it("reports already-matched without claiming a change", async () => {
     const w = world({ hostSet: hostSet({ changed: false, cwd: "/work/b" }) });
     const runtime = new WorkspaceRuntime(environment(w));

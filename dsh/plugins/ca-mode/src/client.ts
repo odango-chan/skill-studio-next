@@ -12,9 +12,11 @@ import { bridgeUrls } from "./contract.js";
 import { CA_MODE_LOCALE_NAMESPACE, en, zh } from "./i18n.js";
 import { LocaleSyncRuntime, localeBridgeUrls } from "./locale-sync.js";
 import { WorkspaceRuntime, type WorkspaceRuntimeEnvironment } from "./runtime.js";
+import { WorkspaceSessionNavigation } from "./workspace-session-navigation.js";
 
 interface BrowserWindowLike {
   readonly location: { readonly pathname: string };
+  readonly localStorage?: Storage;
   fetch(
     url: string,
     init?: Record<string, unknown>,
@@ -44,6 +46,7 @@ interface UiSessionLike {
         readonly key?: unknown;
         readonly props?: Readonly<Record<string, unknown>>;
       };
+      subscribe(listener: () => void): () => void;
     };
   };
 }
@@ -69,6 +72,29 @@ interface CaModeSlotsService {
 /** The subset of the Cordis client context this plugin uses. */
 export interface CaModeClientContext {
   readonly sessions?: SessionsServiceLike;
+  readonly workspaces?: {
+    readonly list: {
+      getSnapshot(): {
+        readonly items: readonly {
+          readonly workspaceId: string;
+          readonly path: string;
+          readonly sessionIds: readonly string[];
+        }[];
+        readonly archivedSessionIds: readonly string[];
+        readonly phase?: string;
+      };
+      subscribe(listener: () => void): () => void;
+    };
+    create(input: { path: string }): Promise<{
+      readonly workspaceId: string;
+      readonly path: string;
+      readonly sessionIds: readonly string[];
+    }>;
+  };
+  readonly uiWorkspace?: {
+    openSession(target: string): void;
+    openWorkspace(workspaceId: string): Promise<void>;
+  };
   readonly slots?: CaModeSlotsService;
   readonly locale?: CaModeLocaleService;
   get?<T>(name: string): T | undefined;
@@ -251,13 +277,46 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
 
 const plugin: CaModeClientPlugin = {
   name: "skill-studio-ca-mode",
-  inject: ["sessions", "slots", "locale"],
+  inject: ["sessions", "slots", "locale", "workspaces", "uiWorkspace"],
   apply(ctx) {
     const page = browserWindow();
     if (page === null) return;
 
     // The CA Mode locale dictionary and home slots work in standalone DSH too.
     mountCaModeHome(ctx);
+
+    const workspaceService =
+      typeof ctx.get === "function"
+        ? ctx.get<NonNullable<CaModeClientContext["workspaces"]>>("workspaces")
+        : undefined;
+    const uiWorkspace =
+      typeof ctx.get === "function"
+        ? ctx.get<NonNullable<CaModeClientContext["uiWorkspace"]>>("uiWorkspace")
+        : undefined;
+    const uiSession =
+      typeof ctx.get === "function" ? ctx.get<UiSessionLike>("uiSession") : undefined;
+    let storage: Storage | undefined;
+    try {
+      storage = page.localStorage as unknown as Storage;
+    } catch {
+      storage = undefined;
+    }
+    const workspaceNavigation =
+      workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
+        ? new WorkspaceSessionNavigation({
+            workspaces: workspaceService,
+            sessions:
+              ctx.sessions as unknown as import("./workspace-session-navigation.js").WorkspaceSessionNavigationEnvironment["sessions"],
+            uiWorkspace,
+            getCurrentSessionId: () => currentSessionId(ctx),
+            currentSelection: uiSession?.adapter?.current,
+            storage,
+            platform: typeof process === "undefined" ? "" : process.platform,
+          })
+        : undefined;
+    if (workspaceNavigation !== undefined) {
+      ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
+    }
 
     const urls = bridgeUrls(page.location.pathname);
     if (urls !== null) {
@@ -266,6 +325,8 @@ const plugin: CaModeClientPlugin = {
           ...urls,
           fetch: (url, init) => page.fetch(url, init as Record<string, unknown> | undefined),
           getCurrentSessionId: () => currentSessionId(ctx),
+          prepareWorkspaceTarget: (targetPath) =>
+            workspaceNavigation?.setTargetPath(targetPath ?? null),
           now: () => Date.now(),
           setInterval: (callback, ms) => setInterval(callback, ms),
           clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),

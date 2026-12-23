@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit.
-// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,client}.ts
+// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,workspace-session-navigation,client}.ts
 // Regenerate with: pnpm run build:ca-mode-plugin
 window.__ModuleLoader__.load({
   id: "@skill-studio-next/ca-mode",
@@ -446,6 +446,19 @@ window.__ModuleLoader__.load({
               if (!this.observeState(state))
                   return;
               this.lastState = state;
+              // Resolve the DSH-native Workspace and restore its own last-used Session
+              // before reading the active Session identity for the C3 fence/set protocol.
+              // MANUAL and apply=false states deliberately do not navigate.
+              try {
+                  await this.env.prepareWorkspaceTarget?.(state.apply && !state.manual ? state.targetPath : null);
+              }
+              catch (error) {
+                  this.env.log?.("workspace.navigation.failed", {
+                      error: error instanceof Error ? error.message : String(error),
+                  });
+              }
+              if (this.stopped || !this.isStateCurrent(state))
+                  return;
               const currentSessionId = this.env.getCurrentSessionId();
               this.resetForState(state, currentSessionId);
               // Leaving a Session must fence it before touching the new Session. The
@@ -1558,6 +1571,287 @@ window.__ModuleLoader__.load({
       exports.LocaleSyncRuntime = LocaleSyncRuntime;
 
     };
+    __modules["./workspace-session-navigation.js"] = function (module, exports, require) {
+      "use strict";
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WorkspaceSessionNavigation = void 0;
+      const STORAGE_KEY = "skill-studio.ca-mode.workspace-session.v1";
+      function normalizePath(value, platform) {
+          let result = value.replaceAll("\\", "/").replace(/\/+$/, "");
+          if (platform === "win32")
+              result = result.toLocaleLowerCase("en-US");
+          return result;
+      }
+      function readMap(storage) {
+          if (!storage)
+              return {};
+          try {
+              const raw = storage.getItem(STORAGE_KEY);
+              if (!raw)
+                  return {};
+              const parsed = JSON.parse(raw);
+              if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+                  return {};
+              const result = {};
+              for (const [key, value] of Object.entries(parsed)) {
+                  if (typeof value === "string" && key !== "" && value !== "")
+                      result[key] = value;
+              }
+              return result;
+          }
+          catch {
+              return {};
+          }
+      }
+      class WorkspaceSessionNavigation {
+          env;
+          platform;
+          lastUsed;
+          targetPath = null;
+          appliedWorkspaceId = null;
+          disposed = false;
+          reconcileAgain = false;
+          activeReconcile = null;
+          readyWaiters = new Set();
+          sessionReadyWaiters = new Set();
+          targetRevision = 0;
+          targetChangeWaiters = new Set();
+          constructor(environment) {
+              this.env = environment;
+              this.platform =
+                  environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
+              this.lastUsed = readMap(environment.storage);
+          }
+          start() {
+              const stops = [
+                  this.env.workspaces.list.subscribe(() => {
+                      this.resolveReadyWaiters();
+                      void this.reconcile();
+                  }),
+                  this.env.sessions.list.subscribe(() => {
+                      this.resolveSessionReadyWaiters();
+                      this.rememberCurrent();
+                      void this.reconcile();
+                  }),
+              ];
+              // The current main-view selection is an Observable snapshot owned by DSH UI.
+              const current = this.env.currentSelection;
+              if (current)
+                  stops.push(current.subscribe(() => this.rememberCurrent()));
+              void this.reconcile();
+              return () => {
+                  if (this.disposed)
+                      return;
+                  this.disposed = true;
+                  for (const stop of stops)
+                      stop();
+                  this.resolveReadyWaiters();
+                  this.resolveSessionReadyWaiters();
+                  for (const resolve of this.targetChangeWaiters)
+                      resolve();
+                  this.targetChangeWaiters.clear();
+              };
+          }
+          setTargetPath(path) {
+              if (this.disposed)
+                  return Promise.resolve();
+              const nextPath = typeof path === "string" && path.trim() !== "" ? path : null;
+              if (nextPath !== this.targetPath) {
+                  this.targetPath = nextPath;
+                  this.targetRevision += 1;
+                  for (const resolve of this.targetChangeWaiters)
+                      resolve();
+                  this.targetChangeWaiters.clear();
+              }
+              if (this.targetPath === null)
+                  this.appliedWorkspaceId = null;
+              return this.reconcile();
+          }
+          resolveReadyWaiters() {
+              if (this.env.workspaces.list.getSnapshot().phase !== "ready" && !this.disposed)
+                  return;
+              for (const resolve of this.readyWaiters)
+                  resolve();
+              this.readyWaiters.clear();
+          }
+          async waitForWorkspaceReady(revision) {
+              if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready")
+                  return;
+              await new Promise((resolve) => {
+                  const finish = () => {
+                      this.readyWaiters.delete(finish);
+                      this.targetChangeWaiters.delete(finish);
+                      resolve();
+                  };
+                  this.readyWaiters.add(finish);
+                  this.targetChangeWaiters.add(finish);
+                  // Close the subscribe/check race if the baseline arrived just before registration.
+                  this.resolveReadyWaiters();
+                  if (this.disposed || revision !== this.targetRevision)
+                      finish();
+              });
+          }
+          resolveSessionReadyWaiters() {
+              if (this.env.sessions.list.getSnapshot().phase !== "ready" && !this.disposed)
+                  return;
+              for (const resolve of this.sessionReadyWaiters)
+                  resolve();
+              this.sessionReadyWaiters.clear();
+          }
+          async waitForSessionReady(revision) {
+              if (this.disposed || this.env.sessions.list.getSnapshot().phase === "ready")
+                  return;
+              await new Promise((resolve) => {
+                  const finish = () => {
+                      this.sessionReadyWaiters.delete(finish);
+                      this.targetChangeWaiters.delete(finish);
+                      resolve();
+                  };
+                  this.sessionReadyWaiters.add(finish);
+                  this.targetChangeWaiters.add(finish);
+                  this.resolveSessionReadyWaiters();
+                  if (this.disposed || revision !== this.targetRevision)
+                      finish();
+              });
+          }
+          async waitForTargetChange(revision) {
+              if (this.disposed || revision !== this.targetRevision)
+                  return;
+              await new Promise((resolve) => {
+                  this.targetChangeWaiters.add(resolve);
+                  if (this.disposed || revision !== this.targetRevision) {
+                      this.targetChangeWaiters.delete(resolve);
+                      resolve();
+                  }
+              });
+          }
+          persist() {
+              try {
+                  this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed));
+              }
+              catch {
+                  /* storage is optional */
+              }
+          }
+          rememberCurrent() {
+              if (this.disposed)
+                  return;
+              const sessionId = this.env.getCurrentSessionId();
+              if (!sessionId || this.appliedWorkspaceId === null)
+                  return;
+              const snapshot = this.env.workspaces.list.getSnapshot();
+              if (snapshot.phase === "pending")
+                  return;
+              if (snapshot.archivedSessionIds.includes(sessionId))
+                  return;
+              const workspace = snapshot.items.find((item) => item.sessionIds.includes(sessionId));
+              if (!workspace || workspace.workspaceId !== this.appliedWorkspaceId)
+                  return;
+              if (this.lastUsed[workspace.workspaceId] === sessionId)
+                  return;
+              this.lastUsed[workspace.workspaceId] = sessionId;
+              this.persist();
+          }
+          reconcile() {
+              if (this.disposed)
+                  return Promise.resolve();
+              this.reconcileAgain = true;
+              if (this.activeReconcile !== null)
+                  return this.activeReconcile;
+              this.activeReconcile = (async () => {
+                  while (this.reconcileAgain && !this.disposed) {
+                      this.reconcileAgain = false;
+                      await this.reconcileOnce();
+                  }
+              })().finally(() => {
+                  this.activeReconcile = null;
+                  if (this.reconcileAgain && !this.disposed)
+                      void this.reconcile();
+              });
+              return this.activeReconcile;
+          }
+          async reconcileOnce() {
+              const path = this.targetPath;
+              const revision = this.targetRevision;
+              if (path === null)
+                  return;
+              await this.waitForWorkspaceReady(revision);
+              if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
+                  return;
+              await this.waitForSessionReady(revision);
+              if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
+                  return;
+              const snapshot = this.env.workspaces.list.getSnapshot();
+              let target = snapshot.items.find((item) => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+              if (!target) {
+                  this.appliedWorkspaceId = null;
+                  this.env.log?.("ca-mode.workspace-session.register", {});
+                  try {
+                      // DSH's native Workspace Controller is idempotent by canonical path.
+                      target = await this.env.workspaces.create({ path });
+                  }
+                  catch (error) {
+                      this.env.log?.("ca-mode.workspace-session.register-failed", {
+                          error: error instanceof Error ? error.message : String(error),
+                      });
+                      return;
+                  }
+                  if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
+                      return;
+              }
+              if (this.appliedWorkspaceId === target.workspaceId)
+                  return;
+              const current = this.env.getCurrentSessionId();
+              const archived = new Set(snapshot.archivedSessionIds);
+              const remembered = this.lastUsed[target.workspaceId];
+              const rememberedExists = remembered !== undefined &&
+                  target.sessionIds.includes(remembered) &&
+                  !archived.has(remembered) &&
+                  this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+              if (current &&
+                  target.sessionIds.includes(current) &&
+                  !archived.has(current) &&
+                  (!rememberedExists || remembered === current)) {
+                  this.appliedWorkspaceId = target.workspaceId;
+                  this.rememberCurrent();
+                  return;
+              }
+              this.appliedWorkspaceId = target.workspaceId;
+              if (rememberedExists) {
+                  this.env.log?.("ca-mode.workspace-session.restore", {
+                      workspaceId: target.workspaceId,
+                      source: "last-used",
+                  });
+                  this.env.uiWorkspace.openSession(remembered);
+                  return;
+              }
+              if (remembered !== undefined) {
+                  delete this.lastUsed[target.workspaceId];
+                  this.persist();
+              }
+              this.env.log?.("ca-mode.workspace-session.connect", {
+                  workspaceId: target.workspaceId,
+                  source: "native-workspace",
+              });
+              try {
+                  await Promise.race([
+                      this.env.uiWorkspace.openWorkspace(target.workspaceId),
+                      this.waitForTargetChange(revision),
+                  ]);
+              }
+              catch (error) {
+                  if (this.targetPath === path && !this.disposed)
+                      this.appliedWorkspaceId = null;
+                  this.env.log?.("ca-mode.workspace-session.connect-failed", {
+                      workspaceId: target.workspaceId,
+                      error: error instanceof Error ? error.message : String(error),
+                  });
+              }
+          }
+      }
+      exports.WorkspaceSessionNavigation = WorkspaceSessionNavigation;
+
+    };
     __modules["./client.js"] = function (module, exports, require) {
       "use strict";
       /**
@@ -1577,6 +1871,7 @@ window.__ModuleLoader__.load({
       const i18n_js_1 = require("./i18n.js");
       const locale_sync_js_1 = require("./locale-sync.js");
       const runtime_js_1 = require("./runtime.js");
+      const workspace_session_navigation_js_1 = require("./workspace-session-navigation.js");
       function browserWindow() {
           const scope = globalThis;
           return scope.window ?? null;
@@ -1693,13 +1988,41 @@ window.__ModuleLoader__.load({
       }
       const plugin = {
           name: "skill-studio-ca-mode",
-          inject: ["sessions", "slots", "locale"],
+          inject: ["sessions", "slots", "locale", "workspaces", "uiWorkspace"],
           apply(ctx) {
               const page = browserWindow();
               if (page === null)
                   return;
               // The CA Mode locale dictionary and home slots work in standalone DSH too.
               mountCaModeHome(ctx);
+              const workspaceService = typeof ctx.get === "function"
+                  ? ctx.get("workspaces")
+                  : undefined;
+              const uiWorkspace = typeof ctx.get === "function"
+                  ? ctx.get("uiWorkspace")
+                  : undefined;
+              const uiSession = typeof ctx.get === "function" ? ctx.get("uiSession") : undefined;
+              let storage;
+              try {
+                  storage = page.localStorage;
+              }
+              catch {
+                  storage = undefined;
+              }
+              const workspaceNavigation = workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
+                  ? new workspace_session_navigation_js_1.WorkspaceSessionNavigation({
+                      workspaces: workspaceService,
+                      sessions: ctx.sessions,
+                      uiWorkspace,
+                      getCurrentSessionId: () => currentSessionId(ctx),
+                      currentSelection: uiSession?.adapter?.current,
+                      storage,
+                      platform: typeof process === "undefined" ? "" : process.platform,
+                  })
+                  : undefined;
+              if (workspaceNavigation !== undefined) {
+                  ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
+              }
               const urls = (0, contract_js_1.bridgeUrls)(page.location.pathname);
               if (urls !== null) {
                   ctx.effect(() => {
@@ -1707,6 +2030,7 @@ window.__ModuleLoader__.load({
                           ...urls,
                           fetch: (url, init) => page.fetch(url, init),
                           getCurrentSessionId: () => currentSessionId(ctx),
+                          prepareWorkspaceTarget: (targetPath) => workspaceNavigation?.setTargetPath(targetPath ?? null),
                           now: () => Date.now(),
                           setInterval: (callback, ms) => setInterval(callback, ms),
                           clearInterval: (handle) => clearInterval(handle),
