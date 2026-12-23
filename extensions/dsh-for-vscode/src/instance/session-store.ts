@@ -76,6 +76,16 @@ function errorCode(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
+/** Check file metadata only; lstat rejects symlinks and size rejects empty files. */
+function isNonEmptyRegularFile(filePath: string): boolean {
+  try {
+    const metadata = fs.lstatSync(filePath);
+    return metadata.isFile() && metadata.size > 0;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Inspect one directory that was named like the requested Session id.
  *
@@ -105,14 +115,8 @@ function inspectSessionDirectory(
     countEntry(state);
     if (!CANONICAL_SESSION_LOG_FILENAME.test(entry.name)) continue;
     sawCanonicalName = true;
-    if (!entry.isFile()) continue;
-    try {
-      // Metadata only: stat never opens the log contents. A zero-length log
-      // cannot be a durable Session (DSH always writes at least a header).
-      if (fs.statSync(path.join(directory, entry.name)).size === 0) continue;
-    } catch {
-      continue;
-    }
+    // lstat checks metadata only and rejects symlinks without opening the log.
+    if (!isNonEmptyRegularFile(path.join(directory, entry.name))) continue;
     return { exists: true, reason: "found-session-log-in-directory" };
   }
   return sawCanonicalName
@@ -185,10 +189,15 @@ export function sessionStoreContains(
           continue;
         }
         if (!entry.isFile()) continue;
-        if (entry.name === encodedId) return { exists: true, reason: "found-session-file" };
-        if (KNOWN_LOG_SUFFIXES.some((suffix) => entry.name === `${encodedId}${suffix}`)) {
-          return { exists: true, reason: "found-session-log" };
-        }
+        const isLegacySessionFile =
+          entry.name === encodedId ||
+          KNOWN_LOG_SUFFIXES.some((suffix) => entry.name === `${encodedId}${suffix}`);
+        if (!isLegacySessionFile) continue;
+        if (!isNonEmptyRegularFile(path.join(current.directory, entry.name))) continue;
+        return {
+          exists: true,
+          reason: entry.name === encodedId ? "found-session-file" : "found-session-log",
+        };
       }
     }
   } catch (error) {
