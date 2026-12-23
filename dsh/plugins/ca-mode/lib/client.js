@@ -1927,11 +1927,20 @@ window.__ModuleLoader__.load({
                   return;
               // The CA Mode locale dictionary and home slots work in standalone DSH too.
               mountCaModeHome(ctx);
-              const workspaceService = typeof ctx.get === "function" ? ctx.get("workspaces") : undefined;
-              const uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : undefined;
+              const workspaceService = typeof ctx.get === "function"
+                  ? ctx.get("workspaces")
+                  : undefined;
+              const uiWorkspace = typeof ctx.get === "function"
+                  ? ctx.get("uiWorkspace")
+                  : undefined;
               const uiSession = typeof ctx.get === "function" ? ctx.get("uiSession") : undefined;
               let storage;
-              try { storage = page.localStorage; } catch { storage = undefined; }
+              try {
+                  storage = page.localStorage;
+              }
+              catch {
+                  storage = undefined;
+              }
               const workspaceNavigation = workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
                 ? new workspace_session_navigation_js_1.WorkspaceSessionNavigation({
                     workspaces: workspaceService,
@@ -1944,7 +1953,7 @@ window.__ModuleLoader__.load({
                   })
                 : undefined;
               if (workspaceNavigation !== undefined) {
-                ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
+                  ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
               }
               const urls = (0, contract_js_1.bridgeUrls)(page.location.pathname);
               if (urls !== null) {
@@ -1953,7 +1962,8 @@ window.__ModuleLoader__.load({
                           ...urls,
                           fetch: (url, init) => page.fetch(url, init),
                           getCurrentSessionId: () => currentSessionId(ctx),
-                          prepareWorkspaceTarget: (targetPath) => workspaceNavigation?.setTargetPath(targetPath ?? null),
+                          prepareWorkspaceTarget: (targetPath) =>
+                              workspaceNavigation?.setTargetPath(targetPath ?? null),
                           now: () => Date.now(),
                           setInterval: (callback, ms) => setInterval(callback, ms),
                           clearInterval: (handle) => clearInterval(handle),
