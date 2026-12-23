@@ -329,8 +329,13 @@ describe("ca-mode WorkspaceRuntime", () => {
     const base = environment(w);
     const runtime = new WorkspaceRuntime({
       ...base,
-      prepareWorkspaceTarget: (path) => { calls.push(path ?? "none"); },
-      getCurrentSessionId: () => { calls.push("current-session"); return w.sessionId; },
+      prepareWorkspaceTarget: (path) => {
+        calls.push(path ?? "none");
+      },
+      getCurrentSessionId: () => {
+        calls.push("current-session");
+        return w.sessionId;
+      },
     });
     await runtime.poll();
     expect(calls.slice(0, 2)).toEqual(["/work/b", "current-session"]);
