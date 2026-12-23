@@ -1,5 +1,5 @@
 // GENERATED FILE - do not edit.
-// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,client}.ts
+// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,workspace-session-navigation,client}.ts
 // Regenerate with: pnpm run build:ca-mode-plugin
 window.__ModuleLoader__.load({
   id: "@skill-studio-next/ca-mode",
@@ -446,6 +446,16 @@ window.__ModuleLoader__.load({
               if (!this.observeState(state))
                   return;
               this.lastState = state;
+              try {
+                  await this.env.prepareWorkspaceTarget?.(state.apply && !state.manual ? state.targetPath : null);
+              }
+              catch (error) {
+                  this.env.log?.("workspace.navigation.failed", {
+                      error: error instanceof Error ? error.message : String(error),
+                  });
+              }
+              if (this.stopped || !this.isStateCurrent(state))
+                  return;
               const currentSessionId = this.env.getCurrentSessionId();
               this.resetForState(state, currentSessionId);
               // Leaving a Session must fence it before touching the new Session. The
@@ -1558,6 +1568,139 @@ window.__ModuleLoader__.load({
       exports.LocaleSyncRuntime = LocaleSyncRuntime;
 
     };
+    __modules["./workspace-session-navigation.js"] = function (module, exports, require) {
+      "use strict";
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.WorkspaceSessionNavigation = void 0;
+      const STORAGE_KEY = "skill-studio.ca-mode.workspace-session.v1";
+      function normalizePath(value, platform) {
+        let result = value.replaceAll("\\", "/").replace(/\/+$/, "");
+        if (platform === "win32") result = result.toLocaleLowerCase("en-US");
+        return result;
+      }
+      function readMap(storage) {
+        if (!storage) return {};
+        try {
+          const raw = storage.getItem(STORAGE_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+          const result = {};
+          for (const [key, value] of Object.entries(parsed)) {
+            if (typeof value === "string" && key !== "" && value !== "") result[key] = value;
+          }
+          return result;
+        } catch { return {}; }
+      }
+      class WorkspaceSessionNavigation {
+        env;
+        platform;
+        lastUsed;
+        targetPath = null;
+        appliedWorkspaceId = null;
+        disposed = false;
+        reconciling = false;
+        reconcileAgain = false;
+        constructor(environment) {
+          this.env = environment;
+          this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
+          this.lastUsed = readMap(environment.storage);
+        }
+        start() {
+          const stops = [
+            this.env.workspaces.list.subscribe(() => { void this.reconcile(); }),
+            this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
+          ];
+          const current = this.env.currentSelection;
+          if (current) stops.push(current.subscribe(() => this.rememberCurrent()));
+          this.rememberCurrent();
+          void this.reconcile();
+          return () => {
+            if (this.disposed) return;
+            this.disposed = true;
+            for (const stop of stops) stop();
+          };
+        }
+        setTargetPath(path) {
+          if (this.disposed) return;
+          this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
+          if (this.targetPath === null) this.appliedWorkspaceId = null;
+          void this.reconcile();
+        }
+        persist() {
+          try { this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed)); } catch {}
+        }
+        rememberCurrent() {
+          if (this.disposed) return;
+          const sessionId = this.env.getCurrentSessionId();
+          if (!sessionId) return;
+          const snapshot = this.env.workspaces.list.getSnapshot();
+          if (snapshot.phase === "pending") return;
+          if (snapshot.archivedSessionIds.includes(sessionId)) return;
+          const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
+          if (!workspace || this.lastUsed[workspace.workspaceId] === sessionId) return;
+          this.lastUsed[workspace.workspaceId] = sessionId;
+          this.persist();
+        }
+        async reconcile() {
+          if (this.disposed) return;
+          if (this.reconciling) { this.reconcileAgain = true; return; }
+          this.reconciling = true;
+          try {
+            do {
+              this.reconcileAgain = false;
+              const path = this.targetPath;
+              if (path === null) continue;
+              const snapshot = this.env.workspaces.list.getSnapshot();
+              if (snapshot.phase === "pending") continue;
+              const target = snapshot.items.find(item =>
+                normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+              if (!target) {
+                this.appliedWorkspaceId = null;
+                this.env.log?.("ca-mode.workspace-session.unregistered-target", {});
+                continue;
+              }
+              if (this.appliedWorkspaceId === target.workspaceId) continue;
+              const current = this.env.getCurrentSessionId();
+              const archived = new Set(snapshot.archivedSessionIds);
+              if (current && target.sessionIds.includes(current) && !archived.has(current)) {
+                this.appliedWorkspaceId = target.workspaceId;
+                this.rememberCurrent();
+                continue;
+              }
+              const remembered = this.lastUsed[target.workspaceId];
+              const rememberedExists = remembered !== undefined
+                && target.sessionIds.includes(remembered)
+                && !archived.has(remembered)
+                && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+              this.appliedWorkspaceId = target.workspaceId;
+              if (rememberedExists) {
+                this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
+                this.env.uiWorkspace.openSession(remembered);
+                continue;
+              }
+              if (remembered !== undefined) {
+                delete this.lastUsed[target.workspaceId];
+                this.persist();
+              }
+              this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
+              try {
+                await this.env.uiWorkspace.openWorkspace(target.workspaceId);
+              } catch (error) {
+                if (this.targetPath === path && !this.disposed) this.appliedWorkspaceId = null;
+                this.env.log?.("ca-mode.workspace-session.connect-failed", {
+                  workspaceId: target.workspaceId,
+                  error: error instanceof Error ? error.message : String(error),
+                });
+              }
+            } while (this.reconcileAgain && !this.disposed);
+          } finally {
+            this.reconciling = false;
+          }
+        }
+      }
+      exports.WorkspaceSessionNavigation = WorkspaceSessionNavigation;
+    };
     __modules["./client.js"] = function (module, exports, require) {
       "use strict";
       /**
@@ -1577,6 +1720,7 @@ window.__ModuleLoader__.load({
       const i18n_js_1 = require("./i18n.js");
       const locale_sync_js_1 = require("./locale-sync.js");
       const runtime_js_1 = require("./runtime.js");
+      const workspace_session_navigation_js_1 = require("./workspace-session-navigation.js");
       function browserWindow() {
           const scope = globalThis;
           return scope.window ?? null;
@@ -1693,13 +1837,32 @@ window.__ModuleLoader__.load({
       }
       const plugin = {
           name: "skill-studio-ca-mode",
-          inject: ["sessions", "slots", "locale"],
+          inject: ["sessions", "slots", "locale", "workspaces", "uiWorkspace"],
           apply(ctx) {
               const page = browserWindow();
               if (page === null)
                   return;
               // The CA Mode locale dictionary and home slots work in standalone DSH too.
               mountCaModeHome(ctx);
+              const workspaceService = typeof ctx.get === "function" ? ctx.get("workspaces") : undefined;
+              const uiWorkspace = typeof ctx.get === "function" ? ctx.get("uiWorkspace") : undefined;
+              const uiSession = typeof ctx.get === "function" ? ctx.get("uiSession") : undefined;
+              let storage;
+              try { storage = page.localStorage; } catch { storage = undefined; }
+              const workspaceNavigation = workspaceService !== undefined && uiWorkspace !== undefined && ctx.sessions !== undefined
+                ? new workspace_session_navigation_js_1.WorkspaceSessionNavigation({
+                    workspaces: workspaceService,
+                    sessions: ctx.sessions,
+                    uiWorkspace,
+                    getCurrentSessionId: () => currentSessionId(ctx),
+                    currentSelection: uiSession?.adapter?.current,
+                    storage,
+                    platform: typeof process === "undefined" ? "" : process.platform,
+                  })
+                : undefined;
+              if (workspaceNavigation !== undefined) {
+                ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
+              }
               const urls = (0, contract_js_1.bridgeUrls)(page.location.pathname);
               if (urls !== null) {
                   ctx.effect(() => {
@@ -1707,6 +1870,7 @@ window.__ModuleLoader__.load({
                           ...urls,
                           fetch: (url, init) => page.fetch(url, init),
                           getCurrentSessionId: () => currentSessionId(ctx),
+                          prepareWorkspaceTarget: (targetPath) => workspaceNavigation?.setTargetPath(targetPath ?? null),
                           now: () => Date.now(),
                           setInterval: (callback, ms) => setInterval(callback, ms),
                           clearInterval: (handle) => clearInterval(handle),
