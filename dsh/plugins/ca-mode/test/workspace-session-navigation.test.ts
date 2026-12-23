@@ -144,6 +144,7 @@ describe("WorkspaceSessionNavigation", () => {
       platform: "linux",
     });
     const stop = navigation.start();
+    await navigation.setTargetPath("/work/a");
     current.set({ key: "a2" });
     expect(JSON.parse(storage.get("skill-studio.ca-mode.workspace-session.v1") ?? "{}")).toEqual({ wa: "a2" });
     stop();
