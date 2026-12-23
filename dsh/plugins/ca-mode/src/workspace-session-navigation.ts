@@ -37,7 +37,7 @@ export interface WorkspaceSessionNavigationEnvironment {
 }
 const STORAGE_KEY = "skill-studio.ca-mode.workspace-session.v1";
 function normalizePath(value: string, platform: string): string {
-  let result = value.replaceAll("\\", "/").replace(/\\/+$/, "");
+  let result = value.replaceAll("\\", "/").replace(/\/+$/, "");
   if (platform === "win32") result = result.toLocaleLowerCase("en-US");
   return result;
 }
