@@ -79,6 +79,56 @@ describe("WorkspaceSessionNavigation", () => {
     stop();
   });
 
+  it("waits for the Session catalog before validating a remembered Session", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [{ workspaceId: "wa", path: "/work/a", sessionIds: ["a1", "a2"] }],
+      archivedSessionIds: [],
+    });
+    const sessions = source<{
+      phase: "pending" | "ready";
+      byId: Record<string, unknown>;
+    }>({
+      phase: "pending",
+      byId: { a1: {}, a2: {} },
+    });
+    const current = source({ key: "outside" });
+    const storage = new Map<string, string>([
+      ["skill-studio.ca-mode.workspace-session.v1", JSON.stringify({ wa: "a2" })],
+    ]);
+    const opened: string[] = [];
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
+      sessions: { list: sessions },
+      uiWorkspace: {
+        openSession: (id) => opened.push(id),
+        openWorkspace: async () => {},
+      },
+      getCurrentSessionId: () => current.getSnapshot().key,
+      storage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => {
+          storage.set(key, value);
+        },
+        removeItem: (key) => {
+          storage.delete(key);
+        },
+      },
+      platform: "linux",
+    });
+    const stop = navigation.start();
+    const target = navigation.setTargetPath("/work/a");
+    await tick();
+    expect(opened).toEqual([]);
+    sessions.set({ phase: "ready", byId: { a1: {}, a2: {} } });
+    await target;
+    expect(opened).toEqual(["a2"]);
+    stop();
+  });
+
   it("uses DSH native Workspace opening when no remembered Session is valid", async () => {
     const workspaces = source({
       phase: "ready",
