@@ -161,30 +161,6 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
     if (!active) return null;
     return props.t?.("home.guide") ?? null;
   };
-  /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
-  const CaModeHomeDock = (props: SlotComponentProps): unknown => {
-    const active = useCaModeBlankHome(ctx, props.sessionId);
-    if (!active) return null;
-    const t = props.t;
-    if (t === undefined) return null;
-    return React.createElement(
-      "div",
-      {
-        "data-skill-studio": "ca-mode-home",
-        style: {
-          maxWidth: "100%",
-          padding: "0 12px 6px",
-          textAlign: "center",
-          fontFamily: "inherit",
-          lineHeight: 1.4,
-          color: "var(--dsw-alias-label-secondary)",
-          fontSize: "12px",
-          overflowWrap: "anywhere",
-        },
-      },
-      t("home.subtitle"),
-    );
-  };
   ctx.effect(
     () => locale.register(CA_MODE_LOCALE_NAMESPACE, { zh, en }),
     "ca-mode: locale dictionary",
@@ -209,21 +185,7 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
       ),
     "ca-mode: conversation guide slot",
   );
-  ctx.effect(
-    () =>
-      slots.inject("conversation.input.dock", () =>
-        slots.register(
-          {
-            name: "conversation.input.dock",
-            id: "skill-studio-ca-mode-home",
-            order: 5,
-            locale: CA_MODE_LOCALE_NAMESPACE,
-          },
-          CaModeHomeDock,
-        ),
-      ),
-    "ca-mode: conversation home dock slot",
-  );
+
 }
 
 const plugin: CaModeClientPlugin = {
