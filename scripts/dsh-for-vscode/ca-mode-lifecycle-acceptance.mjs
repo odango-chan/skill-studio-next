@@ -41,6 +41,7 @@ import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { collectEvidenceMeta } from "./evidence-meta.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -1017,6 +1018,10 @@ async function main() {
   const evidence = {
     schema: 1,
     kind: "ca-mode-lifecycle-acceptance",
+    ...collectEvidenceMeta({
+      command: "node scripts/dsh-for-vscode/ca-mode-lifecycle-acceptance.mjs",
+      artifacts: ["extensions/dsh-for-vscode/dist"],
+    }),
     generatedAt: new Date().toISOString(),
     environment: {
       platform: `${process.platform}-${process.arch}`,
@@ -1026,6 +1031,13 @@ async function main() {
       chrome: "headless Chrome",
       pageLanguage: "en-US",
     },
+    observations: [
+      {
+        id: "OBS-HMR-NEW-SESSION",
+        status: "UPSTREAM_LIMITATION",
+        note: "In DSH 0.3.0-rc.2, creating another Session immediately after disabling the CA bundle live through the native Plugins page (HMR) in the same still-running Host returned: dsh-scope: scope key is already bound to a parent; re-linking requires the binding returned by the original bind. A clean boot with the bundle deselected creates a native Session normally (CA-L08). This acceptance therefore verifies live Slot cleanup/reload, but uses a restart for native-mode and Session-history checks.",
+      },
+    ],
     summary,
     results: cleanDeep(results),
   };
