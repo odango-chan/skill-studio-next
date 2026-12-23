@@ -172,40 +172,17 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
       {
         "data-skill-studio": "ca-mode-home",
         style: {
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "4px",
           maxWidth: "100%",
-          padding: "0 16px 8px",
+          padding: "0 12px 6px",
           textAlign: "center",
           fontFamily: "inherit",
-          lineHeight: 1.45,
+          lineHeight: 1.4,
+          color: "var(--dsw-alias-label-secondary)",
+          fontSize: "12px",
+          overflowWrap: "anywhere",
         },
       },
-      React.createElement(
-        "div",
-        {
-          style: {
-            color: "var(--dsw-alias-label-primary)",
-            fontSize: "14px",
-            fontWeight: 600,
-            overflowWrap: "anywhere",
-          },
-        },
-        t("home.subtitle"),
-      ),
-      React.createElement(
-        "div",
-        {
-          style: {
-            color: "var(--dsw-alias-label-secondary)",
-            fontSize: "12px",
-            overflowWrap: "anywhere",
-          },
-        },
-        t("home.tagline"),
-      ),
+      t("home.subtitle"),
     );
   };
   ctx.effect(
