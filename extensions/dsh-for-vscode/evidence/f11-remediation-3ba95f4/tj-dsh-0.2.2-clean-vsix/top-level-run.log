@@ -1,0 +1,12 @@
+2026-12-22T13:03:38.420Z F10 T-F/T-J acceptance starting; selection=tf head=3ba95f40e35e629e88551297337431ec7a76b96e
+2026-12-22T13:03:38.424Z === T-F: Select the DSH Active Workspace Root ===
+2026-12-22T13:03:38.433Z T-F: launching real VS Code 1.151.1 on a saved multi-root workspace (isolated profile)
+2026-12-22T13:03:48.127Z T-F: opening the real Chat through the Command Palette
+2026-12-22T13:04:23.604Z T-F: creating verifiable Chat history through the real DSH composer
+2026-12-22T13:04:30.278Z T-F: initial state dshPid=59400 instanceId=12f33de129d9f58651bded36 extHost=62164 shell=60B254C4153C826D9A7FB4608A0A8647 dshTarget=590C5740684EA3B4D3847AA469BA38E2
+2026-12-22T13:04:30.388Z T-F: invoking SKILL Studio: Select the DSH Active Workspace Root from the real Command Palette
+2026-12-22T13:04:31.325Z T-F: product Quick Pick selected project-b (+937ms)
+2026-12-22T13:04:31.841Z T-F: Binding/Local Bridge SYNCED to project-b (+1453ms)
+2026-12-22T13:04:31.980Z T-F: asking the real Agent to read the unique file in project-b
+2026-12-22T13:04:38.514Z T-F: completed checks passed=24/24 failed=none
+2026-12-22T13:04:46.440Z evidence written: extensions/dsh-for-vscode/evidence/f10-tf-gui-acceptance/diagnostic.json

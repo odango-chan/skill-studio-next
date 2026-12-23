@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       "tests/foundation/**/*.test.ts",
       "dsh/plugins/dsh-theme/test/**/*.test.ts",
+      "dsh/plugins/ca-mode/test/**/*.test.ts",
       "extensions/dsh-for-vscode/test/unit/**/*.test.ts",
       "tests/theme-sync/**/*.test.ts",
     ],

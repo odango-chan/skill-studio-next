@@ -757,13 +757,14 @@ try {
         `the real DSH cwd is not the bound root (${firstCwd})`,
       );
 
-      // The binding switched to another root while DSH was running. DSH has no
-      // dynamic workspace-sync interface: the change is reported pending until the
-      // instance is restarted in the new root.
+      // The binding switched to another root while DSH was running. The process
+      // cwd stays at its spawn value; the C3 WorkspaceSync moves the active
+      // Session through DSH's native workingDirectory API. This lifecycle test
+      // still verifies that an explicit restart applies the new root.
       activeRoot = workspaceTwo;
       assert(
-        managerW.workspaceRestartRequired() === true,
-        "a changed active root was not reported as pending",
+        managerW.workspaceProcessCwdDiffers() === true,
+        "the process-cwd difference was not reported",
       );
       assert(
         sameDir(managerW.record?.workspaceCwd, workspaceOne),
@@ -787,8 +788,8 @@ try {
         `the restarted DSH cwd is not the new root (${secondCwd})`,
       );
       assert(
-        managerW.workspaceRestartRequired() === false,
-        "restart did not clear the pending workspace change",
+        managerW.workspaceProcessCwdDiffers() === false,
+        "restart did not update the process cwd to the new root",
       );
 
       const stopped = await managerW.stop("stop-command");

@@ -19,6 +19,13 @@
  *   GUI.07  the Chat<->DSH transport used HTTP + WebSocket, loopback only
  *   GUI.08  optional: does the Agent run a trivial shell tool (honest BLOCKED if an
  *           approval prompt blocks it)
+ *   GUI.11  A -> B VS Code workspace folder change syncs the same live Session;
+ *           the DSH process and Chat history survive the Extension Host reload
+ *   GUI.12  B -> C VS Code workspace folder change syncs the same live Session
+ *   GUI.13  a DSH-native workingDirectory.set outside the bridge enters MANUAL;
+ *           a later VS Code switch does not overwrite it
+ *   GUI.14  Restore Follow re-syncs the latest workspace and the Agent reads it
+ *   GUI.15  two visible VS Code windows keep independent DSH instances/bindings
  *
  * The model/credentials come from the user's own read-only configuration, wired by
  * the managed instance the extension starts; no credential is read or written here.
@@ -38,11 +45,24 @@ import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
 const extensionEntry = path.join(extensionPath, "dist", "src", "extension.js");
-const evidencePath = path.join(extensionPath, "evidence", "gui-chat.json");
+const evidenceOverride = process.env.SSN_GUI_EVIDENCE?.trim() || "";
+const evidencePath =
+  evidenceOverride === ""
+    ? path.join(extensionPath, "evidence", "gui-chat.json")
+    : path.resolve(root, evidenceOverride);
 const vscodeCachePath = path.join(os.tmpdir(), "skill-studio-next-vscode-cache");
-const vscodeVersion = "1.150.0";
+const vscodeVersion = process.env.SSN_VSCODE_VERSION?.trim() || "1.150.0";
+const explicitCodeExecutable = process.env.SSN_VSCODE_EXECUTABLE?.trim() || "";
+const screenshotOverride = process.env.SSN_GUI_SCREENSHOT_DIR?.trim() || "";
+const screenshotDir = screenshotOverride === "" ? null : path.resolve(root, screenshotOverride);
 const tempPrefix = "ssn-c2-gui-";
 const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+/**
+ * The managed instance record normally carries the probed DSH version. Some
+ * launcher shapes cannot answer `--version`, so an acceptance runner that
+ * measured the installed package can pass the exact version explicitly.
+ */
+const measuredDshVersion = process.env.SSN_DSH_VERSION?.trim() || null;
 
 const replyToken = "FD-C-01-C2-GUI-OK";
 const toolToken = "FD-C-01-TOOL-OK";
@@ -61,7 +81,11 @@ const toolTimeoutMs = 90_000;
 /** Every acceptance item, in reporting order. */
 const STEP_DEFINITIONS = [
   { id: "GUI.00", name: "the built extension entry point is present", required: true },
-  { id: "GUI.01", name: "the real VS Code 1.150.0 executable is located", required: true },
+  {
+    id: "GUI.01",
+    name: `the real VS Code ${vscodeVersion} executable is located`,
+    required: true,
+  },
   {
     id: "GUI.02",
     name: "a real VS Code Desktop window runs the extension under development, CDP attached",
@@ -89,6 +113,31 @@ const STEP_DEFINITIONS = [
     required: true,
   },
   { id: "GUI.08", name: "optional: the Agent runs a trivial tool command", required: false },
+  {
+    id: "GUI.11",
+    name: "A -> B folder change syncs the live Session without restarting DSH; Chat history is preserved",
+    required: true,
+  },
+  {
+    id: "GUI.12",
+    name: "B -> C folder change syncs the live Session without restarting DSH; Chat history is preserved",
+    required: true,
+  },
+  {
+    id: "GUI.13",
+    name: "a DSH-native workingDirectory.set outside the bridge enters MANUAL and a VS Code switch does not overwrite it",
+    required: true,
+  },
+  {
+    id: "GUI.14",
+    name: "MANUAL survives a VS Code switch; Restore Follow syncs the latest workspace",
+    required: true,
+  },
+  {
+    id: "GUI.15",
+    name: "two visible VS Code windows keep independent DSH instances and workspace bindings",
+    required: true,
+  },
   {
     id: "GUI.09",
     name: "cleanup: managed instance stopped, window closed, temp data removed",
@@ -203,7 +252,7 @@ function killProcessTree(pid) {
   return true;
 }
 
-function findCodeExecutable(directory) {
+function findCodeExecutable(directory, version) {
   const stack = [directory];
   while (stack.length > 0) {
     const current = stack.pop();
@@ -216,7 +265,11 @@ function findCodeExecutable(directory) {
     for (const entry of entries) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) stack.push(full);
-      else if (entry.name === "Code.exe") return full;
+      else if (entry.name === "Code.exe") {
+        // A versioned archive directory must match the requested version; an
+        // older cached 1.150.0 build must never be reported as a 1.151.1 run.
+        if (current.includes(version)) return full;
+      }
     }
   }
   return null;
@@ -592,11 +645,17 @@ const state = {
   extensionsDir: null,
   browserFacts: null,
   instanceRecord: null,
+  workspaceB: null,
+  workspaceC: null,
+  secondWindow: null,
   aborted: false,
 };
 
 async function locateCodeExecutable() {
-  const found = findCodeExecutable(vscodeCachePath);
+  if (explicitCodeExecutable !== "") {
+    return { path: explicitCodeExecutable, source: "env" };
+  }
+  const found = findCodeExecutable(vscodeCachePath, vscodeVersion);
   if (found) return { path: found, source: "download-cache" };
   // Fall back to the same helper the Extension Host script uses; only if the
   // cached archive is missing. @vscode/test-electron is already a devDependency.
@@ -668,20 +727,30 @@ async function attachWorkbench(client) {
 }
 
 async function runCommandFromPalette(client, pageSession, commandTitle) {
-  // Move DOM focus out of any webview/iframe into the workbench editor first.
-  await clickAt(client, pageSession, 600, 300);
-  await delay(300);
-  await pressKey(client, pageSession, {
-    key: "P",
-    code: "KeyP",
-    virtualKeyCode: 80,
-    modifiers: 10,
-  });
-  const paletteOpen = await waitFor(
-    async () => await evaluate(client, pageSession, paletteVisibleExpression),
-    15_000,
-    300,
-  );
+  let paletteOpen = false;
+  for (let attempt = 0; attempt < 3 && !paletteOpen; attempt += 1) {
+    // The window can briefly lose focus while VS Code reloads the Extension
+    // Host after a workspace-folder change; bring the real workbench forward.
+    try {
+      await client.send("Page.bringToFront", {}, pageSession);
+    } catch {
+      // the page may be settling; the click below still targets it
+    }
+    // Move DOM focus out of any webview/iframe into the workbench editor first.
+    await clickAt(client, pageSession, 600, 300);
+    await delay(300 + attempt * 500);
+    await pressKey(client, pageSession, {
+      key: "P",
+      code: "KeyP",
+      virtualKeyCode: 80,
+      modifiers: 10,
+    });
+    paletteOpen = await waitFor(
+      async () => await evaluate(client, pageSession, paletteVisibleExpression),
+      15_000,
+      300,
+    );
+  }
   assertCondition(paletteOpen === true, "the Command Palette did not open from Ctrl+Shift+P");
   await client.send("Input.insertText", { text: commandTitle }, pageSession);
   const rows = await waitFor(
@@ -796,6 +865,288 @@ function adapterFacts(dsh) {
     statusUrl: `${parsed.origin}${prefix}/__status`,
     documentPath: `${prefix}/`,
   };
+}
+
+function samePath(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left === "" || right === "") {
+    return false;
+  }
+  const normalize = (value) => value.replaceAll("\\", "/").replace(/\/+$/u, "");
+  const a = normalize(left);
+  const b = normalize(right);
+  if (a === b) return true;
+  const windowsPath = /^[A-Za-z]:\//u.test(a) || /^[A-Za-z]:\//u.test(b);
+  return windowsPath && a.toLowerCase() === b.toLowerCase();
+}
+
+function vscodeCliEnvironment() {
+  const environment = { ...process.env };
+  // Electron treats Code.exe as Node when this is inherited, which prevents the
+  // CLI from reaching the already-running window.
+  delete environment.ELECTRON_RUN_AS_NODE;
+  return environment;
+}
+
+function addWorkspaceFolder(folder) {
+  const result = spawnSync(
+    state.codeExecutable,
+    ["--user-data-dir", state.userDataDir, "--add", folder],
+    {
+      env: vscodeCliEnvironment(),
+      encoding: "utf8",
+      timeout: 30_000,
+      windowsHide: true,
+    },
+  );
+  return {
+    status: result.status,
+    error: result.error ? errorText(result.error) : null,
+    stderr: result.stderr ? redactText(result.stderr).slice(-500) : "",
+  };
+}
+
+async function bridgeState(dsh = state.dsh, adapter = state.adapter) {
+  const statePath = `${adapter.prefix}/__skill-studio/workspace-state`;
+  return await dsh.eval(`fetch(${JSON.stringify(statePath)}).then((response) => response.json())`);
+}
+
+async function nativeWorkingDirectory(targetPath) {
+  const pathName = `${state.adapter.prefix}/__skill-studio/ca/acceptance/native-working-directory`;
+  return await state.dsh.eval(
+    `fetch(${JSON.stringify(pathName)}, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: ${JSON.stringify(JSON.stringify({ path: targetPath }))},
+    }).then(async (response) => ({ status: response.status, body: await response.json() }))`,
+  );
+}
+
+async function waitForBridgeState(predicate, timeoutMs = 30_000, label = "workspace state") {
+  return await waitFor(
+    async () => {
+      const current = await bridgeState();
+      return predicate(current) ? current : null;
+    },
+    timeoutMs,
+    500,
+  ).then((value) => {
+    if (value === null)
+      throw new Error(`${label} did not reach the expected state in ${timeoutMs} ms`);
+    return value;
+  });
+}
+
+/**
+ * Read the Session id the CA-mode runtime reports in its Host status requests.
+ *
+ * The DSH page itself does not expose a Session id to DOM automation, but its
+ * bridge poll embeds the current id in the Host status URL. Reading that URL
+ * from CDP network facts compares the real live Session before and after a
+ * VS Code workspace switch without adding any product diagnostic endpoint.
+ */
+function observedWorkspaceSessionIds(client, sinceIndex = 0) {
+  const ids = [];
+  const seen = new Set();
+  for (let index = sinceIndex; index < client.events.length; index += 1) {
+    const event = client.events[index];
+    if (event.method !== "Network.requestWillBeSent") continue;
+    const url = event.params?.url;
+    if (typeof url !== "string") continue;
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      continue;
+    }
+    if (!parsed.pathname.endsWith("/__skill-studio/ca/workspace/status")) continue;
+    const sessionId = parsed.searchParams.get("sessionId");
+    if (typeof sessionId === "string" && sessionId !== "" && !seen.has(sessionId)) {
+      seen.add(sessionId);
+      ids.push(sessionId);
+    }
+  }
+  return ids;
+}
+
+async function waitForObservedWorkspaceSession(client, sinceIndex, timeoutMs = 20_000) {
+  return await waitFor(
+    () => {
+      const ids = observedWorkspaceSessionIds(client, sinceIndex);
+      return ids.length > 0 ? ids[ids.length - 1] : null;
+    },
+    timeoutMs,
+    250,
+  );
+}
+
+async function waitForInteractiveDsh(timeoutMs = 30_000) {
+  return await waitFor(
+    async () => {
+      try {
+        const interactive = await state.dsh.eval(
+          `Boolean(document.querySelector(${JSON.stringify(composerSelector)})) && document.readyState === "complete"`,
+        );
+        return interactive === true ? true : null;
+      } catch {
+        return null;
+      }
+    },
+    timeoutMs,
+    500,
+  );
+}
+
+async function captureScreenshot(client, sessionId, fileName) {
+  if (screenshotDir === null) return null;
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  try {
+    await client.send("Page.enable", {}, sessionId);
+  } catch {
+    // Page may already be enabled for this target.
+  }
+  const shot = await client.send(
+    "Page.captureScreenshot",
+    { format: "png", fromSurface: true },
+    sessionId,
+  );
+  if (typeof shot?.data !== "string" || shot.data === "") return null;
+  const target = path.join(screenshotDir, fileName);
+  fs.writeFileSync(target, Buffer.from(shot.data, "base64"));
+  return {
+    path: path.relative(root, target).replaceAll("\\", "/"),
+    bytes: fs.statSync(target).size,
+  };
+}
+
+async function captureDshScreenshot(fileName) {
+  if (screenshotDir === null || state.dsh === null) return null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return await captureScreenshot(state.client, state.dsh.sessionId, fileName);
+    } catch {
+      if (attempt === 0) await state.dsh.eval("true").catch(() => undefined);
+    }
+  }
+  return null;
+}
+
+async function removeWorkspaceFolder(label) {
+  const paletteRows = await runCommandFromPalette(
+    state.client,
+    state.pageSession,
+    "Remove Folder from Workspace",
+  );
+  assertCondition(
+    paletteRows.some((row) => row.includes("Remove Folder from Workspace")),
+    "the Command Palette row was not the Remove Folder command",
+  );
+  const quickPickReady = await waitFor(
+    async () => {
+      const value = await evaluate(
+        state.client,
+        state.pageSession,
+        `(() => {
+          const widget = document.querySelector(".quick-input-widget");
+          if (!widget || getComputedStyle(widget).display === "none") return null;
+          const input = widget.querySelector("input");
+          if (!input || !String(input.placeholder || "").toLowerCase().includes("workspace folder")) {
+            return null;
+          }
+          const rows = [...widget.querySelectorAll(".monaco-list-row")].map(
+            (row) => row.textContent || "",
+          );
+          return rows.length > 0 ? { rows } : null;
+        })()`,
+      );
+      return value;
+    },
+    15_000,
+    300,
+  );
+  assertCondition(quickPickReady, "the Remove Folder quick pick did not open");
+  const focused = await waitFor(
+    async () =>
+      (await evaluate(
+        state.client,
+        state.pageSession,
+        `(() => {
+          const input = document.querySelector(".quick-input-widget input");
+          if (!input) return false;
+          input.focus();
+          return document.activeElement === input;
+        })()`,
+      )) === true,
+    5_000,
+    200,
+  );
+  assertCondition(focused, "the Remove Folder quick pick input did not take focus");
+  await state.client.send("Input.insertText", { text: label }, state.pageSession);
+  const filtered = await waitFor(
+    async () => {
+      const value = await evaluate(
+        state.client,
+        state.pageSession,
+        `(() => {
+          const rows = [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].map(
+            (row) => row.textContent || "",
+          );
+          return rows.some((row) => row.includes(${JSON.stringify(label)})) ? rows : null;
+        })()`,
+      );
+      return value;
+    },
+    10_000,
+    250,
+  );
+  assertCondition(filtered, `no workspace folder named ${label} appeared in the quick pick`);
+  await pressKey(state.client, state.pageSession, {
+    key: "Enter",
+    code: "Enter",
+    virtualKeyCode: 13,
+  });
+  await waitFor(
+    async () =>
+      (await evaluate(
+        state.client,
+        state.pageSession,
+        `(() => {
+          const widget = document.querySelector(".quick-input-widget");
+          return !widget || getComputedStyle(widget).display === "none";
+        })()`,
+      )) === true,
+    5_000,
+    200,
+  );
+  await delay(800);
+}
+
+async function ensureDshChat() {
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const targets = (await state.client.send("Target.getTargets")).targetInfos;
+      if (!targets.some(isDshTarget)) {
+        await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+      }
+      const shell = await waitForShellTarget(state.client, 30_000);
+      assertCondition(shell, "the Chat webview shell did not resolve");
+      const attached = await attachDshDocument(state.client, 60_000);
+      state.dsh = createDshHandle(state.client, attached);
+      state.adapter = adapterFacts(state.dsh);
+      return state.dsh;
+    } catch (error) {
+      lastError = error;
+      await delay(2_000);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+async function askAgentForToken(prompt, token) {
+  await sendChatMessage(state.dsh, prompt);
+  const reply = await waitForAssistantReply(state.dsh, token, replyTimeoutMs, true);
+  assertCondition(reply && reply.found === true, `the Agent did not return ${token}`);
+  return reply;
 }
 
 /** Read the extension's own instance record (no credential) for cleanup facts. */
@@ -1117,6 +1468,29 @@ async function runCleanupStep() {
   try {
     Object.assign(detail, await stopManagedInstance());
     Object.assign(detail, await closeWindow());
+    if (state.secondWindow) {
+      const second = state.secondWindow;
+      try {
+        if (second.client) {
+          await Promise.race([
+            second.client.send("Browser.close").catch(() => undefined),
+            delay(3_000),
+          ]);
+        }
+      } catch {
+        // the second window may already be gone
+      }
+      second.client?.close();
+      if (second.child && second.child.exitCode === null) {
+        const exited = await waitFor(
+          () => (second.child.exitCode !== null ? true : null),
+          8_000,
+          250,
+        );
+        if (!exited) killProcessTree(second.child.pid);
+      }
+      detail.secondWindowClosed = true;
+    }
     Object.assign(detail, removeTempData());
     const ok =
       detail.windowExited === true &&
@@ -1156,10 +1530,17 @@ async function runAcceptance() {
 
   const launchStep = await runStep("GUI.02", async () => {
     state.tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), tempPrefix));
-    state.workspace = path.join(state.tempRoot, "workspace");
+    state.workspace = path.join(state.tempRoot, "project-a");
+    state.workspaceB = path.join(state.tempRoot, "project-b");
+    state.workspaceC = path.join(state.tempRoot, "project-c");
     state.userDataDir = path.join(state.tempRoot, "user-data");
     state.extensionsDir = path.join(state.tempRoot, "extensions");
-    fs.mkdirSync(state.workspace, { recursive: true });
+    for (const folder of [state.workspace, state.workspaceB, state.workspaceC]) {
+      fs.mkdirSync(folder, { recursive: true });
+    }
+    fs.writeFileSync(path.join(state.workspace, "marker.txt"), "PROJECT-A-MARKER\n", "utf8");
+    fs.writeFileSync(path.join(state.workspaceB, "marker.txt"), "PROJECT-B-MARKER\n", "utf8");
+    fs.writeFileSync(path.join(state.workspaceC, "marker.txt"), "PROJECT-C-MARKER\n", "utf8");
     // Optional pinned DSH launcher (verified baseline series) for this isolated
     // VS Code profile; otherwise the extension resolves the installed DSH.
     if (pinnedLauncher !== "") {
@@ -1183,6 +1564,7 @@ async function runAcceptance() {
     state.debugPort = port;
     const childEnvironment = { ...process.env };
     delete childEnvironment.ELECTRON_RUN_AS_NODE;
+    childEnvironment.SSN_C3_ACCEPTANCE_NATIVE_CWD = "1";
     state.child = spawn(
       state.codeExecutable,
       [
@@ -1296,7 +1678,7 @@ async function runAcceptance() {
             port: state.instanceRecord.port,
             state: state.instanceRecord.state,
             dshHome: state.instanceRecord.dshHome,
-            dshVersion: state.instanceRecord.dshVersion ?? null,
+            dshVersion: state.instanceRecord.dshVersion ?? measuredDshVersion,
             workspaceCwd: state.instanceRecord.workspaceCwd ?? null,
             workspaceCwdSource: state.instanceRecord.workspaceCwdSource ?? null,
           }
@@ -1408,6 +1790,319 @@ async function runAcceptance() {
   } else {
     recordStep("GUI.08", "NOT_RUN", { reason: "the main reply step did not pass" }, null, 0);
   }
+
+  if (!replyStep.ok) return;
+
+  await runStep("GUI.11", async () => {
+    const initial = await waitForBridgeState(
+      (value) =>
+        value.state === "SYNCED" &&
+        typeof value.targetPath === "string" &&
+        samePath(value.targetPath, state.workspace),
+      45_000,
+      "initial project A workspace state",
+    );
+    const initialRecord = readInstanceRecord(state.userDataDir);
+    assertCondition(initialRecord, "the initial managed DSH instance record is missing");
+    const sessionIdBefore = await waitForObservedWorkspaceSession(state.client, 0, 20_000);
+    assertCondition(
+      sessionIdBefore,
+      "no Host status request carrying the initial DSH Session id was observed",
+    );
+    const initialWorkbenchScreenshot = await captureScreenshot(
+      state.client,
+      state.pageSession,
+      "f10-workbench-initial.png",
+    );
+    const initialDshScreenshot = await captureDshScreenshot("f10-dsh-initial.png");
+    await state.dsh.eval(`window.__ssnC3GuiNoReload = "alive"`);
+
+    const switchStartedAt = Date.now();
+    const eventsAtSwitch = state.client.events.length;
+    const added = addWorkspaceFolder(state.workspaceB);
+    assertCondition(added.status === 0, `VS Code --add B failed: ${added.error ?? added.stderr}`);
+    await ensureDshChat();
+    await waitForBridgeState(
+      (value) => value.bindingState === "UNBOUND_MULTI_ROOT" && value.apply === false,
+      30_000,
+      "multi-root state after adding B",
+    );
+    await removeWorkspaceFolder("project-a");
+    await ensureDshChat();
+    const syncedB = await waitForBridgeState(
+      (value) =>
+        value.state === "SYNCED" &&
+        typeof value.targetPath === "string" &&
+        samePath(value.targetPath, state.workspaceB),
+      45_000,
+      "project B workspace state",
+    );
+    const syncedElapsedMs = Date.now() - switchStartedAt;
+    const interactive = await waitForInteractiveDsh(30_000);
+    assertCondition(
+      interactive === true,
+      "the DSH Chat did not return to an interactive composer after A -> B",
+    );
+    const interactiveElapsedMs = Date.now() - switchStartedAt;
+    const sessionIdAfter = await waitForObservedWorkspaceSession(
+      state.client,
+      eventsAtSwitch,
+      20_000,
+    );
+    assertCondition(
+      sessionIdAfter,
+      "no Host status request carrying the live DSH Session id was observed after the switch",
+    );
+    assertCondition(sessionIdAfter === sessionIdBefore, "the DSH Session id changed during A -> B");
+    const workbenchScreenshot = await captureScreenshot(
+      state.client,
+      state.pageSession,
+      "f10-workbench-after-switch-b.png",
+    );
+    const dshScreenshot = await captureDshScreenshot("f10-dsh-after-switch-b.png");
+    const afterRecord = readInstanceRecord(state.userDataDir);
+    const pageAlive = await state.dsh.eval(`window.__ssnC3GuiNoReload === "alive"`);
+    const chatStillRendered = await state.dsh.eval(
+      `(document.body?.innerText || "").includes(${JSON.stringify(replyToken)})`,
+    );
+    assertCondition(afterRecord?.pid === initialRecord.pid, "DSH was restarted during A -> B");
+    assertCondition(chatStillRendered === true, "the earlier Chat reply disappeared after A -> B");
+    const reply = await askAgentForToken(
+      "Read marker.txt in the current working directory and reply with only its exact content.",
+      "PROJECT-B-MARKER",
+    );
+    return {
+      initialTarget: initial.targetPath,
+      finalTarget: syncedB.targetPath,
+      finalState: syncedB.state,
+      revision: syncedB.revision,
+      dshPidBefore: initialRecord.pid,
+      dshPidAfter: afterRecord.pid,
+      webviewPagePersisted: pageAlive,
+      webviewRebuilt: pageAlive === false,
+      chatStillRendered,
+      sessionIdBefore,
+      sessionIdAfter,
+      sessionPreserved: sessionIdAfter === sessionIdBefore,
+      recovery: {
+        switchStartedAt: new Date(switchStartedAt).toISOString(),
+        syncedElapsedMs,
+        interactiveElapsedMs,
+        interactive: true,
+      },
+      screenshots: {
+        initialWorkbench: initialWorkbenchScreenshot,
+        initialDsh: initialDshScreenshot,
+        afterSwitchWorkbench: workbenchScreenshot,
+        afterSwitchDsh: dshScreenshot,
+      },
+      marker: reply.matches[0] ?? "",
+      addResult: added,
+    };
+  });
+
+  await runStep("GUI.12", async () => {
+    const before = readInstanceRecord(state.userDataDir);
+    const added = addWorkspaceFolder(state.workspaceC);
+    assertCondition(added.status === 0, `VS Code --add C failed: ${added.error ?? added.stderr}`);
+    await ensureDshChat();
+    await waitForBridgeState(
+      (value) => value.bindingState === "UNBOUND_MULTI_ROOT" && value.apply === false,
+      30_000,
+      "multi-root state after adding C",
+    );
+    await removeWorkspaceFolder("project-b");
+    await ensureDshChat();
+    const syncedC = await waitForBridgeState(
+      (value) =>
+        value.state === "SYNCED" &&
+        typeof value.targetPath === "string" &&
+        samePath(value.targetPath, state.workspaceC),
+      45_000,
+      "project C workspace state",
+    );
+    const after = readInstanceRecord(state.userDataDir);
+    const pageAlive = await state.dsh.eval(`window.__ssnC3GuiNoReload === "alive"`);
+    const chatStillRendered = await state.dsh.eval(
+      `(document.body?.innerText || "").includes(${JSON.stringify(replyToken)})`,
+    );
+    assertCondition(before?.pid === after?.pid, "DSH was restarted during B -> C");
+    assertCondition(chatStillRendered === true, "the earlier Chat reply disappeared after B -> C");
+    const reply = await askAgentForToken(
+      "Read marker.txt in the current working directory and reply with only its exact content.",
+      "PROJECT-C-MARKER",
+    );
+    return {
+      finalTarget: syncedC.targetPath,
+      finalState: syncedC.state,
+      revision: syncedC.revision,
+      dshPidBefore: before.pid,
+      dshPidAfter: after.pid,
+      webviewPagePersisted: pageAlive,
+      chatStillRendered,
+      marker: reply.matches[0] ?? "",
+      addResult: added,
+    };
+  });
+
+  await runStep("GUI.13", async () => {
+    const nativeSet = await nativeWorkingDirectory(state.workspace);
+    assertCondition(
+      nativeSet.status === 200 && nativeSet.body?.ok === true,
+      `the acceptance-only native workingDirectory.set failed: ${JSON.stringify(nativeSet)}`,
+    );
+    const manual = await waitForBridgeState(
+      (value) => value.manual === true && value.state === "MANUAL" && value.apply === false,
+      40_000,
+      "MANUAL after the native workingDirectory.set",
+    );
+    const added = addWorkspaceFolder(state.workspaceB);
+    assertCondition(added.status === 0, `VS Code --add B failed: ${added.error ?? added.stderr}`);
+    await ensureDshChat();
+    await waitForBridgeState(
+      (value) => value.bindingState === "UNBOUND_MULTI_ROOT",
+      30_000,
+      "multi-root state after adding B while MANUAL",
+    );
+    await removeWorkspaceFolder("project-c");
+    await ensureDshChat();
+    const afterSwitch = await waitForBridgeState(
+      (value) =>
+        value.manual === true &&
+        value.state === "MANUAL" &&
+        value.apply === false &&
+        value.bindingState === "FOLLOW",
+      40_000,
+      "MANUAL preserved after switching VS Code to B",
+    );
+    const reply = await askAgentForToken(
+      "Read marker.txt in the current working directory and reply with only its exact content.",
+      "PROJECT-A-MARKER",
+    );
+    return {
+      nativeSet,
+      manualRevision: manual.revision,
+      afterSwitchRevision: afterSwitch.revision,
+      afterSwitchTarget: afterSwitch.targetPath,
+      markerAfterManual: reply.matches[0] ?? "",
+    };
+  });
+
+  await runStep("GUI.14", async () => {
+    await runCommandFromPalette(
+      state.client,
+      state.pageSession,
+      "Restore DSH Workspace Root Following",
+    );
+    const followed = await waitForBridgeState(
+      (value) =>
+        value.manual === false &&
+        value.apply === true &&
+        value.state === "SYNCED" &&
+        typeof value.targetPath === "string" &&
+        samePath(value.targetPath, state.workspaceB),
+      45_000,
+      "Restore Follow synchronization to B",
+    );
+    const reply = await askAgentForToken(
+      "Read marker.txt in the current working directory and reply with only its exact content.",
+      "PROJECT-B-MARKER",
+    );
+    return {
+      target: followed.targetPath,
+      state: followed.state,
+      resumeEpoch: followed.resumeEpoch,
+      marker: reply.matches[0] ?? "",
+    };
+  });
+
+  await runStep("GUI.15", async () => {
+    const workspaceD = path.join(state.tempRoot, "project-d");
+    const secondUserData = path.join(state.tempRoot, "user-data-second");
+    const secondExtensions = path.join(state.tempRoot, "extensions-second");
+    fs.mkdirSync(workspaceD, { recursive: true });
+    fs.writeFileSync(path.join(workspaceD, "marker.txt"), "PROJECT-D-MARKER\n", "utf8");
+    const port = await getFreePort();
+    const environment = {
+      ...vscodeCliEnvironment(),
+      SSN_C3_ACCEPTANCE_NATIVE_CWD: "1",
+    };
+    const child = spawn(
+      state.codeExecutable,
+      [
+        `--remote-debugging-port=${port}`,
+        `--user-data-dir=${secondUserData}`,
+        `--extensions-dir=${secondExtensions}`,
+        `--extensionDevelopmentPath=${extensionPath}`,
+        "--disable-workspace-trust",
+        "--disable-updates",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--no-sandbox",
+        "--disable-gpu-sandbox",
+        "--disable-gpu",
+        workspaceD,
+      ],
+      { env: environment, stdio: "ignore", windowsHide: true },
+    );
+    state.secondWindow = { child, client: null, pid: child.pid ?? null };
+    const version = await waitForCdpVersion(port, 90_000);
+    assertCondition(version, "the second VS Code window did not expose CDP");
+    const client = await CdpClient.connect(version.webSocketDebuggerUrl);
+    state.secondWindow.client = client;
+    const attached = await attachWorkbench(client);
+    await runCommandFromPalette(client, attached.pageSession, openChatCommand);
+    await waitForShellTarget(client, 90_000);
+    const dshTarget = await attachDshDocument(client, 150_000);
+    const secondDsh = createDshHandle(client, dshTarget);
+    const secondAdapter = adapterFacts(secondDsh);
+    const secondState = await waitFor(
+      async () => {
+        const current = await bridgeState(secondDsh, secondAdapter);
+        return current.state === "SYNCED" &&
+          typeof current.targetPath === "string" &&
+          samePath(current.targetPath, workspaceD)
+          ? current
+          : null;
+      },
+      60_000,
+      500,
+    );
+    assertCondition(secondState, "the second window did not sync its own workspace");
+    const firstRecord = readInstanceRecord(state.userDataDir);
+    const secondRecord = readInstanceRecord(secondUserData);
+    assertCondition(secondRecord, "the second window produced no managed instance record");
+    assertCondition(
+      firstRecord?.instanceId !== secondRecord.instanceId,
+      "both windows used the same DSH instance",
+    );
+    assertCondition(firstRecord?.pid !== secondRecord.pid, "both windows used the same DSH PID");
+    const firstState = await bridgeState();
+    const firstPid = readInstanceRecord(state.userDataDir)?.pid ?? null;
+    const detail = {
+      first: {
+        instanceId: firstRecord?.instanceId ?? null,
+        pid: firstPid,
+        target: firstState.targetPath,
+        state: firstState.state,
+      },
+      second: {
+        instanceId: secondRecord.instanceId,
+        pid: secondRecord.pid,
+        target: secondState.targetPath,
+        state: secondState.state,
+      },
+      distinctInstances: firstRecord?.instanceId !== secondRecord.instanceId,
+      distinctPids: firstRecord?.pid !== secondRecord.pid,
+    };
+    try {
+      await runCommandFromPalette(client, attached.pageSession, stopInstanceCommand);
+      await delay(2000);
+    } catch {
+      // cleanup below still closes the second window if Stop is unavailable
+    }
+    return detail;
+  });
 }
 
 /** Read the Chat shell's own `<iframe id="frame">` through the webview document. */
@@ -1498,8 +2193,7 @@ function buildEvidence(extraStep = null) {
   return {
     schema: 1,
     slice: "FD-C-01 / C2",
-    layer:
-      "real VS Code 1.150.0 Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)",
+    layer: `real VS Code ${vscodeVersion} Desktop window + CDP keyboard/mouse automation + real DSH Web UI (loopback adapter, user's model config)`,
     at: new Date().toISOString(),
     environment: {
       vscode: vscodeVersion,
@@ -1510,7 +2204,13 @@ function buildEvidence(extraStep = null) {
       browser: state.browserFacts ? state.browserFacts.browser : null,
       electron: state.browserFacts ? state.browserFacts.userAgent : null,
       build: "dist built by `pnpm run build:extension` before this run",
-      dshVersion: state.instanceRecord?.dshVersion ?? null,
+      dshVersion: state.instanceRecord?.dshVersion ?? measuredDshVersion,
+      dshVersionSource:
+        state.instanceRecord?.dshVersion !== null && state.instanceRecord?.dshVersion !== undefined
+          ? "instance-record"
+          : measuredDshVersion !== null
+            ? "SSN_DSH_VERSION"
+            : null,
       pinnedLauncher: pinnedLauncher !== "",
     },
     ...collectEvidenceMeta({ command: "pnpm run test:extension-gui" }),

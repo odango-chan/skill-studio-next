@@ -15,6 +15,8 @@ import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
+import type { WindowIdentity } from "./instance/window-identity.js";
+import { deriveWindowIdentity } from "./instance/window-identity.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
@@ -22,6 +24,7 @@ import { THEME_METRICS_REQUEST } from "./theme/protocol.js";
 import { ThemeSync } from "./theme/sync.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
+import { WorkspaceSync } from "./workspace/sync.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
 import { WorkspaceBinding } from "./workspace/workspace-binding.js";
 
@@ -103,7 +106,7 @@ function pluginResourceMode(context: vscode.ExtensionContext): PluginResourceMod
   return context.extensionMode === vscode.ExtensionMode.Development ? "development" : "production";
 }
 
-/** The two independent B plugins the controlled DSH profile manages (C4). */
+/** The two B plugins the controlled DSH profile manages (C4). */
 function bPluginDefinitions(extensionPath: string, mode: PluginResourceMode): PluginDefinition[] {
   return [
     {
@@ -117,8 +120,8 @@ function bPluginDefinitions(extensionPath: string, mode: PluginResourceMode): Pl
       id: "ca-mode",
       packageName: "@skill-studio-next/ca-mode",
       displayName: "CA Mode",
-      sourcePath: null,
-      placeholder: true,
+      sourcePath: resolveBundledPluginPath(extensionPath, "ca-mode", mode),
+      entryId: "skill-studio-ca-mode",
     },
   ];
 }
@@ -127,13 +130,22 @@ export function createManager(
   context: vscode.ExtensionContext,
   log: (event: string, data?: Record<string, unknown>) => void,
   getActiveWorkspaceRoot: () => string | null = () => null,
+  windowIdentity: WindowIdentity = deriveWindowIdentity({
+    logUriPath: context.logUri?.fsPath ?? null,
+    sessionId: vscode.env.sessionId,
+    ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
+    mainPid: process.env.VSCODE_PID ?? null,
+  }),
 ): DshInstanceManager {
   const folders = workspaceFolderFacts();
   const pluginMode = pluginResourceMode(context);
   return new DshInstanceManager({
     extensionPath: context.extensionPath,
     globalStoragePath: context.globalStorageUri.fsPath,
-    windowId: String(vscode.env.sessionId),
+    windowId: windowIdentity.id,
+    windowSessionId: windowIdentity.sessionId,
+    windowIdentitySource: windowIdentity.source,
+    legacyWindowId: windowIdentity.legacyWindowId ?? undefined,
     windowProcessId: process.pid,
     workspaceFolders: folders.folders,
     getActiveWorkspaceRoot,
@@ -176,20 +188,47 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL);
   context.subscriptions.push(output);
   const log = createLogger(output);
+  const windowIdentity = deriveWindowIdentity({
+    logUriPath: context.logUri?.fsPath ?? null,
+    sessionId: vscode.env.sessionId,
+    ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
+    mainPid: process.env.VSCODE_PID ?? null,
+  });
   log("extension.activate", {
     extensionVersion: context.extension.packageJSON.version,
     vscodeVersion: vscode.version,
     platform: `${process.platform}-${process.arch}`,
     sessionId: vscode.env.sessionId,
+    windowId: windowIdentity.id,
+    windowIdentitySource: windowIdentity.source,
+    windowLogSession: windowIdentity.logSession,
+    windowLogWindow: windowIdentity.logWindow,
+    windowMainPid: windowIdentity.mainPid,
+    windowIdentityReloadStable: windowIdentity.reloadStable,
     isTrusted: vscode.workspace.isTrusted,
   });
+  if (windowIdentity.source !== "vscode-log-uri") {
+    log("extension.window-identity.fallback", {
+      reason:
+        windowIdentity.logSession !== null
+          ? "main-process-run-marker-unavailable"
+          : "window-log-path-unavailable",
+      source: windowIdentity.source,
+    });
+  }
 
   const binding = new WorkspaceBinding({
     folders: workspaceRoots(),
     log: (event, data) => log(event, data),
   });
   // The manager follows the binding's active root as the real DSH cwd.
-  const manager = createManager(context, log, () => activeWorkspaceRoot(binding));
+  const manager = createManager(context, log, () => activeWorkspaceRoot(binding), windowIdentity);
+  // C3: the dynamic workspace channel. It never restarts the instance; it
+  // serves the binding's current revision through the existing Local Bridge.
+  const workspaceSync = new WorkspaceSync({
+    binding,
+    log: (event, data) => log(event, data),
+  });
   // C ThemeSync: one instance per Extension Host (per VS Code window). It owns
   // only VS Code facts and the ack bookkeeping; B owns every DSH token/rule.
   const themeSync = new ThemeSync({
@@ -214,10 +253,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
           scheme: folder.uri.scheme,
         });
       }
+      const previousRoot = binding.snapshot().activeRoot?.fsPath ?? null;
       const snapshot = binding.updateFolders([...next.values()]);
       bindingEventCount += 1;
       log("workspaceBinding.folders-changed", { ...snapshot, bindingEventCount });
-      void maybeRestartForWorkspaceRoot("folders-changed");
+      void handleWorkspaceBindingChange(
+        "folders-changed",
+        previousRoot,
+        snapshot.activeRoot?.fsPath ?? null,
+      );
     }),
   );
   // Activation adoption: an extension-host reload must re-adopt the live instance
@@ -255,6 +299,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     getAdapterPort: () =>
       Number(vscode.workspace.getConfiguration("skillStudio.dshChat").get("adapterPort", 0)),
     themeSync,
+    workspaceSync,
   });
   context.subscriptions.push(view.register());
   const requestThemeMetrics = (): void => {
@@ -281,7 +326,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       requestThemeMetrics();
     }),
     vscode.window.onDidChangeWindowState((state) => {
-      if (state.focused) requestThemeMetrics();
+      if (state.focused) {
+        requestThemeMetrics();
+        // A workspace root deleted/restored on disk does not emit a workspace
+        // folder event; re-check on focus so recovery is observable.
+        workspaceSync.refresh("window-focus");
+      }
     }),
   );
   // Shutdown: dispose the adapter, then hand the instance to the detached reaper.
@@ -289,6 +339,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     dispose: () => {
       view.dispose();
       themeSync.dispose();
+      workspaceSync.dispose();
       void manager.dispose();
     },
   });
@@ -310,43 +361,65 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   };
 
   /**
-   * Apply a changed active root to the managed DSH.
-   *
-   * DSH exposes no dynamic workspace-sync interface, so a changed active root only
-   * takes effect when the managed DSH is started in it. Restarting drops the
-   * current DSH session, so the user is asked first; otherwise the pending state
-   * stays visible as `manager.workspaceStatus().restartRequired`.
+   * React to a changed binding by serving the new revision through the Local
+   * Bridge. Normal workspace switches never restart DSH or reload the Chat.
    */
-  const maybeRestartForWorkspaceRoot = async (reason: string): Promise<void> => {
-    const workspace = manager.workspaceStatus();
+  async function handleWorkspaceBindingChange(
+    reason: string,
+    previousRoot: string | null,
+    nextRoot: string | null,
+  ): Promise<void> {
+    const diagnostics = workspaceSync.refresh(reason);
+    const root = diagnostics.root;
     if (
-      workspace.activeRootState === "ACTIVE_ROOT_INVALID" ||
-      workspace.activeRootState === "ACTIVE_ROOT_INACCESSIBLE"
+      root !== null &&
+      (root.state === "ACTIVE_ROOT_INVALID" || root.state === "ACTIVE_ROOT_INACCESSIBLE")
     ) {
-      // Never restart into a neutral directory when the bound root disappeared.
       log("extension.workspace.root-unusable", {
         reason,
-        state: workspace.activeRootState,
-        error: workspace.activeRootError,
+        state: root.state,
+        error: root.reason,
       });
       vscode.window.showWarningMessage(
-        `SKILL Studio: the bound DSH workspace root is no longer usable (${workspace.activeRootState}: ${
-          workspace.activeRootError ?? "unknown"
-        }). DSH will not be restarted in a different directory; restore the folder or select another active root.`,
+        `SKILL Studio: the bound DSH workspace root is no longer usable (${root.state}: ${
+          root.reason ?? "unknown"
+        }). DSH keeps its current workspace; it is not restarted or switched to another root. ` +
+          "Restore the folder or select another active root.",
       );
       return;
     }
-    if (!workspace.restartRequired) return;
-    log("extension.workspace.restart-required", { reason });
-    const choice = await vscode.window.showInformationMessage(
-      "SKILL Studio: the DSH active workspace root changed. Restart the managed DSH to run it in the new root?",
-      "Restart DSH",
-      "Later",
-    );
-    if (choice !== "Restart DSH") return;
-    await revealChat();
-    await view.restart();
-  };
+    if (diagnostics.state === "UNSUPPORTED_WORKSPACE") {
+      log("extension.workspace.unsupported", {
+        reason,
+        state: diagnostics.state,
+        detail: diagnostics.reason,
+      });
+      vscode.window.showWarningMessage(
+        `SKILL Studio: this workspace cannot be followed dynamically (${diagnostics.reason}). ` +
+          "DSH keeps its current workspace and is not restarted.",
+      );
+      return;
+    }
+    if (
+      diagnostics.manual &&
+      nextRoot !== null &&
+      nextRoot !== previousRoot &&
+      nextRoot !== diagnostics.dshWorkspace.path
+    ) {
+      // A DSH-side manual workspace choice is never silently overwritten.
+      log("extension.workspace.manual-root-change", { reason });
+      const choice = await vscode.window.showInformationMessage(
+        "SKILL Studio: the VS Code workspace changed while DSH is on a manually chosen workspace. " +
+          "Sync DSH to the current VS Code workspace, or keep the DSH workspace?",
+        "Sync to VS Code Workspace",
+        "Keep DSH Workspace",
+      );
+      if (choice === "Sync to VS Code Workspace") {
+        workspaceSync.resumeFollowing("workspace-sync-confirmed");
+        workspaceSync.refresh("workspace-sync-confirmed");
+      }
+    }
+  }
 
   context.subscriptions.push(
     vscode.commands.registerCommand("skillStudio.openDshChat", async () => {
@@ -428,7 +501,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     vscode.commands.registerCommand("skillStudio.dshTestView", () => view),
     vscode.commands.registerCommand("skillStudio.workspaceBindingStatus", () => ({
       ...binding.snapshot(),
+      workspaceSync: workspaceSync.diagnostics(),
       dsh: manager.workspaceStatus(),
+      localBridge: {
+        running: view.adapter !== null,
+        port: view.adapter?.port ?? null,
+        upstream: view.hostInfo?.authority ?? null,
+      },
+      dshProcess: {
+        instanceId: manager.record?.instanceId ?? null,
+        pid: manager.record?.pid ?? null,
+        state: manager.record?.state ?? null,
+        ownsHost: manager.ownsHost,
+      },
     })),
     vscode.commands.registerCommand("skillStudio.selectDshActiveRoot", async () => {
       const roots = workspaceRoots();
@@ -450,13 +535,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
         );
         return binding.snapshot();
       }
-      await maybeRestartForWorkspaceRoot("manual-selection");
+      workspaceSync.resumeFollowing("manual-root-selection");
+      workspaceSync.refresh("manual-root-selection");
       return result.snapshot;
     }),
     vscode.commands.registerCommand("skillStudio.restoreDshFollowRoot", async () => {
       const snapshot = binding.restoreFollow();
-      await maybeRestartForWorkspaceRoot("restore-follow");
-      return snapshot;
+      workspaceSync.resumeFollowing("restore-follow");
+      const diagnostics = workspaceSync.refresh("restore-follow");
+      if (snapshot.state === "UNBOUND_MULTI_ROOT") {
+        vscode.window.showInformationMessage(
+          "SKILL Studio: this multi-root window has no explicit active root. " +
+            "Select one with 'Select the DSH Active Workspace Root'; DSH keeps its current workspace meanwhile.",
+        );
+      }
+      return { ...snapshot, workspaceSync: diagnostics };
     }),
     vscode.commands.registerCommand("skillStudio.pluginStatus", () => manager.pluginStatuses()),
     vscode.commands.registerCommand("skillStudio.resumeThemeFollowing", () => {
@@ -614,7 +707,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       handleBridgeMessage: (message: unknown) => view.handleMessage(message),
       bridgeContext: () => view.bridgeContext(),
       workspaceStatus: () => manager.workspaceStatus(),
-      workspaceRestartRequired: () => manager.workspaceRestartRequired(),
+      workspaceProcessCwdDiffers: () => manager.workspaceProcessCwdDiffers(),
+      workspaceSync: () => workspaceSync.diagnostics(),
+      workspaceSyncObject: () => workspaceSync,
       activeWorkspaceRoot: () => activeWorkspaceRoot(binding),
       plugins: () => manager.pluginStatuses(),
       installBPlugins: () => manager.installBPlugins(),

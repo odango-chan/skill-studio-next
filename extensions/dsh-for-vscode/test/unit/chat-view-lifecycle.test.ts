@@ -52,6 +52,8 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
         exitConfirmed: true,
         killExitCode: null,
       })),
+      restorableSession: vi.fn(() => ({ sessionId: null, reason: "no-observed-session" })),
+      rememberSession: vi.fn(async () => {}),
       touchRecord: vi.fn(async () => null),
       record: null,
       ownsHost: false,

@@ -8,6 +8,8 @@
  *    `extension/resources/b-plugins/dsh-theme` (exact allowlist, byte-identical to
  *    `dsh/plugins/dsh-theme`, no src/test/evidence or credential files), so an
  *    installed C extension can install the theme without a development checkout;
+ *    it also ships the `ca-mode` workspace bridge bundle under its own allowlisted
+ *    `extension/resources/b-plugins/ca-mode` directory;
  *  - installing the pack plus its two member extensions yields exactly those three
  *    extensions (no B plugin, no DSH plugin bundled into the pack);
  *  - launching VS Code with the installed extensions (no Chat opened) does NOT start
@@ -38,6 +40,8 @@ import { collectEvidenceMeta, summarizeEvidenceStatuses } from "./evidence-meta.
 import {
   BUNDLED_PLUGIN_RESOURCES_RELATIVE,
   BUNDLED_PLUGIN_SOURCE_RELATIVE,
+  CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+  CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
 } from "./prepare-b-plugins.mjs";
 import { assertBundledPluginMatchesSource, inspectBundledPluginVscx } from "./vsix-inspect.mjs";
 
@@ -241,9 +245,9 @@ const evidence = {
     },
     {
       name: "ca-mode complete business",
-      status: "PENDING_POC",
+      status: "PARTIAL",
       detail:
-        "ca-mode is a reserved placeholder package and is never installed; the C-side editor bridge and shell forwarding are implemented and tested, but the real DSH client hook does not exist yet.",
+        "The ca-mode workspace bridge (C3 Host/Client half) is implemented and bundled; the editor open client hook and the rest of the CA Mode product remain not implemented.",
     },
     {
       name: "dsh-theme live theme/font sync interface",
@@ -311,6 +315,24 @@ try {
       );
       // Every bundled byte must equal the single source under dsh/plugins/dsh-theme.
       const sourceCheck = assertBundledPluginMatchesSource(extensionVsix, sourceDirectory);
+      const caModeInspected = inspectBundledPluginVscx(extensionVsix, "ca-mode");
+      const caModeSourceDirectory = path.join(root, "dsh", "plugins", "ca-mode");
+      const caModeManifest = JSON.parse(
+        await readFile(path.join(caModeSourceDirectory, "package.json"), "utf8"),
+      );
+      assert(
+        caModeInspected.packageName === caModeManifest.name,
+        `bundled ca-mode manifest name ${String(caModeInspected.packageName)} != ${String(caModeManifest.name)}`,
+      );
+      assert(
+        caModeInspected.packageVersion === caModeManifest.version,
+        `bundled ca-mode manifest version ${String(caModeInspected.packageVersion)} != ${String(caModeManifest.version)}`,
+      );
+      const caModeSourceCheck = assertBundledPluginMatchesSource(
+        extensionVsix,
+        caModeSourceDirectory,
+        "ca-mode",
+      );
       cVsixEvidence = {
         file: inspected.vsixFile,
         sha256: inspected.sha256,
@@ -324,10 +346,33 @@ try {
         resourcesPath: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
         matchesSource: true,
         comparedFiles: sourceCheck.comparedFiles,
+        bundledPlugins: [
+          {
+            id: "dsh-theme",
+            pluginRoot: inspected.pluginRoot,
+            pluginFiles: inspected.pluginFiles,
+            packageName: inspected.packageName,
+            packageVersion: inspected.packageVersion,
+            bundledFrom: BUNDLED_PLUGIN_SOURCE_RELATIVE,
+            resourcesPath: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+            comparedFiles: sourceCheck.comparedFiles,
+          },
+          {
+            id: "ca-mode",
+            pluginRoot: caModeInspected.pluginRoot,
+            pluginFiles: caModeInspected.pluginFiles,
+            packageName: caModeInspected.packageName,
+            packageVersion: caModeInspected.packageVersion,
+            bundledFrom: CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
+            resourcesPath: CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+            comparedFiles: caModeSourceCheck.comparedFiles,
+          },
+        ],
       };
       return {
         sha256: inspected.sha256,
         pluginFiles: inspected.pluginFiles.length,
+        caModePluginFiles: caModeInspected.pluginFiles.length,
         resourcesPath: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
       };
     },

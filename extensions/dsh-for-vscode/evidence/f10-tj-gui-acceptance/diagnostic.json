@@ -1,0 +1,3245 @@
+{
+  "scenario": "T-J: native File: Open Folder... (same window vs new window)",
+  "purpose": "Discover what VS Code really does when the user runs the native Open Folder command with an active DSH Chat, and compare it with the Issue #17 goal.",
+  "startedAt": "2026-12-22T10:04:44.300Z",
+  "environment": {
+    "repo": "odango-chan/skill-studio-next",
+    "pr": 18,
+    "branch": "feat/c3-workspace-binding-dynamic-sync-20261221",
+    "head": "8909bd0d83d623020f8b2105b06e0bb8336e8544",
+    "workingTreeDirty": true,
+    "vscodeVersion": "1.151.1",
+    "extensionVersion": "0.1.0",
+    "node": "v24.18.0",
+    "platform": "win32-x64",
+    "osRelease": "10.0.26300",
+    "scenarioSelection": "both",
+    "launch": {
+      "isolatedUserData": true,
+      "isolatedExtensions": true,
+      "nativeCommandPaletteAutomation": true,
+      "realDshWebUi": true,
+      "tJNativeDialogAutomation": "Windows UI Automation + keyboard fallback"
+    }
+  },
+  "setup": {
+    "folders": [
+      "project-a",
+      "project-b"
+    ],
+    "files": {
+      "project-a/tj-only-a.txt": "TJ-A-ONLY-ab4bc3c2-987f-4775-8a4d-e5f1303a338d",
+      "project-b/tj-only-b.txt": "TJ-B-ONLY-8859ca24-61dd-4afb-850e-76276aa69c14"
+    }
+  },
+  "checks": [
+    {
+      "name": "T-J real DSH Web UI is framed",
+      "pass": true,
+      "detail": {
+        "title": "DeepSeek Harness"
+      }
+    },
+    {
+      "name": "T-J real DSH composer is present",
+      "pass": true,
+      "detail": {
+        "title": "DeepSeek Harness",
+        "composerPresent": true
+      }
+    },
+    {
+      "name": "T-J initial Workspace binding is FOLLOW project-a and SYNCED",
+      "pass": true,
+      "detail": {
+        "bindingState": "FOLLOW",
+        "state": "SYNCED",
+        "targetPath": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a"
+      }
+    },
+    {
+      "name": "T-J Chat history reply is rendered",
+      "pass": true,
+      "detail": {
+        "token": "TJ-HISTORY-3a327dee-bc58-4f0f-9d30-8986b39570c4",
+        "elapsedMs": 7041
+      }
+    },
+    {
+      "name": "T-J initial DSH Session id was observed",
+      "pass": true,
+      "detail": {
+        "sessionId": "session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0"
+      }
+    },
+    {
+      "name": "T-J managed DSH instance record exists",
+      "pass": true,
+      "detail": {
+        "file": "ce8ba6553f60360cfe54ce26.json",
+        "mtime": "2026-12-22T10:05:05.849Z",
+        "instanceId": "ce8ba6553f60360cfe54ce26",
+        "pid": 66416,
+        "state": "running",
+        "port": 62593,
+        "dshVersion": null,
+        "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+        "workspaceCwdSource": "active-root",
+        "workspaceFolders": [
+          "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-a"
+        ],
+        "windowId": "5ed60a07-3159-4f8a-bc38-20f76a611b961797933887109",
+        "windowProcessId": 68856,
+        "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26",
+        "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26\\home",
+        "alive": true
+      }
+    },
+    {
+      "name": "T-J Command Palette offered File: Open Folder...",
+      "pass": true,
+      "detail": {
+        "paletteRows": [
+          "File: Open Folder... Ctrl + K Ctrl + O",
+          "File: New Folder... similar commands",
+          "File: Compare Active File with Clipboard Ctrl + K C",
+          "File: Compare Active File with Saved Ctrl + K D",
+          "File: Reveal Active File in Explorer View"
+        ]
+      }
+    },
+    {
+      "name": "native folder dialog accepted project-b",
+      "pass": true,
+      "detail": {
+        "status": 0,
+        "result": {
+          "topWindows": [],
+          "editControls": [
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemNameDisplay",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.DateModified",
+              "name": "�޸�����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemTypeText",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.Size",
+              "name": "��С"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemNameDisplay",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.DateModified",
+              "name": "�޸�����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemTypeText",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.Size",
+              "name": "��С"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemNameDisplay",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.DateModified",
+              "name": "�޸�����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemTypeText",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.Size",
+              "name": "��С"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemNameDisplay",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.DateModified",
+              "name": "�޸�����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.ItemTypeText",
+              "name": "����"
+            },
+            {
+              "className": "UIProperty",
+              "automationId": "System.Size",
+              "name": "��С"
+            },
+            {
+              "className": "Edit",
+              "automationId": "1152",
+              "name": "�ļ���:"
+            },
+            {
+              "className": "SearchEditBox",
+              "automationId": "SearchEditBox",
+              "name": "������"
+            }
+          ],
+          "dialogClass": "#32770",
+          "screenshotPath": null,
+          "notes": [],
+          "dialogName": "Open Folder",
+          "ok": true,
+          "buttonControls": [
+            {
+              "automationId": "HelpButton",
+              "name": "����(&H)"
+            },
+            {
+              "automationId": "SplitMenuButton",
+              "name": "��ͼ����"
+            },
+            {
+              "automationId": "{7DDC1264-7E4D-4F74-BBC0-D191987C8D0F}",
+              "name": "��֯??"
+            },
+            {
+              "automationId": "{E44616AD-6DF1-4B94-85A4-E465AE8A19DB}",
+              "name": "�½�??�ļ���??"
+            },
+            {
+              "automationId": "SmallDecrement",
+              "name": "С���Ⱥ��"
+            },
+            {
+              "automationId": "LargeDecrement",
+              "name": "����Ⱥ��"
+            },
+            {
+              "automationId": "LargeIncrement",
+              "name": "�����ǰ��"
+            },
+            {
+              "automationId": "SmallIncrement",
+              "name": "С����ǰ��"
+            },
+            {
+              "automationId": "",
+              "name": "����һ��"
+            },
+            {
+              "automationId": "",
+              "name": "���ҷ�ҳ"
+            },
+            {
+              "automationId": "",
+              "name": "����һ��"
+            },
+            {
+              "automationId": "DropDown",
+              "name": "ɸѡ�������б�"
+            },
+            {
+              "automationId": "DropDown",
+              "name": "ɸѡ�������б�"
+            },
+            {
+              "automationId": "DropDown",
+              "name": "ɸѡ�������б�"
+            },
+            {
+              "automationId": "DropDown",
+              "name": "ɸѡ�������б�"
+            },
+            {
+              "automationId": "1",
+              "name": "Select folder"
+            },
+            {
+              "automationId": "2",
+              "name": "ȡ��"
+            },
+            {
+              "automationId": "Item 256",
+              "name": "���� (Alt + �����)"
+            },
+            {
+              "automationId": "Item 257",
+              "name": "ǰ�� (Alt + ���Ҽ�)"
+            },
+            {
+              "automationId": "Item 258",
+              "name": "��������λ��"
+            },
+            {
+              "automationId": "Item 256",
+              "name": "���Ƶ���ssn-f10-tftj-AaeoMk��(Alt + ���ϼ�)"
+            },
+            {
+              "automationId": "Item 202",
+              "name": "��һ��λ��"
+            },
+            {
+              "automationId": "Item 102",
+              "name": "ˢ�¡�tj��(F5)"
+            },
+            {
+              "automationId": "SearchBoxSearchButton",
+              "name": "����"
+            },
+            {
+              "automationId": "Close",
+              "name": "�ر�"
+            }
+          ],
+          "closed": true,
+          "setMethod": "value-pattern",
+          "invokeMethod": "button-invoke-after-value"
+        },
+        "stderr": "",
+        "helper": "powershell-ui-automation: <repo>\\scripts\\dsh-for-vscode\\f10-native-folder-dialog.ps1"
+      }
+    },
+    {
+      "name": "T-J platform window behavior was determined",
+      "pass": true,
+      "detail": {
+        "windowBehavior": "same-window-reloaded-in-place",
+        "oldStillAlive": true,
+        "newWorkbenchTargets": []
+      }
+    },
+    {
+      "name": "reused window binds project-b automatically and reaches SYNCED",
+      "pass": true,
+      "detail": {
+        "bindingState": "FOLLOW",
+        "state": "SYNCED",
+        "targetPath": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b"
+      }
+    },
+    {
+      "name": "DSH service PID/instanceId survive the reused window lifecycle",
+      "pass": false,
+      "detail": {
+        "old": {
+          "pid": 66416,
+          "instanceId": "ce8ba6553f60360cfe54ce26"
+        },
+        "new": {
+          "pid": 54552,
+          "instanceId": "d270d52e17de71649d023a20"
+        }
+      }
+    },
+    {
+      "name": "DSH Session id is preserved across the reused-window reload",
+      "pass": false,
+      "detail": {
+        "before": "session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0",
+        "after": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+      }
+    },
+    {
+      "name": "Chat history is preserved across the reused-window reload",
+      "pass": false,
+      "detail": {
+        "historyToken": "TJ-HISTORY-3a327dee-bc58-4f0f-9d30-8986b39570c4"
+      }
+    },
+    {
+      "name": "real Agent reads the unique file in project-b after reload",
+      "pass": true,
+      "detail": {
+        "expected": "TJ-B-ONLY-8859ca24-61dd-4afb-850e-76276aa69c14",
+        "matches": [
+          "TJ-B-ONLY-8859ca24-61dd-4afb-850e-76276aa69c14"
+        ]
+      }
+    },
+    {
+      "name": "reused window restarted the Extension Host",
+      "pass": true,
+      "detail": {
+        "before": [
+          68856
+        ],
+        "after": [
+          62300
+        ],
+        "eventsAfterOperation": [
+          {
+            "at": "2026-12-22T10:05:20.205Z",
+            "pid": null,
+            "action": "terminate-message"
+          },
+          {
+            "at": "2026-12-22T10:05:20.213Z",
+            "pid": 68856,
+            "action": "exited"
+          },
+          {
+            "at": "2026-12-22T10:05:21.783Z",
+            "pid": 62300,
+            "action": "started"
+          },
+          {
+            "at": "2026-12-22T10:05:22.443Z",
+            "pid": null,
+            "action": "activate-extension"
+          }
+        ]
+      }
+    },
+    {
+      "name": "final instance registry matches the observed window behavior",
+      "pass": false,
+      "detail": {
+        "windowBehavior": "same-window-reloaded-in-place",
+        "records": [
+          {
+            "file": "d270d52e17de71649d023a20.json",
+            "mtime": "2026-12-22T10:05:56.591Z",
+            "instanceId": "d270d52e17de71649d023a20",
+            "pid": 54552,
+            "state": "running",
+            "port": 65047,
+            "dshVersion": null,
+            "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+            "workspaceCwdSource": "active-root",
+            "workspaceFolders": [
+              "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-b"
+            ],
+            "windowId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+            "windowProcessId": 62300,
+            "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20",
+            "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\home",
+            "alive": true
+          },
+          {
+            "file": "ce8ba6553f60360cfe54ce26.json",
+            "mtime": "2026-12-22T10:05:05.849Z",
+            "instanceId": "ce8ba6553f60360cfe54ce26",
+            "pid": 66416,
+            "state": "running",
+            "port": 62593,
+            "dshVersion": null,
+            "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+            "workspaceCwdSource": "active-root",
+            "workspaceFolders": [
+              "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-a"
+            ],
+            "windowId": "5ed60a07-3159-4f8a-bc38-20f76a611b961797933887109",
+            "windowProcessId": 68856,
+            "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26",
+            "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26\\home",
+            "alive": true
+          }
+        ]
+      }
+    }
+  ],
+  "launch": {
+    "port": 55087,
+    "browser": "Chrome/150.0.7871.250",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.151.1 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36"
+  },
+  "initialWindow": {
+    "targetId": "EC0B747B05E3661BD3CEBF11953649EC",
+    "title": "[Extension Development Host] project-a - Visual Studio Code",
+    "targetUrl": "vscode-file://vscode-app/<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
+  },
+  "initialChat": {
+    "workbenchTargetId": "EC0B747B05E3661BD3CEBF11953649EC",
+    "shellTargetId": "95AB079419903E5B25A6A4AB427CF9A1",
+    "dshTargetId": "41A8561E23138355B3E0F3C2EDEA542D",
+    "dshTitle": "DeepSeek Harness"
+  },
+  "before": {
+    "sessionId": "session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0",
+    "historyToken": "TJ-HISTORY-3a327dee-bc58-4f0f-9d30-8986b39570c4",
+    "historyPresent": true,
+    "instance": {
+      "file": "ce8ba6553f60360cfe54ce26.json",
+      "mtime": "2026-12-22T10:05:05.849Z",
+      "instanceId": "ce8ba6553f60360cfe54ce26",
+      "pid": 66416,
+      "state": "running",
+      "port": 62593,
+      "dshVersion": null,
+      "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+      "workspaceCwdSource": "active-root",
+      "workspaceFolders": [
+        "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-a"
+      ],
+      "windowId": "5ed60a07-3159-4f8a-bc38-20f76a611b961797933887109",
+      "windowProcessId": 68856,
+      "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26",
+      "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26\\home",
+      "alive": true
+    },
+    "instanceRecords": [
+      {
+        "file": "ce8ba6553f60360cfe54ce26.json",
+        "mtime": "2026-12-22T10:05:05.849Z",
+        "instanceId": "ce8ba6553f60360cfe54ce26",
+        "pid": 66416,
+        "state": "running",
+        "port": 62593,
+        "dshVersion": null,
+        "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+        "workspaceCwdSource": "active-root",
+        "workspaceFolders": [
+          "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-a"
+        ],
+        "windowId": "5ed60a07-3159-4f8a-bc38-20f76a611b961797933887109",
+        "windowProcessId": 68856,
+        "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26",
+        "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26\\home",
+        "alive": true
+      }
+    ],
+    "extensionHostPids": [
+      68856
+    ],
+    "extensionHostEvents": [
+      {
+        "at": "2026-12-22T10:04:49.002Z",
+        "pid": 68856,
+        "action": "started"
+      },
+      {
+        "at": "2026-12-22T10:04:49.833Z",
+        "pid": null,
+        "action": "activate-extension"
+      }
+    ],
+    "bridge": {
+      "protocolVersion": "1.0",
+      "source": "skill-studio-vscode",
+      "instanceId": "ce8ba6553f60360cfe54ce26",
+      "bridgeGeneration": "ca37840aa17386aa",
+      "revision": 2,
+      "revisionIssuedAt": 1797933905429,
+      "ackToken": "<redacted>",
+      "resumeEpoch": 1,
+      "apply": true,
+      "targetPath": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+      "bindingState": "FOLLOW",
+      "state": "SYNCED",
+      "manual": false,
+      "reason": "synced"
+    },
+    "theme": {
+      "httpStatus": 200,
+      "protocolVersion": "1.0",
+      "source": "skill-studio-vscode",
+      "instanceId": "ce8ba6553f60360cfe54ce26",
+      "revision": 3,
+      "enabled": true,
+      "resumeEpoch": 0,
+      "followFonts": true,
+      "themeKind": "dark",
+      "dark": true,
+      "highContrast": false,
+      "colorCount": 43,
+      "fontsPresent": true
+    },
+    "targets": {
+      "workbench": [
+        {
+          "targetId": "EC0B747B05E3661BD3CEBF11953649EC",
+          "type": "page",
+          "origin": "null"
+        }
+      ],
+      "shell": [
+        {
+          "targetId": "95AB079419903E5B25A6A4AB427CF9A1",
+          "type": "iframe",
+          "origin": "null"
+        }
+      ],
+      "dsh": [
+        {
+          "targetId": "41A8561E23138355B3E0F3C2EDEA542D",
+          "type": "iframe",
+          "origin": "http://127.0.0.1:49249"
+        }
+      ]
+    },
+    "markers": {
+      "workbench": "TJ-OLD-WB-4a8fd9a0-e62c-4f6e-93b5-ab65a71579a1",
+      "dsh": "TJ-OLD-DSH-8a84fb20-7d71-47c0-ae45-621643d8f941"
+    },
+    "screenshots": {
+      "workbench": {
+        "path": "tj-old-workbench-initial.png",
+        "bytes": 94205
+      },
+      "dsh": null
+    }
+  },
+  "dialog": {
+    "status": 0,
+    "result": {
+      "topWindows": [],
+      "editControls": [
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemNameDisplay",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.DateModified",
+          "name": "�޸�����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemTypeText",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.Size",
+          "name": "��С"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemNameDisplay",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.DateModified",
+          "name": "�޸�����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemTypeText",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.Size",
+          "name": "��С"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemNameDisplay",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.DateModified",
+          "name": "�޸�����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemTypeText",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.Size",
+          "name": "��С"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemNameDisplay",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.DateModified",
+          "name": "�޸�����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.ItemTypeText",
+          "name": "����"
+        },
+        {
+          "className": "UIProperty",
+          "automationId": "System.Size",
+          "name": "��С"
+        },
+        {
+          "className": "Edit",
+          "automationId": "1152",
+          "name": "�ļ���:"
+        },
+        {
+          "className": "SearchEditBox",
+          "automationId": "SearchEditBox",
+          "name": "������"
+        }
+      ],
+      "dialogClass": "#32770",
+      "screenshotPath": null,
+      "notes": [],
+      "dialogName": "Open Folder",
+      "ok": true,
+      "buttonControls": [
+        {
+          "automationId": "HelpButton",
+          "name": "����(&H)"
+        },
+        {
+          "automationId": "SplitMenuButton",
+          "name": "��ͼ����"
+        },
+        {
+          "automationId": "{7DDC1264-7E4D-4F74-BBC0-D191987C8D0F}",
+          "name": "��֯??"
+        },
+        {
+          "automationId": "{E44616AD-6DF1-4B94-85A4-E465AE8A19DB}",
+          "name": "�½�??�ļ���??"
+        },
+        {
+          "automationId": "SmallDecrement",
+          "name": "С���Ⱥ��"
+        },
+        {
+          "automationId": "LargeDecrement",
+          "name": "����Ⱥ��"
+        },
+        {
+          "automationId": "LargeIncrement",
+          "name": "�����ǰ��"
+        },
+        {
+          "automationId": "SmallIncrement",
+          "name": "С����ǰ��"
+        },
+        {
+          "automationId": "",
+          "name": "����һ��"
+        },
+        {
+          "automationId": "",
+          "name": "���ҷ�ҳ"
+        },
+        {
+          "automationId": "",
+          "name": "����һ��"
+        },
+        {
+          "automationId": "DropDown",
+          "name": "ɸѡ�������б�"
+        },
+        {
+          "automationId": "DropDown",
+          "name": "ɸѡ�������б�"
+        },
+        {
+          "automationId": "DropDown",
+          "name": "ɸѡ�������б�"
+        },
+        {
+          "automationId": "DropDown",
+          "name": "ɸѡ�������б�"
+        },
+        {
+          "automationId": "1",
+          "name": "Select folder"
+        },
+        {
+          "automationId": "2",
+          "name": "ȡ��"
+        },
+        {
+          "automationId": "Item 256",
+          "name": "���� (Alt + �����)"
+        },
+        {
+          "automationId": "Item 257",
+          "name": "ǰ�� (Alt + ���Ҽ�)"
+        },
+        {
+          "automationId": "Item 258",
+          "name": "��������λ��"
+        },
+        {
+          "automationId": "Item 256",
+          "name": "���Ƶ���ssn-f10-tftj-AaeoMk��(Alt + ���ϼ�)"
+        },
+        {
+          "automationId": "Item 202",
+          "name": "��һ��λ��"
+        },
+        {
+          "automationId": "Item 102",
+          "name": "ˢ�¡�tj��(F5)"
+        },
+        {
+          "automationId": "SearchBoxSearchButton",
+          "name": "����"
+        },
+        {
+          "automationId": "Close",
+          "name": "�ر�"
+        }
+      ],
+      "closed": true,
+      "setMethod": "value-pattern",
+      "invokeMethod": "button-invoke-after-value"
+    },
+    "stderr": "",
+    "helper": "powershell-ui-automation: <repo>\\scripts\\dsh-for-vscode\\f10-native-folder-dialog.ps1"
+  },
+  "operation": {
+    "commandTitle": "File: Open Folder...",
+    "paletteRows": [
+      "File: Open Folder... Ctrl + K Ctrl + O",
+      "File: New Folder... similar commands",
+      "File: Compare Active File with Clipboard Ctrl + K C",
+      "File: Compare Active File with Saved Ctrl + K D",
+      "File: Reveal Active File in Explorer View"
+    ],
+    "dialog": {
+      "status": 0,
+      "result": {
+        "topWindows": [],
+        "editControls": [
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemNameDisplay",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.DateModified",
+            "name": "�޸�����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemTypeText",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.Size",
+            "name": "��С"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemNameDisplay",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.DateModified",
+            "name": "�޸�����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemTypeText",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.Size",
+            "name": "��С"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemNameDisplay",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.DateModified",
+            "name": "�޸�����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemTypeText",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.Size",
+            "name": "��С"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemNameDisplay",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.DateModified",
+            "name": "�޸�����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.ItemTypeText",
+            "name": "����"
+          },
+          {
+            "className": "UIProperty",
+            "automationId": "System.Size",
+            "name": "��С"
+          },
+          {
+            "className": "Edit",
+            "automationId": "1152",
+            "name": "�ļ���:"
+          },
+          {
+            "className": "SearchEditBox",
+            "automationId": "SearchEditBox",
+            "name": "������"
+          }
+        ],
+        "dialogClass": "#32770",
+        "screenshotPath": null,
+        "notes": [],
+        "dialogName": "Open Folder",
+        "ok": true,
+        "buttonControls": [
+          {
+            "automationId": "HelpButton",
+            "name": "����(&H)"
+          },
+          {
+            "automationId": "SplitMenuButton",
+            "name": "��ͼ����"
+          },
+          {
+            "automationId": "{7DDC1264-7E4D-4F74-BBC0-D191987C8D0F}",
+            "name": "��֯??"
+          },
+          {
+            "automationId": "{E44616AD-6DF1-4B94-85A4-E465AE8A19DB}",
+            "name": "�½�??�ļ���??"
+          },
+          {
+            "automationId": "SmallDecrement",
+            "name": "С���Ⱥ��"
+          },
+          {
+            "automationId": "LargeDecrement",
+            "name": "����Ⱥ��"
+          },
+          {
+            "automationId": "LargeIncrement",
+            "name": "�����ǰ��"
+          },
+          {
+            "automationId": "SmallIncrement",
+            "name": "С����ǰ��"
+          },
+          {
+            "automationId": "",
+            "name": "����һ��"
+          },
+          {
+            "automationId": "",
+            "name": "���ҷ�ҳ"
+          },
+          {
+            "automationId": "",
+            "name": "����һ��"
+          },
+          {
+            "automationId": "DropDown",
+            "name": "ɸѡ�������б�"
+          },
+          {
+            "automationId": "DropDown",
+            "name": "ɸѡ�������б�"
+          },
+          {
+            "automationId": "DropDown",
+            "name": "ɸѡ�������б�"
+          },
+          {
+            "automationId": "DropDown",
+            "name": "ɸѡ�������б�"
+          },
+          {
+            "automationId": "1",
+            "name": "Select folder"
+          },
+          {
+            "automationId": "2",
+            "name": "ȡ��"
+          },
+          {
+            "automationId": "Item 256",
+            "name": "���� (Alt + �����)"
+          },
+          {
+            "automationId": "Item 257",
+            "name": "ǰ�� (Alt + ���Ҽ�)"
+          },
+          {
+            "automationId": "Item 258",
+            "name": "��������λ��"
+          },
+          {
+            "automationId": "Item 256",
+            "name": "���Ƶ���ssn-f10-tftj-AaeoMk��(Alt + ���ϼ�)"
+          },
+          {
+            "automationId": "Item 202",
+            "name": "��һ��λ��"
+          },
+          {
+            "automationId": "Item 102",
+            "name": "ˢ�¡�tj��(F5)"
+          },
+          {
+            "automationId": "SearchBoxSearchButton",
+            "name": "����"
+          },
+          {
+            "automationId": "Close",
+            "name": "�ر�"
+          }
+        ],
+        "closed": true,
+        "setMethod": "value-pattern",
+        "invokeMethod": "button-invoke-after-value"
+      },
+      "stderr": "",
+      "helper": "powershell-ui-automation: <repo>\\scripts\\dsh-for-vscode\\f10-native-folder-dialog.ps1"
+    },
+    "startedAt": "2026-12-22T10:05:16.601Z",
+    "dialogDoneAt": "2026-12-22T10:05:20.967Z",
+    "windowChange": {
+      "newWorkbenchTargets": [],
+      "oldStillAlive": true,
+      "oldMarkerLost": true,
+      "workbenchTargetIds": [
+        "EC0B747B05E3661BD3CEBF11953649EC"
+      ]
+    },
+    "windowBehavior": "same-window-reloaded-in-place",
+    "workbenchTargetIdsBefore": [
+      "EC0B747B05E3661BD3CEBF11953649EC"
+    ],
+    "workbenchTargetIdsAfter": [
+      "EC0B747B05E3661BD3CEBF11953649EC"
+    ],
+    "newWorkbenchTargets": [],
+    "oldWorkbenchStillAlive": true,
+    "oldWorkbenchMarkerPreserved": false
+  },
+  "afterReload": {
+    "windowBehavior": "same-window-reloaded-in-place",
+    "workbenchTargetId": "EC0B747B05E3661BD3CEBF11953649EC",
+    "workbenchTitle": "[Extension Development Host] project-b - Visual Studio Code",
+    "workbenchTargetUnchanged": true,
+    "shellTargetId": "35F551008E8D57FE79D4B17531EF5870",
+    "dshTargetId": "1099FF44F56BB7060861E581953BD03C",
+    "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c",
+    "instance": {
+      "file": "d270d52e17de71649d023a20.json",
+      "mtime": "2026-12-22T10:05:41.837Z",
+      "instanceId": "d270d52e17de71649d023a20",
+      "pid": 54552,
+      "state": "running",
+      "port": 65047,
+      "dshVersion": null,
+      "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+      "workspaceCwdSource": "active-root",
+      "workspaceFolders": [
+        "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-b"
+      ],
+      "windowId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+      "windowProcessId": 62300,
+      "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20",
+      "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\home",
+      "alive": true
+    },
+    "bridge": {
+      "protocolVersion": "1.0",
+      "source": "skill-studio-vscode",
+      "instanceId": "d270d52e17de71649d023a20",
+      "bridgeGeneration": "4fa12cd8d54e6232",
+      "revision": 2,
+      "revisionIssuedAt": 1797933941415,
+      "ackToken": "<redacted>",
+      "resumeEpoch": 1,
+      "apply": true,
+      "targetPath": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+      "bindingState": "FOLLOW",
+      "state": "SYNCED",
+      "manual": false,
+      "reason": "synced"
+    },
+    "historyPresent": false,
+    "extensionHostPids": [
+      62300
+    ],
+    "extensionHostEvents": [
+      {
+        "at": "2026-12-22T10:05:20.205Z",
+        "pid": null,
+        "action": "terminate-message"
+      },
+      {
+        "at": "2026-12-22T10:05:20.213Z",
+        "pid": 68856,
+        "action": "exited"
+      },
+      {
+        "at": "2026-12-22T10:05:21.783Z",
+        "pid": 62300,
+        "action": "started"
+      },
+      {
+        "at": "2026-12-22T10:05:22.443Z",
+        "pid": null,
+        "action": "activate-extension"
+      }
+    ],
+    "operationOutputEvents": [
+      {
+        "at": "2026-12-22T10:05:20.094Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "extension.activate",
+        "data": {
+          "extensionVersion": "0.1.0",
+          "vscodeVersion": "1.151.1",
+          "platform": "win32-x64",
+          "sessionId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+          "isTrusted": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "workspace.binding.initialized",
+        "data": {
+          "state": "FOLLOW",
+          "reason": "single-root-follow",
+          "rootCount": 1
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.126Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.212Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.842Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "extension.activation-adoption",
+        "data": {
+          "status": "none"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.414Z",
+        "event": "dshChat.connect.started",
+        "data": {
+          "reason": "command-open",
+          "force": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.447Z",
+        "event": "dshChat.view.assigned",
+        "data": {
+          "viewId": "skillStudio.dshChat",
+          "htmlAssigned": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.626Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 2,
+          "reason": "metrics"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.948Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:27.650Z",
+        "event": "dshChat.instance.workspace.cwd",
+        "data": {
+          "source": "active-root",
+          "state": "ACTIVE_ROOT_VALID"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.reentrant",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "depth": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.051Z",
+        "event": "dshChat.instance.start.intent",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.093Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.441Z",
+        "event": "dshChat.dsh.version.probed",
+        "data": {
+          "version": "0.3.0-rc.2",
+          "launcher": "dsh-desktop-cli"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.442Z",
+        "event": "dshChat.pluginManager.profile.bootstrap",
+        "data": {
+          "profile": "skillstudio",
+          "template": "web"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.894Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "profile-bootstrap",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 452
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.897Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "dsh-theme",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:29.977Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1079
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.454Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 476
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "ca-mode",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.544Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1088
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.980Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 435
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.981Z",
+        "event": "dshChat.plugins.first-instance.setup",
+        "data": {
+          "summary": "profile ready; 2 installed; 0 pending-poc; 0 failed",
+          "chatUsable": true,
+          "states": [
+            "dsh-theme:installed",
+            "ca-mode:installed"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.984Z",
+        "event": "dshChat.instance.starting",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.985Z",
+        "event": "dshHost.spawn",
+        "data": {
+          "launcher": "dsh-desktop-cli",
+          "command": "<user-home>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\runtime\\cli\\bin\\dsh.cmd",
+          "args": [
+            "--profile",
+            "skillstudio",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\identity.patch.yml",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\credentials.patch.yml",
+            "--patch",
+            "<user-home>\\.dsh\\profiles\\desktop\\cordis.patch.yml",
+            "--host",
+            "127.0.0.1",
+            "--no-open",
+            "--port",
+            "0"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.393Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.430Z",
+        "event": "dshHost.spawned",
+        "data": {
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.058Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.062Z",
+        "event": "dshChat.instance.start.launcher-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.130Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.202Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:36.407Z",
+        "event": "dshHost.launched",
+        "data": {
+          "port": 65047,
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.740Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.743Z",
+        "event": "dshChat.instance.start.authority-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.797Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.606Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.610Z",
+        "event": "dshChat.instance.start.service-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.675Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.170Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.started",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "port": 65047,
+          "pid": 54552,
+          "launcher": "dsh-desktop-cli",
+          "dshVersion": "0.3.0-rc.2"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.363Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 3,
+          "reason": "instance"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.revision",
+        "data": {
+          "reason": "bridge-connected",
+          "revision": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.bridge",
+        "data": {
+          "connected": true,
+          "instanceId": "d270d52e17de71649d023a20"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.835Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.894Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.902Z",
+        "event": "dshChat.connect.connected",
+        "data": {
+          "upstream": "127.0.0.1:65047",
+          "instanceId": "d270d52e17de71649d023a20",
+          "adapterPort": 62027,
+          "elapsedMs": 1797933941902
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.924Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:42.006Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.133Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.204Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.098Z",
+        "event": "dshChat.frame.loaded",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:43.160Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.505Z",
+        "event": "themeSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 3,
+          "tokens": "<redacted>"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.729Z",
+        "event": "dshHost.stderr",
+        "data": {
+          "text": "[llm-deepseek-account] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:45.332Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:46.513Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "already-matched",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.589Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.649Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      }
+    ],
+    "markers": {},
+    "agentFileRead": {
+      "file": "project-b/tj-only-b.txt",
+      "found": true,
+      "matches": [
+        "TJ-B-ONLY-8859ca24-61dd-4afb-850e-76276aa69c14"
+      ],
+      "elapsedMs": 21849
+    },
+    "screenshots": {
+      "workbench": {
+        "path": "tj-reused-workbench.png",
+        "bytes": 98572
+      },
+      "dsh": null
+    }
+  },
+  "timings": {
+    "operationToWorkbenchReadyMs": 8258,
+    "operationToComposerInteractiveMs": 26863,
+    "operationToWorkspaceSyncedMs": 28856,
+    "extensionHostEvents": [
+      {
+        "at": "2026-12-22T10:05:20.205Z",
+        "pid": null,
+        "action": "terminate-message"
+      },
+      {
+        "at": "2026-12-22T10:05:20.213Z",
+        "pid": 68856,
+        "action": "exited"
+      },
+      {
+        "at": "2026-12-22T10:05:21.783Z",
+        "pid": 62300,
+        "action": "started"
+      },
+      {
+        "at": "2026-12-22T10:05:22.443Z",
+        "pid": null,
+        "action": "activate-extension"
+      }
+    ],
+    "operationOutputEvents": [
+      {
+        "at": "2026-12-22T10:05:20.094Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "extension.activate",
+        "data": {
+          "extensionVersion": "0.1.0",
+          "vscodeVersion": "1.151.1",
+          "platform": "win32-x64",
+          "sessionId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+          "isTrusted": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "workspace.binding.initialized",
+        "data": {
+          "state": "FOLLOW",
+          "reason": "single-root-follow",
+          "rootCount": 1
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.126Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.212Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.842Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "extension.activation-adoption",
+        "data": {
+          "status": "none"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.414Z",
+        "event": "dshChat.connect.started",
+        "data": {
+          "reason": "command-open",
+          "force": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.447Z",
+        "event": "dshChat.view.assigned",
+        "data": {
+          "viewId": "skillStudio.dshChat",
+          "htmlAssigned": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.626Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 2,
+          "reason": "metrics"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.948Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:27.650Z",
+        "event": "dshChat.instance.workspace.cwd",
+        "data": {
+          "source": "active-root",
+          "state": "ACTIVE_ROOT_VALID"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.reentrant",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "depth": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.051Z",
+        "event": "dshChat.instance.start.intent",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.093Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.441Z",
+        "event": "dshChat.dsh.version.probed",
+        "data": {
+          "version": "0.3.0-rc.2",
+          "launcher": "dsh-desktop-cli"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.442Z",
+        "event": "dshChat.pluginManager.profile.bootstrap",
+        "data": {
+          "profile": "skillstudio",
+          "template": "web"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.894Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "profile-bootstrap",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 452
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.897Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "dsh-theme",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:29.977Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1079
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.454Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 476
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "ca-mode",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.544Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1088
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.980Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 435
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.981Z",
+        "event": "dshChat.plugins.first-instance.setup",
+        "data": {
+          "summary": "profile ready; 2 installed; 0 pending-poc; 0 failed",
+          "chatUsable": true,
+          "states": [
+            "dsh-theme:installed",
+            "ca-mode:installed"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.984Z",
+        "event": "dshChat.instance.starting",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.985Z",
+        "event": "dshHost.spawn",
+        "data": {
+          "launcher": "dsh-desktop-cli",
+          "command": "<user-home>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\runtime\\cli\\bin\\dsh.cmd",
+          "args": [
+            "--profile",
+            "skillstudio",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\identity.patch.yml",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\credentials.patch.yml",
+            "--patch",
+            "<user-home>\\.dsh\\profiles\\desktop\\cordis.patch.yml",
+            "--host",
+            "127.0.0.1",
+            "--no-open",
+            "--port",
+            "0"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.393Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.430Z",
+        "event": "dshHost.spawned",
+        "data": {
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.058Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.062Z",
+        "event": "dshChat.instance.start.launcher-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.130Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.202Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:36.407Z",
+        "event": "dshHost.launched",
+        "data": {
+          "port": 65047,
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.740Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.743Z",
+        "event": "dshChat.instance.start.authority-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.797Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.606Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.610Z",
+        "event": "dshChat.instance.start.service-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.675Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.170Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.started",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "port": 65047,
+          "pid": 54552,
+          "launcher": "dsh-desktop-cli",
+          "dshVersion": "0.3.0-rc.2"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.363Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 3,
+          "reason": "instance"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.revision",
+        "data": {
+          "reason": "bridge-connected",
+          "revision": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.bridge",
+        "data": {
+          "connected": true,
+          "instanceId": "d270d52e17de71649d023a20"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.835Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.894Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.902Z",
+        "event": "dshChat.connect.connected",
+        "data": {
+          "upstream": "127.0.0.1:65047",
+          "instanceId": "d270d52e17de71649d023a20",
+          "adapterPort": 62027,
+          "elapsedMs": 1797933941902
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.924Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:42.006Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.133Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.204Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.098Z",
+        "event": "dshChat.frame.loaded",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:43.160Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.505Z",
+        "event": "themeSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 3,
+          "tokens": "<redacted>"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.729Z",
+        "event": "dshHost.stderr",
+        "data": {
+          "text": "[llm-deepseek-account] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:45.332Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:46.513Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "already-matched",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.589Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.649Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      }
+    ]
+  },
+  "lifecycle": {
+    "windowBehavior": "same-window-reloaded-in-place",
+    "initialExtensionHostPids": [
+      68856
+    ],
+    "activeExtensionHostPidsAfterOperation": [
+      62300
+    ],
+    "extensionHostEventsAfterOperation": [
+      {
+        "at": "2026-12-22T10:05:20.205Z",
+        "pid": null,
+        "action": "terminate-message"
+      },
+      {
+        "at": "2026-12-22T10:05:20.213Z",
+        "pid": 68856,
+        "action": "exited"
+      },
+      {
+        "at": "2026-12-22T10:05:21.783Z",
+        "pid": 62300,
+        "action": "started"
+      },
+      {
+        "at": "2026-12-22T10:05:22.443Z",
+        "pid": null,
+        "action": "activate-extension"
+      }
+    ],
+    "extensionHostLogFiles": 1,
+    "extensionOutputEventNamesAfterOperation": [
+      "dshChat.theme.metrics",
+      "extension.activate",
+      "workspace.binding.initialized",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.released",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.released",
+      "extension.activation-adoption",
+      "dshChat.connect.started",
+      "dshChat.view.assigned",
+      "dshChat.shell.ready",
+      "themeSync.revision",
+      "dshChat.theme.metrics",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.workspace.cwd",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.reentrant",
+      "dshChat.instance.start.intent",
+      "dshChat.instance.claim.released",
+      "dshChat.dsh.version.probed",
+      "dshChat.pluginManager.profile.bootstrap",
+      "dshChat.pluginManager.command",
+      "dshChat.pluginManager.profile.present",
+      "dshChat.pluginManager.profile.present",
+      "dshChat.pluginManager.plugin.add",
+      "dshChat.pluginManager.command",
+      "dshChat.pluginManager.command",
+      "dshChat.pluginManager.profile.present",
+      "dshChat.pluginManager.plugin.add",
+      "dshChat.pluginManager.command",
+      "dshChat.pluginManager.command",
+      "dshChat.plugins.first-instance.setup",
+      "dshChat.instance.starting",
+      "dshHost.spawn",
+      "dshChat.instance.claim.acquired",
+      "dshHost.spawned",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.start.launcher-handoff-failed",
+      "dshChat.instance.claim.released",
+      "dshChat.instance.claim.released",
+      "dshHost.launched",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.start.authority-handoff-failed",
+      "dshChat.instance.claim.released",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.start.service-handoff-failed",
+      "dshChat.instance.claim.released",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.released",
+      "dshChat.instance.started",
+      "dshChat.instance.claim.released",
+      "themeSync.revision",
+      "workspaceSync.revision",
+      "workspaceSync.bridge",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.released",
+      "dshChat.connect.connected",
+      "dshChat.shell.ready",
+      "dshChat.theme.metrics",
+      "dshChat.theme.metrics",
+      "dshChat.theme.metrics",
+      "dshChat.frame.loaded",
+      "dshChat.theme.metrics",
+      "themeSync.ack",
+      "dshHost.stderr",
+      "workspaceSync.ack",
+      "workspaceSync.ack",
+      "dshChat.instance.claim.acquired",
+      "dshChat.instance.claim.released"
+    ],
+    "extensionOutputEventsAfterOperation": [
+      {
+        "at": "2026-12-22T10:05:20.094Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "extension.activate",
+        "data": {
+          "extensionVersion": "0.1.0",
+          "vscodeVersion": "1.151.1",
+          "platform": "win32-x64",
+          "sessionId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+          "isTrusted": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:22.532Z",
+        "event": "workspace.binding.initialized",
+        "data": {
+          "state": "FOLLOW",
+          "reason": "single-root-follow",
+          "rootCount": 1
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.126Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.212Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:23.842Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.175Z",
+        "event": "extension.activation-adoption",
+        "data": {
+          "status": "none"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.414Z",
+        "event": "dshChat.connect.started",
+        "data": {
+          "reason": "command-open",
+          "force": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.447Z",
+        "event": "dshChat.view.assigned",
+        "data": {
+          "viewId": "skillStudio.dshChat",
+          "htmlAssigned": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.626Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 2,
+          "reason": "metrics"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.666Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:25.948Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:27.650Z",
+        "event": "dshChat.instance.workspace.cwd",
+        "data": {
+          "source": "active-root",
+          "state": "ACTIVE_ROOT_VALID"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.039Z",
+        "event": "dshChat.instance.claim.reentrant",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "depth": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.051Z",
+        "event": "dshChat.instance.start.intent",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.093Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.441Z",
+        "event": "dshChat.dsh.version.probed",
+        "data": {
+          "version": "0.3.0-rc.2",
+          "launcher": "dsh-desktop-cli"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.442Z",
+        "event": "dshChat.pluginManager.profile.bootstrap",
+        "data": {
+          "profile": "skillstudio",
+          "template": "web"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.894Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "profile-bootstrap",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 452
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.896Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:28.897Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "dsh-theme",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:29.977Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1079
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.454Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 476
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.profile.present",
+        "data": {
+          "profile": "skillstudio"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:30.456Z",
+        "event": "dshChat.pluginManager.plugin.add",
+        "data": {
+          "profile": "skillstudio",
+          "pluginId": "ca-mode",
+          "operation": "install"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.544Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "plugin-add",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 1088
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.980Z",
+        "event": "dshChat.pluginManager.command",
+        "data": {
+          "profile": "skillstudio",
+          "operation": "dump-config",
+          "exitCode": 0,
+          "timedOut": false,
+          "durationMs": 435
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.981Z",
+        "event": "dshChat.plugins.first-instance.setup",
+        "data": {
+          "summary": "profile ready; 2 installed; 0 pending-poc; 0 failed",
+          "chatUsable": true,
+          "states": [
+            "dsh-theme:installed",
+            "ca-mode:installed"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.984Z",
+        "event": "dshChat.instance.starting",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "cwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+          "cwdSource": "active-root"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:31.985Z",
+        "event": "dshHost.spawn",
+        "data": {
+          "launcher": "dsh-desktop-cli",
+          "command": "<user-home>\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\runtime\\cli\\bin\\dsh.cmd",
+          "args": [
+            "--profile",
+            "skillstudio",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\identity.patch.yml",
+            "--patch",
+            "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\credentials.patch.yml",
+            "--patch",
+            "<user-home>\\.dsh\\profiles\\desktop\\cordis.patch.yml",
+            "--host",
+            "127.0.0.1",
+            "--no-open",
+            "--port",
+            "0"
+          ]
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.393Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:32.430Z",
+        "event": "dshHost.spawned",
+        "data": {
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.058Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.062Z",
+        "event": "dshChat.instance.start.launcher-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.130Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:34.202Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20#launch",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:36.407Z",
+        "event": "dshHost.launched",
+        "data": {
+          "port": 65047,
+          "pid": 65532
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.740Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.743Z",
+        "event": "dshChat.instance.start.authority-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:37.797Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.606Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.610Z",
+        "event": "dshChat.instance.start.service-handoff-failed",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "saved": true,
+          "attemptId": "6ee0b511303c177a"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:40.675Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.170Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.230Z",
+        "event": "dshChat.instance.started",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "port": 65047,
+          "pid": 54552,
+          "launcher": "dsh-desktop-cli",
+          "dshVersion": "0.3.0-rc.2"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.363Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "window-c0e9f9f4a47e1662a05cde763fb3d336",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "themeSync.revision",
+        "data": {
+          "revision": 3,
+          "reason": "instance"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.revision",
+        "data": {
+          "reason": "bridge-connected",
+          "revision": 2
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.415Z",
+        "event": "workspaceSync.bridge",
+        "data": {
+          "connected": true,
+          "instanceId": "d270d52e17de71649d023a20"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.835Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.894Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.902Z",
+        "event": "dshChat.connect.connected",
+        "data": {
+          "upstream": "127.0.0.1:65047",
+          "instanceId": "d270d52e17de71649d023a20",
+          "adapterPort": 62027,
+          "elapsedMs": 1797933941902
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:41.924Z",
+        "event": "dshChat.shell.ready",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:42.006Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.133Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:42.204Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.098Z",
+        "event": "dshChat.frame.loaded",
+        "data": {}
+      },
+      {
+        "at": "2026-12-22T10:05:43.160Z",
+        "event": "dshChat.theme.metrics",
+        "data": {
+          "colors": 43,
+          "uiFontMeasured": true,
+          "uiSizeMeasured": true
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.505Z",
+        "event": "themeSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 3,
+          "tokens": "<redacted>"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:43.729Z",
+        "event": "dshHost.stderr",
+        "data": {
+          "text": "[llm-deepseek-account] model listing from https://api.deepseek.com/models loaded 2 model(s), skipped 0 row(s)"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:45.332Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "applied",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:46.513Z",
+        "event": "workspaceSync.ack",
+        "data": {
+          "status": "already-matched",
+          "revision": 2,
+          "sessionId": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.589Z",
+        "event": "dshChat.instance.claim.acquired",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "kind": "host",
+          "backend": "win32-mutex",
+          "abandoned": false
+        }
+      },
+      {
+        "at": "2026-12-22T10:05:56.649Z",
+        "event": "dshChat.instance.claim.released",
+        "data": {
+          "instanceId": "d270d52e17de71649d023a20",
+          "graceful": true
+        }
+      }
+    ],
+    "extensionOutputLogFiles": 2
+  },
+  "instancesAfter": [
+    {
+      "file": "d270d52e17de71649d023a20.json",
+      "mtime": "2026-12-22T10:05:56.591Z",
+      "instanceId": "d270d52e17de71649d023a20",
+      "pid": 54552,
+      "state": "running",
+      "port": 65047,
+      "dshVersion": null,
+      "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+      "workspaceCwdSource": "active-root",
+      "workspaceFolders": [
+        "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-b"
+      ],
+      "windowId": "31f27984-1a2a-4b4d-9d5d-ff1e7bbb17ba1797933920664",
+      "windowProcessId": 62300,
+      "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20",
+      "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\d270d52e17de71649d023a20\\home",
+      "alive": true
+    },
+    {
+      "file": "ce8ba6553f60360cfe54ce26.json",
+      "mtime": "2026-12-22T10:05:05.849Z",
+      "instanceId": "ce8ba6553f60360cfe54ce26",
+      "pid": 66416,
+      "state": "running",
+      "port": 62593,
+      "dshVersion": null,
+      "workspaceCwd": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+      "workspaceCwdSource": "active-root",
+      "workspaceFolders": [
+        "file:///<temp>/ssn-f10-tftj-AaeoMk/tj/project-a"
+      ],
+      "windowId": "5ed60a07-3159-4f8a-bc38-20f76a611b961797933887109",
+      "windowProcessId": 68856,
+      "instanceDirectory": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26",
+      "dshHome": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\ce8ba6553f60360cfe54ce26\\home",
+      "alive": true
+    }
+  ],
+  "goalAssessment": {
+    "dshNotRestarted": {
+      "achieved": false,
+      "detail": {
+        "oldDshPid": 66416,
+        "oldDshStillAlive": true,
+        "newDshInstanceId": "d270d52e17de71649d023a20",
+        "newDshPid": 54552,
+        "note": "The original DSH process was not restarted, but it was not adopted for the new workspace: a second DSH instance was started and the current Session/Chat did not follow."
+      }
+    },
+    "chatNotReloaded": {
+      "achieved": false,
+      "detail": {
+        "oldWorkbenchMarkerPreserved": false,
+        "extensionHostRestarted": true,
+        "shellTargetIdBefore": "95AB079419903E5B25A6A4AB427CF9A1",
+        "shellTargetIdAfter": "35F551008E8D57FE79D4B17531EF5870",
+        "dshTargetIdBefore": "41A8561E23138355B3E0F3C2EDEA542D",
+        "dshTargetIdAfter": "1099FF44F56BB7060861E581953BD03C"
+      }
+    },
+    "sessionPreserved": {
+      "achieved": false,
+      "detail": {
+        "before": "session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0",
+        "after": "session-80c900a8-7c78-45d2-9a7a-3bd882693e3c"
+      }
+    },
+    "workspaceContextAutoSynced": {
+      "achieved": false,
+      "detail": {
+        "newWorkspaceTarget": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-b",
+        "oldDshStillAlive": true,
+        "oldDshWorkspace": "<temp>\\ssn-f10-tftj-AaeoMk\\tj\\project-a",
+        "note": "Project-b is bound correctly, but by a new DSH instance/Session; the original Chat Session's workspace context was not updated because that Session is no longer attached to a window."
+      }
+    }
+  },
+  "goal": {
+    "note": "A reused-window reload restarted the renderer/Extension Host; see the afterReload evidence for DSH/Session continuity."
+  },
+  "summary": {
+    "total": 16,
+    "passed": 12,
+    "failed": [
+      "DSH service PID/instanceId survive the reused window lifecycle",
+      "DSH Session id is preserved across the reused-window reload",
+      "Chat history is preserved across the reused-window reload",
+      "final instance registry matches the observed window behavior"
+    ]
+  },
+  "cleanup": {
+    "fallbackKilledPids": [
+      54552,
+      66416
+    ],
+    "managedServicesGone": true,
+    "remainingPids": []
+  },
+  "windowClose": {
+    "windowExited": true,
+    "forcedKill": false
+  },
+  "evidenceFiles": {
+    "extensionOutputLog": {
+      "files": 2
+    },
+    "exthostLog": {
+      "files": 1
+    },
+    "runLog": true
+  }
+}

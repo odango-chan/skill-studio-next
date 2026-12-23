@@ -43,6 +43,7 @@ import type { ThemeSync } from "../theme/sync.js";
 import type { AuthenticatedHost } from "../transport/dsh-auth.js";
 import type { LocalAdapter } from "../transport/local-adapter.js";
 import { startLocalAdapter } from "../transport/local-adapter.js";
+import type { WorkspaceSync } from "../workspace/sync.js";
 import type { WorkspaceBinding } from "../workspace/workspace-binding.js";
 import { MESSAGE, renderShell } from "./shell.js";
 import { classifyManagedStop, stopAllowsRestart } from "./stop-outcome.js";
@@ -51,6 +52,12 @@ import { classifyManagedStop, stopAllowsRestart } from "./stop-outcome.js";
 export const VIEW_ID = "skillStudio.dshChat";
 /** How long the shell may take to report readiness before diagnostics say so. */
 const RENDER_TIMEOUT_MS = 20_000;
+/**
+ * How long a rebuilt Webview may take to report the restored DSH Session before
+ * the restore is reported as unconfirmed. The B workspace bridge polls every
+ * ~1.2 s; this budget also covers a slow Extension Host / Webview cold start.
+ */
+const SESSION_RESTORE_TIMEOUT_MS = 60_000;
 
 /**
  * Canonical text form of a local path for same-file checks.
@@ -81,6 +88,8 @@ export interface ChatViewOptions {
   getAdapterPort?: () => number;
   /** Per-window theme/font state owner (C ThemeSync). */
   themeSync?: ThemeSync;
+  /** Per-window dynamic workspace binding owner (C3 WorkspaceSync). */
+  workspaceSync?: WorkspaceSync;
 }
 
 export interface ConnectResult {
@@ -103,6 +112,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private readonly authenticate: () => Promise<AuthenticatedHost | null>;
   private readonly getAdapterPort: () => number;
   private readonly themeSync: ThemeSync | null;
+  private readonly workspaceSync: WorkspaceSync | null;
   private readonly bridge: EditorBridge;
   /** Routing nonce the controlled DSH client must echo in bridge messages. */
   readonly bridgeNonce: string;
@@ -130,6 +140,16 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private connectionEpoch = 0;
   private activationAdoption: Promise<unknown> | null = null;
   private renderWatchdog: NodeJS.Timeout | null = null;
+  /** The frame URL last sent to the current shell (may carry a Session bootstrap). */
+  private frameUrl: string | null = null;
+  /** Adapter that owns `frameUrl`; a new adapter must produce a new URL. */
+  private frameAdapter: LocalAdapter | null = null;
+  /** A restore requested for a newly (re)loaded frame, pending a B ack. */
+  private sessionRestore: {
+    sessionId: string;
+    startedAt: number;
+    timer: NodeJS.Timeout;
+  } | null = null;
 
   constructor(options: ChatViewOptions) {
     this.context = options.context;
@@ -140,6 +160,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.authenticate = options.authenticate;
     this.getAdapterPort = options.getAdapterPort ?? (() => 0);
     this.themeSync = options.themeSync ?? null;
+    this.workspaceSync = options.workspaceSync ?? null;
     this.activationAdoption = options.activationAdoption ?? null;
     this.bridgeNonce = randomBytes(16).toString("hex");
     this.bridge = new EditorBridge({
@@ -258,12 +279,15 @@ export class DshChatView implements vscode.WebviewViewProvider {
           else
             this.postState({
               status: "connected",
-              url: this.adapter.baseUrl,
+              url: this.chooseFrameUrl(this.adapter),
               label: this.connectedLabel(),
             });
         }
       }),
     );
+    this.frameUrl = null;
+    this.frameAdapter = null;
+    this.clearSessionRestore();
     try {
       this.webview.html = this.renderShellHtml();
       this.htmlAssigned = true;
@@ -278,8 +302,115 @@ export class DshChatView implements vscode.WebviewViewProvider {
     void this.connect({ reason: "resolve" });
   }
 
+  /** Clear a pending restored-Session confirmation (dispose/stop/reconnect). */
+  private clearSessionRestore(): void {
+    if (this.sessionRestore !== null) {
+      clearTimeout(this.sessionRestore.timer);
+      this.sessionRestore = null;
+    }
+  }
+
+  /** Require the validated B bridge to observe this Session after a frame load. */
+  private beginSessionRestore(sessionId: string): void {
+    this.clearSessionRestore();
+    const timer = setTimeout(() => {
+      if (this.sessionRestore?.sessionId !== sessionId) return;
+      this.sessionRestore = null;
+      this.log("dshChat.session.restore-failed", {
+        expectedSessionId: sessionId,
+        reason: "no-session-observed",
+      });
+      this.notifySessionRestoreFailure("no-session-observed", sessionId, null);
+    }, SESSION_RESTORE_TIMEOUT_MS);
+    timer.unref?.();
+    this.sessionRestore = { sessionId, startedAt: Date.now(), timer };
+  }
+
+  /**
+   * Choose the URL for the next frame load.
+   *
+   * A live shell keeps the URL it already loaded so a visibility change never
+   * navigates it. A newly resolved Webview, or a new adapter, gets a fresh choice
+   * based on the record that is currently verified for this window.
+   */
+  private chooseFrameUrl(adapter: LocalAdapter): string {
+    if (this.frameUrl !== null && this.frameAdapter === adapter) return this.frameUrl;
+    this.clearSessionRestore();
+    const restorable = this.manager.restorableSession();
+    if (restorable.sessionId !== null) {
+      const resumeUrl = adapter.resumeUrl(restorable.sessionId);
+      if (resumeUrl !== adapter.frameUrl) {
+        this.frameUrl = resumeUrl;
+        this.frameAdapter = adapter;
+        this.beginSessionRestore(restorable.sessionId);
+        this.log("dshChat.session.restore-requested", { sessionId: restorable.sessionId });
+        return this.frameUrl;
+      }
+      this.log("dshChat.session.restore-unavailable", { reason: "adapter-refused-resume" });
+    } else if (
+      restorable.reason !== null &&
+      restorable.reason !== "no-instance" &&
+      restorable.reason !== "no-observed-session"
+    ) {
+      this.log("dshChat.session.restore-unavailable", { reason: restorable.reason });
+      this.notifySessionRestoreFailure(restorable.reason);
+    }
+    this.frameUrl = adapter.frameUrl;
+    this.frameAdapter = adapter;
+    return this.frameUrl;
+  }
+
+  /**
+   * Consume the DSH main-view Session reported by the validated B bridge.
+   *
+   * The first non-null main-view Session after a requested restore either is the
+   * restored Session or proves that DSH opened a different one. Both outcomes are
+   * recorded explicitly; an unconfirmed restore never becomes a silent success.
+   */
+  private handleObservedSession(sessionId: string): void {
+    const pending = this.sessionRestore;
+    if (pending !== null) {
+      if (pending.sessionId === sessionId) {
+        this.clearSessionRestore();
+        this.log("dshChat.session.restore-confirmed", { sessionId });
+      } else {
+        this.clearSessionRestore();
+        this.log("dshChat.session.restore-failed", {
+          expectedSessionId: pending.sessionId,
+          observedSessionId: sessionId,
+          reason: "session-mismatch",
+        });
+        this.notifySessionRestoreFailure("session-mismatch", pending.sessionId, sessionId);
+      }
+    }
+    void this.manager.rememberSession(sessionId).catch((error: unknown) => {
+      this.log("dshChat.session.remember-failed", { error: String(error) });
+    });
+  }
+
+  private notifySessionRestoreFailure(
+    reason: string,
+    expectedSessionId?: string | null,
+    observedSessionId?: string | null,
+  ): void {
+    this.lastError = `The previous DSH Session could not be restored (${reason}).`;
+    const different =
+      typeof observedSessionId === "string" &&
+      observedSessionId !== "" &&
+      observedSessionId !== expectedSessionId;
+    if (typeof vscode.window?.showWarningMessage === "function") {
+      void vscode.window.showWarningMessage(
+        `SKILL Studio: the previous DSH Chat Session could not be restored (${reason}).` +
+          (different ? " The Chat is using a different Session." : ""),
+      );
+    }
+  }
+
   private handleDispose(): void {
     this.clearWatchdog();
+    this.clearSessionRestore();
+    this.frameUrl = null;
+    this.frameAdapter = null;
     this.disposeListeners();
     this.webview = null;
     this.webviewView = null;
@@ -332,7 +463,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       nonce: randomBytes(16).toString("base64"),
       cspSource,
       version: this.version(),
-      frameUrl: this.adapter?.baseUrl ?? "",
+      frameUrl: this.frameUrl ?? "",
       colorIds: VSCODE_COLOR_IDS,
       title: "Connecting to local DSH...",
       detail: "Starting this window's isolated DSH instance.",
@@ -397,9 +528,10 @@ export class DshChatView implements vscode.WebviewViewProvider {
       if (superseded()) return supersededResult();
       if (health.ok) {
         this.log("dshChat.connect.reused", { upstream: this.hostInfo.authority });
+        const frameUrl = this.chooseFrameUrl(this.adapter);
         this.postState({
           status: "connected",
-          url: this.adapter.baseUrl,
+          url: frameUrl,
           label: this.connectedLabel(),
         });
         return { reused: true, baseUrl: this.adapter.baseUrl, upstream: this.hostInfo.authority };
@@ -483,6 +615,24 @@ export class DshChatView implements vscode.WebviewViewProvider {
                   this.themeSync?.acceptAck(raw) ?? { status: 409, body: { error: "no-instance" } },
                 noteServed: (revision) => this.themeSync?.noteServed(revision),
               },
+        workspaceBridge:
+          this.workspaceSync === null
+            ? undefined
+            : {
+                state: () =>
+                  this.workspaceSync?.state() ?? { status: 503, body: { status: "no-instance" } },
+                ack: (raw) => {
+                  const answer = this.workspaceSync?.acceptAck(raw) ?? {
+                    status: 409,
+                    body: { error: "no-instance" },
+                  };
+                  if (answer.status === 204) {
+                    const observed = this.workspaceSync?.lastAcceptedSessionId() ?? null;
+                    if (observed !== null) this.handleObservedSession(observed);
+                  }
+                  return answer;
+                },
+              },
       });
       if (superseded()) {
         adapter.dispose();
@@ -490,6 +640,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       }
       this.adapter = adapter;
       this.themeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
+      this.workspaceSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       await this.manager.touchRecord({ adapterPort: adapter.port });
     } catch (error) {
       if (this.adapter === adapter) this.adapter = null;
@@ -543,7 +694,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     });
     this.postState({
       status: "connected",
-      url: adapter.baseUrl,
+      url: this.chooseFrameUrl(adapter),
       label: this.connectedLabel(),
       ownsHost: this.manager.ownsHost,
     });
@@ -641,8 +792,12 @@ export class DshChatView implements vscode.WebviewViewProvider {
   }
 
   disposeAdapter(): void {
+    this.clearSessionRestore();
+    this.frameUrl = null;
+    this.frameAdapter = null;
     if (!this.adapter) return;
     this.themeSync?.setBridge(false, null);
+    this.workspaceSync?.setBridge(false, null);
     try {
       this.adapter.dispose();
     } catch {
@@ -655,6 +810,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
   dispose(): void {
     this.connectionEpoch += 1;
     this.clearWatchdog();
+    this.clearSessionRestore();
+    this.frameUrl = null;
+    this.frameAdapter = null;
     this.disposeListeners();
     this.disposeAdapter();
     this.hostInfo = null;
@@ -676,7 +834,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         if (this.adapter) {
           this.postState({
             status: "connected",
-            url: this.adapter.baseUrl,
+            url: this.chooseFrameUrl(this.adapter),
             label: this.connectedLabel(),
           });
           this.postMessage({ type: THEME_METRICS_REQUEST });
@@ -794,6 +952,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         lastResult: this.lastBridgeResult,
       },
       themeSync: this.themeSync?.diagnostics() ?? null,
+      workspaceSync: this.workspaceSync?.diagnostics() ?? null,
       workspaceBinding: this.binding.snapshot(),
       instance: await this.manager.diagnostics(),
       health,

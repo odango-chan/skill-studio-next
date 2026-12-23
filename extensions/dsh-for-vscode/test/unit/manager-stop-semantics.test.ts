@@ -33,6 +33,9 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     secretStore: new MemorySecrets(),
     log: silentLog,
     platform: "win32",
+    // The synthetic records use windowProcessId 1111; on non-Windows CI the
+    // Windows PID probe is unavailable, so declare the previous host dead.
+    probeAlive: async () => false,
     getStopOnExit: () => true,
     isTrusted: () => true,
     getAutoStartCommand: () => "",

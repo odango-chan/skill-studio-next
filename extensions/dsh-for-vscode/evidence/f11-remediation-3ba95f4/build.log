@@ -1,0 +1,6 @@
+
+> skill-studio-next@0.0.0 build:extension C:\Users\z00587616\Documents\ConnectionAgent\skill-studio-next-f11-clean
+> node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json
+
+[prepare-b-plugins] dsh-theme: 9 files -> extensions/dsh-for-vscode/resources/b-plugins/dsh-theme
+[prepare-b-plugins] ca-mode: 6 files -> extensions/dsh-for-vscode/resources/b-plugins/ca-mode

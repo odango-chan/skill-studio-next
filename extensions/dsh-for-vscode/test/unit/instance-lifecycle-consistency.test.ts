@@ -414,6 +414,9 @@ describe("Issue #11 lifecycle consistency (SLC-01..SLC-13)", () => {
       isTrusted: () => true,
       getAutoStartCommand: () => "",
       findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+      // The old host is considered gone in this simulated reload; its delayed
+      // Dispose is the stale callback that must lose to the new host's adopt.
+      probeAlive: async () => false,
       probeProcess: async () => matchingFacts(record),
       probeListener: async () => ({
         pid: record.pid,

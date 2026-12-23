@@ -64,6 +64,7 @@ import {
   HEARTBEAT_INTERVAL_MS,
   INSTANCE_ENV,
   INSTANCE_STATE,
+  isSafeSessionId,
   MANAGED_PROFILE,
   MANAGED_PROFILE_TEMPLATE,
   OWNER_ENV,
@@ -89,6 +90,7 @@ import {
   serviceRecordFields,
   stopVerified,
   verifyInstance,
+  windowIdMatches,
   workspaceKey,
 } from "./identity.js";
 import type { HostStopResult, LauncherCandidate } from "./launcher.js";
@@ -113,6 +115,7 @@ import { spawnReaper } from "./reaper.js";
 import { mergeInstanceRecords } from "./record-merge.js";
 import type { RegistryCorruption, RegistryScan } from "./registry.js";
 import { InstanceRegistry } from "./registry.js";
+import { sessionStoreContains } from "./session-store.js";
 
 function asError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
@@ -296,7 +299,18 @@ export class LifecycleClaimLostError extends InstanceUnverifiedError {
 export interface InstanceManagerOptions {
   extensionPath: string;
   globalStoragePath: string;
+  /** Stable logical VS Code window id (not the renderer session id). */
   windowId: string;
+  /** Raw renderer session id, kept for diagnostics and the one-time legacy migration. */
+  windowSessionId?: string;
+  /** How `windowId` was derived, for diagnostics. */
+  windowIdentitySource?: string;
+  /**
+   * The previous build stored the renderer session id in `windowId`. Accept that
+   * value only while the current renderer session still equals it, and rewrite
+   * the record to the stable identity on adoption.
+   */
+  legacyWindowId?: string;
   windowProcessId?: number;
   workspaceFolders: readonly string[];
   /**
@@ -385,6 +399,14 @@ export interface ManagerStatus {
   workspaceCwdSource: WorkspaceCwdSource | null;
 }
 
+/** Result of asking the adopted instance for its last observed DSH Session. */
+export interface RestorableSessionResult {
+  /** The verified existing Session id, or null when no Session may be restored. */
+  sessionId: string | null;
+  /** Concrete reason why no Session may be restored (never a fabricated success). */
+  reason: string | null;
+}
+
 /** Workspace-binding facts for the managed instance's real working directory. */
 export interface ManagerWorkspaceStatus {
   /** The binding's current active root, or null when unbound. */
@@ -396,8 +418,13 @@ export interface ManagerWorkspaceStatus {
   /** cwd the running (or last) instance was started in, or null when idle. */
   cwd: string | null;
   cwdSource: WorkspaceCwdSource | null;
-  /** True when the binding changed after start and DSH still runs in the old cwd. */
-  restartRequired: boolean;
+  /**
+   * True when the process-level spawn cwd differs from the current binding.
+   * Informational only: the C3 WorkspaceSync moves the active Session through
+   * the native workingDirectory API; a workspace change no longer requires a
+   * DSH restart.
+   */
+  processCwdDiffers: boolean;
 }
 
 /** One interactive B-plugin lifecycle action exposed by the Quick Pick entry. */
@@ -408,6 +435,8 @@ export interface ManagerDiagnostics extends ManagerStatus {
   extensionVersion: string;
   workspaceKey: string;
   windowId: string;
+  windowSessionId: string | null;
+  windowIdentitySource: string | null;
   workspace: ManagerWorkspaceStatus;
   dshCompatibility: DshCompatibility;
   host: Record<string, unknown>;
@@ -434,6 +463,9 @@ export class DshInstanceManager {
   private readonly now: () => number;
   private readonly launchedHost: DshHostProcess;
   private readonly workspaceKeyValue: string;
+  private readonly windowSessionId: string | null;
+  private readonly windowIdentitySource: string | null;
+  private readonly legacyWindowId: string | null;
   private readonly probeProcess: ProcessProbeFn;
   private readonly probeListener: ListenerProbeFn;
   private readonly probeAlive: (pid: number) => Promise<boolean | null>;
@@ -465,6 +497,20 @@ export class DshInstanceManager {
     this.now = options.now ?? (() => Date.now());
     this.logSink = options.log ?? (() => {});
     this.workspaceKeyValue = workspaceKey(options.workspaceFolders);
+    this.windowSessionId =
+      typeof options.windowSessionId === "string" && options.windowSessionId.trim() !== ""
+        ? options.windowSessionId.trim()
+        : null;
+    this.windowIdentitySource =
+      typeof options.windowIdentitySource === "string" && options.windowIdentitySource.trim() !== ""
+        ? options.windowIdentitySource.trim()
+        : null;
+    const legacyWindowId =
+      typeof options.legacyWindowId === "string" && options.legacyWindowId.trim() !== ""
+        ? options.legacyWindowId.trim()
+        : null;
+    this.legacyWindowId =
+      legacyWindowId !== null && legacyWindowId !== options.windowId ? legacyWindowId : null;
     this.probeProcess = options.probeProcess ?? probeWindowsProcess;
     this.probeListener = options.probeListener ?? probeWindowsListener;
     this.probeAlive =
@@ -496,6 +542,47 @@ export class DshInstanceManager {
   /** Structured logger prefixed by this subsystem. */
   private log(event: string, data?: Record<string, unknown>): void {
     this.logSink(`dshChat.${event}`, data);
+  }
+
+  /**
+   * Whether a persisted window id belongs to this logical window.
+   *
+   * The stable id is authoritative. The legacy renderer-session id is accepted
+   * only as the one-time migration path for records written by the previous
+   * build in this same renderer session; it is never supplied across a reload.
+   */
+  private ownsWindowId(windowId: unknown): boolean {
+    return windowIdMatches(windowId, {
+      windowId: this.options.windowId,
+      legacyWindowId: this.legacyWindowId ?? undefined,
+    });
+  }
+
+  /**
+   * Whether a record is owned by another Extension Host that is still alive.
+   *
+   * The stable logical window id now matches across a reload, so it alone no
+   * longer distinguishes the old host from its successor. A stale host must not
+   * signal, stop or reap the successor's instance. DORMANT is the explicit
+   * handoff state and is therefore allowed; every other live state requires the
+   * recorded owner PID to be provably gone. UNKNOWN liveness refuses (fail closed).
+   */
+  private async liveOtherHostOwner(record: InstanceRecord): Promise<boolean> {
+    if (record.state === INSTANCE_STATE.DORMANT) return false;
+    const currentHostPid = this.options.windowProcessId ?? process.pid;
+    if (record.windowProcessId === currentHostPid) return false;
+    const ownerAlive = await this.probeAlive(record.windowProcessId).catch(() => null);
+    return ownerAlive !== false;
+  }
+
+  /** Current logical window identity fields for record writes/diagnostics. */
+  private windowIdentityPatch(): Partial<InstanceRecord> {
+    return {
+      ...(this.windowSessionId !== null ? { windowSessionId: this.windowSessionId } : {}),
+      ...(this.windowIdentitySource !== null
+        ? { windowIdentitySource: this.windowIdentitySource }
+        : {}),
+    };
   }
 
   /** Extension resource path inside the installed package (never the compiled `dist`). */
@@ -696,7 +783,7 @@ export class DshInstanceManager {
         (entry) =>
           entry &&
           entry.owner === OWNER_ID &&
-          entry.windowId === this.options.windowId &&
+          this.ownsWindowId(entry.windowId) &&
           entry.state !== INSTANCE_STATE.STOPPED &&
           entry.state !== INSTANCE_STATE.STALE,
       );
@@ -835,6 +922,7 @@ export class DshInstanceManager {
       owner: OWNER_ID,
       ownerMarker: this.launchedHost.ownerMarker,
       windowId: this.options.windowId,
+      ...this.windowIdentityPatch(),
       windowProcessId: this.options.windowProcessId ?? process.pid,
       workspaceKey: this.workspaceKeyValue,
       workspaceFolders: [...this.options.workspaceFolders],
@@ -859,6 +947,7 @@ export class DshInstanceManager {
       profile: MANAGED_PROFILE,
       fromDefaultProfile: profileExists ? null : MANAGED_PROFILE_TEMPLATE,
       patchPaths,
+      activeSessionId: null,
       startedAt,
       heartbeatAt: startedAt,
       state: INSTANCE_STATE.STARTING,
@@ -2184,10 +2273,11 @@ export class DshInstanceManager {
   /**
    * Adopt this window's own instance after a Chat reopen or extension-host reload.
    *
-   * Ownership is scoped to this window (its own record survives an extension-host
-   * reload) or, for a foreign record, to a provably dead owning window process.
-   * Liveness of another window is established from its recorded extension-host PID;
-   * an unknown answer counts as live, so nothing is stolen or killed.
+   * Ownership is scoped strictly to this logical window's stable identity (plus
+   * the one-time legacy renderer-session match). A record written by another
+   * window is never adopted, even when that window is gone. For this window's own
+   * record, the previous Extension Host must be proven gone unless the record was
+   * explicitly handed off as DORMANT; unknown liveness fails closed.
    */
   async restoreOwnedHost(): Promise<{ host: ManagerHostInfo } | null> {
     const lifecycle = await this.acquireLifecycleFence(this.lifecycleClaimWaitMs());
@@ -2213,22 +2303,9 @@ export class DshInstanceManager {
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) throw this.registryBlockedError(registryState.blocked);
     const records = registryState.scan.records;
-    const windowAlive = new Map<number, boolean | null>();
-    for (const record of records) {
-      if (!record || record.owner !== OWNER_ID) continue;
-      if (record.windowId === this.options.windowId) continue;
-      const pid = record.windowProcessId;
-      if (!Number.isInteger(pid) || windowAlive.has(pid)) continue;
-      windowAlive.set(pid, await this.probeAlive(pid));
-      this.assertLifecycleFence(fence, "restore:window-liveness");
-    }
     const chosen = chooseRestorable(records, {
-      workspaceKey: this.workspaceKeyValue,
       windowId: this.options.windowId,
-      windowAlive: (record) =>
-        record.windowId === this.options.windowId
-          ? true
-          : (windowAlive.get(record.windowProcessId) ?? null),
+      legacyWindowId: this.legacyWindowId ?? undefined,
     });
     if (!chosen) return null;
 
@@ -2292,18 +2369,19 @@ export class DshInstanceManager {
       }
       const fresh = freshRead.record;
       // F03: the pre-claim selection is only a candidate. Under the claim, the
-      // ownership decision must be re-run against the fresh record: another window
-      // may have adopted (or replaced) the instance while this window waited, or an
-      // unrelated record may now occupy the same id/workspace. Only the original
-      // restoration rules may proceed.
+      // ownership decision must be re-run against the fresh record: another
+      // coordinator may have adopted (or replaced) the instance while this window
+      // waited, or an unrelated record may now occupy the same id. Only a record
+      // still owned by this exact logical window may proceed.
       if (
         fresh.instanceId !== chosen.instanceId ||
         fresh.owner !== OWNER_ID ||
-        fresh.workspaceKey !== this.workspaceKeyValue
+        !this.ownsWindowId(fresh.windowId)
       ) {
         this.log("instance.restore.ownership-changed", {
           instanceId: chosen.instanceId,
           owner: fresh.owner ?? null,
+          windowId: fresh.windowId ?? null,
           workspaceKey: fresh.workspaceKey ?? null,
         });
         return null;
@@ -2315,30 +2393,57 @@ export class DshInstanceManager {
         });
         return null;
       }
-      // Re-probe the fresh owning window (not the pre-claim snapshot). A record
-      // this window wrote is restorable across an Extension Host reload; a foreign
-      // record is restorable only when its window process is provably gone AND its
-      // heartbeat is stale. UNKNOWN counts as live (fail-closed).
-      const freshWindowAlive =
-        fresh.windowId === this.options.windowId
-          ? true
-          : await this.probeWindowProcessAlive(fresh.windowProcessId);
-      this.assertLifecycleFence(fence, "restore:window-reprobe");
+      // The stable logical window id is the ownership proof. A record from
+      // another window is never adoptable, regardless of how its owning
+      // extension-host PID probes or how stale its heartbeat is.
+      this.assertLifecycleFence(fence, "restore:window-recheck");
       if (
         !canAdopt(fresh, {
           windowId: this.options.windowId,
-          windowAlive: freshWindowAlive,
-          now: this.now(),
+          legacyWindowId: this.legacyWindowId ?? undefined,
         })
       ) {
         this.log("instance.restore.ownership-changed", {
           instanceId: fresh.instanceId,
           windowId: fresh.windowId ?? null,
           windowProcessId: fresh.windowProcessId ?? null,
-          windowAlive: freshWindowAlive,
           state: fresh.state,
         });
         return null;
+      }
+      const currentHostPid = this.options.windowProcessId ?? process.pid;
+      // A competing Extension Host of this same window may have adopted the
+      // record while this one waited for the claim. If the owner changed to a
+      // third PID, that other host owns the live instance; refuse to take it.
+      if (
+        fresh.windowProcessId !== chosen.windowProcessId &&
+        fresh.windowProcessId !== currentHostPid
+      ) {
+        this.log("instance.restore.owner-changed", {
+          instanceId: fresh.instanceId,
+          chosenOwnerPid: chosen.windowProcessId,
+          freshOwnerPid: fresh.windowProcessId,
+        });
+        return null;
+      }
+      // A DORMANT record is the old host's explicit handoff: it marked the
+      // record and released its coordination context, so its process may still
+      // be exiting while this host adopts. Every other live state still names a
+      // live owner; adoption requires that owner's Extension Host to be
+      // provably gone, otherwise two hosts would own one instance. UNKNOWN
+      // liveness fails closed.
+      if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+        this.assertLifecycleFence(fence, "restore:owner-liveness");
+        if (ownerAlive !== false) {
+          this.log("instance.restore.owner-alive", {
+            instanceId: fresh.instanceId,
+            ownerPid: fresh.windowProcessId,
+            ownerAlive,
+            state: fresh.state,
+          });
+          return null;
+        }
       }
       // A STARTING record is a persisted launch intent that never committed; a
       // CLEANUP_PENDING record is a stop/startup cleanup that did not finish. Both
@@ -2480,9 +2585,14 @@ export class DshInstanceManager {
         ...(verified.recordPatch ?? {}),
         state: INSTANCE_STATE.RUNNING,
         windowId: this.options.windowId,
+        ...this.windowIdentityPatch(),
         windowProcessId: this.options.windowProcessId ?? process.pid,
         authority: verified.host?.authority ?? chosen.authority,
         port: verified.host?.port ?? chosen.port,
+        // The VS Code window may have changed its folder set across the reload;
+        // keep the adopted DSH identity while recording the current folder facts.
+        workspaceKey: this.workspaceKeyValue,
+        workspaceFolders: [...this.options.workspaceFolders],
         dshVersion: this.dshVersion,
         lifecycleEpoch: fence.epoch,
       });
@@ -2516,21 +2626,6 @@ export class DshInstanceManager {
       this.log("plugins.verify.failed", { error: String(error) });
     });
     return { host: verifiedHost };
-  }
-
-  /**
-   * Tri-state liveness of the window process recorded on a fresh record.
-   *
-   * A missing/ambiguous PID or a failed probe is UNKNOWN (null), never dead:
-   * adoption must not treat it as permission to take over another window.
-   */
-  private async probeWindowProcessAlive(pid: unknown): Promise<boolean | null> {
-    if (typeof pid !== "number" || !Number.isInteger(pid)) return null;
-    try {
-      return (await this.probeAlive(pid)) ?? null;
-    } catch {
-      return null;
-    }
   }
 
   /** A stop that could not act (no claim, no verified identity, ...). */
@@ -2577,8 +2672,13 @@ export class DshInstanceManager {
   private async signalStopToOwnedRecords(reason: string): Promise<{
     preLaunchIds: string[];
     requiresLifecycleStop: boolean;
+    skippedLiveOwnerIds: string[];
   }> {
-    const result = { preLaunchIds: [] as string[], requiresLifecycleStop: false };
+    const result = {
+      preLaunchIds: [] as string[],
+      requiresLifecycleStop: false,
+      skippedLiveOwnerIds: [] as string[],
+    };
     const registryState = this.inspectRegistryForLifecycle();
     if (registryState.blocked.length > 0) {
       this.log("instance.stop.signal-skipped", {
@@ -2590,8 +2690,17 @@ export class DshInstanceManager {
     }
     const at = new Date(this.now()).toISOString();
     for (const record of registryState.scan.records) {
-      if (!record || record.owner !== OWNER_ID || record.windowId !== this.options.windowId)
+      if (!record || record.owner !== OWNER_ID || !this.ownsWindowId(record.windowId)) continue;
+      if (await this.liveOtherHostOwner(record)) {
+        result.skippedLiveOwnerIds.push(record.instanceId);
+        this.log("instance.stop.signal-owner-alive", {
+          instanceId: record.instanceId,
+          reason,
+          ownerPid: record.windowProcessId,
+          state: record.state,
+        });
         continue;
+      }
       if (
         record.state !== INSTANCE_STATE.STARTING &&
         record.state !== INSTANCE_STATE.RUNNING &&
@@ -2612,7 +2721,7 @@ export class DshInstanceManager {
             if (
               fresh.status === "ok" &&
               fresh.record.owner === OWNER_ID &&
-              fresh.record.windowId === this.options.windowId &&
+              this.ownsWindowId(fresh.record.windowId) &&
               this.isPreLaunchIntent(fresh.record)
             ) {
               preLaunch = this.writeCancelRequest(
@@ -2634,8 +2743,7 @@ export class DshInstanceManager {
                   record.instanceId,
                   "instance.stop.signal-failed",
                   (fresh) => {
-                    if (fresh.owner !== OWNER_ID || fresh.windowId !== this.options.windowId)
-                      return null;
+                    if (fresh.owner !== OWNER_ID || !this.ownsWindowId(fresh.windowId)) return null;
                     if (fresh.state !== INSTANCE_STATE.STARTING) return null;
                     return {
                       ...fresh,
@@ -2667,7 +2775,7 @@ export class DshInstanceManager {
         record.instanceId,
         "instance.stop.signal-failed",
         (fresh) => {
-          if (fresh.owner !== OWNER_ID || fresh.windowId !== this.options.windowId) return null;
+          if (fresh.owner !== OWNER_ID || !this.ownsWindowId(fresh.windowId)) return null;
           if (
             fresh.state !== INSTANCE_STATE.STARTING &&
             fresh.state !== INSTANCE_STATE.RUNNING &&
@@ -2716,6 +2824,15 @@ export class DshInstanceManager {
     // a Start that already persisted its launch decision is marked STOPPING and
     // this Stop then waits for it, ensuring no old Start can spawn after return.
     const signal = await this.signalStopToOwnedRecords(reason);
+    if (
+      signal.skippedLiveOwnerIds.length > 0 &&
+      signal.preLaunchIds.length === 0 &&
+      !signal.requiresLifecycleStop
+    ) {
+      const instanceId = signal.skippedLiveOwnerIds[0] as string;
+      this.log("instance.stop.owner-alive", { instanceId, reason });
+      return this.stopLeaveResult(this.record, instanceId, "owner-alive");
+    }
     if (signal.preLaunchIds.length > 0 && !signal.requiresLifecycleStop) {
       const instanceId = signal.preLaunchIds[0] as string;
       const record = this.registry.get(instanceId);
@@ -2774,7 +2891,7 @@ export class DshInstanceManager {
         );
       }
       const ownRecords = registryState.scan.records.filter(
-        (entry) => entry && entry.owner === OWNER_ID && entry.windowId === this.options.windowId,
+        (entry) => entry && entry.owner === OWNER_ID && this.ownsWindowId(entry.windowId),
       );
       const activeRecords = ownRecords.filter(
         (entry) => entry.state !== INSTANCE_STATE.STOPPED && entry.state !== INSTANCE_STATE.STALE,
@@ -2892,7 +3009,7 @@ export class DshInstanceManager {
                   (freshRead.status === "ok" &&
                     freshRead.record.instanceId === target.instanceId &&
                     freshRead.record.owner === OWNER_ID &&
-                    freshRead.record.windowId === this.options.windowId);
+                    this.ownsWindowId(freshRead.record.windowId));
                 const launcherMatches = this.launchedHost.instanceId === target.instanceId;
                 if (sameOwner && launcherMatches && claimHeld(acquired.claim)) {
                   this.assertLifecycleFence(fence, "stop:launcher-stop");
@@ -3200,6 +3317,16 @@ export class DshInstanceManager {
           return leave("record-gone");
         }
         const fresh = freshRead.record;
+        if (await this.liveOtherHostOwner(fresh)) {
+          this.assertLifecycleFence(fence, "stop-record:owner-liveness");
+          this.log("instance.stop.owner-alive", {
+            instanceId,
+            intent,
+            ownerPid: fresh.windowProcessId,
+            state: fresh.state,
+          });
+          return leave("owner-alive");
+        }
         if (intent === "janitor") {
           const decision = janitorDecision(fresh, {
             windowId: this.options.windowId,
@@ -3547,13 +3674,22 @@ export class DshInstanceManager {
     await this.cleanupStoppedInstances(fence);
     for (const record of registryState.scan.records) {
       if (!record || (this.record && record.instanceId === this.record.instanceId)) continue;
+      if (await this.liveOtherHostOwner(record)) {
+        this.log("instance.stale.owner-alive", {
+          instanceId: record.instanceId,
+          ownerPid: record.windowProcessId,
+          state: record.state,
+        });
+        continue;
+      }
       let windowAlive: boolean | null = null;
-      if (record.windowId !== this.options.windowId && Number.isInteger(record.windowProcessId)) {
+      if (!this.ownsWindowId(record.windowId) && Number.isInteger(record.windowProcessId)) {
         windowAlive = await this.probeAlive(record.windowProcessId);
         this.assertLifecycleFence(fence, "reap:window-liveness");
       }
       const decision = janitorDecision(record, {
         windowId: this.options.windowId,
+        legacyWindowId: this.legacyWindowId ?? undefined,
         windowAlive,
         now: this.now(),
       });
@@ -3717,7 +3853,7 @@ export class DshInstanceManager {
       if (
         fresh.instanceId !== instanceId ||
         fresh.owner !== OWNER_ID ||
-        fresh.windowId !== this.options.windowId ||
+        !this.ownsWindowId(fresh.windowId) ||
         fresh.windowProcessId !== expectedWindowProcessId ||
         (fresh.state !== INSTANCE_STATE.RUNNING && fresh.state !== INSTANCE_STATE.DORMANT)
       ) {
@@ -3811,7 +3947,7 @@ export class DshInstanceManager {
       "instance.heartbeat.record-update-failed",
       (fresh) => {
         if (fresh.state !== INSTANCE_STATE.RUNNING) return null;
-        if (fresh.windowId !== this.options.windowId) return null;
+        if (!this.ownsWindowId(fresh.windowId)) return null;
         if (fresh.windowProcessId !== windowProcessId) return null;
         return { ...fresh, heartbeatAt: at } as InstanceRecord;
       },
@@ -3902,7 +4038,7 @@ export class DshInstanceManager {
           ) {
             return null;
           }
-          if (fresh.windowId !== this.options.windowId) return null;
+          if (!this.ownsWindowId(fresh.windowId)) return null;
           if (fresh.windowProcessId !== (this.options.windowProcessId ?? process.pid)) return null;
           return {
             ...fresh,
@@ -4078,9 +4214,10 @@ export class DshInstanceManager {
    * This is the single entry the VS Code Quick Pick uses: install, upgrade, enable,
    * disable and uninstall all go through the native PluginManager, which refuses any
    * home other than the controlled instance home and never touches the user's own
-   * DSH environment. `ca-mode` stays PENDING_POC (never installable). The
-   * `restartRequired` answer is honest: DSH loads bundles at page boot, so a changed
-   * selection only changes what the running page loaded after a restart.
+   * DSH environment. Reserved placeholder definitions remain non-installable; real
+   * bundles such as `ca-mode` use the same native lifecycle. The `restartRequired`
+   * answer is honest: DSH loads bundles at page boot, so a changed selection only
+   * changes what the running page loaded after a restart.
    */
   async managePlugin(
     pluginId: string,
@@ -4389,7 +4526,7 @@ export class DshInstanceManager {
       return true;
     }
     const ownerIsOurs = fields.owner === undefined || fields.owner === OWNER_ID;
-    if (fields.windowId === this.options.windowId && ownerIsOurs) return true;
+    if (this.ownsWindowId(fields.windowId) && ownerIsOurs) return true;
     // A truncated record may have lost its window id. If the remaining fields
     // point at this workspace and owner, fail closed rather than assuming it is
     // unrelated.
@@ -4464,7 +4601,7 @@ export class DshInstanceManager {
     if (
       record.instanceId !== instanceId ||
       record.owner !== OWNER_ID ||
-      record.windowId !== this.options.windowId ||
+      !this.ownsWindowId(record.windowId) ||
       record.windowProcessId !== windowProcessId ||
       record.ownerMarker !== this.launchedHost.ownerMarker
     ) {
@@ -4742,11 +4879,12 @@ export class DshInstanceManager {
   }
 
   /**
-   * Workspace-binding facts for the managed instance's real cwd.
+   * Workspace-binding facts for the managed instance's process spawn cwd.
    *
-   * `restartRequired` is how the gap between the binding state machine and a
-   * running DSH process is surfaced honestly: DSH has no dynamic workspace-sync
-   * interface, so a changed active root only takes effect on the next start.
+   * The process cwd is fixed at spawn. Dynamic following of the active Session
+   * is owned by WorkspaceSync through the existing Local Bridge and DSH's native
+   * workingDirectory API, so `processCwdDiffers` is diagnostic, not a restart
+   * requirement.
    */
   workspaceStatus(): ManagerWorkspaceStatus {
     const record = this.record;
@@ -4761,7 +4899,7 @@ export class DshInstanceManager {
         activeRootError: inspection.reason,
         cwd: null,
         cwdSource: null,
-        restartRequired: false,
+        processCwdDiffers: false,
       };
     }
     const plan = workspaceWorkingDirectory({
@@ -4781,7 +4919,7 @@ export class DshInstanceManager {
         activeRootError: plan.reason,
         cwd: current,
         cwdSource: recordSource,
-        restartRequired: false,
+        processCwdDiffers: false,
       };
     }
     return {
@@ -4790,13 +4928,13 @@ export class DshInstanceManager {
       activeRootError: null,
       cwd: current ?? planCwd,
       cwdSource: recordSource ?? plan.source,
-      restartRequired: current !== null && !this.samePathText(current, planCwd),
+      processCwdDiffers: current !== null && !this.samePathText(current, planCwd),
     };
   }
 
-  /** True when the binding changed after the managed DSH was started. */
-  workspaceRestartRequired(): boolean {
-    return this.workspaceStatus().restartRequired;
+  /** True when the process spawn cwd differs from the current binding. */
+  workspaceProcessCwdDiffers(): boolean {
+    return this.workspaceStatus().processCwdDiffers;
   }
 
   private samePathText(left: string, right: string): boolean {
@@ -4816,6 +4954,8 @@ export class DshInstanceManager {
       extensionVersion: this.options.extensionVersion,
       workspaceKey: this.workspaceKeyValue,
       windowId: this.options.windowId,
+      windowSessionId: this.windowSessionId,
+      windowIdentitySource: this.windowIdentitySource,
       workspace: this.workspaceStatus(),
       dshCompatibility: this.compatibility,
       host: this.launchedHost.snapshot(),
@@ -4837,6 +4977,9 @@ export class DshInstanceManager {
             workspaceCwd: record.workspaceCwd ?? null,
             workspaceCwdSource: record.workspaceCwdSource ?? null,
             windowId: record.windowId,
+            windowSessionId: record.windowSessionId ?? null,
+            windowIdentitySource: record.windowIdentitySource ?? null,
+            activeSessionId: record.activeSessionId ?? null,
             startedAt: record.startedAt,
             heartbeatAt: record.heartbeatAt,
             state: record.state,
@@ -4857,11 +5000,67 @@ export class DshInstanceManager {
         pid: entry.pid,
         workspaceKey: entry.workspaceKey,
         windowId: entry.windowId,
+        activeSessionId: entry.activeSessionId ?? null,
         heartbeatAt: entry.heartbeatAt,
       })),
       registryCorruptions: this.registry.scan().corruptions,
       plugins: this.plugins,
     };
+  }
+
+  /**
+   * The last observed DSH Session that can actually be restored for this
+   * instance.
+   *
+   * The id is persisted by {@link rememberSession} from the validated B
+   * workspace bridge. It is only offered when the adopted instance's DSH
+   * session store still contains that exact Session. A missing store, an
+   * unreadable store or an absent Session produces a concrete failure reason;
+   * the caller must report it and must not substitute a fresh Session.
+   */
+  restorableSession(): RestorableSessionResult {
+    const record = this.record;
+    if (!record) return { sessionId: null, reason: "no-instance" };
+    const active = record.activeSessionId;
+    if (active === undefined || active === null || active === "") {
+      return { sessionId: null, reason: "no-observed-session" };
+    }
+    if (!isSafeSessionId(active)) {
+      this.log("instance.session.restore-unavailable", {
+        instanceId: record.instanceId,
+        reason: "invalid-session-id",
+      });
+      return { sessionId: null, reason: "invalid-session-id" };
+    }
+    const check = sessionStoreContains(record.dshHome, active);
+    if (!check.exists) {
+      this.log("instance.session.restore-unavailable", {
+        instanceId: record.instanceId,
+        sessionId: active,
+        reason: check.reason,
+      });
+      return { sessionId: null, reason: check.reason };
+    }
+    return { sessionId: active, reason: null };
+  }
+
+  /**
+   * Remember the DSH main-view Session reported by the validated workspace
+   * bridge. The write is claim-protected through {@link touchRecord} and is
+   * skipped when the record already carries this id.
+   */
+  async rememberSession(sessionId: string | null): Promise<void> {
+    if (!isSafeSessionId(sessionId)) return;
+    const record = this.record;
+    if (!record) return;
+    if (record.activeSessionId === sessionId) return;
+    const updated = await this.touchRecord({ activeSessionId: sessionId });
+    if (updated) {
+      this.log("instance.session.remembered", {
+        instanceId: record.instanceId,
+        sessionId,
+      });
+    }
   }
 
   /**
@@ -4885,7 +5084,7 @@ export class DshInstanceManager {
       "instance.touch-record.failed",
       (fresh) => {
         if (fresh.state !== INSTANCE_STATE.RUNNING) return null;
-        if (fresh.windowId !== this.options.windowId) return null;
+        if (!this.ownsWindowId(fresh.windowId)) return null;
         if (fresh.windowProcessId !== windowProcessId) return null;
         return {
           ...fresh,

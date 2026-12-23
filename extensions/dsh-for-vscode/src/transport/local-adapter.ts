@@ -22,6 +22,14 @@
  *  - It never rewrites the DSH HTML or injects styles/scripts into it. The DSH
  *    document is proxied byte-for-byte.
  *
+ * ## Session restore entry
+ *
+ * A frame entry may carry `SESSION_RESUME_PARAM`. The adapter then serves one
+ * adapter-origin bootstrap page that writes DSH's own localStorage selection
+ * pointer and redirects to the unmodified DSH entry. That page renders no chat,
+ * creates no Session and never opens a Session log. The secret-bearing entry
+ * navigation is still required, and the DSH document itself is never modified.
+ *
  * ## Access control (ported verbatim)
  *
  * A random path token is not a sufficient boundary on its own: a token in a URL
@@ -43,8 +51,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
-import type { LogSink } from "../instance/contracts.js";
+import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
+import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -53,6 +62,20 @@ export const ADAPTER_SECRET_HEADER = "x-skill-studio-adapter";
 export const ADAPTER_SECRET_PARAM = "__adapter";
 /** Sub-protocol token prefix carrying the secret on a WebSocket handshake. */
 export const ADAPTER_SECRET_PROTOCOL_PREFIX = "skill-studio-adapter.";
+/**
+ * Optional entry-navigation marker that asks the adapter to write DSH's own
+ * persisted Session selection before the real UI boots.
+ */
+export const SESSION_RESUME_PARAM = "__skill-studio-resume-session";
+/**
+ * DSH's localStorage key for its main-view Session selection.
+ *
+ * Verified against both supported 0.2.2-rc.5 and 0.3.0-rc.2: the workspace
+ * client rehydrates this snapshot synchronously at module initialisation and
+ * reads `{sessionId}` during the initial restore. The bootstrap page can
+ * therefore write the same JSON shape before DSH boots on either version.
+ */
+export const DSH_SESSION_SELECTION_KEY = "dsh.sessions.current";
 
 /** Health probe timeout: the upstream is local and already verified. */
 const PROBE_TIMEOUT_MS = 800;
@@ -120,6 +143,12 @@ export interface LocalAdapterOptions {
    * application ack back through the same route.
    */
   themeBridge?: ThemeBridge;
+  /**
+   * Optional same-origin workspace bridge. C serves the desired workspace
+   * revision here and records the DSH-side acknowledgement. It rides the same
+   * loopback listener as the DSH page; no second port is opened.
+   */
+  workspaceBridge?: WorkspaceBridge;
 }
 
 /** The theme bridge surface the adapter serves (kept `vscode`-free). */
@@ -127,6 +156,12 @@ export interface ThemeBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
   noteServed(revision: number): void;
+}
+
+/** The workspace bridge surface the adapter serves (kept `vscode`-free). */
+export interface WorkspaceBridge {
+  state(): { status: number; body: unknown };
+  ack(raw: unknown): { status: number; body: unknown };
 }
 
 export interface AdapterAccessPolicy {
@@ -157,6 +192,12 @@ export interface LocalAdapter {
   /** Entry URL carrying the per-start secret; the iframe `src`. */
   baseUrl: string;
   frameUrl: string;
+  /**
+   * Entry URL that first sets DSH's own persisted selection to `sessionId` in a
+   * same-origin bootstrap page and then redirects to the unmodified entry.
+   * Invalid/absent ids return the ordinary `baseUrl`.
+   */
+  resumeUrl(sessionId: string | null | undefined): string;
   statusUrl: string;
   secret: string;
   health(): Promise<AdapterHealth>;
@@ -313,6 +354,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const { host, token } = options;
   const log: LogSink = options.log ?? (() => {});
   const themeBridge = options.themeBridge;
+  const workspaceBridge = options.workspaceBridge;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -374,6 +416,10 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     response.end("adapter access denied");
   }
 
+  // Filled once the listener has bound. The server closure only reads it after
+  // that point; an early request before the bind therefore fails closed.
+  let resumeTargetUrl = "";
+
   const server = http.createServer((incoming, response) => {
     const parsedUrl = new URL(incoming.url ?? "/", "http://adapter.invalid");
     if (parsedUrl.pathname === `${prefix}/__status`) {
@@ -430,6 +476,50 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       }
     }
 
+    // One-shot Session selection bootstrap. Only the secret-bearing entry
+    // navigation may ask for it; the real DSH document is still proxied
+    // byte-for-byte after the redirect.
+    const requestedResumeSession = new URLSearchParams(rawQuery).get(SESSION_RESUME_PARAM);
+    if (requestedResumeSession !== null) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("method not allowed");
+        return;
+      }
+      if (!isEntryNavigation || !entryAdmits) {
+        refuse(response, "session-resume-requires-entry-secret");
+        return;
+      }
+      if (!isSafeSessionId(requestedResumeSession)) {
+        response.writeHead(400, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("invalid session id");
+        return;
+      }
+      if (resumeTargetUrl === "") {
+        response.writeHead(503, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end("adapter is not ready");
+        return;
+      }
+      serveSessionRestorePage(
+        response,
+        requestedResumeSession,
+        resumeTargetUrl,
+        incoming.method === "HEAD",
+      );
+      bump("requests");
+      return;
+    }
+
     // The controlled DSH page's own theme channel. It is same-origin with the
     // page and rides the existing loopback listener; no second port, no CORS and
     // no cross-frame postMessage are involved.
@@ -475,7 +565,50 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         response.end(JSON.stringify({ error: "method-not-allowed" }));
         return;
       }
-      void handleThemeAck(incoming, response, themeBridge);
+      void handleBridgeAck(incoming, response, (raw) => themeBridge.ack(raw), log);
+      return;
+    }
+
+    // The C3 workspace binding channel. It is same-origin with the page and
+    // uses the same admitted loopback listener as the theme channel.
+    if (workspaceBridge !== undefined && suffix === `/${WORKSPACE_STATE_PATH}`) {
+      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+        response.writeHead(405, {
+          allow: "GET, HEAD",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      let answer: { status: number; body: unknown };
+      try {
+        answer = workspaceBridge.state();
+      } catch (error) {
+        log("adapter.workspace-state-error", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+        answer = { status: 500, body: { error: "workspace-state-failed" } };
+      }
+      const body = answer.body === null ? null : JSON.stringify(answer.body);
+      response.writeHead(answer.status, {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(incoming.method === "HEAD" ? undefined : (body ?? "null"));
+      return;
+    }
+    if (workspaceBridge !== undefined && suffix === `/${WORKSPACE_ACK_PATH}`) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      void handleBridgeAck(incoming, response, (raw) => workspaceBridge.ack(raw), log);
       return;
     }
 
@@ -642,12 +775,18 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const adapterOrigin = `http://127.0.0.1:${bound.port}`;
   accessPolicy.adapterOrigin = adapterOrigin;
   accessPolicy.upstreamOrigins = [`http://${host.authority}`];
+  const baseUrl = `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`;
+  resumeTargetUrl = baseUrl;
   return {
     origin: adapterOrigin,
     port: bound.port,
     prefix,
-    baseUrl: `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`,
-    frameUrl: `${adapterOrigin}${prefix}/?${ADAPTER_SECRET_PARAM}=${secret}`,
+    baseUrl,
+    frameUrl: baseUrl,
+    resumeUrl(sessionId: string | null | undefined): string {
+      if (!isSafeSessionId(sessionId)) return baseUrl;
+      return `${baseUrl}&${SESSION_RESUME_PARAM}=${encodeURIComponent(sessionId)}`;
+    },
     statusUrl: `${adapterOrigin}${prefix}/__status`,
     secret,
     health,
@@ -685,10 +824,17 @@ const MAX_THEME_ACK_BYTES = 32 * 1024;
  * The ack is diagnostic input, not a control channel: a malformed or oversized
  * body is refused and can never change the theme.
  */
-function handleThemeAck(
+/**
+ * Read one bounded JSON body and answer with a bridge's decision.
+ *
+ * The ack is diagnostic input, not a control channel: a malformed or oversized
+ * body is refused and can never change the theme or workspace by itself.
+ */
+function handleBridgeAck(
   incoming: http.IncomingMessage,
   response: http.ServerResponse,
-  bridge: ThemeBridge,
+  handler: (raw: unknown) => { status: number; body: unknown },
+  log: LogSink,
 ): void {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -733,13 +879,73 @@ function handleThemeAck(
     }
     let decision: { status: number; body: unknown };
     try {
-      decision = bridge.ack(raw);
+      decision = handler(raw);
     } catch {
       // An ack is diagnostic; a handler failure is answered, never thrown.
+      log("adapter.ack-error", {});
       decision = { status: 500, body: { error: "ack-failed" } };
     }
     answer(decision.status, decision.body);
   });
+}
+
+/**
+ * JSON-encode a value for an inline classic script. Escaping `<`/`>` prevents a
+ * literal `</script>` (or `<!--`) from terminating the block; U+2028/U+2029 are
+ * legal JSON but line terminators in JavaScript.
+ */
+function scriptString(value: string): string {
+  return JSON.stringify(String(value))
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+}
+
+/**
+ * Serve the adapter-origin page that writes DSH's persisted main-view Session
+ * selection and then redirects to the unmodified DSH entry URL.
+ */
+function serveSessionRestorePage(
+  response: http.ServerResponse,
+  sessionId: string,
+  targetUrl: string,
+  headOnly: boolean,
+): void {
+  const nonce = randomBytes(16).toString("base64");
+  const storedSelection = JSON.stringify({ sessionId });
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restoring DSH Session</title>
+</head>
+<body>
+<script nonce="${nonce}">
+(function () {
+  try {
+    window.localStorage.setItem(${scriptString(DSH_SESSION_SELECTION_KEY)}, ${scriptString(storedSelection)});
+  } catch (error) {
+    // The redirect below still lands on the real DSH UI. A failed restoration is
+    // diagnosed from the validated Session observation, never assumed.
+  }
+  window.location.replace(${scriptString(targetUrl)});
+})();
+</script>
+</body>
+</html>`;
+  const body = Buffer.from(html, "utf8");
+  response.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "content-length": body.byteLength,
+    "cache-control": "no-store",
+    pragma: "no-cache",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+  });
+  response.end(headOnly ? undefined : body);
 }
 
 /** Split a RAW request target into path and query without normalising the tail. */

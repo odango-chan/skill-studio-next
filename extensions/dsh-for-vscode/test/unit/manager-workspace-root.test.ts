@@ -213,7 +213,7 @@ describe("IR-04 manager workspace root handling", () => {
       activeRootError: null,
       cwd: workRoot,
       cwdSource: "active-root",
-      restartRequired: false,
+      processCwdDiffers: false,
     });
   });
 

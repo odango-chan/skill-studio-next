@@ -271,6 +271,9 @@ export function validateInstanceRecord(
     ["stopRequestedReason", record.stopRequestedReason],
     ["staleReason", record.staleReason],
     ["exitSignal", record.exitSignal],
+    ["windowSessionId", record.windowSessionId],
+    ["windowIdentitySource", record.windowIdentitySource],
+    ["activeSessionId", record.activeSessionId],
   ];
   for (const [field, fieldValue] of optionalStrings) {
     if (!isOptionalString(fieldValue)) return fail(field, `${field}-invalid`);

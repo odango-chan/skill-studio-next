@@ -25,7 +25,11 @@ import { fileURLToPath } from "node:url";
 import { packageThemeExtension, resolveVsceCli } from "../theme-vscode/package-theme.mjs";
 import {
   BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+  BUNDLED_PLUGIN_SOURCE_RELATIVE,
+  CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+  CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
   REQUIRED_BUNDLED_PLUGIN_FILES,
+  REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES,
 } from "./prepare-b-plugins.mjs";
 import {
   assertBundledPluginMatchesSource,
@@ -42,6 +46,7 @@ const THEME_DIR = "extensions/theme-vscode";
 const DSH_DIR = "extensions/dsh-for-vscode";
 const PACK_DIR = "extensions/extension-pack";
 const B_SOURCE_DIR = "dsh/plugins/dsh-theme";
+const CA_MODE_SOURCE_DIR = "dsh/plugins/ca-mode";
 
 const C_REQUIRED_ENTRIES = Object.freeze([
   "extension/dist/src/extension.js",
@@ -60,9 +65,12 @@ const C_FORBIDDEN_PREFIXES = Object.freeze([
   "node_modules/",
 ]);
 
-const C_BUNDLED_PLUGIN_ENTRIES = Object.freeze(
-  REQUIRED_BUNDLED_PLUGIN_FILES.map((file) => `extension/resources/b-plugins/dsh-theme/${file}`),
-);
+const C_BUNDLED_PLUGIN_ENTRIES = Object.freeze([
+  ...REQUIRED_BUNDLED_PLUGIN_FILES.map((file) => `extension/resources/b-plugins/dsh-theme/${file}`),
+  ...REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES.map(
+    (file) => `extension/resources/b-plugins/ca-mode/${file}`,
+  ),
+]);
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -303,6 +311,7 @@ export function packageExtensionPack(options = {}) {
   const dshSource = readJson(path.join(root, ...DSH_DIR.split("/"), "package.json"));
   const packSource = readJson(path.join(root, ...PACK_DIR.split("/"), "package.json"));
   const bSource = readJson(path.join(root, ...B_SOURCE_DIR.split("/"), "package.json"));
+  const caModeSource = readJson(path.join(root, ...CA_MODE_SOURCE_DIR.split("/"), "package.json"));
 
   for (const relative of [
     `${DSH_DIR}/dist/src/extension.js`,
@@ -310,6 +319,9 @@ export function packageExtensionPack(options = {}) {
       (entry) => `${DSH_DIR}/${entry.slice("extension/".length)}`,
     ),
     ...REQUIRED_BUNDLED_PLUGIN_FILES.map((file) => `${BUNDLED_PLUGIN_RESOURCES_RELATIVE}/${file}`),
+    ...REQUIRED_CA_MODE_BUNDLED_PLUGIN_FILES.map(
+      (file) => `${CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE}/${file}`,
+    ),
   ]) {
     assert(
       existsSync(path.join(root, ...relative.split("/"))),
@@ -346,6 +358,17 @@ export function packageExtensionPack(options = {}) {
   const sourceCheck = assertBundledPluginMatchesSource(
     cVsix,
     path.join(root, ...B_SOURCE_DIR.split("/")),
+  );
+  const caModeBundled = inspectBundledPluginVscx(cVsix, "ca-mode");
+  assert(caModeBundled.packageName === caModeSource.name, "bundled ca-mode package name changed");
+  assert(
+    caModeBundled.packageVersion === caModeSource.version,
+    "bundled ca-mode package version changed",
+  );
+  const caModeSourceCheck = assertBundledPluginMatchesSource(
+    cVsix,
+    path.join(root, ...CA_MODE_SOURCE_DIR.split("/")),
+    "ca-mode",
   );
 
   packageVsix(root, PACK_DIR, packVsix);
@@ -398,6 +421,30 @@ export function packageExtensionPack(options = {}) {
       matchesSource: true,
       comparedFiles: sourceCheck.comparedFiles,
     },
+    bundledPlugins: [
+      {
+        id: "dsh-theme",
+        source: BUNDLED_PLUGIN_SOURCE_RELATIVE,
+        resources: BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+        packageName: bundled.packageName,
+        packageVersion: bundled.packageVersion,
+        pluginRoot: bundled.pluginRoot,
+        pluginFiles: bundled.pluginFiles,
+        matchesSource: true,
+        comparedFiles: sourceCheck.comparedFiles,
+      },
+      {
+        id: "ca-mode",
+        source: CA_MODE_BUNDLED_PLUGIN_SOURCE_RELATIVE,
+        resources: CA_MODE_BUNDLED_PLUGIN_RESOURCES_RELATIVE,
+        packageName: caModeBundled.packageName,
+        packageVersion: caModeBundled.packageVersion,
+        pluginRoot: caModeBundled.pluginRoot,
+        pluginFiles: caModeBundled.pluginFiles,
+        matchesSource: true,
+        comparedFiles: caModeSourceCheck.comparedFiles,
+      },
+    ],
   };
   const themeValidation = {
     themePath: "extension/themes/skill-studio-light-color-theme.json",

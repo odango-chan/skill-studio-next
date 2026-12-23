@@ -133,9 +133,10 @@ export const DEFAULT_COMMAND_TIMEOUT_MS = 180_000;
 export const DEFAULT_THEME_ID = "dsh-theme";
 export const DEFAULT_THEME_PACKAGE = "@skill-studio-next/dsh-theme";
 export const DEFAULT_THEME_ENTRY_ID = "skill-studio-theme";
-/** Default id / package of the reserved CA Mode placeholder (never installed). */
+/** Default id / package of the C3 workspace bridge bundle. */
 export const DEFAULT_CA_MODE_ID = "ca-mode";
 export const DEFAULT_CA_MODE_PACKAGE = "@skill-studio-next/ca-mode";
+export const DEFAULT_CA_MODE_ENTRY_ID = "skill-studio-ca-mode";
 
 /** One loader layer row parsed out of `--dump-config`. */
 export interface LoaderRow {
@@ -224,12 +225,12 @@ function isSafeProfileName(profile: string): boolean {
   );
 }
 
-/** Whether a directory is the `dsh-theme` bundle (its manifest names the package). */
-function isThemeBundleDirectory(directory: string): boolean {
+/** Whether a directory's manifest names the expected plugin package. */
+function isBundleDirectory(directory: string, packageName: string): boolean {
   try {
     const raw = fs.readFileSync(path.join(directory, "package.json"), "utf8");
     const manifest: unknown = JSON.parse(raw);
-    return isRecord(manifest) && manifest.name === DEFAULT_THEME_PACKAGE;
+    return isRecord(manifest) && manifest.name === packageName;
   } catch {
     return false;
   }
@@ -254,19 +255,45 @@ export function resolveDefaultThemeSourcePath(
   const configured = env.SSN_DSH_THEME_PATH;
   if (typeof configured === "string" && configured.trim() !== "") {
     const resolved = path.resolve(configured.trim());
-    return isThemeBundleDirectory(resolved) ? resolved : null;
+    return isBundleDirectory(resolved, DEFAULT_THEME_PACKAGE) ? resolved : null;
   }
   let directory = path.resolve(options.cwd ?? process.cwd());
   for (;;) {
     const candidate = path.join(directory, "dsh", "plugins", "dsh-theme");
-    if (isThemeBundleDirectory(candidate)) return candidate;
+    if (isBundleDirectory(candidate, DEFAULT_THEME_PACKAGE)) return candidate;
     const parent = path.dirname(directory);
     if (parent === directory) return null;
     directory = parent;
   }
 }
 
-/** The two SKILL Studio B plugin definitions (theme real, CA Mode reserved). */
+/**
+ * Resolve the local `ca-mode` workspace bridge bundle directory.
+ *
+ * The same development-only rule as the theme bundle applies: production must
+ * pass the installed extension's own resources, never an adjacent checkout.
+ */
+export function resolveDefaultCaModeSourcePath(
+  options: { env?: NodeJS.ProcessEnv; cwd?: string; mode?: PluginResourceMode } = {},
+): string | null {
+  if ((options.mode ?? "production") !== "development") return null;
+  const env = options.env ?? process.env;
+  const configured = env.SSN_CA_MODE_PATH;
+  if (typeof configured === "string" && configured.trim() !== "") {
+    const resolved = path.resolve(configured.trim());
+    return isBundleDirectory(resolved, DEFAULT_CA_MODE_PACKAGE) ? resolved : null;
+  }
+  let directory = path.resolve(options.cwd ?? process.cwd());
+  for (;;) {
+    const candidate = path.join(directory, "dsh", "plugins", "ca-mode");
+    if (isBundleDirectory(candidate, DEFAULT_CA_MODE_PACKAGE)) return candidate;
+    const parent = path.dirname(directory);
+    if (parent === directory) return null;
+    directory = parent;
+  }
+}
+
+/** The two SKILL Studio B plugin definitions (theme + CA Mode workspace bridge). */
 export function defaultPluginDefinitions(
   options: { env?: NodeJS.ProcessEnv; cwd?: string; mode?: PluginResourceMode } = {},
 ): PluginDefinition[] {
@@ -286,8 +313,12 @@ export function defaultPluginDefinitions(
       id: DEFAULT_CA_MODE_ID,
       packageName: DEFAULT_CA_MODE_PACKAGE,
       displayName: "CA Mode",
-      sourcePath: null,
-      placeholder: true,
+      sourcePath: resolveDefaultCaModeSourcePath({
+        env: options.env,
+        cwd: options.cwd,
+        mode: options.mode,
+      }),
+      entryId: DEFAULT_CA_MODE_ENTRY_ID,
     },
   ];
 }

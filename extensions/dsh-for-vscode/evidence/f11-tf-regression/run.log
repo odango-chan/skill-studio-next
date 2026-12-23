@@ -1,0 +1,9 @@
+2026-12-22T12:18:00.092Z T-F: launching real VS Code 1.151.1 on a saved multi-root workspace (isolated profile)
+2026-12-22T12:18:05.504Z T-F: opening the real Chat through the Command Palette
+2026-12-22T12:18:31.975Z T-F: creating verifiable Chat history through the real DSH composer
+2026-12-22T12:18:35.998Z T-F: initial state dshPid=64980 instanceId=e20114a35a04bd5fc0f13b4e extHost=46704 shell=6C2EABA5A187A5333146B320C9E6CE3A dshTarget=BA7C7C9267BA592740D354EF7ECEFCFE
+2026-12-22T12:18:36.131Z T-F: invoking SKILL Studio: Select the DSH Active Workspace Root from the real Command Palette
+2026-12-22T12:18:37.048Z T-F: product Quick Pick selected project-b (+917ms)
+2026-12-22T12:18:37.560Z T-F: Binding/Local Bridge SYNCED to project-b (+1428ms)
+2026-12-22T12:18:37.679Z T-F: asking the real Agent to read the unique file in project-b
+2026-12-22T12:18:43.694Z T-F: completed checks passed=24/24 failed=none

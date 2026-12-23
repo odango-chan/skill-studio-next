@@ -1,0 +1,35 @@
+node.exe :  WARNING  LICENSE, LICENSE.md, or LICENSE.txt not found
+所在位置 C:\Users\z00587616\AppData\Roaming\npm\pnpm.ps1:24 字符: 5
++     & "node$exe"  "$basedir/node_modules/pnpm/bin/pnpm.cjs" $args
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( WARNING  LICEN...E.txt not found:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ INFO  Files included in the VSIX:
+skill-studio-dsh.vsix
+├─ [Content_Types].xml 
+├─ extension.vsixmanifest 
+└─ extension/
+   ├─ package.json [7.48 KB]
+   ├─ dist/
+   │  └─ src/
+   │     ├─ evidence-status.js [1.75 KB]
+   │     ├─ extension.js [30.74 KB]
+   │     ├─ bridge/ (2 files) [21.16 KB]
+   │     ├─ chat/ (3 files) [62.56 KB]
+   │     ├─ instance/ (13 files) [420.97 KB]
+   │     ├─ plugins/ (2 files) [45.32 KB]
+   │     ├─ theme/ (2 files) [29.03 KB]
+   │     ├─ transport/ (2 files) [44.68 KB]
+   │     └─ workspace/ (3 files) [39.66 KB]
+   └─ resources/
+      ├─ claim-instance.ps1 [2.51 KB]
+      ├─ dsh-chat.svg [0.36 KB]
+      ├─ reap-instance.ps1 [16.37 KB]
+      └─ b-plugins/
+         ├─ ca-mode/ (6 files) [121.23 KB]
+         └─ dsh-theme/ (9 files) [126.37 KB]
+
+=> Run vsce ls --tree to see all included files.
+
+ DONE  Packaged: C:\Users\Z00587~1\AppData\Local\Temp\f11-evidence-3ba95f4\skill-studio-dsh.vsix (50 files, 248.74 KB)

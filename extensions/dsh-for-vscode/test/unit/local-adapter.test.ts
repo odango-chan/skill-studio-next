@@ -18,8 +18,10 @@ import {
   ADAPTER_SECRET_HEADER,
   ADAPTER_SECRET_PARAM,
   ADAPTER_SECRET_PROTOCOL_PREFIX,
+  DSH_SESSION_SELECTION_KEY,
   type LocalAdapter,
   type LocalAdapterOptions,
+  SESSION_RESUME_PARAM,
   startLocalAdapter,
 } from "../../src/transport/local-adapter.js";
 
@@ -367,6 +369,41 @@ describe("access policy", () => {
     expect(seen.url).toBe("/");
     expect(seen.headers.host).toBe(upstream.host.authority);
     expect(seen.headers.cookie).toBe(SESSION_COOKIE);
+  });
+
+  it("serves the same-origin Session restore bootstrap only for the secret entry", async () => {
+    const upstream = await makeUpstream();
+    const adapter = await makeAdapter(upstream);
+    const resumeUrl = adapter.resumeUrl("session-abc");
+    expect(resumeUrl).toBe(`${adapter.baseUrl}&${SESSION_RESUME_PARAM}=session-abc`);
+
+    const response = await makeRequest(resumeUrl);
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.headers["content-security-policy"]).toContain("script-src 'nonce-");
+    expect(response.body).toContain(DSH_SESSION_SELECTION_KEY);
+    expect(response.body).toContain('{\\"sessionId\\":\\"session-abc\\"}');
+    expect(response.body).toContain("location.replace");
+    // The real DSH document is not requested and the unmodified entry is the
+    // redirect target (no resume marker survives into the DSH document).
+    expect(upstream.requests).toHaveLength(0);
+    expect(response.body).not.toContain(SESSION_RESUME_PARAM);
+
+    // Without the entry secret, the same marker cannot set the selection.
+    const anonymous = await makeRequest(
+      `${adapter.origin}${adapter.prefix}/?${SESSION_RESUME_PARAM}=session-abc`,
+    );
+    expect(anonymous.status).toBe(403);
+    // The marker is only accepted on the entry path, never on a proxied API path.
+    const wrongPath = await makeRequest(
+      `${adapter.origin}${adapter.prefix}/api/echo?${ADAPTER_SECRET_PARAM}=${adapter.secret}&${SESSION_RESUME_PARAM}=session-abc`,
+    );
+    expect(wrongPath.status).toBe(403);
+    const invalid = await makeRequest(`${adapter.baseUrl}&${SESSION_RESUME_PARAM}=bad%2Fid`);
+    expect(invalid.status).toBe(400);
+    // Invalid/absent ids fall back to the ordinary entry URL.
+    expect(adapter.resumeUrl("../bad")).toBe(adapter.baseUrl);
+    expect(adapter.resumeUrl(null)).toBe(adapter.baseUrl);
   });
 
   it("admits a browser-authored request without the secret", async () => {

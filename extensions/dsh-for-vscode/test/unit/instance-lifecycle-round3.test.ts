@@ -315,7 +315,11 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
   it("R3-SLC-01: losing the lifecycle claim after the beforeSpawn check still hands off identity and never commits RUNNING", async () => {
     const fixture = trackFixture(createFixture());
     const managerA = fixture.createManager();
-    const managerB = fixture.createManager({ windowProcessId: 2222 });
+    const managerB = fixture.createManager({
+      windowProcessId: 2222,
+      // Manager A is the stale host that lost its lifecycle claim.
+      probeAlive: async () => false,
+    });
     const captured = captureClaims(managerA);
     const beforeSpawnEntered = deferred();
     const releaseBeforeSpawn = deferred();
@@ -409,6 +413,7 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
     // the launcher identity is the only fact that will reach the record.
     const managerB = fixture.createManager({
       windowProcessId: 2222,
+      probeAlive: async () => false,
       findProcessesByDirectory: async () => {
         const record = fixture.registry.scan().records[0];
         if (!record?.instanceDirectory) return [];
@@ -475,6 +480,7 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
     await loseClaim(captured.lifecycle as InstanceClaim);
     const managerB = fixture.createManager({
       windowProcessId: 2222,
+      probeAlive: async () => false,
       probeListener: listenerFor(fixture.registry),
     });
     const stopResult = await managerB.stop("stop-command");
@@ -698,6 +704,9 @@ describe("Round 3 async Registry epoch fencing (RR3-F2)", () => {
     managerA.ownsHost = true;
     const managerB = fixture.createManager({
       windowProcessId: 2222,
+      // The previous Extension Host is dead in a real reload; this test keeps
+      // its stale async callbacks running to prove the lifecycle epoch fences them.
+      probeAlive: async () => false,
       probeProcess: async () => matchingFacts(record),
       probeListener: async () => null,
       redeemLaunchToken: async (_url, authority) => ({

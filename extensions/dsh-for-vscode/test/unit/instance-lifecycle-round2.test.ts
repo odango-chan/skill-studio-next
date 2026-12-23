@@ -441,7 +441,12 @@ describe("Round 2 start intent cancellation (RR2-F1)", () => {
     const profileGate = deferred();
     const profileEntered = deferred();
     fixture.installPlugins(managerA, { profileGate, profileEntered });
-    const managerB = fixture.createManager({ windowProcessId: 2222 });
+    const managerB = fixture.createManager({
+      windowProcessId: 2222,
+      // The old Extension Host is dead in a real reload; its blocked promise
+      // only exists to prove the new host fences it after recovery.
+      probeAlive: async () => false,
+    });
 
     const oldStart = managerA.ensureInstance().then(
       () => null,
@@ -522,7 +527,11 @@ describe("Round 2 lifecycle claim fencing (RR2-F2)", () => {
     await entered.promise;
     await waitFor(() => captured.lifecycle !== undefined, "the lifecycle claim");
     // Lose A's lifecycle claim while it is at the RUNNING-commit boundary.
-    const newHost = fixture.createManager({ windowProcessId: 2222 });
+    const newHost = fixture.createManager({
+      windowProcessId: 2222,
+      // The old Extension Host is the stale host that lost its lifecycle claim.
+      probeAlive: async () => false,
+    });
     await loseClaim(captured.lifecycle as InstanceClaim);
     const stopped = await newHost.stop("stop-command");
     expect(stopped.exitConfirmed).toBe(true);
@@ -685,6 +694,9 @@ describe("Round 2 lifecycle claim fencing (RR2-F2)", () => {
     await waitFor(() => capturedA.lifecycle !== undefined, "Manager A's lifecycle claim");
     const managerB = fixture.createManager({
       windowProcessId: 2222,
+      // The superseded Extension Host's process is treated as gone; its pending
+      // adoption promise still exists only to prove the epoch fence rejects it.
+      probeAlive: async () => false,
       probeProcess: async () => matchingFacts(record),
       probeListener: async () => listener,
       redeemLaunchToken: async (_url, authority) => ({

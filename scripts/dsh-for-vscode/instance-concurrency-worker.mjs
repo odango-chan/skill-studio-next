@@ -215,6 +215,8 @@ async function staleMergeRole() {
     managerOptions({
       windowId: "window-b",
       windowProcessId: 2222,
+      // The recorded owner in this synthetic stale-merge scenario is dead.
+      probeAlive: async () => false,
       probeProcess: async () => {
         if (!blocked) {
           blocked = true;
@@ -264,6 +266,8 @@ async function cleanupGateRole() {
     managerOptions({
       windowId: "window-b",
       windowProcessId: 2222,
+      // The recorded owner in this synthetic cleanup-gate scenario is dead.
+      probeAlive: async () => false,
       probeProcess: async () => null,
       probeListener: async () => {
         if (!blocked) {
@@ -328,6 +332,8 @@ async function stopRaceRole() {
     managerOptions({
       windowId: config.role === "a" ? "window-a" : "window-b",
       windowProcessId: config.role === "a" ? 1111 : 2222,
+      // The recorded owner in this claim-race scenario is dead.
+      probeAlive: async () => false,
       probeProcess: async () => (fs.existsSync(killedFile) ? null : matchingFacts(config.seed)),
       probeListener: async () => null,
       killProcess: async () => {
@@ -357,7 +363,9 @@ async function adoptRaceRole() {
   const killLog = marker("kill.log");
   const manager = new DshInstanceManager(
     managerOptions({
-      windowId: config.role === "b" ? "window-b" : "window-c",
+      // Both workers are Extension Hosts of the SAME logical window. The losing
+      // host must not adopt, signal or stop the winner's instance.
+      windowId: "window-a",
       windowProcessId: config.role === "b" ? 2222 : 3333,
       secretStore: secrets,
       now: () => config.now,
@@ -433,6 +441,8 @@ async function managerStopRaceRole() {
     managerOptions({
       windowId: config.role === "a" ? "window-a" : "window-b",
       windowProcessId: config.role === "a" ? 1111 : 2222,
+      // The recorded owner in this stop-race scenario is dead.
+      probeAlive: async () => false,
       probeProcess: async () =>
         fs.existsSync(marker("killed")) ? null : matchingFacts(config.seed),
       probeListener: async () => null,
@@ -755,6 +765,8 @@ async function launchHandoffRaceRoleB() {
     managerOptions({
       windowId: "window-a",
       windowProcessId: 2222,
+      // The recorded owner in this launch-handoff scenario is dead.
+      probeAlive: async () => false,
       probeProcess: async (pid) => {
         if (!alivePids.has(pid)) return null;
         const record = manager.registry.scan().records[0];

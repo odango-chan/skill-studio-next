@@ -15,9 +15,9 @@
  *     perform no save and keep its complete in-memory identity.
  *  4. Two Managers race `stopRecord` on the same record; the real claim must
  *     serialise them so exactly one kill is issued.
- *  5. Manager B adopts the orphaned window-A record while Manager C waits for the
- *     real claim with a pre-claim snapshot; C must revalidate the fresh record and
- *     be refused without killing, spawning or changing ownership.
+ *  5. Two Extension Hosts of one logical window race to adopt the same record;
+ *     B wins, C revalidates the fresh owner and is refused. C's Stop and janitor
+ *     must not signal, kill, spawn or change B's ownership.
  *  6. Two Managers race `Manager.stop`; the real claim must serialise the record
  *     stop + coordinated launcher step so exactly one kill is issued.
  *  7. Two real extension-host workers concurrently Start the same window; the
@@ -647,8 +647,9 @@ async function scenarioAdoptRace() {
     }),
   );
   await waitMarker(path.join(gates, "b-holding"));
-  // C reads the same old window-A record while B still holds the claim, then
-  // waits for the real per-instance claim before it may read the Registry fresh.
+  // C is a second Extension Host of the same logical window. It waits for the
+  // real per-window lifecycle claim while B still holds it, then revalidates the
+  // fresh record once B has adopted.
   const c = spawnWorker(
     workerTask({
       ...common,
@@ -676,14 +677,18 @@ async function scenarioAdoptRace() {
   assert(cResult.adopted?.status === "none", "Manager C must not adopt B's instance");
   assert(bResult.stillOwns === true, "Manager B lost ownership while C raced");
   assert(
-    finalRecord && finalRecord.windowId === "window-b" && finalRecord.windowProcessId === 2222,
+    finalRecord && finalRecord.windowId === "window-a" && finalRecord.windowProcessId === 2222,
     `Registry ownership changed to ${String(finalRecord?.windowId)}/${String(finalRecord?.windowProcessId)}`,
   );
   assert(finalRecord.state === "running", `Registry state changed to ${String(finalRecord.state)}`);
   assert(bResult.spawnCalls === 0 && cResult.spawnCalls === 0, "a second instance was started");
   assert(bResult.killCalls === 0 && cResult.killCalls === 0, "a racing window executed a kill");
   assert(killLog.length === 0, `unexpected kill log entries: ${killLog.join(",")}`);
-  assert(cResult.janitor?.killed === false, "the losing window's janitor performed a kill");
+  assert(cResult.janitor?.killed === false, "the losing host's janitor performed a kill");
+  assert(
+    cResult.stopAfter?.exitConfirmed === false && cResult.stopAfter?.action === "leave",
+    `the losing host's Stop was not refused: ${JSON.stringify(cResult.stopAfter)}`,
+  );
 
   return {
     bAdopt: bResult.adopted.status,
@@ -1281,7 +1286,7 @@ try {
   );
   await step("CONC.04 two Managers racing stopRecord issue exactly one kill", scenarioStopRace);
   await step(
-    "CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing",
+    "CONC.05 same-window Extension Hosts race adoption; the loser is refused and cannot stop the winner",
     scenarioAdoptRace,
   );
   await step(
