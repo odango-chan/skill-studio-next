@@ -249,13 +249,13 @@ export async function probeWindowsListener(
     // Prefer NetTCPIP, but fall back to netstat on Windows images where the
     // NetTCPIP module is unavailable or cannot enumerate listeners.
     "$owners=@(); $probeFailed=$false; " +
-    "try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort " + port + " -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; " +
+    `try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; ` +
     "if($owners.Count -eq 0) { try { " +
     '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; if($LASTEXITCODE -ne 0) { throw "netstat failed" }; ' +
     "foreach($row in $rows) { $parts=@($row.Trim() -split '\\s+'); " +
     "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and ($parts[2] -eq '0.0.0.0:0' -or $parts[2] -eq '[::]:0')) { " +
     "$local=$parts[1]; $colon=$local.LastIndexOf(':'); " +
-    "if($colon -ge 0 -and $local.Substring($colon+1) -eq '" + port + "') { $owners += [int]$parts[4] } } } " +
+    `if($colon -ge 0 -and $local.Substring($colon+1) -eq '${port}') { $owners += [int]$parts[4] } } } ` +
     "} catch { $probeFailed=$true } }; " +
     "$owners=@($owners | Sort-Object -Unique); $facts=@(); " +
     "foreach($ownerPid in $owners) { try { " +
