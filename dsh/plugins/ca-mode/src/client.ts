@@ -85,9 +85,7 @@ export interface CaModeClientContext {
       };
       subscribe(listener: () => void): () => void;
     };
-    create(input: {
-      path: string;
-    }): Promise<{
+    create(input: { path: string }): Promise<{
       readonly workspaceId: string;
       readonly path: string;
       readonly sessionIds: readonly string[];
