@@ -23,7 +23,10 @@ export interface SnapshotSource<T> {
   subscribe(listener: () => void): () => void;
 }
 export interface WorkspaceSessionNavigationEnvironment {
-  readonly workspaces: { readonly list: SnapshotSource<WorkspaceSnapshotLike>; create(input: { path: string }): Promise<WorkspaceSessionView> };
+  readonly workspaces: {
+    readonly list: SnapshotSource<WorkspaceSnapshotLike>;
+    create(input: { path: string }): Promise<WorkspaceSessionView>;
+  };
   readonly sessions: { readonly list: SnapshotSource<SessionSnapshotLike> };
   readonly uiWorkspace: {
     openSession(target: string): void;
@@ -41,7 +44,9 @@ function normalizePath(value: string, platform: string): string {
   if (platform === "win32") result = result.toLocaleLowerCase("en-US");
   return result;
 }
-function readMap(storage: WorkspaceSessionNavigationEnvironment["storage"]): Record<string, string> {
+function readMap(
+  storage: WorkspaceSessionNavigationEnvironment["storage"],
+): Record<string, string> {
   if (!storage) return {};
   try {
     const raw = storage.getItem(STORAGE_KEY);
@@ -69,7 +74,8 @@ export class WorkspaceSessionNavigation {
   private readonly readyWaiters = new Set<() => void>();
   constructor(environment: WorkspaceSessionNavigationEnvironment) {
     this.env = environment;
-    this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
+    this.platform =
+      environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
     this.lastUsed = readMap(environment.storage);
   }
   start(): () => void {
@@ -78,7 +84,10 @@ export class WorkspaceSessionNavigation {
         this.resolveReadyWaiters();
         void this.reconcile();
       }),
-      this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
+      this.env.sessions.list.subscribe(() => {
+        this.rememberCurrent();
+        void this.reconcile();
+      }),
     ];
     // The current main-view selection is an Observable snapshot owned by DSH UI.
     const current = this.env.currentSelection;
@@ -104,14 +113,18 @@ export class WorkspaceSessionNavigation {
   }
   private async waitForWorkspaceReady(): Promise<void> {
     if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready") return;
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       this.readyWaiters.add(resolve);
       // Close the subscribe/check race if the baseline arrived just before registration.
       this.resolveReadyWaiters();
     });
   }
   private persist(): void {
-    try { this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed)); } catch { /* storage is optional */ }
+    try {
+      this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed));
+    } catch {
+      /* storage is optional */
+    }
   }
   private rememberCurrent(): void {
     if (this.disposed) return;
@@ -120,7 +133,7 @@ export class WorkspaceSessionNavigation {
     const snapshot = this.env.workspaces.list.getSnapshot();
     if (snapshot.phase === "pending") return;
     if (snapshot.archivedSessionIds.includes(sessionId)) return;
-    const workspace = snapshot.items.find(item => item.sessionIds.includes(sessionId));
+    const workspace = snapshot.items.find((item) => item.sessionIds.includes(sessionId));
     if (!workspace || workspace.workspaceId !== this.appliedWorkspaceId) return;
     if (this.lastUsed[workspace.workspaceId] === sessionId) return;
     this.lastUsed[workspace.workspaceId] = sessionId;
@@ -147,8 +160,9 @@ export class WorkspaceSessionNavigation {
     await this.waitForWorkspaceReady();
     if (this.disposed || this.targetPath !== path) return;
     const snapshot = this.env.workspaces.list.getSnapshot();
-    let target = snapshot.items.find(item =>
-      normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
+    let target = snapshot.items.find(
+      (item) => normalizePath(item.path, this.platform) === normalizePath(path, this.platform),
+    );
     if (!target) {
       this.appliedWorkspaceId = null;
       this.env.log?.("ca-mode.workspace-session.register", {});
@@ -167,15 +181,16 @@ export class WorkspaceSessionNavigation {
     const current = this.env.getCurrentSessionId();
     const archived = new Set(snapshot.archivedSessionIds);
     const remembered = this.lastUsed[target.workspaceId];
-    const rememberedExists = remembered !== undefined
-      && target.sessionIds.includes(remembered)
-      && !archived.has(remembered)
-      && this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
+    const rememberedExists =
+      remembered !== undefined &&
+      target.sessionIds.includes(remembered) &&
+      !archived.has(remembered) &&
+      this.env.sessions.list.getSnapshot().byId[remembered] !== undefined;
     if (
-      current
-      && target.sessionIds.includes(current)
-      && !archived.has(current)
-      && (!rememberedExists || remembered === current)
+      current &&
+      target.sessionIds.includes(current) &&
+      !archived.has(current) &&
+      (!rememberedExists || remembered === current)
     ) {
       this.appliedWorkspaceId = target.workspaceId;
       this.rememberCurrent();
@@ -183,7 +198,10 @@ export class WorkspaceSessionNavigation {
     }
     this.appliedWorkspaceId = target.workspaceId;
     if (rememberedExists) {
-      this.env.log?.("ca-mode.workspace-session.restore", { workspaceId: target.workspaceId, source: "last-used" });
+      this.env.log?.("ca-mode.workspace-session.restore", {
+        workspaceId: target.workspaceId,
+        source: "last-used",
+      });
       this.env.uiWorkspace.openSession(remembered);
       return;
     }
@@ -191,7 +209,10 @@ export class WorkspaceSessionNavigation {
       delete this.lastUsed[target.workspaceId];
       this.persist();
     }
-    this.env.log?.("ca-mode.workspace-session.connect", { workspaceId: target.workspaceId, source: "native-workspace" });
+    this.env.log?.("ca-mode.workspace-session.connect", {
+      workspaceId: target.workspaceId,
+      source: "native-workspace",
+    });
     try {
       await this.env.uiWorkspace.openWorkspace(target.workspaceId);
     } catch (error) {
