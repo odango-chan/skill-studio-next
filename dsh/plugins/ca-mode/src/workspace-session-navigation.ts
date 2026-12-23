@@ -66,6 +66,8 @@ export class WorkspaceSessionNavigation {
   private disposed = false;
   private reconciling = false;
   private reconcileAgain = false;
+  private activeReconcile: Promise<void> | null = null;
+  private readonly readyWaiters = new Set<() => void>();
   constructor(environment: WorkspaceSessionNavigationEnvironment) {
     this.env = environment;
     this.platform = environment.platform ?? (typeof process === "undefined" ? "" : process.platform);
@@ -73,7 +75,10 @@ export class WorkspaceSessionNavigation {
   }
   start(): () => void {
     const stops = [
-      this.env.workspaces.list.subscribe(() => { void this.reconcile(); }),
+      this.env.workspaces.list.subscribe(() => {
+        this.resolveReadyWaiters();
+        void this.reconcile();
+      }),
       this.env.sessions.list.subscribe(() => { this.rememberCurrent(); void this.reconcile(); }),
     ];
     // The current main-view selection is an Observable snapshot owned by DSH UI.
@@ -85,13 +90,27 @@ export class WorkspaceSessionNavigation {
       if (this.disposed) return;
       this.disposed = true;
       for (const stop of stops) stop();
+      this.resolveReadyWaiters();
     };
   }
-  setTargetPath(path: string | null): void {
-    if (this.disposed) return;
+  setTargetPath(path: string | null): Promise<void> {
+    if (this.disposed) return Promise.resolve();
     this.targetPath = typeof path === "string" && path.trim() !== "" ? path : null;
     if (this.targetPath === null) this.appliedWorkspaceId = null;
-    void this.reconcile();
+    return this.reconcile();
+  }
+  private resolveReadyWaiters(): void {
+    if (this.env.workspaces.list.getSnapshot().phase !== "ready" && !this.disposed) return;
+    for (const resolve of this.readyWaiters) resolve();
+    this.readyWaiters.clear();
+  }
+  private async waitForWorkspaceReady(): Promise<void> {
+    if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready") return;
+    await new Promise<void>(resolve => {
+      this.readyWaiters.add(resolve);
+      // Close the subscribe/check race if the baseline arrived just before registration.
+      this.resolveReadyWaiters();
+    });
   }
   private persist(): void {
     try { this.env.storage?.setItem(STORAGE_KEY, JSON.stringify(this.lastUsed)); } catch { /* storage is optional */ }
@@ -109,32 +128,44 @@ export class WorkspaceSessionNavigation {
     this.lastUsed[workspace.workspaceId] = sessionId;
     this.persist();
   }
-  private async reconcile(): Promise<void> {
-    if (this.disposed) return;
-    if (this.reconciling) { this.reconcileAgain = true; return; }
+  private reconcile(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    if (this.activeReconcile !== null) {
+      this.reconcileAgain = true;
+      return this.activeReconcile;
+    }
     this.reconciling = true;
+    this.activeReconcile = this.runReconcile().finally(() => {
+      this.reconciling = false;
+      this.activeReconcile = null;
+      if (this.reconcileAgain && !this.disposed) void this.reconcile();
+    });
+    return this.activeReconcile;
+  }
+  private async runReconcile(): Promise<void> {
     try {
       do {
         this.reconcileAgain = false;
         const path = this.targetPath;
         if (path === null) continue;
+        await this.waitForWorkspaceReady();
+        if (this.disposed || this.targetPath !== path) continue;
         const snapshot = this.env.workspaces.list.getSnapshot();
-        if (snapshot.phase === "pending") continue;
-        const target = snapshot.items.find(item =>
+        let target = snapshot.items.find(item =>
           normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
         if (!target) {
           this.appliedWorkspaceId = null;
           this.env.log?.("ca-mode.workspace-session.register", {});
           try {
             // DSH's native Workspace Controller is idempotent by canonical path.
-            await this.env.workspaces.create({ path });
-            if (this.targetPath === path && !this.disposed) this.reconcileAgain = true;
+            target = await this.env.workspaces.create({ path });
+            if (this.targetPath !== path || this.disposed) continue;
           } catch (error) {
             this.env.log?.("ca-mode.workspace-session.register-failed", {
               error: error instanceof Error ? error.message : String(error),
             });
           }
-          continue;
+          if (!target) continue;
         }
         if (this.appliedWorkspaceId === target.workspaceId) continue;
         const current = this.env.getCurrentSessionId();
@@ -171,7 +202,7 @@ export class WorkspaceSessionNavigation {
         }
       } while (this.reconcileAgain && !this.disposed);
     } finally {
-      this.reconciling = false;
+      // The outer reconcile owner clears the in-flight marker.
     }
   }
 }
