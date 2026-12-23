@@ -90,11 +90,16 @@ describe("WorkspaceSessionNavigation", () => {
     const opened: string[] = [];
     const connected: string[] = [];
     const navigation = new WorkspaceSessionNavigation({
-      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
       sessions: { list: sessions },
       uiWorkspace: {
-        openSession: id => opened.push(id),
-        openWorkspace: async id => { connected.push(id); },
+        openSession: (id) => opened.push(id),
+        openWorkspace: async (id) => {
+          connected.push(id);
+        },
       },
       getCurrentSessionId: () => (current.getSnapshot() as { key?: string }).key ?? null,
       currentSelection: current,
@@ -126,7 +131,10 @@ describe("WorkspaceSessionNavigation", () => {
     });
     let settled = false;
     const navigation = new WorkspaceSessionNavigation({
-      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
       sessions: { list: sessions },
       uiWorkspace: {
         openSession: () => {},
@@ -159,15 +167,22 @@ describe("WorkspaceSessionNavigation", () => {
     const current = source({ key: "a1" });
     const storage = new Map<string, string>();
     const navigation = new WorkspaceSessionNavigation({
-      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
+      workspaces: {
+        list: workspaces,
+        create: async (input) => ({ workspaceId: "created", path: input.path, sessionIds: [] }),
+      },
       sessions: { list: sessions },
       uiWorkspace: { openSession: () => {}, openWorkspace: async () => {} },
       getCurrentSessionId: () => (current.getSnapshot() as { key?: string }).key ?? null,
       currentSelection: current,
       storage: {
-        getItem: key => storage.get(key) ?? null,
-        setItem: (key, value) => { storage.set(key, value); },
-        removeItem: key => { storage.delete(key); },
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => {
+          storage.set(key, value);
+        },
+        removeItem: (key) => {
+          storage.delete(key);
+        },
       },
       platform: "linux",
     });
