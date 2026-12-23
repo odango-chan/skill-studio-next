@@ -1,9 +1,9 @@
 // GENERATED FILE - do not edit.
-// Source: dsh/plugins/ca-mode/src/{contract,runtime,client}.ts
+// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,client}.ts
 // Regenerate with: pnpm run build:ca-mode-plugin
 window.__ModuleLoader__.load({
   id: "@skill-studio-next/ca-mode",
-  factory() {
+  factory(outerRequire) {
     "use strict";
     var __modules = Object.create(null);
     var __cache = Object.create(null);
@@ -1245,24 +1245,346 @@ window.__ModuleLoader__.load({
       }
 
     };
+    __modules["./i18n.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * CA Mode client copy.
+       *
+       * This module owns the namespace passed to DSH's native locale service. The
+       * renderer binds the same namespace through the official `t` seat, so slot
+       * copy follows the active DSH locale without a second i18n runtime.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.zh = exports.en = exports.CA_MODE_LOCALE_NAMESPACE = void 0;
+      /** The single locale namespace owned by this plugin. */
+      exports.CA_MODE_LOCALE_NAMESPACE = "skillStudio.caMode";
+      /** English (also the fallback for every unsupported DSH locale). */
+      exports.en = {
+          "home.subtitle": "From Business Intent to Deterministic Execution",
+          "home.tagline": "Agentic Core · Skill Authoring · Execution Verification",
+          "home.guide": "Describe your core network requirements. CA Agent helps you design, implement, and validate Skills.",
+      };
+      /** Simplified Chinese. */
+      exports.zh = {
+          "home.subtitle": "从业务意图，到确定性执行",
+          "home.tagline": "智能核心网 · 技能开发 · 执行验证",
+          "home.guide": "描述你的核心网业务需求，CA Agent 将帮助你完成 Skill 的设计、实现与验证。",
+      };
+
+    };
+    __modules["./locale-sync.js"] = function (module, exports, require) {
+      "use strict";
+      /**
+       * Browser-side managed-locale sync.
+       *
+       * In a managed DSH instance, C serves the VS Code display language on the
+       * existing same-origin bridge. This runtime reads that state, calls DSH's
+       * official `ctx.locale.setLocale()` only when the active locale differs, and
+       * posts the observed result back. A standalone DSH answers 404 on the bridge
+       * path; this runtime then stays inert and the plugin follows DSH's own stored
+       * locale. It never restarts DSH, recreates the iframe or touches Sessions.
+       */
+      Object.defineProperty(exports, "__esModule", { value: true });
+      exports.LocaleSyncRuntime = exports.LOCALE_POLL_INTERVAL_MS = exports.PLUGIN_VERSION = exports.LOCALE_ACK_PATH = exports.LOCALE_STATE_PATH = exports.LOCALE_ACK_SOURCE = exports.LOCALE_BRIDGE_SOURCE = exports.LOCALE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.parseManagedLocaleState = parseManagedLocaleState;
+      exports.localeBridgeUrls = localeBridgeUrls;
+      /** Version of the C↔B locale wire contract. */
+      exports.LOCALE_BRIDGE_PROTOCOL_VERSION = "1.0";
+      /** Source marker carried by C's state. */
+      exports.LOCALE_BRIDGE_SOURCE = "skill-studio-vscode";
+      /** Source marker this plugin echoes in an acknowledgement. */
+      exports.LOCALE_ACK_SOURCE = "ca-mode";
+      /** Paths relative to the adapter prefix. */
+      exports.LOCALE_STATE_PATH = "__skill-studio/locale-state";
+      exports.LOCALE_ACK_PATH = "__skill-studio/locale-state/ack";
+      /** Client plugin version reported to C. */
+      exports.PLUGIN_VERSION = "0.1.0";
+      /** Poll interval for the same-origin C state route. */
+      exports.LOCALE_POLL_INTERVAL_MS = 2000;
+      function isRecord(value) {
+          return typeof value === "object" && value !== null && !Array.isArray(value);
+      }
+      function boundedText(value, max) {
+          return typeof value === "string" && value.length > 0 && value.length <= max;
+      }
+      function isNonNegativeInteger(value) {
+          return typeof value === "number" && Number.isInteger(value) && value >= 0;
+      }
+      function isLocale(value) {
+          return value === "zh" || value === "en";
+      }
+      /** Validate one managed locale state revision. Extra fields are tolerated. */
+      function parseManagedLocaleState(raw) {
+          if (!isRecord(raw))
+              return { ok: false, reason: "not-an-object" };
+          if (raw.protocolVersion !== exports.LOCALE_BRIDGE_PROTOCOL_VERSION) {
+              return { ok: false, reason: "protocol-version" };
+          }
+          if (raw.source !== exports.LOCALE_BRIDGE_SOURCE)
+              return { ok: false, reason: "source" };
+          if (!boundedText(raw.instanceId, 128))
+              return { ok: false, reason: "instance-id" };
+          if (!boundedText(raw.bridgeGeneration, 128)) {
+              return { ok: false, reason: "bridge-generation" };
+          }
+          if (!isNonNegativeInteger(raw.revision))
+              return { ok: false, reason: "revision" };
+          if (!boundedText(raw.ackToken, 128))
+              return { ok: false, reason: "ack-token" };
+          if (typeof raw.vscodeLanguage !== "string" || raw.vscodeLanguage.length > 128) {
+              return { ok: false, reason: "vscode-language" };
+          }
+          if (!isLocale(raw.locale))
+              return { ok: false, reason: "locale" };
+          if (typeof raw.supported !== "boolean")
+              return { ok: false, reason: "supported" };
+          if (typeof raw.fallback !== "boolean")
+              return { ok: false, reason: "fallback" };
+          return {
+              ok: true,
+              state: {
+                  protocolVersion: exports.LOCALE_BRIDGE_PROTOCOL_VERSION,
+                  source: exports.LOCALE_BRIDGE_SOURCE,
+                  instanceId: raw.instanceId,
+                  bridgeGeneration: raw.bridgeGeneration,
+                  revision: raw.revision,
+                  ackToken: raw.ackToken,
+                  vscodeLanguage: raw.vscodeLanguage,
+                  locale: raw.locale,
+                  supported: raw.supported,
+                  fallback: raw.fallback,
+              },
+          };
+      }
+      /** Locale bridge endpoints for a managed page path. */
+      function localeBridgeUrls(pathname) {
+          const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
+          if (match === null)
+              return null;
+          const prefix = `/${match[1] ?? ""}`;
+          return {
+              stateUrl: `${prefix}/${exports.LOCALE_STATE_PATH}`,
+              ackUrl: `${prefix}/${exports.LOCALE_ACK_PATH}`,
+          };
+      }
+      /**
+       * Poll C's managed locale state and converge DSH on it.
+       *
+       * The runtime is deliberately inert when the route is absent: a 404 or a
+       * non-200 answer never calls `setLocale`, so a standalone DSH keeps its own
+       * preference. A write happens only when the observed active locale differs.
+       */
+      class LocaleSyncRuntime {
+          environment;
+          pluginVersion;
+          timer = null;
+          clearIntervalFn = null;
+          running = false;
+          /** Every start (and stop) advances this; a poll may only write for its own generation. */
+          generation = 0;
+          /** Generations with a poll still awaiting a network/JSON response. */
+          inFlightGenerations = new Set();
+          controllers = new Map();
+          lastAckSignature = null;
+          lastError = null;
+          lastApplied = null;
+          constructor(environment) {
+              this.environment = environment;
+              this.pluginVersion = environment.pluginVersion ?? exports.PLUGIN_VERSION;
+          }
+          start() {
+              if (this.running)
+                  return this.disposerFor(this.generation);
+              this.running = true;
+              const generation = ++this.generation;
+              const setIntervalFn = this.environment.setInterval ??
+                  ((callback, ms) => setInterval(callback, ms));
+              const clearIntervalFn = this.environment.clearInterval ??
+                  ((handle) => clearInterval(handle));
+              this.clearIntervalFn = clearIntervalFn;
+              this.timer = setIntervalFn(() => {
+                  if (!this.isCurrent(generation))
+                      return;
+                  void this.poll(generation);
+              }, exports.LOCALE_POLL_INTERVAL_MS);
+              void this.poll(generation);
+              return this.disposerFor(generation);
+          }
+          stop() {
+              if (!this.running) {
+                  this.clearTimer();
+                  return;
+              }
+              this.running = false;
+              this.generation += 1;
+              // Abort outstanding requests, but keep their generation records until
+              // their polls settle: clearing an in-flight marker would hide a request
+              // that is still running and let a stop/start pair lose track of it.
+              for (const controller of this.controllers.values())
+                  controller.abort();
+              this.controllers.clear();
+              this.clearTimer();
+          }
+          diagnostics() {
+              return {
+                  link: this.lastError === null ? "managed-or-standalone" : "error",
+                  active: this.environment.locale.getLocale().active,
+                  lastAck: this.lastAckSignature,
+                  lastApplied: this.lastApplied,
+                  lastError: this.lastError,
+              };
+          }
+          disposerFor(generation) {
+              return () => {
+                  if (this.running && this.generation === generation)
+                      this.stop();
+              };
+          }
+          clearTimer() {
+              if (this.timer === null)
+                  return;
+              const timer = this.timer;
+              this.timer = null;
+              this.clearIntervalFn?.(timer);
+          }
+          isCurrent(generation) {
+              return this.running && this.generation === generation;
+          }
+          async poll(generation) {
+              if (!this.isCurrent(generation) || this.inFlightGenerations.has(generation))
+                  return;
+              this.inFlightGenerations.add(generation);
+              const controller = new AbortController();
+              this.controllers.set(generation, controller);
+              try {
+                  const response = await this.environment.fetch(this.environment.stateUrl, {
+                      method: "GET",
+                      headers: { accept: "application/json" },
+                      signal: controller.signal,
+                  });
+                  if (!this.isCurrent(generation))
+                      return;
+                  if (response.status !== 200) {
+                      // 404 is the expected standalone answer; 503 means C has no live
+                      // instance yet. Neither may change the native DSH preference.
+                      return;
+                  }
+                  let raw;
+                  try {
+                      raw = await response.json();
+                  }
+                  catch {
+                      if (this.isCurrent(generation))
+                          this.lastError = "state-json";
+                      return;
+                  }
+                  if (!this.isCurrent(generation))
+                      return;
+                  const parsed = parseManagedLocaleState(raw);
+                  if (!parsed.ok) {
+                      this.lastError = parsed.reason;
+                      return;
+                  }
+                  const state = parsed.state;
+                  let applied = true;
+                  let error = null;
+                  try {
+                      if (this.environment.locale.getLocale().active !== state.locale) {
+                          this.environment.locale.setLocale(state.locale);
+                      }
+                  }
+                  catch (caught) {
+                      applied = false;
+                      error = caught instanceof Error ? caught.message : String(caught);
+                  }
+                  if (!this.isCurrent(generation))
+                      return;
+                  const active = this.environment.locale.getLocale().active;
+                  if (active !== state.locale)
+                      applied = false;
+                  this.lastApplied = { revision: state.revision, active, applied };
+                  this.lastError = error;
+                  const signature = `${state.instanceId}:${state.bridgeGeneration}:${state.revision}:${state.ackToken}:${state.locale}:${active}`;
+                  if (this.lastAckSignature === signature && applied)
+                      return;
+                  if (!this.isCurrent(generation))
+                      return;
+                  const ackResponse = await this.environment.fetch(this.environment.ackUrl, {
+                      method: "POST",
+                      headers: {
+                          accept: "application/json",
+                          "content-type": "application/json",
+                      },
+                      body: JSON.stringify({
+                          protocolVersion: exports.LOCALE_BRIDGE_PROTOCOL_VERSION,
+                          source: exports.LOCALE_ACK_SOURCE,
+                          instanceId: state.instanceId,
+                          bridgeGeneration: state.bridgeGeneration,
+                          revision: state.revision,
+                          ackToken: state.ackToken,
+                          requested: state.locale,
+                          active,
+                          applied,
+                          pluginVersion: this.pluginVersion,
+                          error,
+                      }),
+                      signal: controller.signal,
+                  });
+                  if (!this.isCurrent(generation))
+                      return;
+                  if (ackResponse.status === 204) {
+                      this.lastAckSignature = signature;
+                      this.lastError = applied ? null : error;
+                      this.environment.log?.("ca-mode.locale.sync", {
+                          revision: state.revision,
+                          requested: state.locale,
+                          active,
+                          applied,
+                      });
+                  }
+              }
+              catch (caught) {
+                  if (!this.isCurrent(generation))
+                      return;
+                  this.lastError = caught instanceof Error ? caught.message : String(caught);
+              }
+              finally {
+                  this.inFlightGenerations.delete(generation);
+                  if (this.controllers.get(generation) === controller)
+                      this.controllers.delete(generation);
+              }
+          }
+      }
+      exports.LocaleSyncRuntime = LocaleSyncRuntime;
+
+    };
     __modules["./client.js"] = function (module, exports, require) {
       "use strict";
       /**
-       * Browser half of the CA Mode workspace bridge.
+       * Browser half of CA Mode.
        *
        * DSH's client-module loader materializes the generated `lib/client.js` from
-       * this file. The plugin observes the current main-view Session and runs the
-       * bridge runtime against the same-origin loopback endpoints. It does not
-       * render UI, touch the theme, or create Sessions.
+       * this file. The plugin runs the existing C3 workspace bridge, synchronizes
+       * the managed DSH locale through the official `ctx.locale` service, and
+       * contributes the CA Mode-specific home copy through official UI slots. It
+       * never implements an Agent loop, Session, tool, permission or second port.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
+      exports.CA_MODE_AGENT_PRESET_ID = void 0;
       exports.currentSessionId = currentSessionId;
+      exports.isCaModeBlankHome = isCaModeBlankHome;
       const contract_js_1 = require("./contract.js");
+      const i18n_js_1 = require("./i18n.js");
+      const locale_sync_js_1 = require("./locale-sync.js");
       const runtime_js_1 = require("./runtime.js");
       function browserWindow() {
           const scope = globalThis;
           return scope.window ?? null;
       }
+      /** The preset id this bundle declares in `cordis.patch.yml`. */
+      exports.CA_MODE_AGENT_PRESET_ID = "ca";
+      /** React is supplied by the DSH browser module table, not bundled here. */
+      const React = require("react");
       /** The current DSH main-view Session id, or null when no Session is selected. */
       function currentSessionId(ctx) {
           const ui = typeof ctx.get === "function"
@@ -1285,35 +1607,148 @@ window.__ModuleLoader__.load({
           }
           return null;
       }
+      /** True only for the blank home of a Session using the CA preset. */
+      function isCaModeBlankHome(ctx, sessionId) {
+          if (sessionId === undefined)
+              return false;
+          const summary = ctx.sessions?.list.getSnapshot().byId[sessionId];
+          const preset = summary?.projectionValues?.agentPreset;
+          return (summary?.blank === true &&
+              // A new blank Session may not have a recorded preset yet. This bundle
+              // declares CA as the profile default, so the unrecorded blank home is CA
+              // Mode; an explicit Standard/Chat selection records its id and hides it.
+              (preset === undefined || preset === exports.CA_MODE_AGENT_PRESET_ID));
+      }
+      function useCaModeBlankHome(ctx, sessionId) {
+          const list = ctx.sessions?.list;
+          if (list === undefined)
+              return false;
+          return React.useSyncExternalStore((listener) => list.subscribe(listener), () => isCaModeBlankHome(ctx, sessionId));
+      }
+      function mountCaModeHome(ctx) {
+          const slots = ctx.slots;
+          const locale = ctx.locale;
+          if (slots === undefined || locale === undefined)
+              return;
+          /** The CA Mode guide is the only placeholder shown for a blank CA Session. */
+          const CaModeGuide = (props) => {
+              const active = useCaModeBlankHome(ctx, props.sessionId);
+              if (!active)
+                  return null;
+              return props.t?.("home.guide") ?? null;
+          };
+          /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
+          const CaModeHomeDock = (props) => {
+              const active = useCaModeBlankHome(ctx, props.sessionId);
+              if (!active)
+                  return null;
+              const t = props.t;
+              if (t === undefined)
+                  return null;
+              return React.createElement("div", {
+                  "data-skill-studio": "ca-mode-home",
+                  style: {
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: "4px",
+                      maxWidth: "100%",
+                      padding: "0 16px 8px",
+                      textAlign: "center",
+                      fontFamily: "inherit",
+                      lineHeight: 1.45,
+                  },
+              }, React.createElement("div", {
+                  style: {
+                      color: "var(--dsw-alias-label-primary)",
+                      fontSize: "14px",
+                      fontWeight: 600,
+                      overflowWrap: "anywhere",
+                  },
+              }, t("home.subtitle")), React.createElement("div", {
+                  style: {
+                      color: "var(--dsw-alias-label-secondary)",
+                      fontSize: "12px",
+                      overflowWrap: "anywhere",
+                  },
+              }, t("home.tagline")));
+          };
+          ctx.effect(() => locale.register(i18n_js_1.CA_MODE_LOCALE_NAMESPACE, { zh: i18n_js_1.zh, en: i18n_js_1.en }), "ca-mode: locale dictionary");
+          // `slots.inject()` returns the controller for one declaration-bound
+          // contribution, and the callback returns the registration disposer. Both
+          // disposers must belong to the plugin effect so a plugin unload / re-enable
+          // tears the contribution down before the next activation registers it.
+          ctx.effect(() => slots.inject("conversation.input.placeholder", () => slots.register({
+              name: "conversation.input.placeholder",
+              id: "skill-studio-ca-mode-guide",
+              locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
+              select: (owner) => isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
+          }, CaModeGuide)), "ca-mode: conversation guide slot");
+          ctx.effect(() => slots.inject("conversation.input.dock", () => slots.register({
+              name: "conversation.input.dock",
+              id: "skill-studio-ca-mode-home",
+              order: 5,
+              locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
+          }, CaModeHomeDock)), "ca-mode: conversation home dock slot");
+      }
       const plugin = {
           name: "skill-studio-ca-mode",
-          inject: ["sessions"],
+          inject: ["sessions", "slots", "locale"],
           apply(ctx) {
               const page = browserWindow();
-              const urls = (0, contract_js_1.bridgeUrls)(page?.location.pathname ?? "");
-              if (page === null || urls === null)
+              if (page === null)
                   return;
-              ctx.effect(() => {
-                  const environment = {
-                      ...urls,
-                      fetch: (url, init) => page.fetch(url, init),
-                      getCurrentSessionId: () => currentSessionId(ctx),
-                      now: () => Date.now(),
-                      setInterval: (callback, ms) => setInterval(callback, ms),
-                      clearInterval: (handle) => clearInterval(handle),
-                      setTimeout: (callback, ms) => setTimeout(callback, ms),
-                      clearTimeout: (handle) => clearTimeout(handle),
-                      log: () => { },
-                  };
-                  const runtime = new runtime_js_1.WorkspaceRuntime(environment);
-                  return runtime.start();
-              }, "ca-mode: workspace binding bridge");
+              // The CA Mode locale dictionary and home slots work in standalone DSH too.
+              mountCaModeHome(ctx);
+              const urls = (0, contract_js_1.bridgeUrls)(page.location.pathname);
+              if (urls !== null) {
+                  ctx.effect(() => {
+                      const environment = {
+                          ...urls,
+                          fetch: (url, init) => page.fetch(url, init),
+                          getCurrentSessionId: () => currentSessionId(ctx),
+                          now: () => Date.now(),
+                          setInterval: (callback, ms) => setInterval(callback, ms),
+                          clearInterval: (handle) => clearInterval(handle),
+                          setTimeout: (callback, ms) => setTimeout(callback, ms),
+                          clearTimeout: (handle) => clearTimeout(handle),
+                          log: () => { },
+                      };
+                      const runtime = new runtime_js_1.WorkspaceRuntime(environment);
+                      return runtime.start();
+                  }, "ca-mode: workspace binding bridge");
+              }
+              // Managed display-language synchronization. A standalone page never
+              // constructs this runtime; even on a managed path, a 404 means the route
+              // is absent and no `setLocale` call is made.
+              const localeUrls = (0, locale_sync_js_1.localeBridgeUrls)(page.location.pathname);
+              if (localeUrls !== null) {
+                  const locale = ctx.locale;
+                  if (locale !== undefined) {
+                      ctx.effect(() => {
+                          const runtime = new locale_sync_js_1.LocaleSyncRuntime({
+                              ...localeUrls,
+                              fetch: (url, init) => page.fetch(url, init),
+                              locale: {
+                                  getLocale: () => locale.getLocale(),
+                                  setLocale: (id) => locale.setLocale(id),
+                              },
+                              now: () => Date.now(),
+                              setInterval: (callback, ms) => setInterval(callback, ms),
+                              clearInterval: (handle) => clearInterval(handle),
+                              log: () => { },
+                          });
+                          return runtime.start();
+                      }, "ca-mode: managed locale sync");
+                  }
+              }
           },
       };
       exports.default = plugin;
 
     };
     function __require(id) {
+      if (__modules[id] === undefined) return outerRequire(id);
       var cached = __cache[id];
       if (cached !== undefined) return cached.exports;
       var module = { exports: {} };

@@ -547,8 +547,12 @@ async function main() {
 
   // M.04: ack for the exact revision, not inferred by C.
   const ackFor = (revision) => acks.find((ack) => ack?.revision === revision);
-  await sleep(1200);
-  const ack1 = ackFor(1);
+  const firstAckDeadline = Date.now() + 8000;
+  let ack1 = ackFor(1);
+  while (ack1 === undefined && Date.now() < firstAckDeadline) {
+    await sleep(250);
+    ack1 = ackFor(1);
+  }
   record(
     "M.04",
     "B acknowledges the exact revision with a real token count",

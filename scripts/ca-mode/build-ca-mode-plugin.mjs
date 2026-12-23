@@ -45,14 +45,16 @@ function generate() {
   const hostContract = transpile("src/contract.ts", ts.ModuleKind.ESNext);
   const contract = transpile("src/contract.ts", ts.ModuleKind.CommonJS);
   const runtime = transpile("src/runtime.ts", ts.ModuleKind.CommonJS);
+  const i18n = transpile("src/i18n.ts", ts.ModuleKind.CommonJS);
+  const localeSync = transpile("src/locale-sync.ts", ts.ModuleKind.CommonJS);
   const client = transpile("src/client.ts", ts.ModuleKind.CommonJS);
   const browserBundle = [
     "// GENERATED FILE - do not edit.",
-    "// Source: dsh/plugins/ca-mode/src/{contract,runtime,client}.ts",
+    "// Source: dsh/plugins/ca-mode/src/{contract,runtime,i18n,locale-sync,client}.ts",
     "// Regenerate with: pnpm run build:ca-mode-plugin",
     "window.__ModuleLoader__.load({",
     `  id: ${JSON.stringify(MODULE_ID)},`,
-    "  factory() {",
+    "  factory(outerRequire) {",
     '    "use strict";',
     "    var __modules = Object.create(null);",
     "    var __cache = Object.create(null);",
@@ -62,10 +64,17 @@ function generate() {
     '    __modules["./runtime.js"] = function (module, exports, require) {',
     indent(runtime, 6),
     "    };",
+    '    __modules["./i18n.js"] = function (module, exports, require) {',
+    indent(i18n, 6),
+    "    };",
+    '    __modules["./locale-sync.js"] = function (module, exports, require) {',
+    indent(localeSync, 6),
+    "    };",
     '    __modules["./client.js"] = function (module, exports, require) {',
     indent(client, 6),
     "    };",
     "    function __require(id) {",
+    "      if (__modules[id] === undefined) return outerRequire(id);",
     "      var cached = __cache[id];",
     "      if (cached !== undefined) return cached.exports;",
     "      var module = { exports: {} };",

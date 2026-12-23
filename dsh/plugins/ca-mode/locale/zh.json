@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "CA 模式",
+    "description": "为 DSH 增加 CA Agent 预设、本地化的 CA 模式首页入口，以及受管 VS Code 显示语言协同。",
+    "detail": "DETAIL.md"
+  }
+}

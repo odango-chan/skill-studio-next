@@ -1,9 +1,29 @@
-# SKILL Studio CA Mode — workspace bridge
+# SKILL Studio CA Mode
 
-This bundle owns the DSH-side half of C3 Workspace Binding.
+This bundle owns the DSH-side CA Mode foundation: the CA Agent preset, the
+managed display-language channel, the localized entry copy and the existing C3
+Workspace Binding bridge.
 
 It is intentionally small:
 
+- the bundle registers the `ca` Agent Preset through DSH's official Agent
+  Preset declaration. The preset composes a CA Agent persona with DSH-native
+  file, terminal, search, web, todo and compaction tools. It does not implement
+  an Agent loop, Session, tool, permission, filesystem or terminal;
+- while this bundle is selected, `ca` is the default for new Sessions. A user
+  profile patch can still choose another default, and disabling the bundle
+  restores the shipped default;
+- the browser half registers one DSH locale namespace (`skillStudio.caMode`)
+  with `zh` and `en` dictionaries and follows the active DSH locale through the
+  official `ctx.locale` service. In a blank Session using the `ca` preset it
+  contributes the composer guide and a compact subtitle/tagline through official
+  slots. It never registers a second i18n runtime or language selector;
+- in a managed C instance, the extension serves `vscode.env.language` on the
+  existing loopback adapter. The browser half applies the mapped DSH locale
+  (`zh` or `en`, unsupported languages fall back to `en`) with
+  `ctx.locale.setLocale()` and posts an observed-locale acknowledgement. A
+  standalone DSH serves no such route and keeps its own locale. No language
+  change restarts DSH, creates a Session or rebuilds the iframe;
 - the Host half registers three authenticated, same-origin routes under
   `/__skill-studio/ca/workspace/`;
 - the browser half reads the revision C serves through the existing loopback
@@ -46,6 +66,20 @@ second port, or manage themes. The durable DSH Workspace registry is a separate
 concept from the Session working directory this bridge updates.
 
 The editor (`ca/editor.open`) hook is not implemented by this bundle.
+
+## Pinned-version limitations
+
+DeepSeek Harness `0.3.0-rc.2` has no official Slot for the main new-session
+headline. Only an embedded `conversation.content` Factory occurrence accepts a
+`headline` prop; the main occurrence used by the new-session page does not.
+The CA Mode title therefore cannot replace `Into the Unknown` through the
+official Slot API in this version. This bundle does not patch upstream source,
+inject CSS/DOM, or shadow the shipped `main` panel to fake it. The blocked
+scenario and the minimal upstream change are tracked in the engineering Issue.
+
+The same version stores user-declared Agent Preset metadata as plain strings and
+localizes only shipped preset ids. The `ca` preset uses the English fallback
+name and description; localized preset metadata remains blocked upstream.
 
 ## Acceptance-only native cwd seam
 

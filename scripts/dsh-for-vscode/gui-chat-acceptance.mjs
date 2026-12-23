@@ -56,7 +56,17 @@ const explicitCodeExecutable = process.env.SSN_VSCODE_EXECUTABLE?.trim() || "";
 const screenshotOverride = process.env.SSN_GUI_SCREENSHOT_DIR?.trim() || "";
 const screenshotDir = screenshotOverride === "" ? null : path.resolve(root, screenshotOverride);
 const tempPrefix = "ssn-c2-gui-";
+let ownedTempRoot = null;
 const pinnedLauncher = process.env.SSN_DSH_LAUNCHER ?? "";
+/** Optional display-language and theme for the isolated VS Code user data. */
+const vscodeLocale = process.env.SSN_GUI_VSCODE_LOCALE?.trim() || "";
+const vscodeColorTheme = process.env.SSN_GUI_COLOR_THEME?.trim() || "";
+/** Optional pre-provisioned extensions dir (for example a language pack). */
+const explicitExtensionsDir = process.env.SSN_GUI_EXTENSIONS_DIR?.trim() || "";
+/** Optional CA Mode home/locale probe for the CA foundation acceptance. */
+const caProbe = process.env.SSN_GUI_CA_PROBE === "1";
+/** Stop after the CA probe, keeping the rest of the matrix NOT_RUN. */
+const caOnly = process.env.SSN_GUI_CA_ONLY === "1";
 /**
  * The managed instance record normally carries the probed DSH version. Some
  * launcher shapes cannot answer `--version`, so an acceptance runner that
@@ -100,6 +110,11 @@ const STEP_DEFINITIONS = [
     id: "GUI.04",
     name: "the Chat Webview shell frames the REAL DSH Web UI from the loopback adapter",
     required: true,
+  },
+  {
+    id: "GUI.16",
+    name: "CA Mode entry contribution and managed locale follow are visible in the real VS Code host",
+    required: false,
   },
   {
     id: "GUI.05",
@@ -1451,6 +1466,32 @@ async function closeWindow() {
 function removeTempData() {
   if (!state.tempRoot) return { removed: true, note: "no temp directory was created" };
   for (let attempt = 0; attempt < 4; attempt += 1) {
+    // Fail closed: never recursively remove a caller-supplied or redirected path.
+    try {
+      const target = state.tempRoot;
+      if (
+        ownedTempRoot === null ||
+        target !== ownedTempRoot.path ||
+        !path.isAbsolute(target) ||
+        path.dirname(target) !== ownedTempRoot.parent ||
+        !path.basename(target).startsWith(tempPrefix) ||
+        path.basename(target).length <= tempPrefix.length
+      ) {
+        return { removed: false, note: "cleanup refused: unowned temporary directory" };
+      }
+      const identity = fs.lstatSync(target);
+      if (
+        !identity.isDirectory() ||
+        identity.isSymbolicLink() ||
+        identity.dev !== ownedTempRoot.dev ||
+        identity.ino !== ownedTempRoot.ino ||
+        fs.realpathSync(target) !== target
+      ) {
+        return { removed: false, note: "cleanup refused: temporary directory identity changed" };
+      }
+    } catch {
+      return { removed: false, note: "cleanup refused: cannot verify temporary directory" };
+    }
     try {
       fs.rmSync(state.tempRoot, { recursive: true, force: true });
     } catch {
@@ -1529,12 +1570,23 @@ async function runAcceptance() {
   if (!codeStep.ok) return;
 
   const launchStep = await runStep("GUI.02", async () => {
-    state.tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), tempPrefix));
+    const tempParent = fs.realpathSync(os.tmpdir());
+    state.tempRoot = fs.mkdtempSync(path.join(tempParent, tempPrefix));
+    const identity = fs.lstatSync(state.tempRoot);
+    ownedTempRoot = {
+      path: state.tempRoot,
+      parent: tempParent,
+      dev: identity.dev,
+      ino: identity.ino,
+    };
     state.workspace = path.join(state.tempRoot, "project-a");
     state.workspaceB = path.join(state.tempRoot, "project-b");
     state.workspaceC = path.join(state.tempRoot, "project-c");
     state.userDataDir = path.join(state.tempRoot, "user-data");
-    state.extensionsDir = path.join(state.tempRoot, "extensions");
+    state.extensionsDir =
+      explicitExtensionsDir === ""
+        ? path.join(state.tempRoot, "extensions")
+        : path.resolve(explicitExtensionsDir);
     for (const folder of [state.workspace, state.workspaceB, state.workspaceC]) {
       fs.mkdirSync(folder, { recursive: true });
     }
@@ -1543,15 +1595,20 @@ async function runAcceptance() {
     fs.writeFileSync(path.join(state.workspaceC, "marker.txt"), "PROJECT-C-MARKER\n", "utf8");
     // Optional pinned DSH launcher (verified baseline series) for this isolated
     // VS Code profile; otherwise the extension resolves the installed DSH.
-    if (pinnedLauncher !== "") {
+    if (pinnedLauncher !== "" || vscodeLocale !== "" || vscodeColorTheme !== "") {
       const settingsDirectory = path.join(state.userDataDir, "User");
       fs.mkdirSync(settingsDirectory, { recursive: true });
       fs.writeFileSync(
         path.join(settingsDirectory, "settings.json"),
         JSON.stringify(
           {
-            "skillStudio.dshChat.autoStartCommand": pinnedLauncher,
-            "skillStudio.dshChat.autoStartTimeoutMs": 120000,
+            ...(pinnedLauncher === ""
+              ? {}
+              : {
+                  "skillStudio.dshChat.autoStartCommand": pinnedLauncher,
+                  "skillStudio.dshChat.autoStartTimeoutMs": 120000,
+                }),
+            ...(vscodeColorTheme === "" ? {} : { "workbench.colorTheme": vscodeColorTheme }),
           },
           null,
           2,
@@ -1579,6 +1636,7 @@ async function runAcceptance() {
         "--no-sandbox",
         "--disable-gpu-sandbox",
         "--disable-gpu",
+        ...(vscodeLocale === "" ? [] : [`--locale=${vscodeLocale}`]),
         state.workspace,
       ],
       { env: childEnvironment, stdio: "ignore", windowsHide: true },
@@ -1686,6 +1744,64 @@ async function runAcceptance() {
     };
   });
   if (!frameStep.ok) return;
+
+  if (caProbe) {
+    await runStep("GUI.16", async () => {
+      const expectedLocale = vscodeLocale.toLowerCase().startsWith("zh")
+        ? "zh"
+        : vscodeLocale === ""
+          ? null
+          : "en";
+      let lastObserved = null;
+      const observed = await waitFor(async () => {
+        const value = await state.dsh.eval(`(async () => {
+          const prefix = ${JSON.stringify(state.adapter?.prefix ?? "")};
+          const state = await fetch(prefix + "/__skill-studio/locale-state", {
+            headers: { accept: "application/json" },
+          }).then((response) => response.json()).catch(() => null);
+          const dock = document.querySelector('[data-skill-studio="ca-mode-home"]');
+          const bodyText = document.body?.innerText || "";
+          return {
+            documentLang: document.documentElement.lang,
+            bridgeLocale: state?.locale ?? null,
+            bridgeVscodeLanguage: state?.vscodeLanguage ?? null,
+            bridgeRevision: state?.revision ?? null,
+            preset: document.querySelector(".cubgiG_seatLabel")?.textContent ?? null,
+            hasCaHome: Boolean(dock),
+            homeText: dock?.innerText ?? "",
+            guideText: document.querySelector('[data-composer-placeholder="true"]')?.textContent ?? "",
+            headlineStillNative: /探索未至之境|Into the Unknown/.test(bodyText),
+          };
+        })()`);
+        lastObserved = value;
+        if (!value?.hasCaHome || value.bridgeLocale === null) return null;
+        if (expectedLocale !== null && value.bridgeLocale !== expectedLocale) return null;
+        if (value.bridgeLocale === "zh" && value.documentLang !== "zh-CN") return null;
+        if (value.bridgeLocale === "en" && value.documentLang !== "en") return null;
+        return value;
+      }, 30_000);
+      assertCondition(
+        observed,
+        `the CA Mode home or managed locale bridge did not become observable: ${JSON.stringify(lastObserved)}`,
+      );
+      const dshScreenshot = await captureDshScreenshot("ca-home-dsh.png");
+      const workbenchScreenshot = await captureScreenshot(
+        state.client,
+        state.pageSession,
+        "ca-home-workbench.png",
+      );
+      return {
+        ...observed,
+        expectedLocale,
+        screenshots: { dsh: dshScreenshot, workbench: workbenchScreenshot },
+        note:
+          observed.headlineStillNative === true
+            ? "Native new-session headline is still present (pinned DSH has no official main-home headline slot)."
+            : "Native new-session headline was not detected by this probe.",
+      };
+    });
+  }
+  if (caProbe && caOnly) return;
 
   const sendStep = await runStep("GUI.05", async () => {
     const submitted = await sendChatMessage(state.dsh, replyPrompt);
