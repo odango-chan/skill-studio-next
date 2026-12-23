@@ -1674,13 +1674,21 @@ window.__ModuleLoader__.load({
                   resolve();
               this.readyWaiters.clear();
           }
-          async waitForWorkspaceReady() {
+          async waitForWorkspaceReady(revision) {
               if (this.disposed || this.env.workspaces.list.getSnapshot().phase === "ready")
                   return;
               await new Promise((resolve) => {
-                  this.readyWaiters.add(resolve);
+                  const finish = () => {
+                      this.readyWaiters.delete(finish);
+                      this.targetChangeWaiters.delete(finish);
+                      resolve();
+                  };
+                  this.readyWaiters.add(finish);
+                  this.targetChangeWaiters.add(finish);
                   // Close the subscribe/check race if the baseline arrived just before registration.
                   this.resolveReadyWaiters();
+                  if (this.disposed || revision !== this.targetRevision)
+                      finish();
               });
           }
           resolveSessionReadyWaiters() {
@@ -1690,12 +1698,20 @@ window.__ModuleLoader__.load({
                   resolve();
               this.sessionReadyWaiters.clear();
           }
-          async waitForSessionReady() {
+          async waitForSessionReady(revision) {
               if (this.disposed || this.env.sessions.list.getSnapshot().phase === "ready")
                   return;
               await new Promise((resolve) => {
-                  this.sessionReadyWaiters.add(resolve);
+                  const finish = () => {
+                      this.sessionReadyWaiters.delete(finish);
+                      this.targetChangeWaiters.delete(finish);
+                      resolve();
+                  };
+                  this.sessionReadyWaiters.add(finish);
+                  this.targetChangeWaiters.add(finish);
                   this.resolveSessionReadyWaiters();
+                  if (this.disposed || revision !== this.targetRevision)
+                      finish();
               });
           }
           async waitForTargetChange(revision) {
@@ -1759,9 +1775,11 @@ window.__ModuleLoader__.load({
               const revision = this.targetRevision;
               if (path === null)
                   return;
-              await this.waitForWorkspaceReady();
-              await this.waitForSessionReady();
-              if (this.disposed || this.targetPath !== path)
+              await this.waitForWorkspaceReady(revision);
+              if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
+                  return;
+              await this.waitForSessionReady(revision);
+              if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
                   return;
               const snapshot = this.env.workspaces.list.getSnapshot();
               let target = snapshot.items.find((item) => normalizePath(item.path, this.platform) === normalizePath(path, this.platform));
@@ -1778,7 +1796,7 @@ window.__ModuleLoader__.load({
                       });
                       return;
                   }
-                  if (this.disposed || this.targetPath !== path)
+                  if (this.disposed || this.targetPath !== path || this.targetRevision !== revision)
                       return;
               }
               if (this.appliedWorkspaceId === target.workspaceId)
@@ -2000,7 +2018,7 @@ window.__ModuleLoader__.load({
                       currentSelection: uiSession?.adapter?.current,
                       storage,
                       platform: typeof process === "undefined" ? "" : process.platform,
-                    })
+                  })
                   : undefined;
               if (workspaceNavigation !== undefined) {
                   ctx.effect(() => workspaceNavigation.start(), "ca-mode: per-workspace Session navigation");
