@@ -91,6 +91,36 @@ describe("WorkspaceSessionNavigation", () => {
     stop();
   });
 
+  it("waits for DSH native Workspace opening before resolving target navigation", async () => {
+    const workspaces = source({
+      phase: "ready",
+      items: [{ workspaceId: "wc", path: "/work/c", sessionIds: [] }],
+      archivedSessionIds: [],
+    });
+    const sessions = source({ byId: {} });
+    let finishOpen!: () => void;
+    const opened = new Promise<void>(resolve => { finishOpen = resolve; });
+    let settled = false;
+    const navigation = new WorkspaceSessionNavigation({
+      workspaces: { list: workspaces, create: async input => ({ workspaceId: "created", path: input.path, sessionIds: [] }) },
+      sessions: { list: sessions },
+      uiWorkspace: {
+        openSession: () => {},
+        openWorkspace: async () => { await opened; },
+      },
+      getCurrentSessionId: () => null,
+      platform: "linux",
+    });
+    const stop = navigation.start();
+    const target = navigation.setTargetPath("/work/c").then(() => { settled = true; });
+    await tick();
+    expect(settled).toBe(false);
+    finishOpen();
+    await target;
+    expect(settled).toBe(true);
+    stop();
+  });
+
   it("remembers a manually selected Session under its owning Workspace", async () => {
     const workspaces = source({
       phase: "ready",
