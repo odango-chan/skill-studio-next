@@ -101,17 +101,30 @@ describe("logical window adoption and Session persistence", () => {
     });
     writeSession(record, "session-existing");
     const probes = adoptionProbes(record);
+    const redeemLaunchToken = vi.fn(probes.redeemLaunchToken);
     const manager = createManager(storage, secrets, {
       windowId: "stable-window-a",
       windowSessionId: "renderer-session-1",
       legacyWindowId: "renderer-session-1",
       windowIdentitySource: "vscode-log-uri",
       ...probes,
+      redeemLaunchToken,
     });
 
     await seed(secrets, manager, record);
     const adopted = await manager.adopt();
     expect(adopted).toMatchObject({ status: "adopted", instanceId: record.instanceId });
+    expect(manager.getRecentlyAuthenticatedInstance()).toMatchObject({
+      instanceId: record.instanceId,
+      authority: record.authority,
+      started: false,
+    });
+    await expect(manager.authenticate()).resolves.toMatchObject({
+      authority: record.authority,
+      port: record.port,
+      cookie: "dsh-auth=1",
+    });
+    expect(redeemLaunchToken).toHaveBeenCalledTimes(1);
     const persisted = manager.registry.get(record.instanceId);
     expect(persisted).toMatchObject({
       windowId: "stable-window-a",
