@@ -119,7 +119,8 @@ export function request(
  * Redeem a launch URL (`dsh web: http://127.0.0.1:<port>/?token=…`) for the
  * browser-session cookie it mints.
  *
- * This is DSH's native local-client Session Cookie bootstrap, not a Studio-owned authentication system. It is DSH's own supported local-client
+ * This is DSH's native local-client Session Cookie bootstrap, not a Studio-owned
+ * authentication system. It is DSH's own supported local-client
  * handshake: the `?token=` is bound to the exact authority that printed it, so it
  * proves both the process identity and the authority, and it needs no access to
  * the user's credential document. The returned authority is the URL's authority;
