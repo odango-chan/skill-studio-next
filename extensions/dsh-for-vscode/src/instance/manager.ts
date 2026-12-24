@@ -486,6 +486,14 @@ export class DshInstanceManager {
   private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
+  /** Short-lived cookie returned by the adoption proof; avoids redeeming the same
+   * launch token again during the immediately following Chat connection. */
+  private authenticatedHostCache: {
+    instanceId: string;
+    host: RedeemedHost;
+    verifiedAt: number;
+  } | null = null;
+  private static readonly AUTHENTICATED_HOST_CACHE_MS = 10_000;
   private readonly childExitedHandler: (code: number | null, signal: string | null) => void;
   private childWatched = false;
 
@@ -2596,6 +2604,11 @@ export class DshInstanceManager {
       this.assertLifecycleFence(fence, "restore:adopted");
       this.record = persisted;
       this.ownsHost = true;
+      this.authenticatedHostCache = {
+        instanceId: fresh.instanceId,
+        host: verified.host,
+        verifiedAt: Date.now(),
+      };
       this.dshVersion =
         typeof persisted.dshVersion === "string" && persisted.dshVersion !== ""
           ? persisted.dshVersion
@@ -2612,9 +2625,10 @@ export class DshInstanceManager {
     }
     if (!verifiedHost) return null;
     this.startHeartbeat();
-    // C4: an adopted instance was booted by a previous host; re-read the controlled
-    // profile and verify the B plugins against the live boot document.
-    await this.refreshPluginStatuses(true).catch((error: unknown) => {
+    // Plugin inventory is not part of Chat readiness. Do not hold up the user's
+    // restored Chat on a profile/boot-document inspection; refresh it in the
+    // background after the verified instance has already been handed to the view.
+    void this.refreshPluginStatuses(true).catch((error: unknown) => {
       this.log("plugins.verify.failed", { error: String(error) });
     });
     return { host: verifiedHost };
@@ -4114,13 +4128,48 @@ export class DshInstanceManager {
    * `dsh-auth.ts` both satisfy this contract. Without a redeemer the instance is
    * still identity-verified through its listener ownership, but Chat cannot attach.
    */
+  /** Return the just-adopted instance without repeating the lifecycle lock and
+   * process probe in the same activation turn. The launch token has already been
+   * redeemed and the authenticated host is cached for this short hand-off window. */
+  getRecentlyAuthenticatedInstance(): ManagerHostInfo | null {
+    const record = this.record;
+    const host = this.hostInfo;
+    const cached = this.authenticatedHostCache;
+    if (
+      !record ||
+      !host ||
+      !this.ownsHost ||
+      !cached ||
+      cached.instanceId !== record.instanceId ||
+      cached.host.authority !== host.authority ||
+      Date.now() - cached.verifiedAt > DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return null;
+    }
+    return { ...host, started: false };
+  }
+
   async authenticate(): Promise<RedeemedHost | null> {
     const record = this.record;
     if (!record) return null;
+    const cached = this.authenticatedHostCache;
+    if (
+      this.hostInfo?.instanceId === record.instanceId &&
+      this.ownsHost &&
+      cached?.instanceId === record.instanceId &&
+      cached.host.authority === (record.authority ?? `127.0.0.1:${record.port}`) &&
+      Date.now() - cached.verifiedAt <= DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return cached.host;
+    }
     const launchUrl = await this.readLaunchUrl(record.instanceId);
     if (!launchUrl) return null;
     const authority = record.authority ?? `127.0.0.1:${record.port}`;
-    return this.redeemAndValidate(launchUrl, authority);
+    const host = await this.redeemAndValidate(launchUrl, authority);
+    if (host) {
+      this.authenticatedHostCache = { instanceId: record.instanceId, host, verifiedAt: Date.now() };
+    }
+    return host;
   }
 
   private async redeemAndValidate(
