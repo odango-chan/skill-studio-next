@@ -2439,6 +2439,31 @@ export class DshInstanceManager {
         });
         return null;
       }
+      // A same-window record can be adopted only after its previous Extension
+      // Host is gone (or has explicitly handed off as DORMANT). This also prevents
+      // two overlapping Extension Hosts from both adopting the same DSH process.
+      // The probe is intentionally a cheap native PID existence check; full OS
+      // process identity is reserved for destructive Stop operations.
+      if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        const ownerProbeStartedAt = Date.now();
+        const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+        this.assertLifecycleFence(fence, "restore:owner-liveness");
+        this.log("instance.restore.owner-liveness", {
+          instanceId: fresh.instanceId,
+          ownerPid: fresh.windowProcessId,
+          ownerAlive,
+          elapsedMs: Date.now() - ownerProbeStartedAt,
+        });
+        if (ownerAlive !== false) {
+          this.log("instance.restore.owner-alive", {
+            instanceId: fresh.instanceId,
+            ownerPid: fresh.windowProcessId,
+            ownerAlive,
+            state: fresh.state,
+          });
+          return null;
+        }
+      }
       // A STARTING record is a persisted launch intent that never committed; a
       // CLEANUP_PENDING record is a stop/startup cleanup that did not finish. Both
       // are recovered by proving the old service gone before any new start — never
