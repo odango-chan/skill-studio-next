@@ -614,8 +614,8 @@ export class DshInstanceManager {
    */
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    this.initialized = true;
     await this.cleanupStoppedInstances();
+    this.initialized = true;
   }
 
   /**
@@ -637,7 +637,12 @@ export class DshInstanceManager {
     }
     try {
       this.assertLifecycleFence(lifecycle.fence, "adopt:begin");
+      // This fenced cleanup is also the manager's one-time initialization.
+      // The activation path calls adopt() before the Chat view resolves, so a
+      // separate initialize() call would acquire the same lifecycle fence and
+      // scan/clean the registry a second time.
       await this.cleanupStoppedInstances(lifecycle.fence);
+      this.initialized = true;
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
