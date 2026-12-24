@@ -2439,32 +2439,6 @@ export class DshInstanceManager {
         });
         return null;
       }
-      // A DORMANT record is the old host's explicit handoff: it marked the
-      // record and released its coordination context, so its process may still
-      // be exiting while this host adopts. Every other live state still names a
-      // live owner; adoption requires that owner's Extension Host to be
-      // provably gone, otherwise two hosts would own one instance. UNKNOWN
-      // liveness fails closed.
-      if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
-        const ownerProbeStartedAt = Date.now();
-        const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
-        this.assertLifecycleFence(fence, "restore:owner-liveness");
-        this.log("instance.restore.owner-liveness", {
-          instanceId: fresh.instanceId,
-          ownerPid: fresh.windowProcessId,
-          ownerAlive,
-          elapsedMs: Date.now() - ownerProbeStartedAt,
-        });
-        if (ownerAlive !== false) {
-          this.log("instance.restore.owner-alive", {
-            instanceId: fresh.instanceId,
-            ownerPid: fresh.windowProcessId,
-            ownerAlive,
-            state: fresh.state,
-          });
-          return null;
-        }
-      }
       // A STARTING record is a persisted launch intent that never committed; a
       // CLEANUP_PENDING record is a stop/startup cleanup that did not finish. Both
       // are recovered by proving the old service gone before any new start — never
@@ -2475,6 +2449,32 @@ export class DshInstanceManager {
         fresh.state === INSTANCE_STATE.STOPPING ||
         fresh.state === INSTANCE_STATE.CLEANUP_PENDING
       ) {
+        // Only interrupted launch/stop recovery needs to wait for the previous
+        // Extension Host to disappear before reconciling an unfinished process.
+        // For an ordinary RUNNING instance, the exact DSH-native launch-token
+        // redemption below proves the service at its recorded loopback authority;
+        // the same-window lifecycle fence and per-instance claim already serialize
+        // adoption. A PowerShell PID probe here only delays normal Reload takeover.
+        if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+          const ownerProbeStartedAt = Date.now();
+          const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+          this.assertLifecycleFence(fence, "restore:owner-liveness");
+          this.log("instance.restore.owner-liveness", {
+            instanceId: fresh.instanceId,
+            ownerPid: fresh.windowProcessId,
+            ownerAlive,
+            elapsedMs: Date.now() - ownerProbeStartedAt,
+          });
+          if (ownerAlive !== false) {
+            this.log("instance.restore.owner-alive", {
+              instanceId: fresh.instanceId,
+              ownerPid: fresh.windowProcessId,
+              ownerAlive,
+              state: fresh.state,
+            });
+            return null;
+          }
+        }
         this.log("instance.restore.unfinished-start", {
           instanceId: fresh.instanceId,
           state: fresh.state,
