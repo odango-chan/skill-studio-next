@@ -1,15 +1,14 @@
 /** Startup reveal is a one-shot UI decision, not a process lifecycle action. */
 export interface StartupVisibility {
   enabled: boolean;
-  trusted: boolean;
   testHost: boolean;
   visible: boolean;
   previouslyHidden: boolean;
 }
 
 export function shouldRevealChatOnStartup(state: StartupVisibility): boolean {
-  const { enabled, trusted, testHost, visible, previouslyHidden } = state;
-  return enabled && trusted && !testHost && !visible && !previouslyHidden;
+  const { enabled, testHost, visible, previouslyHidden } = state;
+  return enabled && !testHost && !visible && !previouslyHidden;
 }
 
 /** A visibility event from the old folder must not suppress a new folder's reveal. */
