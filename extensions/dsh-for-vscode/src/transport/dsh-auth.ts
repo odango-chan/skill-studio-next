@@ -1,5 +1,5 @@
 /**
- * DSH launch-URL authentication (C2 transport, ported from the verified demo).
+ * DSH native launch-URL Session Cookie bootstrap (C2 transport, ported from the verified demo).
  *
  * The DSH Web UI mints a one-shot signed browser-session cookie for its own
  * launch URL (`dsh web: http://127.0.0.1:<port>/?token=…`). A VS Code Webview
