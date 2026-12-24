@@ -12,7 +12,20 @@ export function shouldRevealChatOnStartup(state: StartupVisibility): boolean {
   return enabled && trusted && !testHost && !visible && !previouslyHidden;
 }
 
-/** A workspace may change while the logical VS Code window remains the same. */
+/** A visibility event from the old folder must not suppress a new folder's reveal. */
+export interface ChatVisibilityPreference {
+  workspaceKey: string;
+  hidden: boolean;
+}
+
+export function hiddenForWorkspace(
+  previous: ChatVisibilityPreference | undefined,
+  workspaceKey: string,
+): boolean {
+  return previous?.workspaceKey === workspaceKey && previous.hidden === true;
+}
+
+/** Store the last workspace and visibility together, isolated by logical window. */
 export function chatVisibilityKey(windowId: string): string {
-  return `dshChat.hidden.${windowId}`;
+  return `dshChat.visibility.${windowId}`;
 }
