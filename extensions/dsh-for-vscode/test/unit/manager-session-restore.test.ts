@@ -192,13 +192,14 @@ describe("logical window adoption and Session persistence", () => {
     expect(probes.probeAlive).not.toHaveBeenCalled();
   });
 
-  it("refuses to become a second owner when the recorded Extension Host is still alive", async () => {
+  it("adopts a running same-window instance without waiting for the old Extension Host PID probe", async () => {
     const storage = tempDirectory("ssn-window-owner-alive-");
     const secrets = new MemorySecrets();
     const record = makeRecord({
       instanceId: "live-owner-record",
       windowId: "stable-window-a",
       windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
     });
     const probes = adoptionProbes(record, true);
     const manager = createManager(storage, secrets, {
@@ -209,13 +210,13 @@ describe("logical window adoption and Session persistence", () => {
 
     await seed(secrets, manager, record);
     const adopted = await manager.adopt();
-    expect(adopted.status).toBe("none");
+    expect(adopted).toMatchObject({ status: "adopted", instanceId: record.instanceId });
+    expect(probes.probeAlive).not.toHaveBeenCalled();
     expect(manager.registry.get(record.instanceId)).toMatchObject({
       windowId: "stable-window-a",
-      windowProcessId: 1111,
+      windowProcessId: 2222,
       state: INSTANCE_STATE.RUNNING,
     });
-    expect(probes.probeAlive).toHaveBeenCalledWith(1111);
   });
 
   it("persists the observed Session and reports concrete reasons when it cannot be restored", async () => {
