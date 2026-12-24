@@ -2561,6 +2561,11 @@ export class DshInstanceManager {
             "refusing to start a second instance. Use SKILL Studio: Stop DSH if it should be stopped.",
         );
       }
+      if (!verified.host) {
+        throw new InstanceUnverifiedError(
+          "The DSH launch token was not returned by the verified service; refusing to adopt it.",
+        );
+      }
       this.log("instance.restored", {
         instanceId: fresh.instanceId,
         authority: chosen.authority,
