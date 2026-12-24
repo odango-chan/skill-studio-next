@@ -152,6 +152,7 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
       })),
       record: { instanceId: "adapter-port-fast-path" },
       ownsHost: true,
+      restorableSession: vi.fn(() => ({ sessionId: null, reason: "no-observed-session" })),
       touchRecord: vi.fn(() => persist.promise),
     };
     const adapter = {
