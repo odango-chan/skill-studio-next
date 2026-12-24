@@ -331,7 +331,6 @@ export interface InstanceManagerOptions {
   getAutoStartCommand?: () => string;
   getAutoStartTimeoutMs?: () => number;
   getStopOnExit?: () => boolean;
-  isTrusted?: () => boolean;
   findLauncher?: (options: {
     platform: Platform;
     env: NodeJS.ProcessEnv;
@@ -817,19 +816,7 @@ export class DshInstanceManager {
   private async startOwnHost(fence: LifecycleFence): Promise<ManagerHostInfo> {
     this.assertLifecycleFence(fence, "start:begin");
     const configured = this.options.getAutoStartCommand?.() ?? "";
-    const trusted = this.options.isTrusted?.() === true;
-    const resolved = resolveAutoStartCommand({ configured, trusted, platform: this.platform });
-    if (resolved.refusedReason !== null) {
-      this.log("instance.autostart.refused", {
-        reason: resolved.refusedReason,
-        configured: configured !== "",
-        isTrusted: trusted,
-      });
-      throw new Error(
-        "The workspace is in Restricted Mode, so the configured `skillStudio.dshChat.autoStartCommand` launcher was not started. " +
-          "Trust the workspace, or configure that machine-scoped launcher in your user settings, then retry.",
-      );
-    }
+    const resolved = resolveAutoStartCommand({ configured, platform: this.platform });
     const launcher =
       resolved.command !== null
         ? { command: resolved.command, args: [], label: "configured" }
