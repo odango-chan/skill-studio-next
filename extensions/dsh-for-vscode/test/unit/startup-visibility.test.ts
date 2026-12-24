@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { chatVisibilityKey, shouldRevealChatOnStartup } from "../../src/chat/startup-visibility.js";
+import {
+  chatVisibilityKey,
+  hiddenForWorkspace,
+  shouldRevealChatOnStartup,
+} from "../../src/chat/startup-visibility.js";
 
 describe("DSH Chat startup visibility", () => {
   const defaults = {
@@ -18,8 +22,27 @@ describe("DSH Chat startup visibility", () => {
     expect(shouldRevealChatOnStartup({ ...defaults, visible: true })).toBe(false);
   });
 
-  it("respects a hidden view on a reload or native Open Folder", () => {
-    expect(shouldRevealChatOnStartup({ ...defaults, previouslyHidden: true })).toBe(false);
+  it("respects a hidden view when reloading the same workspace", () => {
+    const previous = { workspaceKey: "A", hidden: true };
+    const previouslyHidden = hiddenForWorkspace(previous, "A");
+    expect(shouldRevealChatOnStartup({ ...defaults, previouslyHidden })).toBe(false);
+  });
+
+  it("does not let a hidden event during Open Folder suppress the destination", () => {
+    const previous = { workspaceKey: "A", hidden: true };
+    const previouslyHidden = hiddenForWorkspace(previous, "B");
+    expect(shouldRevealChatOnStartup({ ...defaults, previouslyHidden })).toBe(true);
+  });
+
+  it("also reveals DSH when switching back to an earlier folder", () => {
+    const previous = { workspaceKey: "B", hidden: true };
+    const previouslyHidden = hiddenForWorkspace(previous, "A");
+    expect(shouldRevealChatOnStartup({ ...defaults, previouslyHidden })).toBe(true);
+  });
+
+  it("defaults to reveal on the first activation or after a visible reload", () => {
+    expect(hiddenForWorkspace(undefined, "A")).toBe(false);
+    expect(hiddenForWorkspace({ workspaceKey: "A", hidden: false }, "A")).toBe(false);
   });
 
   it("respects opt-out, restricted mode and automated extension-host tests", () => {
