@@ -139,4 +139,51 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     // The Stop must not cause a second ensure/start attempt for the stale call.
     expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
   });
+
+  it("does not wait for the optional adapter-port registry write before connecting Chat", async () => {
+    const persist = deferred<null>();
+    const manager = {
+      initialize: vi.fn(async () => {}),
+      ensureInstance: vi.fn(async () => ({
+        instanceId: "adapter-port-fast-path",
+        authority: "127.0.0.1:12345",
+        port: 12345,
+        started: false,
+      })),
+      record: { instanceId: "adapter-port-fast-path" },
+      ownsHost: true,
+      touchRecord: vi.fn(() => persist.promise),
+    };
+    const adapter = {
+      baseUrl: "http://127.0.0.1:42000",
+      frameUrl: "http://127.0.0.1:42000/chat",
+      port: 42000,
+      health: vi.fn(async () => ({ ok: true, status: 200 })),
+      dispose: vi.fn(),
+    };
+    vi.mocked(startLocalAdapter).mockResolvedValue(adapter as never);
+    const view = new DshChatView({
+      context: {
+        extension: { packageJSON: { version: "0.1.0" } },
+      } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: () => {},
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => ({
+        port: 12345,
+        authority: "127.0.0.1:12345",
+        cookie: "dsh-session=1",
+        source: "dsh-native",
+      }),
+    });
+
+    const result = await view.connect({ reason: "adapter-port-fast-path" });
+    expect(result.error).toBeUndefined();
+    expect(view.isConnected()).toBe(true);
+    expect(manager.touchRecord).toHaveBeenCalledWith({ adapterPort: 42000 });
+
+    persist.resolve(null);
+    await Promise.resolve();
+  });
 });
