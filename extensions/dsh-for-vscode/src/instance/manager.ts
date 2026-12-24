@@ -2455,7 +2455,7 @@ export class DshInstanceManager {
         // redemption below proves the service at its recorded loopback authority;
         // the same-window lifecycle fence and per-instance claim already serialize
         // adoption. A PowerShell PID probe here only delays normal Reload takeover.
-        if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        if (fresh.windowProcessId !== currentHostPid) {
           const ownerProbeStartedAt = Date.now();
           const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
           this.assertLifecycleFence(fence, "restore:owner-liveness");
