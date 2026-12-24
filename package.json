@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/dsh-for-vscode/tsconfig.json",
     "test": "vitest run",
-    "lint": "biome check . --max-diagnostics=100",
+    "lint": "biome check .",
     "build:extension": "node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json",
     "test:extension-host": "pnpm run build:extension && node scripts/dsh-for-vscode/run-host.mjs",
     "test:extension-lifecycle": "pnpm run build:extension && node scripts/dsh-for-vscode/instance-lifecycle.mjs",
