@@ -219,28 +219,16 @@ export function findLauncher(options: LauncherSearchOptions = {}): LauncherCandi
 }
 
 /**
- * Resolve the optional `skillStudio.dshChat.autoStartCommand` override.
- *
- * The setting is contributed with `"scope": "machine"`, so a workspace cannot set
- * it through `.vscode/settings.json`. The workspace-trust gate is a second,
- * independent barrier: a machine/user setting still applies in a workspace that is
- * opened in Restricted Mode, and spawning an executable at the workspace's request
- * while the workspace is untrusted is exactly what the trust model forbids.
- * Restricted Mode therefore refuses the override with an actionable reason instead
- * of running it; the default launcher (a machine installation, not a workspace
- * file) is still resolved when no override is configured.
+ * Resolve the optional machine-scoped `skillStudio.dshChat.autoStartCommand`
+ * override. The setting cannot be supplied by a workspace's `.vscode/settings.json`.
  */
 export function resolveAutoStartCommand(
-  options: { configured?: unknown; trusted?: boolean; platform?: Platform } = {},
-): { command: string | null; source: "configured" | "default"; refusedReason: string | null } {
+  options: { configured?: unknown; platform?: Platform } = {},
+): { command: string | null; source: "configured" | "default"; refusedReason: null } {
   const configured = typeof options.configured === "string" ? options.configured.trim() : "";
-  if (configured === "") {
-    return { command: null, source: "default", refusedReason: null };
-  }
-  if (options.trusted !== true) {
-    return { command: null, source: "configured", refusedReason: "workspace-restricted" };
-  }
-  return { command: configured, source: "configured", refusedReason: null };
+  return configured === ""
+    ? { command: null, source: "default", refusedReason: null }
+    : { command: configured, source: "configured", refusedReason: null };
 }
 
 /** Parse the launch URL out of `dsh web` output. */
