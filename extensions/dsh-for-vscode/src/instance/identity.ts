@@ -909,56 +909,7 @@ export async function verifyInstance(
       process: identity.process,
     };
   }
-  // A successful token redemption already returned above. This branch is reached
-  // only for a rejected or unreachable token, so it cannot authorize adoption.
-  // Keep the existing fail-closed gone/unverified classification below.
-  if (authority.status === "unknown") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "none") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-listener-missing",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "foreign") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-authority-foreign",
-      process: identity.process,
-    };
-  }
-  const listener = authority.process;
-  if (!listener) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  const recordPatch = serviceRecordFields(listener, {
-    port: record.port,
-    authority: record.authority,
-    instanceDirectory: record.instanceDirectory ?? "",
-  });
-  const sameProcess = identity.status === PROCESS_IDENTITY.VERIFIED && listener.pid === target.pid;
-  return {
-    ok: true,
-    state: "alive",
-    reason: sameProcess ? "verified" : "service-reidentified",
-    process: listener,
-    host,
-    recordPatch,
-  };
+
 }
 
 /**
