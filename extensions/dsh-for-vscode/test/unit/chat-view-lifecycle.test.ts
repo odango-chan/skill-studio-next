@@ -32,6 +32,45 @@ function deferred<T>(): Deferred<T> {
 }
 
 describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
+  it("starts connection timing before awaiting activation adoption and reports phase durations", async () => {
+    const adoption = deferred<void>();
+    const events: Array<{ event: string; data?: Record<string, unknown> }> = [];
+    const manager = {
+      initialize: vi.fn(async () => {}),
+      ensureInstance: vi.fn(async () => {
+        throw new Error("expected test stop after adoption");
+      }),
+      record: null,
+      ownsHost: false,
+    };
+    const view = new DshChatView({
+      context: {
+        extension: { packageJSON: { version: "0.1.0" } },
+      } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: (event, data) => events.push({ event, data }),
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => null,
+      activationAdoption: adoption.promise,
+    });
+
+    const connecting = view.connect({ reason: "activation-timing-test" });
+    expect(events.some((entry) => entry.event === "dshChat.connect.started")).toBe(true);
+    expect(manager.ensureInstance).not.toHaveBeenCalled();
+
+    adoption.resolve();
+    const result = await connecting;
+    expect(result.error).toContain("expected test stop after adoption");
+    const settled = events.find((entry) => entry.event === "dshChat.connect.adoption-settled");
+    expect(typeof settled?.data?.elapsedMs).toBe("number");
+    const failed = events.find((entry) => entry.event === "dshChat.connect.instance-failed");
+    expect(typeof failed?.data?.elapsedMs).toBe("number");
+    expect(typeof failed?.data?.totalElapsedMs).toBe("number");
+    expect(manager.initialize).toHaveBeenCalledTimes(1);
+    expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
+  });
+
   it("does not let an in-flight Connect or Reconnect install an adapter after Stop", async () => {
     const ensureCalled = deferred<void>();
     const ensureResult = deferred<ManagerHostInfo>();
