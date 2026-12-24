@@ -648,9 +648,13 @@ export class DshInstanceManager {
       // The activation path calls adopt() before the Chat view resolves, so a
       // separate initialize() call would acquire the same lifecycle fence and
       // scan/clean the registry a second time.
+      const cleanupStartedAt = Date.now();
       await this.cleanupStoppedInstances(lifecycle.fence);
+      this.log("instance.adopt.cleanup", { elapsedMs: Date.now() - cleanupStartedAt });
       this.initialized = true;
+      const restoreStartedAt = Date.now();
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
+      this.log("instance.adopt.restore", { elapsedMs: Date.now() - restoreStartedAt, restored: restored !== null });
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
       this.hostInfo = restored.host;
@@ -2331,7 +2335,13 @@ export class DshInstanceManager {
       }
       restoreLaunchGuard = launchGuard.claim;
     }
+    const instanceClaimStartedAt = Date.now();
     const acquired = await this.acquireClaim(chosen.instanceId);
+    this.log("instance.restore.instance-claim", {
+      instanceId: chosen.instanceId,
+      elapsedMs: Date.now() - instanceClaimStartedAt,
+      acquired: acquired.ok,
+    });
     if (restoreLaunchGuard) {
       await releaseInstanceClaim(restoreLaunchGuard, {
         log: (event, data) => this.log(event, data),
@@ -2484,6 +2494,7 @@ export class DshInstanceManager {
             "refusing to start a second instance.",
         );
       }
+      const verifyStartedAt = Date.now();
       const verified = await verifyInstance(fresh, {
         probeProcess: this.probeProcess,
         probeListener: this.probeListener,
@@ -2501,6 +2512,12 @@ export class DshInstanceManager {
         },
       });
       this.assertLifecycleFence(fence, "restore:verify");
+      this.log("instance.restore.verify", {
+        instanceId: fresh.instanceId,
+        elapsedMs: Date.now() - verifyStartedAt,
+        ok: verified.ok,
+        reason: verified.reason,
+      });
       if (!verified.ok) {
         this.log("instance.restore.failed", {
           instanceId: fresh.instanceId,
