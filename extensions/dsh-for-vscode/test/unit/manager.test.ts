@@ -41,7 +41,6 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     // Windows PID probe is unavailable, so declare the previous host dead.
     probeAlive: async () => false,
     getStopOnExit: () => true,
-    isTrusted: () => true,
     getAutoStartCommand: () => "",
     probeDshVersion: async () => "0.2.2-rc.5",
     claimHelperScript: path.join(extensionPath, "resources", "claim-instance.ps1"),
