@@ -3,8 +3,8 @@
  * Secondary Side Bar, framed through the loopback adapter.
  *
  * This module owns only the view-level state machine. The managed instance
- * lifecycle lives in `instance/manager.ts`; the launch-token handshake in
- * `transport/dsh-auth.ts`; the authenticated loopback bridge in
+ * lifecycle lives in `instance/manager.ts`; the DSH-native Session Cookie bootstrap in
+ * `transport/dsh-auth.ts`; the loopback bridge in
  * `transport/local-adapter.ts`; the HTML shell in `chat/shell.ts`.
  *
  * Non-negotiables (C2):
