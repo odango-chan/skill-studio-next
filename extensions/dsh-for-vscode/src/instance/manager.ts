@@ -2446,8 +2446,15 @@ export class DshInstanceManager {
       // provably gone, otherwise two hosts would own one instance. UNKNOWN
       // liveness fails closed.
       if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        const ownerProbeStartedAt = Date.now();
         const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
         this.assertLifecycleFence(fence, "restore:owner-liveness");
+        this.log("instance.restore.owner-liveness", {
+          instanceId: fresh.instanceId,
+          ownerPid: fresh.windowProcessId,
+          ownerAlive,
+          elapsedMs: Date.now() - ownerProbeStartedAt,
+        });
         if (ownerAlive !== false) {
           this.log("instance.restore.owner-alive", {
             instanceId: fresh.instanceId,
