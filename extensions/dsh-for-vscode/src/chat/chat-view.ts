@@ -710,7 +710,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.themeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       this.workspaceSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       this.localeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
-      await this.manager.touchRecord({ adapterPort: adapter.port });
       adapterStartMs = Date.now() - adapterStartStartedAt;
       this.log("dshChat.connect.adapter-ready", {
         adapterPort: adapter.port,
@@ -792,6 +791,21 @@ export class DshChatView implements vscode.WebviewViewProvider {
       label: this.connectedLabel(),
       ownsHost: this.manager.ownsHost,
     });
+    // The adapter is already serving Chat. Remembering its preferred port is
+    // optional metadata and must not delay the connected state or first paint.
+    void this.manager
+      .touchRecord({ adapterPort: adapter.port })
+      .then((record) => {
+        this.log(record ? "dshChat.connect.adapter-port-saved" : "dshChat.connect.adapter-port-skipped", {
+          adapterPort: adapter.port,
+        });
+      })
+      .catch((error: unknown) => {
+        this.log("dshChat.connect.adapter-port-save-failed", {
+          adapterPort: adapter.port,
+          error: String(error),
+        });
+      });
     if (this.webview && this.rendered) this.rerenderShell();
     return {
       baseUrl: adapter.baseUrl,
