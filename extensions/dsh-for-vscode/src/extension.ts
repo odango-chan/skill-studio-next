@@ -181,7 +181,6 @@ export function createManager(
       const value = dshChatConfig().get<boolean>("stopOnExit", true);
       return value !== false;
     },
-    isTrusted: () => vscode.workspace.isTrusted,
     // C2: the real DSH launch-token handshake; never writes the token anywhere.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
     // C4: only the independent B plugins shipped/side-loaded with this extension.
@@ -212,7 +211,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowLogWindow: windowIdentity.logWindow,
     windowMainPid: windowIdentity.mainPid,
     windowIdentityReloadStable: windowIdentity.reloadStable,
-    isTrusted: vscode.workspace.isTrusted,
   });
   if (windowIdentity.source !== "vscode-log-uri") {
     log("extension.window-identity.fallback", {
@@ -741,7 +739,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   if (
     shouldRevealChatOnStartup({
       enabled: dshChatConfig().get<boolean>("autoReveal", true),
-      trusted: vscode.workspace.isTrusted,
       testHost: context.extensionMode === vscode.ExtensionMode.Test,
       visible: view.visible,
       previouslyHidden,
