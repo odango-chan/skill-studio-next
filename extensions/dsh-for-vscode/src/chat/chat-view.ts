@@ -796,9 +796,10 @@ export class DshChatView implements vscode.WebviewViewProvider {
     void this.manager
       .touchRecord({ adapterPort: adapter.port })
       .then((record) => {
-        this.log(record ? "dshChat.connect.adapter-port-saved" : "dshChat.connect.adapter-port-skipped", {
-          adapterPort: adapter.port,
-        });
+        this.log(
+          record ? "dshChat.connect.adapter-port-saved" : "dshChat.connect.adapter-port-skipped",
+          { adapterPort: adapter.port },
+        );
       })
       .catch((error: unknown) => {
         this.log("dshChat.connect.adapter-port-save-failed", {
