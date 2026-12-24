@@ -86,6 +86,8 @@ export interface ChatViewOptions {
   authenticate: () => Promise<AuthenticatedHost | null>;
   /** A pending activation adoption that `connect` must not race. */
   activationAdoption?: Promise<unknown> | null;
+  /** Observes actual view visibility; disposal itself is not a user close. */
+  onVisibilityChanged?: (visible: boolean) => void;
   getAdapterPort?: () => number;
   /** Per-window theme/font state owner (C ThemeSync). */
   themeSync?: ThemeSync;
@@ -113,6 +115,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private readonly log: ChatLogSink;
   private readonly output: vscode.OutputChannel;
   private readonly authenticate: () => Promise<AuthenticatedHost | null>;
+  private readonly onVisibilityChanged?: (visible: boolean) => void;
   private readonly getAdapterPort: () => number;
   private readonly themeSync: ThemeSync | null;
   private readonly workspaceSync: WorkspaceSync | null;
@@ -162,6 +165,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.log = options.log;
     this.output = options.output;
     this.authenticate = options.authenticate;
+    this.onVisibilityChanged = options.onVisibilityChanged;
     this.getAdapterPort = options.getAdapterPort ?? (() => 0);
     this.themeSync = options.themeSync ?? null;
     this.workspaceSync = options.workspaceSync ?? null;
@@ -266,6 +270,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.webviewView = webviewView;
     this.webview = webviewView.webview;
     this.visible = webviewView.visible;
+    // An initially hidden view is not evidence that the user closed it.
+    if (this.visible) this.onVisibilityChanged?.(true);
     this.clearWatchdog();
     this.disposeListeners();
     this.webview.options = { enableScripts: true };
@@ -277,7 +283,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
     );
     this.disposables.push(
       webviewView.onDidChangeVisibility(() => {
+        const changed = this.visible !== webviewView.visible;
         this.visible = webviewView.visible;
+        if (changed) this.onVisibilityChanged?.(this.visible);
         this.log("dshChat.view.visibility", { visible: webviewView.visible });
         if (webviewView.visible) {
           if (!this.adapter) void this.connect({ reason: "visible" });
@@ -419,6 +427,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.disposeListeners();
     this.webview = null;
     this.webviewView = null;
+    this.visible = false;
     this.rendered = false;
     // The adapter and the managed DSH host outlive the view on purpose: that is
     // what makes "close the Side Bar and open it again" resume the same session.
@@ -471,7 +480,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       frameUrl: this.frameUrl ?? "",
       colorIds: VSCODE_COLOR_IDS,
       title: "Connecting to local DSH...",
-      detail: "Starting this window's isolated DSH instance.",
+      detail: "Connecting to this window's managed DSH instance.",
     });
   }
 
