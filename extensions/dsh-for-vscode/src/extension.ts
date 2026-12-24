@@ -298,7 +298,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   // It belongs to the old workspace, not the destination. Only honor a saved
   // hidden preference when reloading the same workspace in this logical window.
   const visibilityKey = chatVisibilityKey(windowIdentity.id);
-  const folderUris = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.toString());
+  const folderUris = (vscode.workspace.workspaceFolders ?? []).map((folder) =>
+    folder.uri.toString(),
+  );
   const workspaceKey = vscode.workspace.workspaceFile?.toString() ?? JSON.stringify(folderUris);
   const previousVisibility = context.globalState.get<ChatVisibilityPreference>(visibilityKey);
   const workspaceChanged = previousVisibility?.workspaceKey !== workspaceKey;
