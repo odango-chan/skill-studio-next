@@ -4176,7 +4176,6 @@ export class DshInstanceManager {
     if (!record) return null;
     const cached = this.authenticatedHostCache;
     if (
-      this.hostInfo?.instanceId === record.instanceId &&
       this.ownsHost &&
       cached?.instanceId === record.instanceId &&
       cached.host.authority === (record.authority ?? `127.0.0.1:${record.port}`) &&
