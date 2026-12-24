@@ -282,12 +282,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   );
   // Activation adoption: an extension-host reload must re-adopt the live instance
   // before the Chat view resolves. This never starts a host.
+  const activationStartedAt = Date.now();
   const activationAdoption = manager
     .initialize()
-    .then(() => manager.adopt())
-    .then((result) => {
-      log("extension.activation-adoption", { ...result });
-      return result;
+    .then(() => {
+      log("extension.activation-initialized", {
+        elapsedMs: Date.now() - activationStartedAt,
+      });
+      const adoptionStartedAt = Date.now();
+      return manager.adopt().then((result) => {
+        log("extension.activation-adoption", {
+          ...result,
+          elapsedMs: Date.now() - adoptionStartedAt,
+          totalElapsedMs: Date.now() - activationStartedAt,
+        });
+        return result;
+      });
     })
     .catch((error: unknown) => {
       log("extension.activation-adoption-failed", { error: String(error) });
