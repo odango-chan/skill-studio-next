@@ -181,7 +181,7 @@ export function createManager(
       const value = dshChatConfig().get<boolean>("stopOnExit", true);
       return value !== false;
     },
-    // C2: the real DSH launch-token handshake; never writes the token anywhere.
+    // DSH-native Session Cookie bootstrap for the real Web UI; no Studio-owned auth system.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
     // C4: only the independent B plugins shipped/side-loaded with this extension.
     pluginDefinitions: bPluginDefinitions(context.extensionPath, pluginMode),
