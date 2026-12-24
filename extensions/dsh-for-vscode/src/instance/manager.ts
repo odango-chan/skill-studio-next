@@ -654,7 +654,10 @@ export class DshInstanceManager {
       this.initialized = true;
       const restoreStartedAt = Date.now();
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
-      this.log("instance.adopt.restore", { elapsedMs: Date.now() - restoreStartedAt, restored: restored !== null });
+      this.log("instance.adopt.restore", {
+        elapsedMs: Date.now() - restoreStartedAt,
+        restored: restored !== null,
+      });
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
       this.hostInfo = restored.host;
