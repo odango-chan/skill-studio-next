@@ -219,6 +219,32 @@ describe("logical window adoption and Session persistence", () => {
     });
   });
 
+  it("keeps the old-host liveness check for an interrupted launch", async () => {
+    const storage = tempDirectory("ssn-window-unfinished-start-");
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "unfinished-start-record",
+      windowId: "stable-window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.STARTING,
+    });
+    const probes = adoptionProbes(record, true);
+    const manager = createManager(storage, secrets, {
+      windowId: "stable-window-a",
+      windowProcessId: 2222,
+      ...probes,
+    });
+
+    await seed(secrets, manager, record);
+    const adopted = await manager.adopt();
+    expect(adopted.status).toBe("none");
+    expect(probes.probeAlive).toHaveBeenCalledWith(1111);
+    expect(manager.registry.get(record.instanceId)).toMatchObject({
+      state: INSTANCE_STATE.STARTING,
+      windowProcessId: 1111,
+    });
+  });
+
   it("persists the observed Session and reports concrete reasons when it cannot be restored", async () => {
     const storage = tempDirectory("ssn-session-remember-");
     const secrets = new MemorySecrets();
