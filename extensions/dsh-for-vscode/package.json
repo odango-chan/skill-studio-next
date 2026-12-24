@@ -181,7 +181,7 @@
           "type": "boolean",
           "default": true,
           "scope": "application",
-          "markdownDescription": "Prefer DSH Chat when a trusted VS Code window starts or reloads. Closing or switching away from DSH Chat is respected for the current logical window. Turn this off to let VS Code restore its own layout without an automatic DSH reveal."
+          "markdownDescription": "Prefer DSH Chat when a trusted VS Code window starts or reloads. Closing or switching away from DSH Chat is respected on a reload of the same workspace. Opening a different folder reveals DSH Chat again. Turn this off to let VS Code restore its own layout without an automatic DSH reveal."
         },
         "skillStudio.dshChat.adapterPort": {
           "type": "number",
