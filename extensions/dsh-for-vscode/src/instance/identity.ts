@@ -2,20 +2,15 @@
  * Instance identity, ownership verification, verified stops and the adoption /
  * janitor decisions.
  *
- * A PID or a port alone is not an identity: both are reused by the OS, and a port
- * can be taken by any process. An owned instance is therefore described by a
- * record that carries several independent facts, and it counts as owned only when
- * all of them still agree:
+ * A PID or a port alone is not an identity: both are reused by the OS. For
+ * adoption, the durable owner/window record plus the per-start launch token is the
+ * service proof: the token is stored only in SecretStorage and redeems only at the
+ * loopback authority printed by the DSH process this extension started.
  *
- *  - the record was written by this extension (`owner`);
- *  - the process is alive and its **creation time** matches the recorded one, so a
- *    recycled PID cannot pass;
- *  - the executable path matches;
- *  - the command fingerprint (launcher + argument list) matches;
- *  - the recorded loopback authority is the one the process still serves;
- *  - the per-start launch token, stored only in SecretStorage, still redeems at
- *    that authority. That is the strongest proof: the token is printed once by the
- *    child this process started and is bound to that exact authority.
+ * Process creation time, executable path and command fingerprint are retained as
+ * kill-target evidence. They are re-probed when Stop needs to identify a safe
+ * process to terminate; they are deliberately not part of the healthy Chat
+ * re-attachment critical path.
  *
  * ## Stopping is always identity-verified
  *
@@ -837,15 +832,6 @@ export async function verifyInstance(
       }
     : record;
 
-  // Adoption's proof is the launch token bound to this authority, not the process
-  // table: the recorded PID may legitimately be the vanished `cmd.exe` wrapper, or
-  // have been recycled. The full schema-v2 process identity is therefore required
-  // by the STOP path only (a kill needs the strongest possible target proof), never
-  // silently imposed here.
-  const identity = await probeRecordIdentity(target, { ...options, requireFullIdentity: false });
-  if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
-    return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
-  }
   if (!record.authority || !record.port) {
     return { ok: false, state: "unverified", reason: "no-authority" };
   }
@@ -854,20 +840,39 @@ export async function verifyInstance(
     return { ok: false, state: "unverified", reason: "no-redeemer" };
   }
 
-  const canInspectAuthority =
-    typeof options.probeListener === "function" &&
-    (options.platform ?? process.platform) === "win32";
-  const authority = canInspectAuthority ? await inspectAuthority(record, options) : null;
-  const authorityDead =
-    authority !== null && (authority.status === "none" || authority.status === "foreign");
-
-  let host = null;
+  // The per-instance launch token is the primary proof that this exact DSH service
+  // is alive at its recorded loopback authority. On the normal reload path, redeem
+  // it first and return immediately: spawning PowerShell to inspect the process
+  // table and listening socket adds seconds on Windows, but does not strengthen
+  // the service proof. Those OS identity probes remain mandatory in the Stop path,
+  // where they select a safe process to terminate. If redemption fails, retain the
+  // slower probes below to distinguish a provably gone service from an unknown one.
+  let host: RedeemedHost | null = null;
   let redeemError: unknown = null;
   try {
     host = await redeem(record.authority);
   } catch (error) {
     redeemError = error;
   }
+  if (host) {
+    if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
+      return { ok: false, state: "unverified", reason: "authority-mismatch" };
+    }
+    return { ok: true, state: "alive", reason: "token-verified", host };
+  }
+
+  // Token redemption failed. Only now pay for the OS probes needed to establish
+  // that the old service is definitely gone; UNKNOWN still fails closed.
+  const identity = await probeRecordIdentity(target, { ...options, requireFullIdentity: false });
+  if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
+    return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
+  }
+  const canInspectAuthority =
+    typeof options.probeListener === "function" &&
+    (options.platform ?? process.platform) === "win32";
+  const authority = canInspectAuthority ? await inspectAuthority(record, options) : null;
+  const authorityDead =
+    authority !== null && (authority.status === "none" || authority.status === "foreign");
   if (redeemError) {
     // A transport failure on a provably gone process/listener is the ordinary "the
     // service died" case: the caller may clean the record and start a new instance.
@@ -899,68 +904,13 @@ export async function verifyInstance(
       process: identity.process,
     };
   }
-  if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "authority-mismatch",
-      process: identity.process,
-    };
-  }
-
-  // The token proves the service at this authority. Resolve the process that
-  // actually owns the socket so the record can be repaired and so a later stop has
-  // a verified target. Tests that do not inject a listener probe keep the
-  // historical behaviour; a non-Windows host has no `cmd.exe` wrapper to resolve.
-  if (!canInspectAuthority || !authority) {
-    return { ok: true, state: "alive", reason: "verified", process: identity.process, host };
-  }
-  if (authority.status === "unknown") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "none") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-listener-missing",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "foreign") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-authority-foreign",
-      process: identity.process,
-    };
-  }
-  const listener = authority.process;
-  if (!listener) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  const recordPatch = serviceRecordFields(listener, {
-    port: record.port,
-    authority: record.authority,
-    instanceDirectory: record.instanceDirectory ?? "",
-  });
-  const sameProcess = identity.status === PROCESS_IDENTITY.VERIFIED && listener.pid === target.pid;
+  // Defensive exhaustiveness: successful redemption returns above; this branch
+  // should be unreachable, but never let an incomplete proof authorize adoption.
   return {
-    ok: true,
-    state: "alive",
-    reason: sameProcess ? "verified" : "service-reidentified",
-    process: listener,
-    host,
-    recordPatch,
+    ok: false,
+    state: "unverified",
+    reason: "launch-token-rejected",
+    process: identity.process,
   };
 }
 

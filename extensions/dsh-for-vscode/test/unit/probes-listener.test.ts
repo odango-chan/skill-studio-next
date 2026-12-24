@@ -1,10 +1,10 @@
 import { execFile as runFile } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PROBE_FAILED } from "../../src/instance/contracts.js";
 import type { ExecFileFn } from "../../src/instance/probes.js";
-import { probeWindowsListener } from "../../src/instance/probes.js";
+import { probeProcessAlive, probeWindowsListener } from "../../src/instance/probes.js";
 
 describe("probeWindowsListener", () => {
   it("uses the built-in netstat fallback and parses the listening service identity", async () => {
@@ -84,4 +84,38 @@ describe("probeWindowsListener", () => {
     },
     30000,
   );
+});
+
+describe("probeProcessAlive", () => {
+  it("uses the native PID existence check instead of starting PowerShell", async () => {
+    const kill = vi.spyOn(process, "kill").mockReturnValue(true);
+    try {
+      await expect(probeProcessAlive(4321, { platform: "win32" })).resolves.toBe(true);
+      expect(kill).toHaveBeenCalledWith(4321, 0);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
+  it("preserves the tri-state result for missing, inaccessible and unknown PIDs", async () => {
+    const kill = vi.spyOn(process, "kill");
+    try {
+      kill.mockImplementation(() => {
+        throw Object.assign(new Error("missing"), { code: "ESRCH" });
+      });
+      await expect(probeProcessAlive(4321, { platform: "win32" })).resolves.toBe(false);
+
+      kill.mockImplementation(() => {
+        throw Object.assign(new Error("access denied"), { code: "EPERM" });
+      });
+      await expect(probeProcessAlive(4321, { platform: "win32" })).resolves.toBe(true);
+
+      kill.mockImplementation(() => {
+        throw Object.assign(new Error("probe failed"), { code: "EIO" });
+      });
+      await expect(probeProcessAlive(4321, { platform: "win32" })).resolves.toBeNull();
+    } finally {
+      kill.mockRestore();
+    }
+  });
 });

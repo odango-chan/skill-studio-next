@@ -101,17 +101,30 @@ describe("logical window adoption and Session persistence", () => {
     });
     writeSession(record, "session-existing");
     const probes = adoptionProbes(record);
+    const redeemLaunchToken = vi.fn(probes.redeemLaunchToken);
     const manager = createManager(storage, secrets, {
       windowId: "stable-window-a",
       windowSessionId: "renderer-session-1",
       legacyWindowId: "renderer-session-1",
       windowIdentitySource: "vscode-log-uri",
       ...probes,
+      redeemLaunchToken,
     });
 
     await seed(secrets, manager, record);
     const adopted = await manager.adopt();
     expect(adopted).toMatchObject({ status: "adopted", instanceId: record.instanceId });
+    expect(manager.getRecentlyAuthenticatedInstance()).toMatchObject({
+      instanceId: record.instanceId,
+      authority: record.authority,
+      started: false,
+    });
+    await expect(manager.authenticate()).resolves.toMatchObject({
+      authority: record.authority,
+      port: record.port,
+      cookie: "dsh-auth=1",
+    });
+    expect(redeemLaunchToken).toHaveBeenCalledTimes(1);
     const persisted = manager.registry.get(record.instanceId);
     expect(persisted).toMatchObject({
       windowId: "stable-window-a",
@@ -179,13 +192,14 @@ describe("logical window adoption and Session persistence", () => {
     expect(probes.probeAlive).not.toHaveBeenCalled();
   });
 
-  it("refuses to become a second owner when the recorded Extension Host is still alive", async () => {
+  it("does not adopt a same-window instance while its previous Extension Host is still alive", async () => {
     const storage = tempDirectory("ssn-window-owner-alive-");
     const secrets = new MemorySecrets();
     const record = makeRecord({
       instanceId: "live-owner-record",
       windowId: "stable-window-a",
       windowProcessId: 1111,
+      state: INSTANCE_STATE.RUNNING,
     });
     const probes = adoptionProbes(record, true);
     const manager = createManager(storage, secrets, {
@@ -197,12 +211,38 @@ describe("logical window adoption and Session persistence", () => {
     await seed(secrets, manager, record);
     const adopted = await manager.adopt();
     expect(adopted.status).toBe("none");
+    expect(probes.probeAlive).toHaveBeenCalledWith(1111);
     expect(manager.registry.get(record.instanceId)).toMatchObject({
       windowId: "stable-window-a",
       windowProcessId: 1111,
       state: INSTANCE_STATE.RUNNING,
     });
+  });
+
+  it("keeps the old-host liveness check for an interrupted launch", async () => {
+    const storage = tempDirectory("ssn-window-unfinished-start-");
+    const secrets = new MemorySecrets();
+    const record = makeRecord({
+      instanceId: "unfinished-start-record",
+      windowId: "stable-window-a",
+      windowProcessId: 1111,
+      state: INSTANCE_STATE.STARTING,
+    });
+    const probes = adoptionProbes(record, true);
+    const manager = createManager(storage, secrets, {
+      windowId: "stable-window-a",
+      windowProcessId: 2222,
+      ...probes,
+    });
+
+    await seed(secrets, manager, record);
+    const adopted = await manager.adopt();
+    expect(adopted.status).toBe("none");
     expect(probes.probeAlive).toHaveBeenCalledWith(1111);
+    expect(manager.registry.get(record.instanceId)).toMatchObject({
+      state: INSTANCE_STATE.STARTING,
+      windowProcessId: 1111,
+    });
   });
 
   it("persists the observed Session and reports concrete reasons when it cannot be restored", async () => {

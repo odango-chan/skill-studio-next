@@ -331,7 +331,6 @@ export interface InstanceManagerOptions {
   getAutoStartCommand?: () => string;
   getAutoStartTimeoutMs?: () => number;
   getStopOnExit?: () => boolean;
-  isTrusted?: () => boolean;
   findLauncher?: (options: {
     platform: Platform;
     env: NodeJS.ProcessEnv;
@@ -487,6 +486,14 @@ export class DshInstanceManager {
   private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
+  /** Short-lived cookie returned by the adoption proof; avoids redeeming the same
+   * launch token again during the immediately following Chat connection. */
+  private authenticatedHostCache: {
+    instanceId: string;
+    host: RedeemedHost;
+    verifiedAt: number;
+  } | null = null;
+  private static readonly AUTHENTICATED_HOST_CACHE_MS = 10_000;
   private readonly childExitedHandler: (code: number | null, signal: string | null) => void;
   private childWatched = false;
 
@@ -614,8 +621,8 @@ export class DshInstanceManager {
    */
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    this.initialized = true;
     await this.cleanupStoppedInstances();
+    this.initialized = true;
   }
 
   /**
@@ -637,8 +644,20 @@ export class DshInstanceManager {
     }
     try {
       this.assertLifecycleFence(lifecycle.fence, "adopt:begin");
+      // This fenced cleanup is also the manager's one-time initialization.
+      // The activation path calls adopt() before the Chat view resolves, so a
+      // separate initialize() call would acquire the same lifecycle fence and
+      // scan/clean the registry a second time.
+      const cleanupStartedAt = Date.now();
       await this.cleanupStoppedInstances(lifecycle.fence);
+      this.log("instance.adopt.cleanup", { elapsedMs: Date.now() - cleanupStartedAt });
+      this.initialized = true;
+      const restoreStartedAt = Date.now();
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
+      this.log("instance.adopt.restore", {
+        elapsedMs: Date.now() - restoreStartedAt,
+        restored: restored !== null,
+      });
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
       this.hostInfo = restored.host;
@@ -812,19 +831,7 @@ export class DshInstanceManager {
   private async startOwnHost(fence: LifecycleFence): Promise<ManagerHostInfo> {
     this.assertLifecycleFence(fence, "start:begin");
     const configured = this.options.getAutoStartCommand?.() ?? "";
-    const trusted = this.options.isTrusted?.() === true;
-    const resolved = resolveAutoStartCommand({ configured, trusted, platform: this.platform });
-    if (resolved.refusedReason !== null) {
-      this.log("instance.autostart.refused", {
-        reason: resolved.refusedReason,
-        configured: configured !== "",
-        isTrusted: trusted,
-      });
-      throw new Error(
-        "The workspace is in Restricted Mode, so the configured `skillStudio.dshChat.autoStartCommand` launcher was not started. " +
-          "Trust the workspace, or configure that machine-scoped launcher in your user settings, then retry.",
-      );
-    }
+    const resolved = resolveAutoStartCommand({ configured, platform: this.platform });
     const launcher =
       resolved.command !== null
         ? { command: resolved.command, args: [], label: "configured" }
@@ -2331,7 +2338,13 @@ export class DshInstanceManager {
       }
       restoreLaunchGuard = launchGuard.claim;
     }
+    const instanceClaimStartedAt = Date.now();
     const acquired = await this.acquireClaim(chosen.instanceId);
+    this.log("instance.restore.instance-claim", {
+      instanceId: chosen.instanceId,
+      elapsedMs: Date.now() - instanceClaimStartedAt,
+      acquired: acquired.ok,
+    });
     if (restoreLaunchGuard) {
       await releaseInstanceClaim(restoreLaunchGuard, {
         log: (event, data) => this.log(event, data),
@@ -2426,15 +2439,21 @@ export class DshInstanceManager {
         });
         return null;
       }
-      // A DORMANT record is the old host's explicit handoff: it marked the
-      // record and released its coordination context, so its process may still
-      // be exiting while this host adopts. Every other live state still names a
-      // live owner; adoption requires that owner's Extension Host to be
-      // provably gone, otherwise two hosts would own one instance. UNKNOWN
-      // liveness fails closed.
+      // A same-window record can be adopted only after its previous Extension
+      // Host is gone (or has explicitly handed off as DORMANT). This also prevents
+      // two overlapping Extension Hosts from both adopting the same DSH process.
+      // The probe is intentionally a cheap native PID existence check; full OS
+      // process identity is reserved for destructive Stop operations.
       if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        const ownerProbeStartedAt = Date.now();
         const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
         this.assertLifecycleFence(fence, "restore:owner-liveness");
+        this.log("instance.restore.owner-liveness", {
+          instanceId: fresh.instanceId,
+          ownerPid: fresh.windowProcessId,
+          ownerAlive,
+          elapsedMs: Date.now() - ownerProbeStartedAt,
+        });
         if (ownerAlive !== false) {
           this.log("instance.restore.owner-alive", {
             instanceId: fresh.instanceId,
@@ -2455,6 +2474,32 @@ export class DshInstanceManager {
         fresh.state === INSTANCE_STATE.STOPPING ||
         fresh.state === INSTANCE_STATE.CLEANUP_PENDING
       ) {
+        // Only interrupted launch/stop recovery needs to wait for the previous
+        // Extension Host to disappear before reconciling an unfinished process.
+        // For an ordinary RUNNING instance, the exact DSH-native launch-token
+        // redemption below proves the service at its recorded loopback authority;
+        // the same-window lifecycle fence and per-instance claim already serialize
+        // adoption. A PowerShell PID probe here only delays normal Reload takeover.
+        if (fresh.windowProcessId !== currentHostPid) {
+          const ownerProbeStartedAt = Date.now();
+          const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+          this.assertLifecycleFence(fence, "restore:owner-liveness");
+          this.log("instance.restore.owner-liveness", {
+            instanceId: fresh.instanceId,
+            ownerPid: fresh.windowProcessId,
+            ownerAlive,
+            elapsedMs: Date.now() - ownerProbeStartedAt,
+          });
+          if (ownerAlive !== false) {
+            this.log("instance.restore.owner-alive", {
+              instanceId: fresh.instanceId,
+              ownerPid: fresh.windowProcessId,
+              ownerAlive,
+              state: fresh.state,
+            });
+            return null;
+          }
+        }
         this.log("instance.restore.unfinished-start", {
           instanceId: fresh.instanceId,
           state: fresh.state,
@@ -2484,6 +2529,7 @@ export class DshInstanceManager {
             "refusing to start a second instance.",
         );
       }
+      const verifyStartedAt = Date.now();
       const verified = await verifyInstance(fresh, {
         probeProcess: this.probeProcess,
         probeListener: this.probeListener,
@@ -2501,6 +2547,12 @@ export class DshInstanceManager {
         },
       });
       this.assertLifecycleFence(fence, "restore:verify");
+      this.log("instance.restore.verify", {
+        instanceId: fresh.instanceId,
+        elapsedMs: Date.now() - verifyStartedAt,
+        ok: verified.ok,
+        reason: verified.reason,
+      });
       if (!verified.ok) {
         this.log("instance.restore.failed", {
           instanceId: fresh.instanceId,
@@ -2561,6 +2613,11 @@ export class DshInstanceManager {
             "refusing to start a second instance. Use SKILL Studio: Stop DSH if it should be stopped.",
         );
       }
+      if (!verified.host) {
+        throw new InstanceUnverifiedError(
+          "The DSH launch token was not returned by the verified service; refusing to adopt it.",
+        );
+      }
       this.log("instance.restored", {
         instanceId: fresh.instanceId,
         authority: chosen.authority,
@@ -2604,6 +2661,11 @@ export class DshInstanceManager {
       this.assertLifecycleFence(fence, "restore:adopted");
       this.record = persisted;
       this.ownsHost = true;
+      this.authenticatedHostCache = {
+        instanceId: fresh.instanceId,
+        host: verified.host,
+        verifiedAt: Date.now(),
+      };
       this.dshVersion =
         typeof persisted.dshVersion === "string" && persisted.dshVersion !== ""
           ? persisted.dshVersion
@@ -2620,9 +2682,10 @@ export class DshInstanceManager {
     }
     if (!verifiedHost) return null;
     this.startHeartbeat();
-    // C4: an adopted instance was booted by a previous host; re-read the controlled
-    // profile and verify the B plugins against the live boot document.
-    await this.refreshPluginStatuses(true).catch((error: unknown) => {
+    // Plugin inventory is not part of Chat readiness. Do not hold up the user's
+    // restored Chat on a profile/boot-document inspection; refresh it in the
+    // background after the verified instance has already been handed to the view.
+    void this.refreshPluginStatuses(true).catch((error: unknown) => {
       this.log("plugins.verify.failed", { error: String(error) });
     });
     return { host: verifiedHost };
@@ -4122,13 +4185,47 @@ export class DshInstanceManager {
    * `dsh-auth.ts` both satisfy this contract. Without a redeemer the instance is
    * still identity-verified through its listener ownership, but Chat cannot attach.
    */
+  /** Return the just-adopted instance without repeating the lifecycle lock and
+   * process probe in the same activation turn. The launch token has already been
+   * redeemed and the authenticated host is cached for this short hand-off window. */
+  getRecentlyAuthenticatedInstance(): ManagerHostInfo | null {
+    const record = this.record;
+    const host = this.hostInfo;
+    const cached = this.authenticatedHostCache;
+    if (
+      !record ||
+      !host ||
+      !this.ownsHost ||
+      !cached ||
+      cached.instanceId !== record.instanceId ||
+      cached.host.authority !== host.authority ||
+      Date.now() - cached.verifiedAt > DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return null;
+    }
+    return { ...host, started: false };
+  }
+
   async authenticate(): Promise<RedeemedHost | null> {
     const record = this.record;
     if (!record) return null;
+    const cached = this.authenticatedHostCache;
+    if (
+      this.ownsHost &&
+      cached?.instanceId === record.instanceId &&
+      cached.host.authority === (record.authority ?? `127.0.0.1:${record.port}`) &&
+      Date.now() - cached.verifiedAt <= DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return cached.host;
+    }
     const launchUrl = await this.readLaunchUrl(record.instanceId);
     if (!launchUrl) return null;
     const authority = record.authority ?? `127.0.0.1:${record.port}`;
-    return this.redeemAndValidate(launchUrl, authority);
+    const host = await this.redeemAndValidate(launchUrl, authority);
+    if (host) {
+      this.authenticatedHostCache = { instanceId: record.instanceId, host, verifiedAt: Date.now() };
+    }
+    return host;
   }
 
   private async redeemAndValidate(

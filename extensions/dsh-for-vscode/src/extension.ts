@@ -13,6 +13,12 @@
 
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
+import type { ChatVisibilityPreference } from "./chat/startup-visibility.js";
+import {
+  chatVisibilityKey,
+  hiddenForWorkspace,
+  shouldRevealChatOnStartup,
+} from "./chat/startup-visibility.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { WindowIdentity } from "./instance/window-identity.js";
@@ -175,8 +181,7 @@ export function createManager(
       const value = dshChatConfig().get<boolean>("stopOnExit", true);
       return value !== false;
     },
-    isTrusted: () => vscode.workspace.isTrusted,
-    // C2: the real DSH launch-token handshake; never writes the token anywhere.
+    // DSH-native Session Cookie bootstrap for the real Web UI; no Studio-owned auth system.
     redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
     // C4: only the independent B plugins shipped/side-loaded with this extension.
     pluginDefinitions: bPluginDefinitions(context.extensionPath, pluginMode),
@@ -206,7 +211,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowLogWindow: windowIdentity.logWindow,
     windowMainPid: windowIdentity.mainPid,
     windowIdentityReloadStable: windowIdentity.reloadStable,
-    isTrusted: vscode.workspace.isTrusted,
   });
   if (windowIdentity.source !== "vscode-log-uri") {
     log("extension.window-identity.fallback", {
@@ -276,11 +280,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
   );
   // Activation adoption: an extension-host reload must re-adopt the live instance
   // before the Chat view resolves. This never starts a host.
+  const activationStartedAt = Date.now();
   const activationAdoption = manager
-    .initialize()
-    .then(() => manager.adopt())
+    .adopt()
     .then((result) => {
-      log("extension.activation-adoption", { ...result });
+      log("extension.activation-adoption", {
+        ...result,
+        elapsedMs: Date.now() - activationStartedAt,
+      });
       return result;
     })
     .catch((error: unknown) => {
@@ -288,6 +295,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return { status: "error", reason: String(error) };
     });
 
+  // A hidden event can be emitted while Open Folder tears down the old window.
+  // It belongs to the old workspace, not the destination. Only honor a saved
+  // hidden preference when reloading the same workspace in this logical window.
+  const visibilityKey = chatVisibilityKey(windowIdentity.id);
+  const folderUris = (vscode.workspace.workspaceFolders ?? []).map((folder) =>
+    folder.uri.toString(),
+  );
+  const workspaceKey = vscode.workspace.workspaceFile?.toString() ?? JSON.stringify(folderUris);
+  const previousVisibility = context.globalState.get<ChatVisibilityPreference>(visibilityKey);
+  const workspaceChanged = previousVisibility?.workspaceKey !== workspaceKey;
+  let previouslyHidden = hiddenForWorkspace(previousVisibility, workspaceKey);
+  const saveVisibility = (): void => {
+    const save = context.globalState.update(visibilityKey, {
+      workspaceKey,
+      hidden: previouslyHidden,
+    });
+    void Promise.resolve(save).catch((error: unknown) => {
+      log("extension.chat.visibility-save-failed", { error: String(error) });
+    });
+  };
+  // Record the destination even when VS Code has not resolved the DSH view yet.
+  if (workspaceChanged) saveVisibility();
   const view = new DshChatView({
     context,
     manager,
@@ -295,6 +324,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     log,
     output,
     activationAdoption,
+    onVisibilityChanged: (visible) => {
+      const hidden = !visible;
+      if (previouslyHidden === hidden) return;
+      previouslyHidden = hidden;
+      saveVisibility();
+    },
     authenticate: async (): Promise<AuthenticatedHost | null> => {
       const host = await manager.authenticate();
       return host
@@ -697,6 +732,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return await manager.pluginStatuses();
     }),
   );
+
+  // Request the contributed view once, after provider/command registration.
+  // Do not await it: resolving the view may itself wait for extension activation.
+  // The view paints its shell before connection/adoption and owns the connect path.
+  if (
+    shouldRevealChatOnStartup({
+      enabled: dshChatConfig().get<boolean>("autoReveal", true),
+      testHost: context.extensionMode === vscode.ExtensionMode.Test,
+      visible: view.visible,
+      previouslyHidden,
+    })
+  ) {
+    log("extension.chat.startup-reveal", { windowId: windowIdentity.id, workspaceChanged });
+    // Use the same secondary-sidebar/container reveal path as the manual command.
+    const reveal = revealChat();
+    void Promise.resolve(reveal).catch((error: unknown) => {
+      log("extension.chat.startup-reveal-failed", { error: String(error) });
+    });
+  }
 
   return {
     manager,

@@ -177,6 +177,12 @@
     "configuration": {
       "title": "SKILL Studio",
       "properties": {
+        "skillStudio.dshChat.autoReveal": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Prefer DSH Chat when VS Code starts or reloads. Closing or switching away from DSH Chat is respected on a reload of the same workspace. Opening a different folder reveals DSH Chat again. Turn this off to let VS Code restore its own layout without an automatic DSH reveal."
+        },
         "skillStudio.dshChat.adapterPort": {
           "type": "number",
           "default": 0,
@@ -188,7 +194,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it (and it is never started in Restricted Mode). The extension starts one isolated DSH instance per VS Code window and never reuses a DSH you started yourself."
+          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it. The extension starts one isolated DSH instance per VS Code window and never reuses a DSH you started yourself."
         },
         "skillStudio.dshChat.autoStartTimeoutMs": {
           "type": "number",

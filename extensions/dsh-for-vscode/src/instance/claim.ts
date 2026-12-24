@@ -1006,6 +1006,7 @@ export async function acquireInstanceClaim(options: ClaimOptions): Promise<Acqui
     instanceId,
     kind: result.claim.kind,
     backend: result.claim.backend,
+    elapsedMs: result.claim.acquiredAfterMs ?? 0,
     abandoned: result.abandoned === true,
   });
   return result;
