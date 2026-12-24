@@ -13,6 +13,7 @@
 
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
+import { chatVisibilityKey, shouldRevealChatOnStartup } from "./chat/startup-visibility.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { WindowIdentity } from "./instance/window-identity.js";
@@ -288,6 +289,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return { status: "error", reason: String(error) };
     });
 
+  // Keep a user-hidden view hidden across a reused-window Open Folder/reload.
+  // Workspace state is not suitable: changing folders changes that storage scope.
+  const visibilityKey = chatVisibilityKey(windowIdentity.id);
+  let previouslyHidden = context.globalState.get<boolean>(visibilityKey, false);
   const view = new DshChatView({
     context,
     manager,
@@ -295,6 +300,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     log,
     output,
     activationAdoption,
+    onVisibilityChanged: (visible) => {
+      const hidden = !visible;
+      if (previouslyHidden === hidden) return;
+      previouslyHidden = hidden;
+      void Promise.resolve(context.globalState.update(visibilityKey, hidden ? true : undefined)).catch(
+        (error: unknown) => log("extension.chat.visibility-save-failed", { error: String(error) }),
+      );
+    },
     authenticate: async (): Promise<AuthenticatedHost | null> => {
       const host = await manager.authenticate();
       return host
@@ -697,6 +710,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return await manager.pluginStatuses();
     }),
   );
+
+  // Request the contributed view once, after provider/command registration.
+  // Do not await it: resolving the view may itself wait for extension activation.
+  // The view paints its shell before connection/adoption and owns the connect path.
+  if (
+    shouldRevealChatOnStartup({
+      enabled: dshChatConfig().get<boolean>("autoReveal", true),
+      trusted: vscode.workspace.isTrusted,
+      testHost: context.extensionMode === vscode.ExtensionMode.Test,
+      visible: view.visible,
+      previouslyHidden,
+    })
+  ) {
+    log("extension.chat.startup-reveal", { windowId: windowIdentity.id });
+    void Promise.resolve(vscode.commands.executeCommand(`${DshChatView.viewType}.focus`)).catch(
+      (error: unknown) => log("extension.chat.startup-reveal-failed", { error: String(error) }),
+    );
+  }
 
   return {
     manager,
