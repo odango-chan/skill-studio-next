@@ -13,7 +13,12 @@
 
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
-import { chatVisibilityKey, shouldRevealChatOnStartup } from "./chat/startup-visibility.js";
+import type { ChatVisibilityPreference } from "./chat/startup-visibility.js";
+import {
+  chatVisibilityKey,
+  hiddenForWorkspace,
+  shouldRevealChatOnStartup,
+} from "./chat/startup-visibility.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { DshInstanceManager } from "./instance/manager.js";
 import type { WindowIdentity } from "./instance/window-identity.js";
@@ -289,10 +294,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       return { status: "error", reason: String(error) };
     });
 
-  // Keep a user-hidden view hidden across a reused-window Open Folder/reload.
-  // Workspace state is not suitable: changing folders changes that storage scope.
+  // A hidden event can be emitted while Open Folder tears down the old window.
+  // It belongs to the old workspace, not the destination. Only honor a saved
+  // hidden preference when reloading the same workspace in this logical window.
   const visibilityKey = chatVisibilityKey(windowIdentity.id);
-  let previouslyHidden = context.globalState.get<boolean>(visibilityKey, false);
+  const workspaceKey =
+    vscode.workspace.workspaceFile?.toString() ??
+    JSON.stringify((vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.toString()));
+  const previousVisibility = context.globalState.get<ChatVisibilityPreference>(visibilityKey);
+  const workspaceChanged = previousVisibility?.workspaceKey !== workspaceKey;
+  let previouslyHidden = hiddenForWorkspace(previousVisibility, workspaceKey);
+  const saveVisibility = (): void => {
+    const save = context.globalState.update(visibilityKey, {
+      workspaceKey,
+      hidden: previouslyHidden,
+    });
+    void Promise.resolve(save).catch((error: unknown) => {
+      log("extension.chat.visibility-save-failed", { error: String(error) });
+    });
+  };
+  // Record the destination even when VS Code has not resolved the DSH view yet.
+  if (workspaceChanged) saveVisibility();
   const view = new DshChatView({
     context,
     manager,
@@ -304,10 +326,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       const hidden = !visible;
       if (previouslyHidden === hidden) return;
       previouslyHidden = hidden;
-      const save = context.globalState.update(visibilityKey, hidden ? true : undefined);
-      void Promise.resolve(save).catch((error: unknown) => {
-        log("extension.chat.visibility-save-failed", { error: String(error) });
-      });
+      saveVisibility();
     },
     authenticate: async (): Promise<AuthenticatedHost | null> => {
       const host = await manager.authenticate();
@@ -724,8 +743,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       previouslyHidden,
     })
   ) {
-    log("extension.chat.startup-reveal", { windowId: windowIdentity.id });
-    const reveal = vscode.commands.executeCommand(`${DshChatView.viewType}.focus`);
+    log("extension.chat.startup-reveal", { windowId: windowIdentity.id, workspaceChanged });
+    // Use the same secondary-sidebar/container reveal path as the manual command.
+    const reveal = revealChat();
     void Promise.resolve(reveal).catch((error: unknown) => {
       log("extension.chat.startup-reveal-failed", { error: String(error) });
     });
