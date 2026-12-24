@@ -304,9 +304,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       const hidden = !visible;
       if (previouslyHidden === hidden) return;
       previouslyHidden = hidden;
-      void Promise.resolve(context.globalState.update(visibilityKey, hidden ? true : undefined)).catch(
-        (error: unknown) => log("extension.chat.visibility-save-failed", { error: String(error) }),
-      );
+      const save = context.globalState.update(visibilityKey, hidden ? true : undefined);
+      void Promise.resolve(save).catch((error: unknown) => {
+        log("extension.chat.visibility-save-failed", { error: String(error) });
+      });
     },
     authenticate: async (): Promise<AuthenticatedHost | null> => {
       const host = await manager.authenticate();
@@ -724,9 +725,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     })
   ) {
     log("extension.chat.startup-reveal", { windowId: windowIdentity.id });
-    void Promise.resolve(vscode.commands.executeCommand(`${DshChatView.viewType}.focus`)).catch(
-      (error: unknown) => log("extension.chat.startup-reveal-failed", { error: String(error) }),
-    );
+    const reveal = vscode.commands.executeCommand(`${DshChatView.viewType}.focus`);
+    void Promise.resolve(reveal).catch((error: unknown) => {
+      log("extension.chat.startup-reveal-failed", { error: String(error) });
+    });
   }
 
   return {
