@@ -8,13 +8,8 @@ export interface StartupVisibility {
 }
 
 export function shouldRevealChatOnStartup(state: StartupVisibility): boolean {
-  return (
-    state.enabled &&
-    state.trusted &&
-    !state.testHost &&
-    !state.visible &&
-    !state.previouslyHidden
-  );
+  const { enabled, trusted, testHost, visible, previouslyHidden } = state;
+  return enabled && trusted && !testHost && !visible && !previouslyHidden;
 }
 
 /** A workspace may change while the logical VS Code window remains the same. */
