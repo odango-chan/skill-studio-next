@@ -2,20 +2,15 @@
  * Instance identity, ownership verification, verified stops and the adoption /
  * janitor decisions.
  *
- * A PID or a port alone is not an identity: both are reused by the OS, and a port
- * can be taken by any process. An owned instance is therefore described by a
- * record that carries several independent facts, and it counts as owned only when
- * all of them still agree:
+ * A PID or a port alone is not an identity: both are reused by the OS. For
+ * adoption, the durable owner/window record plus the per-start launch token is the
+ * service proof: the token is stored only in SecretStorage and redeems only at the
+ * loopback authority printed by the DSH process this extension started.
  *
- *  - the record was written by this extension (`owner`);
- *  - the process is alive and its **creation time** matches the recorded one, so a
- *    recycled PID cannot pass;
- *  - the executable path matches;
- *  - the command fingerprint (launcher + argument list) matches;
- *  - the recorded loopback authority is the one the process still serves;
- *  - the per-start launch token, stored only in SecretStorage, still redeems at
- *    that authority. That is the strongest proof: the token is printed once by the
- *    child this process started and is bound to that exact authority.
+ * Process creation time, executable path and command fingerprint are retained as
+ * kill-target evidence. They are re-probed when Stop needs to identify a safe
+ * process to terminate; they are deliberately not part of the healthy Chat
+ * re-attachment critical path.
  *
  * ## Stopping is always identity-verified
  *
@@ -909,7 +904,14 @@ export async function verifyInstance(
       process: identity.process,
     };
   }
-
+  // Defensive exhaustiveness: successful redemption returns above; this branch
+  // should be unreachable, but never let an incomplete proof authorize adoption.
+  return {
+    ok: false,
+    state: "unverified",
+    reason: "launch-token-rejected",
+    process: identity.process,
+  };
 }
 
 /**
