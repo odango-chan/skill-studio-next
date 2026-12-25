@@ -183,7 +183,7 @@ async function main() {
     ],
     log: (event, data) => {
       if (event === "pluginManager.plugin.add") {
-        process.stdout.write(`PluginManager command: ${String(data?.pluginId)}\\n`);
+        process.stdout.write(`PluginManager command: ${String(data?.pluginId)}\n`);
       }
     },
   });
@@ -277,9 +277,7 @@ async function main() {
   process.stdout.write("Prepared isolated DSH profile for cache POC.\n");
   process.stdout.write(`DSH version: ${versionMatch[0]}\n`);
   process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\n`);
-  for (const item of packages) {
-    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\n`);
-  }
+  process.stdout.write(`PluginManager plugin setup: ${timings.pluginSetupTotalMs} ms\n`);
   process.stdout.write(`Temporary root: ${runRoot}\n`);
   process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
 
