@@ -477,7 +477,12 @@ async function main() {
     sourceValidation: sourceValidation,
     cloneValidation: cloneValidation,
     linkValidation: linkValidation,
-    boot: { sourceCold: sourceColdBoot, sourceWarm: sourceWarmBoot, cloneCold: cloneColdBoot, cloneWarm: cloneWarmBoot },
+    boot: {
+      sourceCold: sourceColdBoot,
+      sourceWarm: sourceWarmBoot,
+      cloneCold: cloneColdBoot,
+      cloneWarm: cloneWarmBoot,
+    },
     paths: {
       sourceHome: "<temporary-poc-root>/source-home",
       cloneHome: "<temporary-poc-root>/clone-home",
