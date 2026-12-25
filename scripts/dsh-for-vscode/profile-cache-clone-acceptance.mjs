@@ -8,10 +8,10 @@
  */
 
 import { spawn } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
-import os from "node:os";
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildDshWebArgs,
@@ -21,10 +21,7 @@ import {
 
 const PROFILE = "skillstudio";
 const EXPECTED_DSH_VERSION = "0.2.2-rc.5";
-const PACKAGES = [
-  "@skill-studio-next/dsh-theme",
-  "@skill-studio-next/ca-mode",
-];
+const PACKAGES = ["@skill-studio-next/dsh-theme", "@skill-studio-next/ca-mode"];
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function parseArgs(argv) {
@@ -68,19 +65,20 @@ function validateProfile(home, extensionPath) {
   const manifest = getManifest(home);
   const deps =
     manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
-  const bundles =
-    Array.isArray(manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles)
-      ? manifest.dsh.profile.bundles
-      : [];
+  const bundles = Array.isArray(
+    manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles,
+  )
+    ? manifest.dsh.profile.bundles
+    : [];
   const resourceRoot = path.join(extensionPath, "resources", "b-plugins");
   const result = [];
   for (const packageName of PACKAGES) {
     const spec = deps[packageName];
     if (typeof spec !== "string" || !spec.startsWith("link:")) {
-      throw new Error("native link dependency missing for " + packageName);
+      throw new Error(`native link dependency missing for ${packageName}`);
     }
     if (!bundles.includes(packageName)) {
-      throw new Error("plugin is not selected in profile: " + packageName);
+      throw new Error(`plugin is not selected in profile: ${packageName}`);
     }
     const rawTarget = spec.slice(5).trim();
     const target = path.isAbsolute(rawTarget)
@@ -89,14 +87,19 @@ function validateProfile(home, extensionPath) {
     const folder = packageName.endsWith("dsh-theme") ? "dsh-theme" : "ca-mode";
     const expected = path.join(resourceRoot, folder);
     if (!fs.existsSync(target) || !fs.existsSync(expected)) {
-      throw new Error("plugin link target does not exist for " + packageName);
+      throw new Error(`plugin link target does not exist for ${packageName}`);
     }
-    if (fs.realpathSync.native(target).toLowerCase() !== fs.realpathSync.native(expected).toLowerCase()) {
-      throw new Error("plugin link does not resolve to installed extension resource: " + packageName);
+    if (
+      fs.realpathSync.native(target).toLowerCase() !==
+      fs.realpathSync.native(expected).toLowerCase()
+    ) {
+      throw new Error(
+        "plugin link does not resolve to installed extension resource: " + packageName,
+      );
     }
     const pluginManifest = readJson(path.join(target, "package.json"));
     if (pluginManifest.name !== packageName) {
-      throw new Error("plugin resource package identity mismatch: " + packageName);
+      throw new Error(`plugin resource package identity mismatch: ${packageName}`);
     }
     result.push({
       packageName: packageName,
@@ -155,7 +158,11 @@ function verifyCopiedLinks(sourceHome, cloneHome) {
       failures.push({ path: link.relative, reason: "absolute-link-points-to-source-home" });
       continue;
     }
-    if (!link.absolute && isInside(link.resolved, sourceHome) && !isInside(copiedTarget, cloneHome)) {
+    if (
+      !link.absolute &&
+      isInside(link.resolved, sourceHome) &&
+      !isInside(copiedTarget, cloneHome)
+    ) {
       failures.push({ path: link.relative, reason: "relative-link-not-rebased" });
     }
   }
@@ -277,7 +284,9 @@ async function bootAndVerify(launcher, cloneHome) {
       }
     }
   });
-  child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk.toString();
+  });
   child.once("error", (error) => {
     if (!settled) {
       settled = true;
@@ -288,7 +297,9 @@ async function bootAndVerify(launcher, cloneHome) {
   child.once("close", (code) => {
     if (!settled) {
       settled = true;
-      launchError = new Error("DSH exited before launch URL (code " + String(code) + "): " + stderr.slice(-1000));
+      launchError = new Error(
+        "DSH exited before launch URL (code " + String(code) + "): " + stderr.slice(-1000),
+      );
       clearTimeout(timer);
     }
   });
@@ -334,9 +345,13 @@ async function bootAndVerify(launcher, cloneHome) {
 }
 
 async function probeVersion(launcher, dshHome) {
-  const command = buildSpawnArgs({ command: launcher, args: [], label: "pinned-dsh" }, ["--version"], {
-    platform: process.platform,
-  });
+  const command = buildSpawnArgs(
+    { command: launcher, args: [], label: "pinned-dsh" },
+    ["--version"],
+    {
+      platform: process.platform,
+    },
+  );
   const child = spawn(command.file, command.args, {
     cwd: dshHome,
     env: { ...process.env, DSH_HOME: dshHome },
@@ -346,8 +361,12 @@ async function probeVersion(launcher, dshHome) {
   });
   return await new Promise((resolve, reject) => {
     let output = "";
-    child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-    child.stderr.on("data", (chunk) => { output += chunk.toString(); });
+    child.stdout.on("data", (chunk) => {
+      output += chunk.toString();
+    });
+    child.stderr.on("data", (chunk) => {
+      output += chunk.toString();
+    });
     child.once("error", reject);
     child.once("close", (code) => resolve({ code, output }));
   });
@@ -366,13 +385,18 @@ async function main() {
     throw new Error("source DSH_HOME, launcher or extension path does not exist");
   }
   const runRoot = path.dirname(sourceHome);
-  if (path.basename(sourceHome) !== "source-home" ||
-      !path.basename(runRoot).startsWith("ssn-profile-cache-poc-") ||
-      !isInside(sourceHome, os.tmpdir())) {
+  if (
+    path.basename(sourceHome) !== "source-home" ||
+    !path.basename(runRoot).startsWith("ssn-profile-cache-poc-") ||
+    !isInside(sourceHome, os.tmpdir())
+  ) {
     throw new Error("source must be the isolated source-home produced by profile-cache-prepare");
   }
   const extensionManifest = readJson(path.join(extensionPath, "package.json"));
-  if (extensionManifest.publisher + "." + extensionManifest.name !== "odango-chan.skill-studio-dsh") {
+  if (
+    extensionManifest.publisher + "." + extensionManifest.name !==
+    "odango-chan.skill-studio-dsh"
+  ) {
     throw new Error("extension path is not the installed SKILL Studio DSH extension");
   }
   const version = await probeVersion(launcher, sourceHome);
@@ -415,16 +439,18 @@ async function main() {
     },
   };
   const evidencePath = path.join(runRoot, "profile-cache-clone-acceptance.json");
-  fs.writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + "\n", "utf8");
-  process.stdout.write("PASS: cloned DSH_HOME booted and both bundled plugins appeared in __DSH_BOOT__.\n");
-  process.stdout.write("Profile copy: " + copyMs + " ms\n");
-  process.stdout.write("Cloned host launch: " + boot.launchMs + " ms\n");
-  process.stdout.write("Boot document: " + boot.bootDocumentMs + " ms\n");
-  process.stdout.write("Sanitized evidence: " + evidencePath + "\n");
+  fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
+  process.stdout.write(
+    "PASS: cloned DSH_HOME booted and both bundled plugins appeared in __DSH_BOOT__.\n",
+  );
+  process.stdout.write(`Profile copy: ${copyMs} ms\n`);
+  process.stdout.write(`Cloned host launch: ${boot.launchMs} ms\n`);
+  process.stdout.write(`Boot document: ${boot.bootDocumentMs} ms\n`);
+  process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
   process.stdout.write("Source and clone are retained under the isolated temporary POC root.\n");
 }
 
 main().catch((error) => {
-  process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
 });
