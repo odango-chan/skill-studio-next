@@ -12,6 +12,7 @@
  * model responses and tool execution are explicitly outside this gate.
  */
 
+import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -293,6 +294,66 @@ async function main() {
     });
     assert(adapterA.origin !== adapterB.origin, "the two browser origins are not isolated");
 
+
+    // Separate real VS Code processes and extension hosts, using a disposable
+    // test extension rather than changing production host ownership.
+    const fixture = path.join(tempRoot, "vscode-fixture");
+    fs.mkdirSync(fixture);
+    fs.writeFileSync(path.join(fixture, "package.json"), JSON.stringify({
+      name: "shared-host-probe", publisher: "ssn-poc", version: "0.0.1",
+      engines: { vscode: "^1.100.0" }, main: "./extension.cjs",
+    }));
+    fs.writeFileSync(path.join(fixture, "extension.cjs"), "exports.activate = () => {};\n");
+    fs.writeFileSync(path.join(fixture, "test.cjs"), `
+const fs = require("node:fs");
+const path = require("node:path");
+const vscode = require("vscode");
+exports.run = async () => {
+  const config = JSON.parse(fs.readFileSync(process.env.SSN_SHARED_PROBE_CONFIG, "utf8"));
+  const { startLocalAdapter } = require(config.adapterModule);
+  const start = Date.now();
+  const adapter = await startLocalAdapter({ host: config.host, token: config.token, log: () => {} });
+  try {
+    const response = await fetch(adapter.baseUrl);
+    if (!response.ok) throw new Error("Adapter boot failed: " + response.status);
+    await response.text();
+    const workspace = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!workspace || path.resolve(workspace).toLowerCase() !== path.resolve(config.workspace).toLowerCase()) throw new Error("Wrong workspace");
+    fs.writeFileSync(config.result, JSON.stringify({ pid: process.pid, origin: adapter.origin, workspace, attachMs: Date.now() - start, rss: process.memoryUsage().rss }));
+    const deadline = Date.now() + 60000;
+    while (!fs.existsSync(config.peerResult)) {
+      if (Date.now() > deadline) throw new Error("Peer extension host did not attach");
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const peer = JSON.parse(fs.readFileSync(config.peerResult, "utf8"));
+    if (peer.pid === process.pid || peer.origin === adapter.origin) throw new Error("Extension hosts or adapters not independent");
+  } finally { adapter.dispose(); }
+};
+`);
+    delete process.env.ELECTRON_RUN_AS_NODE;
+    const vscodeExecutablePath = await downloadAndUnzipVSCode({
+      version: "1.150.0", cachePath: path.join(os.tmpdir(), "skill-studio-next-vscode-cache"),
+    });
+    const probeResults = ["a", "b"].map(id => path.join(tempRoot, "probe-" + id + ".json"));
+    const probes = await Promise.allSettled([workspaceA1, workspaceB1].map(async (workspace, index) => {
+      const configPath = path.join(tempRoot, "probe-config-" + index + ".json");
+      fs.writeFileSync(configPath, JSON.stringify({
+        adapterModule: path.join(repoRoot, "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js"),
+        host: commonHost, token: randomBytes(12).toString("hex"), workspace,
+        result: probeResults[index], peerResult: probeResults[1 - index],
+      }));
+      await runTests({
+        vscodeExecutablePath, extensionDevelopmentPath: fixture,
+        extensionTestsPath: path.join(fixture, "test.cjs"),
+        extensionTestsEnv: { SSN_SHARED_PROBE_CONFIG: configPath },
+        launchArgs: ["--disable-workspace-trust", "--user-data-dir", path.join(tempRoot, "vscode-user-" + index),
+          "--extensions-dir", path.join(tempRoot, "vscode-ext-" + index), workspace],
+      });
+    }));
+    assert(probes.every(probe => probe.status === "fulfilled"), "Real VS Code dual extension host probe failed");
+    const extensionHostProbes = probeResults.map(file => JSON.parse(fs.readFileSync(file, "utf8")));
+    assert(extensionHostProbes[0].pid !== extensionHostProbes[1].pid, "Extension Host PID collision");
+
     browser = await chromium.launch({ headless: true });
     contextA = await browser.newContext({ locale: "en-US" });
     contextB = await browser.newContext({ locale: "en-US" });
@@ -360,6 +421,8 @@ async function main() {
       dshVersion: "0.2.2-rc.5",
       oneHost: true,
       twoIndependentBrowserOrigins: true,
+      extensionHostProbes,
+      extensionHostSessionUiIsolation: "NOT_RUN",
       workspaces: { windowA: [workspaceA1, workspaceA2], windowB: [workspaceB1] },
       sessions: { windowA1: sessionA1, windowA2: sessionA2, windowB1: sessionB1 },
       distinctSessionIds: new Set([sessionA1, sessionA2, sessionB1]).size === 3,
