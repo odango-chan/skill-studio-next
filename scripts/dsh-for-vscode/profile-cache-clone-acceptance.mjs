@@ -330,17 +330,20 @@ async function bootAndVerify(launcher, cloneHome) {
         for (let redirect = 0; redirect < 5; redirect += 1) {
           response = await fetch(requestUrl, {
             redirect: "manual",
-            headers: launch.token ? { authorization: `Bearer ${launch.token}`, ...(cookie ? { cookie } : {}) } : cookie ? { cookie } : {},
+            headers: launch.token
+              ? { authorization: `Bearer ${launch.token}`, ...(cookie ? { cookie } : {}) }
+              : cookie
+                ? { cookie }
+                : {},
             signal: AbortSignal.timeout(5000),
           });
           if (response.status < 300 || response.status >= 400) break;
           const location = response.headers.get("location");
           if (!location) break;
           const setCookies = response.headers.getSetCookie?.() ?? [];
-          const receivedCookies = setCookies
-            .map((value) => value.split(";", 1)[0])
-            .filter(Boolean);
-          if (receivedCookies.length) cookie = [cookie, ...receivedCookies].filter(Boolean).join("; ");
+          const receivedCookies = setCookies.map((value) => value.split(";", 1)[0]).filter(Boolean);
+          if (receivedCookies.length)
+            cookie = [cookie, ...receivedCookies].filter(Boolean).join("; ");
           requestUrl = new URL(location, requestUrl).href;
         }
         if (!response?.ok) throw new Error(`boot document HTTP ${response?.status ?? "unknown"}`);
