@@ -195,6 +195,14 @@ async function main() {
   for (const directory of [dshHome, workspaceA1, workspaceA2, workspaceB1]) {
     fs.mkdirSync(directory, { recursive: true });
   }
+  // A real empty DSH_HOME shows the versioned Preview Notice as a blocking
+  // first-run modal. Pre-acknowledge only that non-authentication notice, the
+  // same way the upstream Web e2e scaffold does; do not seed credentials.
+  fs.writeFileSync(
+    path.join(dshHome, "settings.yaml"),
+    "ui-settings-general:\\n  welcomeNoticeVersion: '2026-09-28.1'\\n",
+    "utf8",
+  );
 
   const host = new DshHostProcess({
     platform: process.platform,
