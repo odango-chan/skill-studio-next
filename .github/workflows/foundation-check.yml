@@ -10,6 +10,57 @@ permissions:
   contents: read
 
 jobs:
+
+  profile-cache-poc:
+    name: Real DSH Profile Cache POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+
+      - name: Run real Windows profile prepare, clone and boot acceptance
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-0.2.2-rc.5"
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          $env:SSN_INSTALLED_EXTENSION_PATH = Join-Path $env:GITHUB_WORKSPACE "extensions\dsh-for-vscode"
+          pnpm run poc:dsh-profile-cache-prepare
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH profile-cache acceptance failed" }
+
+      - name: Upload sanitized profile-cache evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-profile-cache-poc-windows
+          path: ${{ runner.temp }}/ssn-profile-cache-poc-*/*.json
+          if-no-files-found: warn
+          retention-days: 7
   verify:
     name: Foundation / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
