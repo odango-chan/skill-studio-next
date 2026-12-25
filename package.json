@@ -33,7 +33,7 @@
     "check:theme-plugin-package": "pnpm --filter @skill-studio-next/dsh-theme run build --check",
     "check:theme-plugin-evidence": "node scripts/theme-plugin/evidence-redaction.mjs --check && node --test scripts/theme-plugin/evidence-redaction.test.mjs",
     "test:theme-plugin-host": "node scripts/theme-plugin/verify-host.mjs",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:extension && node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence && pnpm run build:smoke && pnpm run check:theme && pnpm run check:theme-plugin && pnpm run check:ca-mode-plugin && pnpm run check:theme-plugin-package && pnpm run check:theme-plugin-evidence",
+    "check": "node --check scripts/dsh-for-vscode/profile-layout-inspect.mjs && pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:extension && node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence && pnpm run build:smoke && pnpm run check:theme && pnpm run check:theme-plugin && pnpm run check:ca-mode-plugin && pnpm run check:theme-plugin-package && pnpm run check:theme-plugin-evidence",
     "check:governance": "node scripts/governance/check-agent-entry.mjs && node scripts/governance/check-skill-structure.mjs && node scripts/governance/check-bilingual.mjs && node --test tests/governance/*.test.mjs"
   },
   "devDependencies": {
