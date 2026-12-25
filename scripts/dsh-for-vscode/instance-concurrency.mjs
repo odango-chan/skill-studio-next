@@ -976,7 +976,10 @@ async function scenarioRealConcurrentStart() {
     await waitForWorkerMarker(a, "a-running", "Manager A real start");
     const aResult = await a.done;
     assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
-    assert(aResult.host?.started === true, "Manager A did not start the DSH service");
+    assert(
+      typeof aResult.host?.url === "string" && Number.isInteger(aResult.host?.port),
+      "Manager A did not return a real DSH launch endpoint",
+    );
     assert(aResult.record?.state === "running", "Manager A did not persist RUNNING before exit");
 
     const b = spawnWorker(
