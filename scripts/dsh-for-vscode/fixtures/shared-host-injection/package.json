@@ -1,0 +1,17 @@
+{
+  "name": "shared-host-injection-fixture",
+  "displayName": "Shared Host Injection Fixture",
+  "publisher": "ssn-poc",
+  "version": "0.0.1",
+  "private": true,
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./extension.cjs"
+}

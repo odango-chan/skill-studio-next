@@ -122,6 +122,58 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  shared-dsh-host-vscode-window:
+    name: Real dual-window VS Code Shared Host POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-vscode-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-vscode-window\evidence.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real dual-window VS Code Shared Host acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real dual-window VS Code Shared Host POC failed" }
+
+      - name: Upload sanitized dual-window evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-vscode-window-windows
+          path: |
+            ${{ runner.temp }}/shared-host-vscode-window/evidence.json
+            ${{ runner.temp }}/shared-host-vscode-window/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
   extension-pack:
     name: Demo VSIX artifact / windows-latest
     runs-on: windows-latest

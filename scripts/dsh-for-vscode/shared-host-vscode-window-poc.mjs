@@ -1,0 +1,1583 @@
+#!/usr/bin/env node
+/**
+ * Issue #32 Phase 1: real dual-window VS Code Shared Host harness.
+ *
+ * One real pinned DSH Host is started with the shipped B plugins installed into
+ * its disposable profile. Two real VS Code 1.150.0 windows, each with its own
+ * User Data, extensions directory, Extension Host, CDP endpoint, workspace and
+ * production LocalAdapter, activate the real SKILL Studio extension. A test-only
+ * fixture extension injects the same Host authority/cookie into both live
+ * managers through the extension's existing test hooks; production Host
+ * ownership and startup code are not modified.
+ *
+ * This gate proves only Phase 1: real dual-window wiring, real Chat Webviews,
+ * real workspace adoption and bridge acknowledgement, and a real typed draft in
+ * both composers. Concurrent prompts, isolation assertions, lifecycle recovery,
+ * configuration isolation and performance remain later phases.
+ */
+
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { MANAGED_PROFILE } from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
+import {
+  buildDshWebArgs,
+  DshHostProcess,
+} from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
+import {
+  isProbeFailed,
+  probeWindowsListener,
+} from "../../extensions/dsh-for-vscode/dist/src/instance/probes.js";
+import {
+  isBootDocumentEntryLoaded,
+  PluginManager,
+} from "../../extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js";
+import {
+  authenticateWithLaunchUrl,
+  request as dshRequest,
+} from "../../extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const extensionPath = path.join(repoRoot, "extensions/dsh-for-vscode");
+const fixturePath = path.join(repoRoot, "scripts/dsh-for-vscode/fixtures/shared-host-injection");
+const launcher = process.env.SSN_DSH_LAUNCHER?.trim() || "";
+const vscodeVersion = process.env.SSN_VSCODE_VERSION?.trim() || "1.150.0";
+const explicitCodeExecutable = process.env.SSN_VSCODE_EXECUTABLE?.trim() || "";
+const evidencePath =
+  process.env.SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH?.trim() ||
+  path.join(repoRoot, "artifacts/shared-host-vscode-window-poc/evidence.json");
+const evidenceDirectory = path.dirname(evidencePath);
+const keepTempOnSuccess = process.env.SSN_SHARED_HOST_VSCODE_KEEP_TEMP === "1";
+const productExtensionId = "odango-chan.skill-studio-dsh";
+const fixtureConfigEnv = "SSN_SHARED_HOST_VSCODE_CONFIG";
+const composerSelector = '[data-composer-input="true"]';
+const openChatCommand = "SKILL Studio: Open DSH Chat";
+const draftText = "Shared Host Phase 1 draft: not sent.";
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(fn, timeoutMs, intervalMs, label) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  for (;;) {
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    if (Date.now() >= deadline) {
+      const suffix = lastError instanceof Error ? `: ${lastError.message}` : "";
+      throw new Error(`${label} timed out after ${timeoutMs} ms${suffix}`);
+    }
+    await delay(intervalMs);
+  }
+}
+
+function readJson(filePath) {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function samePath(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left === "" || right === "") {
+    return false;
+  }
+  const normalize = (value) => value.replaceAll("\\", "/").replace(/\/+$/u, "");
+  const a = normalize(left);
+  const b = normalize(right);
+  return a === b || (/^[A-Za-z]:\//u.test(a) && a.toLowerCase() === b.toLowerCase());
+}
+
+function isAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sanitizedHostEnvironment(dshHome) {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (/(?:key|token|secret|password|passwd|credential|cookie|auth)/iu.test(key)) {
+      delete env[key];
+    }
+  }
+  env.DSH_HOME = dshHome;
+  // Deliberately invalid and non-secret: satisfies the first-run credential
+  // presence check without ever allowing a model request to succeed.
+  env.DEEPSEEK_API_KEY = "shared-host-poc-placeholder-not-a-real-key";
+  return env;
+}
+
+function vscodeChildEnvironment(configPath) {
+  const env = { ...process.env, [fixtureConfigEnv]: configPath };
+  delete env.ELECTRON_RUN_AS_NODE;
+  return env;
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function isPortListening(port) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port });
+    let settled = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(value);
+    };
+    socket.setTimeout(1000, () => done(false));
+    socket.on("connect", () => done(true));
+    socket.on("error", () => done(false));
+  });
+}
+
+function writeJsonAtomic(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const temporary = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  fs.renameSync(temporary, filePath);
+}
+
+class CdpClient {
+  constructor(socket) {
+    this.socket = socket;
+    this.sequence = 0;
+    this.pending = new Map();
+    this.closed = false;
+    socket.addEventListener("message", (event) => {
+      let message;
+      try {
+        message = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (message.id === undefined) return;
+      const entry = this.pending.get(message.id);
+      if (!entry) return;
+      this.pending.delete(message.id);
+      clearTimeout(entry.timer);
+      if (message.error) entry.reject(new Error(JSON.stringify(message.error)));
+      else entry.resolve(message.result);
+    });
+    socket.addEventListener("close", () => {
+      this.closed = true;
+      for (const entry of this.pending.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error("CDP connection closed"));
+      }
+      this.pending.clear();
+    });
+  }
+
+  static async connect(url) {
+    const socket = new WebSocket(url);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener("error", () => reject(new Error("CDP socket failed")), {
+        once: true,
+      });
+    });
+    return new CdpClient(socket);
+  }
+
+  send(method, params = {}, sessionId, timeoutMs = 30_000) {
+    if (this.closed) return Promise.reject(new Error("CDP connection is closed"));
+    const id = ++this.sequence;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP ${method} timed out after ${timeoutMs} ms`));
+      }, timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+      const payload = { id, method, params };
+      if (sessionId) payload.sessionId = sessionId;
+      try {
+        this.socket.send(JSON.stringify(payload));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch {
+      // closing an already-closed socket is not an error
+    }
+  }
+}
+
+async function evaluate(client, sessionId, expression) {
+  const result = await client.send(
+    "Runtime.evaluate",
+    { expression, returnByValue: true, awaitPromise: true },
+    sessionId,
+  );
+  if (result.exceptionDetails) {
+    throw new Error(
+      `Runtime.evaluate failed: ${JSON.stringify(result.exceptionDetails).slice(0, 500)}`,
+    );
+  }
+  return result.result === undefined ? undefined : result.result.value;
+}
+
+async function pressKey(client, sessionId, { key, code, virtualKeyCode, modifiers = 0 }) {
+  const base = {
+    key,
+    code,
+    windowsVirtualKeyCode: virtualKeyCode,
+    nativeVirtualKeyCode: virtualKeyCode,
+    modifiers,
+  };
+  await client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base }, sessionId);
+  await client.send("Input.dispatchKeyEvent", { type: "keyUp", ...base }, sessionId);
+}
+
+async function clickAt(client, sessionId, x, y) {
+  const base = { x, y, button: "left", clickCount: 1 };
+  await client.send("Input.dispatchMouseEvent", { type: "mousePressed", ...base }, sessionId);
+  await client.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...base }, sessionId);
+}
+
+async function rectOf(client, sessionId, expression) {
+  const rect = await evaluate(client, sessionId, expression);
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+  return rect;
+}
+
+async function clickSelector(client, sessionId, selector) {
+  const rect = await rectOf(
+    client,
+    sessionId,
+    `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return null;
+      element.scrollIntoView({ block: "center", inline: "center" });
+      const box = element.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+    })()`,
+  );
+  if (!rect) return null;
+  await clickAt(client, sessionId, rect.x, rect.y);
+  return rect;
+}
+
+function buttonRectExpression(text, exact = true) {
+  return `(() => {
+    const text = ${JSON.stringify(text)};
+    const exact = ${exact ? "true" : "false"};
+    const buttons = [...document.querySelectorAll("button")];
+    const element = buttons.find((button) => {
+      const label = ((button.getAttribute("aria-label") || button.innerText || button.textContent || "").replace(/\\s+/gu, " ").trim());
+      return exact ? label === text : label.includes(text);
+    });
+    if (!element) return null;
+    element.scrollIntoView({ block: "center", inline: "center" });
+    const box = element.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height, disabled: Boolean(element.disabled) };
+  })()`;
+}
+
+async function waitForCdpVersion(port, timeoutMs) {
+  return await waitFor(
+    async () => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+        if (response.ok) return await response.json();
+      } catch {
+        // not listening yet
+      }
+      return null;
+    },
+    timeoutMs,
+    250,
+    `CDP endpoint ${port}`,
+  );
+}
+
+async function attachWorkbench(client) {
+  const target = await waitFor(
+    async () => {
+      const targets = (await client.send("Target.getTargets")).targetInfos;
+      return targets.find((entry) => entry.type === "page" && /workbench\.html/u.test(entry.url));
+    },
+    90_000,
+    500,
+    "VS Code workbench target",
+  );
+  const attached = await client.send("Target.attachToTarget", {
+    targetId: target.targetId,
+    flatten: true,
+  });
+  const pageSession = attached.sessionId;
+  await client.send("Runtime.enable", {}, pageSession);
+  await client.send("Page.enable", {}, pageSession);
+  await client.send("Network.enable", {}, pageSession);
+  await waitFor(
+    async () =>
+      (await evaluate(
+        client,
+        pageSession,
+        `Boolean(document.querySelector(".monaco-workbench")) && document.readyState === "complete"`,
+      )) === true,
+    120_000,
+    500,
+    "VS Code workbench readiness",
+  );
+  await delay(1500);
+  return { pageSession, targetUrl: target.url };
+}
+
+const paletteVisibleExpression = `(() => {
+  const widget = document.querySelector(".quick-input-widget");
+  return Boolean(widget) && widget.offsetParent !== null;
+})()`;
+
+const paletteRowsExpression = `(() => {
+  const rows = [...document.querySelectorAll(".quick-input-list .monaco-list-row")];
+  return rows.slice(0, 8).map((row) => (row.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 160));
+})()`;
+
+async function runCommandFromPalette(client, pageSession, commandTitle) {
+  let paletteOpen = false;
+  for (let attempt = 0; attempt < 3 && !paletteOpen; attempt += 1) {
+    try {
+      await client.send("Page.bringToFront", {}, pageSession);
+    } catch {
+      // the page may still be settling
+    }
+    await clickAt(client, pageSession, 600, 300);
+    await delay(300 + attempt * 500);
+    await pressKey(client, pageSession, {
+      key: "P",
+      code: "KeyP",
+      virtualKeyCode: 80,
+      modifiers: 10,
+    });
+    paletteOpen = await waitFor(
+      async () => (await evaluate(client, pageSession, paletteVisibleExpression)) === true,
+      15_000,
+      300,
+      "Command Palette open",
+    ).catch(() => false);
+  }
+  assert(paletteOpen, "the Command Palette did not open from Ctrl+Shift+P");
+  await client.send("Input.insertText", { text: commandTitle }, pageSession);
+  const rows = await waitFor(
+    async () => {
+      const value = await evaluate(client, pageSession, paletteRowsExpression);
+      return Array.isArray(value) && value.length > 0 ? value : null;
+    },
+    15_000,
+    300,
+    `Command Palette results for ${commandTitle}`,
+  );
+  await pressKey(client, pageSession, { key: "Enter", code: "Enter", virtualKeyCode: 13 });
+  return rows;
+}
+
+function isProductShellTarget(target) {
+  return (
+    target.type === "iframe" &&
+    target.url.startsWith("vscode-webview://") &&
+    target.url.includes(`extensionId=${productExtensionId}`)
+  );
+}
+
+async function waitForShellTarget(client, timeoutMs) {
+  return await waitFor(
+    async () => {
+      const targets = (await client.send("Target.getTargets")).targetInfos;
+      return targets.find(isProductShellTarget) ?? null;
+    },
+    timeoutMs,
+    500,
+    "DSH Chat webview shell target",
+  );
+}
+
+/**
+ * Find the real Chat shell document among VS Code's webview targets.
+ *
+ * The target carrying `extensionId` is not necessarily the document with the
+ * product's `<iframe id="frame">`; VS Code exposes a wrapper target too. Scan
+ * all vscode-webview iframe targets (newest first) and return the origin of the
+ * first loopback frame URL found.
+ */
+async function readShellFrameOrigin(client) {
+  const targets = (await client.send("Target.getTargets")).targetInfos.filter(
+    (target) => target.type === "iframe" && target.url.startsWith("vscode-webview://"),
+  );
+  for (const target of targets.reverse()) {
+    try {
+      const attached = await client.send("Target.attachToTarget", {
+        targetId: target.targetId,
+        flatten: true,
+      });
+      const sessionId = attached.sessionId;
+      await client.send("Runtime.enable", {}, sessionId);
+      const src = await evaluate(
+        client,
+        sessionId,
+        `(() => document.getElementById("frame")?.getAttribute("src") || null)()`,
+      );
+      if (typeof src === "string" && src.startsWith("http://127.0.0.1:")) {
+        return new URL(src).origin;
+      }
+    } catch {
+      // a webview target that is not the product shell; try the next one
+    }
+  }
+  return null;
+}
+
+function isDshTargetForOrigin(target, origin) {
+  if (target.type !== "iframe") return false;
+  try {
+    return new URL(target.url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+async function attachDshDocument(client, expectedOrigin, timeoutMs) {
+  return await waitFor(
+    async () => {
+      const targets = (await client.send("Target.getTargets")).targetInfos.filter((target) =>
+        isDshTargetForOrigin(target, expectedOrigin),
+      );
+      const target = targets[targets.length - 1];
+      if (!target) return null;
+      try {
+        const attached = await client.send("Target.attachToTarget", {
+          targetId: target.targetId,
+          flatten: true,
+        });
+        const sessionId = attached.sessionId;
+        await client.send("Runtime.enable", {}, sessionId);
+        await client.send("Page.enable", {}, sessionId);
+        await client.send("Network.enable", {}, sessionId);
+        const title = await evaluate(client, sessionId, "document.title");
+        return {
+          sessionId,
+          targetId: target.targetId,
+          origin: new URL(target.url).origin,
+          title,
+        };
+      } catch {
+        return null;
+      }
+    },
+    timeoutMs,
+    500,
+    `real DSH document for ${expectedOrigin}`,
+  );
+}
+
+function createDshHandle(client, initial, expectedOrigin) {
+  const handle = {
+    sessionId: initial.sessionId,
+    origin: initial.origin,
+    title: initial.title,
+    async eval(expression) {
+      try {
+        return await evaluate(client, handle.sessionId, expression);
+      } catch {
+        const next = await attachDshDocument(client, expectedOrigin, 60_000);
+        handle.sessionId = next.sessionId;
+        handle.origin = next.origin;
+        handle.title = next.title;
+        return await evaluate(client, handle.sessionId, expression);
+      }
+    },
+  };
+  return handle;
+}
+
+async function captureScreenshot(client, sessionId, filePath) {
+  try {
+    await client.send("Page.enable", {}, sessionId).catch(() => {});
+    const result = await client.send(
+      "Page.captureScreenshot",
+      { format: "png", fromSurface: true },
+      sessionId,
+    );
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, Buffer.from(result.data, "base64"));
+    return filePath;
+  } catch {
+    return null;
+  }
+}
+
+async function waitForComposer(dsh, timeoutMs) {
+  return await waitFor(
+    async () =>
+      (await dsh.eval(`Boolean(document.querySelector(${JSON.stringify(composerSelector)}))`)) ===
+      true,
+    timeoutMs,
+    500,
+    "real DSH composer",
+  );
+}
+
+async function dismissOptionalGetStartedModal(dsh) {
+  const modal = await waitFor(
+    async () =>
+      await dsh.eval(`(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        if (!dialog) return null;
+        const text = dialog.innerText || "";
+        const close = dialog.querySelector('button[aria-label="Close"]');
+        if (!close) return null;
+        return {
+          known: text.includes("Sign in to your DeepSeek account") && text.includes("Add API Key"),
+          close: (() => {
+            const box = close.getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+          })(),
+          text: text.slice(0, 500),
+        };
+      })()`),
+    8_000,
+    250,
+    "optional Get started modal",
+  ).catch(() => null);
+  if (!modal) return { present: false, dismissed: false };
+  if (!modal.known || !modal.close) return { present: true, dismissed: false, text: modal.text };
+  await clickAt(dsh.client, dsh.sessionId, modal.close.x, modal.close.y);
+  await waitFor(
+    async () => (await dsh.eval(`Boolean(document.querySelector('[role="dialog"]'))`)) === false,
+    10_000,
+    250,
+    "Get started modal dismissal",
+  );
+  return { present: true, dismissed: true };
+}
+
+async function clickNamedButton(dsh, name, exact = true) {
+  const rect = await waitFor(
+    async () => {
+      const value = await rectOf(dsh.client, dsh.sessionId, buttonRectExpression(name, exact));
+      return value && !value.disabled ? value : null;
+    },
+    30_000,
+    300,
+    `button ${name}`,
+  );
+  await clickAt(dsh.client, dsh.sessionId, rect.x, rect.y);
+}
+
+async function adoptWorkspace(dsh, directory) {
+  await clickNamedButton(dsh, "Add workspace");
+  const dialogPredicate = async () =>
+    (await dsh.eval(`(() => {
+      const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+      return dialogs.some((dialog) => (dialog.innerText || "").includes("Select Workspace Directory"));
+    })()`)) === true;
+  try {
+    await waitFor(dialogPredicate, 5_000, 250, "Select Workspace Directory dialog");
+  } catch {
+    // Some webview/pointer combinations do not deliver the synthetic mouse
+    // press to React. A DOM click on the same accessible button is a narrow
+    // fallback; it still drives the real shipped UI and creates a real Session.
+    await dsh
+      .eval(`(() => {
+        const button = [...document.querySelectorAll("button")].find((entry) => {
+          const label = (entry.getAttribute("aria-label") || entry.textContent || "")
+            .replace(/\\s+/gu, " ")
+            .trim();
+          return label === "Add workspace";
+        });
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`)
+      .catch(() => false);
+    try {
+      await waitFor(dialogPredicate, 30_000, 300, "Select Workspace Directory dialog");
+    } catch (error) {
+      const diagnostics = await dsh.eval(`(() => {
+        const buttons = [...document.querySelectorAll("button")].map((button) => ({
+          label: button.getAttribute("aria-label"),
+          text: (button.textContent || "").replace(/\\s+/gu, " ").trim().slice(0, 120),
+          disabled: Boolean(button.disabled),
+        }));
+        const dialogs = [...document.querySelectorAll('[role="dialog"]')].map((dialog) => ({
+          text: (dialog.textContent || "").replace(/\\s+/gu, " ").trim().slice(0, 1500),
+          buttons: [...dialog.querySelectorAll("button")].map((button) => ({
+            label: button.getAttribute("aria-label"),
+            text: (button.textContent || "").replace(/\\s+/gu, " ").trim().slice(0, 120),
+          })),
+        }));
+        return {
+          title: document.title,
+          dialogs,
+          buttons: buttons.slice(0, 80),
+          bodyTail: (document.body?.textContent || "").replace(/\\s+/gu, " ").slice(-2000),
+        };
+      })()`);
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}; diagnostics=${JSON.stringify(diagnostics).slice(0, 6000)}`,
+      );
+    }
+  }
+  await clickNamedButton(dsh, "Edit path");
+  await waitFor(
+    async () =>
+      (await dsh.eval(
+        `Boolean(document.querySelector('[role="dialog"] input[aria-label="Edit path"]'))`,
+      )) === true,
+    10_000,
+    250,
+    "workspace path input",
+  );
+  const inputSelector = '[role="dialog"] input[aria-label="Edit path"]';
+  await clickSelector(dsh.client, dsh.sessionId, inputSelector);
+  await pressKey(dsh.client, dsh.sessionId, {
+    key: "A",
+    code: "KeyA",
+    virtualKeyCode: 65,
+    modifiers: 2,
+  });
+  await dsh.client.send("Input.insertText", { text: directory }, dsh.sessionId);
+  const entered = await dsh.eval(
+    `document.querySelector(${JSON.stringify(inputSelector)})?.value || ""`,
+  );
+  if (entered !== directory) {
+    await dsh.eval(`(() => {
+      const input = document.querySelector(${JSON.stringify(inputSelector)});
+      if (!input) return false;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, ${JSON.stringify(directory)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+  }
+  await pressKey(dsh.client, dsh.sessionId, { key: "Enter", code: "Enter", virtualKeyCode: 13 });
+  await waitFor(
+    async () =>
+      (await dsh.eval(`Boolean(document.querySelector(${JSON.stringify(inputSelector)}))`)) ===
+      false,
+    30_000,
+    250,
+    "workspace path acceptance",
+  );
+  await clickNamedButton(dsh, "Open");
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        return !dialog || !dialog.innerText.includes("Select Workspace Directory");
+      })()`)) === true,
+    30_000,
+    300,
+    "workspace picker close",
+  );
+  await waitForComposer(dsh, 30_000);
+  return await dsh.eval(`(() => {
+    const raw = localStorage.getItem("dsh.sessions.current");
+    if (!raw) return null;
+    try { return JSON.parse(raw)?.sessionId ?? null; } catch { return null; }
+  })()`);
+}
+
+async function typeDraft(dsh, text) {
+  const composerRect = await waitFor(
+    async () =>
+      await rectOf(
+        dsh.client,
+        dsh.sessionId,
+        `(() => {
+          const input = document.querySelector(${JSON.stringify(composerSelector)});
+          if (!input) return null;
+          input.scrollIntoView({ block: "center", inline: "center" });
+          const box = input.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+        })()`,
+      ),
+    30_000,
+    300,
+    "composer rect",
+  );
+  await clickAt(dsh.client, dsh.sessionId, composerRect.x, composerRect.y);
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const active = document.activeElement;
+        return Boolean(active && active.getAttribute && active.getAttribute("data-composer-input") === "true");
+      })()`)) === true,
+    10_000,
+    250,
+    "composer focus",
+  );
+  await dsh.client.send("Input.insertText", { text }, dsh.sessionId);
+  const reached = await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        return Boolean(input && (input.innerText || "").includes(${JSON.stringify(text)}));
+      })()`)) === true,
+    10_000,
+    250,
+    "draft text in composer",
+  );
+  return reached;
+}
+
+async function startSharedHost(tempRoot, timeline) {
+  const dshHome = path.join(tempRoot, "shared-dsh-home");
+  const profilesDirectory = path.join(dshHome, "profiles");
+  const instanceDirectory = path.join(tempRoot, "shared-host-instance");
+  fs.mkdirSync(profilesDirectory, { recursive: true });
+  fs.mkdirSync(instanceDirectory, { recursive: true });
+  fs.writeFileSync(
+    path.join(dshHome, "settings.yaml"),
+    "ui-settings-general:\n  welcomeNoticeVersion: '2026-09-28.1'\n",
+    "utf8",
+  );
+  const env = sanitizedHostEnvironment(dshHome);
+  const definitions = [
+    {
+      id: "dsh-theme",
+      packageName: "@skill-studio-next/dsh-theme",
+      displayName: "SKILL Studio Theme",
+      sourcePath: path.join(extensionPath, "resources/b-plugins/dsh-theme"),
+      entryId: "skill-studio-theme",
+    },
+    {
+      id: "ca-mode",
+      packageName: "@skill-studio-next/ca-mode",
+      displayName: "CA Mode",
+      sourcePath: path.join(extensionPath, "resources/b-plugins/ca-mode"),
+      entryId: "skill-studio-ca-mode",
+    },
+  ];
+  for (const definition of definitions) {
+    assert(
+      fs.existsSync(definition.sourcePath),
+      `missing built plugin bundle ${definition.sourcePath}`,
+    );
+  }
+  const pluginManager = new PluginManager({
+    dshHome,
+    profile: MANAGED_PROFILE,
+    launcherCommand: launcher,
+    userDshHome: path.join(tempRoot, "unused-user-dsh-home"),
+    pluginDefinitions: definitions,
+    pluginSourceMode: "production",
+    log: (event, data) => {
+      if (event.includes("failed") || event.includes("refused")) {
+        timeline.push({
+          at: new Date().toISOString(),
+          event: `host.${event}`,
+          detail: data ?? null,
+        });
+      }
+    },
+    platform: process.platform,
+  });
+  const installed = await pluginManager.ensureDefaultPlugins();
+  assert(installed.chatUsable, `shared Host profile bootstrap failed: ${installed.summary}`);
+  const failedPlugins = installed.statuses.filter((status) => status.state === "failed");
+  assert(
+    failedPlugins.length === 0,
+    `shared Host plugin installation failed: ${failedPlugins
+      .map((status) => `${status.id}: ${status.error ?? status.reason ?? "unknown"}`)
+      .join("; ")}`,
+  );
+  timeline.push({
+    at: new Date().toISOString(),
+    event: "host.profile-prepared",
+    detail: {
+      summary: installed.summary,
+      statuses: installed.statuses.map((status) => ({
+        id: status.id,
+        state: status.state,
+        installed: status.installed,
+        bundleSelected: status.bundleSelected,
+        error: status.error,
+      })),
+    },
+  });
+
+  const host = new DshHostProcess({
+    platform: process.platform,
+    env,
+    log: (event) => {
+      if (event === "dshHost.launched") timeline.push({ at: new Date().toISOString(), event });
+    },
+  });
+  const instanceId = randomUUID();
+  try {
+    const launched = await host.start({
+      launcher: { command: launcher, args: [], label: "pinned-dsh-cli" },
+      args: buildDshWebArgs({
+        profile: MANAGED_PROFILE,
+        extraArgs: ["--trusted-host", "shared-host-poc.invalid"],
+      }),
+      timeoutMs: 180_000,
+      dshHome,
+      instanceId,
+      instanceDirectory,
+      cwd: tempRoot,
+    });
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "host.launched",
+      detail: { port: launched.port, wrapperPid: launched.pid },
+    });
+    const authenticated = await authenticateWithLaunchUrl(launched.url, {
+      timeoutMs: 10_000,
+      retries: 12,
+    });
+    assert(
+      authenticated.authority === `127.0.0.1:${launched.port}`,
+      "DSH authentication authority mismatch",
+    );
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "host.authenticated",
+      detail: { authority: authenticated.authority, port: authenticated.port },
+    });
+
+    const listener = await probeWindowsListener(launched.port);
+    const servicePid = listener && !isProbeFailed(listener) ? listener.pid : null;
+    const bootResponse = await dshRequest(`http://${authenticated.authority}/`, {
+      headers: { host: authenticated.authority, cookie: authenticated.cookie },
+      timeoutMs: 10_000,
+    }).catch(() => null);
+    const bootDocument = bootResponse?.status === 200 ? bootResponse.body : null;
+    const loadedStatuses = [];
+    for (const status of installed.statuses) {
+      const verified = await pluginManager.verifyLoaded(status.id, bootDocument);
+      loadedStatuses.push(verified ?? status);
+    }
+    const caMode = loadedStatuses.find((status) => status.id === "ca-mode");
+    assert(
+      caMode?.loadedInBoot === true,
+      "ca-mode was not present in the shared Host boot document",
+    );
+    assert(
+      isBootDocumentEntryLoaded(bootDocument, "@skill-studio-next/dsh-theme"),
+      "dsh-theme was not present in the shared Host boot document",
+    );
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "host.plugins-verified",
+      detail: {
+        caMode: caMode?.state ?? null,
+        theme: loadedStatuses.find((status) => status.id === "dsh-theme")?.state ?? null,
+      },
+    });
+
+    return {
+      host,
+      dshHome,
+      instanceId,
+      authority: authenticated.authority,
+      port: authenticated.port,
+      cookie: authenticated.cookie,
+      wrapperPid: launched.pid,
+      servicePid,
+      profile: MANAGED_PROFILE,
+      dshVersion: "0.2.2-rc.5",
+      pluginStatuses: loadedStatuses,
+    };
+  } catch (error) {
+    if (host.retainsContext) {
+      const stopped = await host.stop().catch(() => null);
+      timeline.push({
+        at: new Date().toISOString(),
+        event: "host.failed-cleanup",
+        detail: {
+          stopped: stopped?.stopped ?? false,
+          reason: stopped?.reason ?? null,
+        },
+      });
+    }
+    throw error;
+  }
+}
+
+async function launchWindow(options) {
+  const { label, workspace, tempRoot, host, timeline, windows, codeExecutable } = options;
+  const userDataDir = path.join(tempRoot, `vscode-user-${label}`);
+  const extensionsDir = path.join(tempRoot, `vscode-extensions-${label}`);
+  const stateFile = path.join(tempRoot, `fixture-state-${label}.json`);
+  const configPath = path.join(tempRoot, `fixture-config-${label}.json`);
+  fs.mkdirSync(path.join(userDataDir, "User"), { recursive: true });
+  fs.mkdirSync(extensionsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(userDataDir, "User", "settings.json"),
+    `${JSON.stringify(
+      {
+        "skillStudio.dshChat.autoReveal": false,
+        "skillStudio.dshChat.autoStartTimeoutMs": 120000,
+        "workbench.secondarySideBar.defaultVisibility": "hidden",
+        "workbench.startupEditor": "none",
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  const window = {
+    label,
+    workspace,
+    userDataDir,
+    extensionsDir,
+    stateFile,
+    configPath,
+    cdpPort: null,
+    mainPid: null,
+    extensionHostPid: null,
+    client: null,
+    pageSession: null,
+    dsh: null,
+    adapterOrigin: null,
+    adapterPort: null,
+    adapterSecretFingerprint: null,
+    sessionId: null,
+    screenshotDsh: null,
+    screenshotWorkbench: null,
+    workspaceSync: null,
+    view: null,
+    shellFrameOrigin: null,
+    draftRoundTripped: false,
+    child: null,
+    exited: false,
+    exitCode: null,
+  };
+  windows[label] = window;
+  fs.writeFileSync(
+    configPath,
+    `${JSON.stringify(
+      {
+        host: {
+          instanceId: host.instanceId,
+          authority: host.authority,
+          port: host.port,
+          cookie: host.cookie,
+          source: "launch-token",
+          wrapperPid: host.wrapperPid,
+          servicePid: host.servicePid,
+          dshHome: host.dshHome,
+          dshVersion: host.dshVersion,
+          profile: host.profile,
+          plugins: host.pluginStatuses,
+          workspaceCwd: tempRoot,
+        },
+        window: { id: label, label, stateFile },
+      },
+      null,
+      2,
+    )}\n`,
+    { encoding: "utf8", mode: 0o600 },
+  );
+
+  const port = await getFreePort();
+  window.cdpPort = port;
+  const args = [
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userDataDir}`,
+    `--extensions-dir=${extensionsDir}`,
+    `--extensionDevelopmentPath=${extensionPath}`,
+    `--extensionDevelopmentPath=${fixturePath}`,
+    "--disable-workspace-trust",
+    "--disable-updates",
+    "--skip-welcome",
+    "--skip-release-notes",
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--disable-gpu",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+    `--folder-uri=${pathToFileURL(workspace).href}`,
+  ];
+  const child = spawn(codeExecutable, args, {
+    env: vscodeChildEnvironment(configPath),
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  window.child = child;
+  window.mainPid = child.pid ?? null;
+  child.on("exit", (code) => {
+    window.exited = true;
+    window.exitCode = code;
+  });
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.spawned`,
+    detail: { mainPid: window.mainPid, cdpPort: port, workspace },
+  });
+  assert(window.mainPid, `window ${label} did not spawn a VS Code process`);
+
+  const cdpVersion = await waitForCdpVersion(port, 120_000);
+  window.browserFacts = {
+    browser: cdpVersion.Browser ?? null,
+    userAgent: cdpVersion["User-Agent"] ?? null,
+  };
+  window.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+  const attached = await attachWorkbench(window.client);
+  window.pageSession = attached.pageSession;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.workbench-ready`,
+    detail: { mainPid: window.mainPid, cdpPort: port },
+  });
+
+  const state = await waitFor(
+    async () => {
+      const current = readJson(stateFile);
+      if (!current) return null;
+      if (current.error) throw new Error(`fixture activation failed: ${current.error}`);
+      return current.injected === true ? current : null;
+    },
+    120_000,
+    250,
+    `fixture injection for window ${label}`,
+  );
+  window.extensionHostPid = state.extensionHostPid;
+  window.adapterSecretFingerprint = state.view?.adapterPrefixFingerprint ?? null;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.fixture-injected`,
+    detail: { extensionHostPid: window.extensionHostPid },
+  });
+  return { window, state };
+}
+
+async function driveWindow(window, timeline) {
+  const label = window.label;
+  const rows = await runCommandFromPalette(window.client, window.pageSession, openChatCommand);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.open-chat-command`,
+    detail: { paletteRows: rows },
+  });
+  const adapterState = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      if (!current) return null;
+      if (current.error) throw new Error(`fixture error: ${current.error}`);
+      return current.view?.adapterOrigin ? current : null;
+    },
+    120_000,
+    250,
+    `adapter ready for window ${label}`,
+  );
+  window.adapterOrigin = adapterState.view.adapterOrigin;
+  window.adapterPort = adapterState.view.adapterPort;
+  window.adapterSecretFingerprint = adapterState.view.adapterPrefixFingerprint;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.adapter-ready`,
+    detail: { adapterPort: window.adapterPort, adapterOrigin: window.adapterOrigin },
+  });
+
+  // The shell target can be replaced once the adapter becomes ready and the
+  // production Chat view re-renders its state. Attach only after that point.
+  const shellTarget = await waitForShellTarget(window.client, 120_000);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.shell-target`,
+    detail: { targetType: shellTarget.type },
+  });
+
+  const frameOrigin = await waitFor(
+    async () => await readShellFrameOrigin(window.client),
+    10_000,
+    300,
+    `optional shell iframe origin for window ${label}`,
+  ).catch(() => null);
+  window.shellFrameOrigin = frameOrigin;
+  if (frameOrigin !== null) {
+    assert(
+      frameOrigin === window.adapterOrigin,
+      `window ${label} shell frames ${frameOrigin}, expected its adapter ${window.adapterOrigin}`,
+    );
+  }
+
+  const dshTarget = await attachDshDocument(window.client, window.adapterOrigin, 150_000);
+  window.dsh = createDshHandle(window.client, dshTarget, window.adapterOrigin);
+  window.dsh.client = window.client;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.dsh-target`,
+    detail: { origin: window.adapterOrigin, title: dshTarget.title },
+  });
+  await waitFor(
+    async () => (await window.dsh.eval("document.title")) === "DeepSeek Harness",
+    60_000,
+    500,
+    `real DSH title for window ${label}`,
+  );
+  await waitForComposer(window.dsh, 90_000);
+  const modal = await dismissOptionalGetStartedModal(window.dsh);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.modal-check`,
+    detail: modal,
+  });
+  await window.client.send("Page.bringToFront", {}, window.pageSession).catch(() => {});
+  const pageSessionId = await adoptWorkspace(window.dsh, window.workspace);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.workspace-adopted`,
+    detail: { pageSessionId },
+  });
+
+  const syncedState = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      if (!current) return null;
+      const sync = current.workspaceSync;
+      if (
+        sync &&
+        sync.state === "SYNCED" &&
+        samePath(sync.targetPath, window.workspace) &&
+        samePath(sync.dshPath, window.workspace) &&
+        typeof sync.dshSessionId === "string" &&
+        sync.dshSessionId !== ""
+      ) {
+        return current;
+      }
+      return null;
+    },
+    150_000,
+    500,
+    `workspace bridge SYNCED for window ${label}`,
+  );
+  window.sessionId = syncedState.workspaceSync.dshSessionId;
+  window.workspaceSync = {
+    state: syncedState.workspaceSync.state,
+    targetPath: syncedState.workspaceSync.targetPath,
+    dshPath: syncedState.workspaceSync.dshPath,
+    dshSessionId: syncedState.workspaceSync.dshSessionId,
+    bridgeConnected: syncedState.workspaceSync.bridgeConnected,
+    lastResult: syncedState.workspaceSync.lastResult,
+  };
+  window.view = {
+    rendered: syncedState.view?.rendered ?? null,
+    frameLoaded: syncedState.view?.frameLoaded ?? null,
+    connected: syncedState.view?.connected ?? null,
+    adapterPort: syncedState.view?.adapterPort ?? null,
+    adapterOrigin: syncedState.view?.adapterOrigin ?? null,
+  };
+  window.draftRoundTripped = await typeDraft(window.dsh, draftText);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.draft-typed`,
+    detail: { draftRoundTripped: window.draftRoundTripped },
+  });
+  await window.dsh.eval("true").catch(() => {});
+  window.screenshotDsh = await captureScreenshot(
+    window.client,
+    window.dsh.sessionId,
+    path.join(evidenceDirectory, `window-${label}-dsh.png`),
+  );
+  window.screenshotWorkbench = await captureScreenshot(
+    window.client,
+    window.pageSession,
+    path.join(evidenceDirectory, `window-${label}-workbench.png`),
+  );
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.screenshots-captured`,
+    detail: { dsh: Boolean(window.screenshotDsh), workbench: Boolean(window.screenshotWorkbench) },
+  });
+  return readJson(window.stateFile);
+}
+
+async function closeWindow(window, timeline) {
+  if (!window) return;
+  try {
+    if (window.client && !window.client.closed) {
+      await window.client.send("Browser.close", {}, undefined, 5000).catch(() => {});
+    }
+  } catch {
+    // fall through to process termination
+  }
+  const deadline = Date.now() + 15_000;
+  while (!window.exited && Date.now() < deadline) await delay(250);
+  if (!window.exited && window.mainPid) {
+    spawnSync("taskkill", ["/PID", String(window.mainPid), "/T", "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    const forceDeadline = Date.now() + 10_000;
+    while (!window.exited && Date.now() < forceDeadline) await delay(250);
+  }
+  window.client?.close();
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.closed`,
+    detail: { exited: window.exited, exitCode: window.exitCode, mainPid: window.mainPid },
+  });
+}
+
+function sanitizeWindowEvidence(window) {
+  return {
+    label: window.label,
+    workspace: window.workspace,
+    userDataDir: window.userDataDir,
+    extensionsDir: window.extensionsDir,
+    cdpPort: window.cdpPort,
+    mainPid: window.mainPid,
+    extensionHostPid: window.extensionHostPid,
+    adapterPort: window.adapterPort,
+    adapterOrigin: window.adapterOrigin,
+    adapterSecretFingerprint: window.adapterSecretFingerprint,
+    shellFrameOrigin: window.shellFrameOrigin,
+    dshTargetOrigin: window.dsh ? window.dsh.origin : null,
+    view: window.view,
+    workspaceSync: window.workspaceSync,
+    sessionId: window.sessionId,
+    draftRoundTripped: window.draftRoundTripped,
+    screenshots: {
+      dsh: window.screenshotDsh ? path.basename(window.screenshotDsh) : null,
+      workbench: window.screenshotWorkbench ? path.basename(window.screenshotWorkbench) : null,
+    },
+  };
+}
+
+function buildEvidence(options) {
+  const { status, startedAt, timeline, host, windows, error, failureStep, vscodeFacts } = options;
+  const a = windows.a;
+  const b = windows.b;
+  const checks = {
+    oneSharedHost: Boolean(host),
+    twoRealWindows: Boolean(a?.mainPid && b?.mainPid && a.mainPid !== b.mainPid),
+    distinctUserData: Boolean(a && b && a.userDataDir !== b.userDataDir),
+    distinctExtensionHostPids: Boolean(
+      a?.extensionHostPid && b?.extensionHostPid && a.extensionHostPid !== b.extensionHostPid,
+    ),
+    distinctAdapterOrigins: Boolean(
+      a?.adapterOrigin && b?.adapterOrigin && a.adapterOrigin !== b.adapterOrigin,
+    ),
+    sameHostAuthority: Boolean(
+      a?.adapterOrigin &&
+        b?.adapterOrigin &&
+        host &&
+        a.extensionHostPid &&
+        b.extensionHostPid &&
+        readJson(a.stateFile)?.host?.authority === host.authority &&
+        readJson(b.stateFile)?.host?.authority === host.authority,
+    ),
+    realChatFramesOwnAdapter: Boolean(
+      a?.dsh?.origin === a?.adapterOrigin &&
+        b?.dsh?.origin === b?.adapterOrigin &&
+        a?.view?.frameLoaded === true &&
+        b?.view?.frameLoaded === true,
+    ),
+    bothDshDocumentsLoaded: Boolean(
+      a?.dsh?.origin === a?.adapterOrigin && b?.dsh?.origin === b?.adapterOrigin,
+    ),
+    bothWorkspaceBridgesSynced: Boolean(
+      a?.sessionId &&
+        b?.sessionId &&
+        a?.workspaceSync?.state === "SYNCED" &&
+        b?.workspaceSync?.state === "SYNCED" &&
+        samePath(a?.workspaceSync?.dshPath, a.workspace) &&
+        samePath(b?.workspaceSync?.dshPath, b.workspace),
+    ),
+    bothDraftsRoundTripped: Boolean(a?.draftRoundTripped && b?.draftRoundTripped),
+  };
+  const required = Object.values(checks);
+  return {
+    kind: "shared-host-real-vscode-window-poc",
+    schema: 1,
+    phase: "Phase 1",
+    status: status === "PASS" && required.every(Boolean) ? "PASS" : "FAIL",
+    at: new Date().toISOString(),
+    startedAt,
+    elapsedMs: Date.now() - startedAt,
+    commit: process.env.GITHUB_SHA ?? null,
+    environment: {
+      platform: `${process.platform}-${process.arch}`,
+      node: process.version,
+      vscodeVersion,
+      vscodeExecutable: vscodeFacts.executableSource ?? null,
+      browser: vscodeFacts.browser ?? null,
+    },
+    host: host
+      ? {
+          instanceId: host.instanceId,
+          authority: host.authority,
+          port: host.port,
+          wrapperPid: host.wrapperPid,
+          servicePid: host.servicePid,
+          dshHome: host.dshHome,
+          dshVersion: host.dshVersion,
+          profile: host.profile,
+          plugins: host.pluginStatuses.map((plugin) => ({
+            id: plugin.id,
+            state: plugin.state,
+            loadedInBoot: plugin.loadedInBoot,
+          })),
+        }
+      : null,
+    windows: {
+      a: a ? sanitizeWindowEvidence(a) : null,
+      b: b ? sanitizeWindowEvidence(b) : null,
+    },
+    checks,
+    failure: error
+      ? {
+          step: failureStep ?? null,
+          message: error instanceof Error ? error.message : String(error),
+        }
+      : null,
+    timeline,
+    notes: [
+      "This harness injects the shared Host through a test-only VS Code fixture extension; no production Host ownership/startup code is changed.",
+      "Prompt model responses and tool execution are not part of Phase 1.",
+      "Adapter URLs/secrets, launch URL, and DSH cookie are intentionally omitted from evidence.",
+    ],
+  };
+}
+
+async function main() {
+  if (process.platform !== "win32") throw new Error("This real dual-window POC is Windows-only.");
+  if (!launcher || !fs.existsSync(launcher)) {
+    throw new Error("SSN_DSH_LAUNCHER must point to the installed pinned DSH launcher.");
+  }
+  const startedAt = Date.now();
+  const timeline = [];
+  const windows = {};
+  let hostBundle = null;
+  let tempRoot = null;
+  let evidenceStatus = "FAIL";
+  let failureError = null;
+  let failureStep = null;
+  const vscodeFacts = {};
+  let keepTemp = false;
+
+  try {
+    tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-host-vscode-"));
+    const workspaceA = path.join(tempRoot, "project-a");
+    const workspaceB = path.join(tempRoot, "project-b");
+    for (const [workspace, marker] of [
+      [workspaceA, "SHARED-HOST-PROJECT-A\n"],
+      [workspaceB, "SHARED-HOST-PROJECT-B\n"],
+    ]) {
+      fs.mkdirSync(workspace, { recursive: true });
+      fs.writeFileSync(path.join(workspace, "marker.txt"), marker, "utf8");
+    }
+    timeline.push({ at: new Date().toISOString(), event: "harness.started", detail: { tempRoot } });
+    failureStep = "host.start";
+    hostBundle = await startSharedHost(tempRoot, timeline);
+    failureStep = "vscode.executable";
+    let codeExecutable = explicitCodeExecutable;
+    if (codeExecutable === "") {
+      delete process.env.ELECTRON_RUN_AS_NODE;
+      codeExecutable = await downloadAndUnzipVSCode({
+        version: vscodeVersion,
+        cachePath: path.join(os.tmpdir(), "skill-studio-next-vscode-cache"),
+      });
+      vscodeFacts.executableSource = "downloaded-v1.150.0-cache";
+    } else {
+      assert(fs.existsSync(codeExecutable), "SSN_VSCODE_EXECUTABLE does not exist");
+      vscodeFacts.executableSource = "explicit";
+    }
+
+    failureStep = "window.a.launch";
+    const launchedA = await launchWindow({
+      label: "a",
+      workspace: workspaceA,
+      tempRoot,
+      host: hostBundle,
+      timeline,
+      windows,
+      codeExecutable,
+    });
+    vscodeFacts.browser = launchedA.window.browserFacts?.browser ?? null;
+    failureStep = "window.a.drive";
+    await driveWindow(launchedA.window, timeline);
+
+    failureStep = "window.b.launch";
+    const launchedB = await launchWindow({
+      label: "b",
+      workspace: workspaceB,
+      tempRoot,
+      host: hostBundle,
+      timeline,
+      windows,
+      codeExecutable,
+    });
+    failureStep = "window.b.drive";
+    await driveWindow(launchedB.window, timeline);
+
+    failureStep = "checks";
+    const stateA = readJson(windows.a.stateFile);
+    const stateB = readJson(windows.b.stateFile);
+    assert(windows.a.mainPid !== windows.b.mainPid, "the two VS Code main PIDs collided");
+    assert(
+      windows.a.extensionHostPid && windows.b.extensionHostPid,
+      "one of the real Extension Host PIDs is missing",
+    );
+    assert(
+      windows.a.extensionHostPid !== windows.b.extensionHostPid,
+      "the two Extension Host PIDs collided",
+    );
+    assert(
+      windows.a.adapterOrigin !== windows.b.adapterOrigin,
+      "the two windows used the same adapter origin",
+    );
+    assert(
+      stateA?.host?.authority === hostBundle.authority &&
+        stateB?.host?.authority === hostBundle.authority,
+      "the windows are not attached to the same Host authority",
+    );
+    assert(
+      stateA?.host?.instanceId === hostBundle.instanceId &&
+        stateB?.host?.instanceId === hostBundle.instanceId,
+      "the windows are not attached to the same Host instance",
+    );
+    assert(windows.a.draftRoundTripped, "window A did not receive the typed draft");
+    assert(windows.b.draftRoundTripped, "window B did not receive the typed draft");
+    evidenceStatus = "PASS";
+  } catch (error) {
+    failureError = error;
+    keepTemp = true;
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "harness.failed",
+      detail: {
+        step: failureStep,
+        message: error instanceof Error ? error.message : String(error),
+      },
+    });
+    for (const [label, window] of Object.entries(windows)) {
+      try {
+        if (window.dsh) {
+          window.screenshotDsh = await captureScreenshot(
+            window.client,
+            window.dsh.sessionId,
+            path.join(evidenceDirectory, `window-${label}-failure-dsh.png`),
+          );
+        }
+        if (window.pageSession) {
+          window.screenshotWorkbench = await captureScreenshot(
+            window.client,
+            window.pageSession,
+            path.join(evidenceDirectory, `window-${label}-failure-workbench.png`),
+          );
+        }
+      } catch {
+        // failure capture is best effort
+      }
+    }
+  } finally {
+    const cleanup = [];
+    for (const label of ["b", "a"]) {
+      if (windows[label]) {
+        await closeWindow(windows[label], timeline).catch(() => {});
+        cleanup.push({
+          window: label,
+          mainPid: windows[label].mainPid,
+          mainExited: windows[label].exited,
+          extensionHostAlive: isAlive(windows[label].extensionHostPid),
+          adapterPortClosed: windows[label].adapterPort
+            ? !(await isPortListening(windows[label].adapterPort))
+            : null,
+        });
+      }
+    }
+    if (hostBundle?.host) {
+      try {
+        if (hostBundle.host.retainsContext) {
+          const stopped = await hostBundle.host.stop();
+          cleanup.push({
+            host: {
+              stopped: stopped.stopped,
+              reason: stopped.reason ?? null,
+              serviceGone: stopped.serviceGone ?? null,
+            },
+          });
+          if (!stopped.stopped) keepTemp = true;
+        }
+      } catch (error) {
+        cleanup.push({ host: { stopError: String(error) } });
+        keepTemp = true;
+      }
+    }
+    timeline.push({ at: new Date().toISOString(), event: "harness.cleanup", detail: cleanup });
+    const evidence = buildEvidence({
+      status: evidenceStatus,
+      startedAt,
+      timeline,
+      host: hostBundle,
+      windows,
+      error: failureError,
+      failureStep,
+      vscodeFacts,
+    });
+    evidence.cleanup = cleanup;
+    evidence.tempRoot = tempRoot;
+    evidence.tempRetained = keepTemp || keepTempOnSuccess;
+    if (evidence.status !== "PASS") evidenceStatus = "FAIL";
+    try {
+      writeJsonAtomic(evidencePath, evidence);
+      process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
+      process.stdout.write(`Evidence: ${evidencePath}\n`);
+    } catch (error) {
+      process.stderr.write(`Could not write evidence: ${String(error)}\n`);
+    }
+    if (!keepTemp && !keepTempOnSuccess && tempRoot) {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    } else if (tempRoot) {
+      process.stderr.write(`Temporary POC directory retained: ${tempRoot}\n`);
+    }
+  }
+  if (failureError) {
+    process.stderr.write(
+      `${failureError instanceof Error ? failureError.message : String(failureError)}\n`,
+    );
+    process.exitCode = 1;
+  } else if (evidenceStatus !== "PASS") {
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(
+    `${error instanceof Error ? error.stack || error.message : String(error)}\n`,
+  );
+  process.exitCode = 1;
+});
