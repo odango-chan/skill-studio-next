@@ -73,18 +73,23 @@ async function openDshPage(browserContext, adapter) {
     state: "visible",
     timeout: timeoutMs,
   });
-  // The DSH Web shell may show its optional account/API-key Get started modal
-  // on an empty DSH_HOME. This POC deliberately does not test sign-in or model
-  // credentials, so close that informational entry modal without authenticating.
-  const firstRunDialog = page.getByRole("dialog");
-  if (await firstRunDialog.count()) {
-    const dialogText = await firstRunDialog.first().innerText();
+  // The Get started modal is mounted asynchronously after the app shell.
+  // Wait for its optional Close control instead of checking count() immediately,
+  // which can race the first-run modal and leave it intercepting all clicks.
+  const firstRunClose = page.locator('[role="dialog"] button[aria-label="Close"]');
+  try {
+    await firstRunClose.waitFor({ state: "visible", timeout: 8_000 });
+    const dialogText = await page.locator('[role="dialog"]').innerText();
     if (
       dialogText.includes("Sign in to your DeepSeek account") &&
       dialogText.includes("Add API Key")
     ) {
-      await firstRunDialog.first().getByRole("button", { name: "Close" }).click();
-      await firstRunDialog.first().waitFor({ state: "hidden", timeout: timeoutMs });
+      await firstRunClose.click();
+      await page.locator('[role="dialog"]').waitFor({ state: "hidden", timeout: timeoutMs });
+    }
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("Timeout")) {
+      throw error;
     }
   }
   return page;
