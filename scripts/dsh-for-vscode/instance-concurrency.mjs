@@ -1032,6 +1032,12 @@ async function scenarioRealConcurrentStart() {
     fs.writeFileSync(markers("b-finish"), "1", "utf8");
     const bResult = await b.done;
     assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
+    assert(bResult.host?.started === false, "Manager B started a second DSH instead of adopting A's Host");
+    assert(
+      bResult.host?.authority === aResult.host?.authority,
+      "Manager B adopted a different DSH authority instead of A's existing service",
+    );
+    assert(bResult.spawnCalls === 0, "Manager B unexpectedly spawned a second DSH launcher");
     assert(
       bResult.stopResult?.exitConfirmed === true,
       `current owner B did not confirm Stop (${JSON.stringify(bResult.stopResult)})`,
