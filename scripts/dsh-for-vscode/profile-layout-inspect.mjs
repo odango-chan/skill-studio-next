@@ -55,7 +55,7 @@ function safeRelative(value, root) {
 
 function isExcluded(relative) {
   return relative.split("/").some((part) =>
-    /^(?:\.credentials(?:\.|$)|credentials\.ya?ml$|session(?:s)?$|tokens?$|identity\.patch\.yml$|credentials\.patch\.yml$|model\.patch\.yml$)$/iu.test(part)
+    /^(?:\.credentials(?:\.|$)|credentials\.ya?ml$|session(?:s)?$|tokens?$|identity\.patch\.yml$|credentials\.patch\.yml$|model\.patch\.yml$|cordis\.patch\.yml$)$/iu.test(part)
   );
 }
 
