@@ -454,13 +454,13 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
     const serviceProbeEntered = deferred();
     const releaseServiceProbe = deferred();
     let probeCalls = 0;
-    // A counting probe so the second probe (service identity) pauses; launcher
-    // identity was captured once during spawn handoff and is now reused.
+    // A counting probe so the third probe (service identity) pauses; the earlier
+    // launcher/authority probes continue normally.
     const options = (managerA as unknown as { options: InstanceManagerOptions }).options;
     const baseProbe = options.probeProcess;
     const gatedProbe: NonNullable<InstanceManagerOptions["probeProcess"]> = async (pid, opts) => {
       probeCalls += 1;
-      if (probeCalls === 2) {
+      if (probeCalls === 3) {
         serviceProbeEntered.resolve();
         await releaseServiceProbe.promise;
       }
