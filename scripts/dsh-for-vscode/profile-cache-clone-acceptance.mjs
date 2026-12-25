@@ -12,7 +12,6 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   buildDshWebArgs,
   buildSpawnArgs,
@@ -22,7 +21,6 @@ import {
 const PROFILE = "skillstudio";
 const EXPECTED_DSH_VERSION = "0.2.2-rc.5";
 const PACKAGES = ["@skill-studio-next/dsh-theme", "@skill-studio-next/ca-mode"];
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function parseArgs(argv) {
   const result = {};
