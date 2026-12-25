@@ -1221,12 +1221,28 @@ export class DshInstanceManager {
               const authority = `127.0.0.1:${launched.port}`;
               launchAuthority = authority;
               let wrapperIdentity: ProcessFacts | null = null;
-              // Capture the launch authority/wrapper facts even when an earlier
-              // persistence failed, so the in-memory recovery identity is complete.
+              // The spawn handoff already probed this exact wrapper PID with its
+              // command line. Reuse that complete identity instead of starting a
+              // second PowerShell/CIM query; retry only when the handoff was partial.
               try {
-                const wrapperInfo = await this.probeProcess(launched.pid ?? 0, {
-                  includeCommandLine: true,
-                }).catch(() => null);
+                const capturedWrapperIdentity =
+                  typeof launched.pid === "number" &&
+                  record.launcherPid === launched.pid &&
+                  typeof record.launcherCreationTime === "string" &&
+                  typeof record.launcherExecutablePath === "string" &&
+                  typeof record.launcherCommandLine === "string"
+                    ? {
+                        pid: launched.pid,
+                        creationTime: record.launcherCreationTime,
+                        executablePath: record.launcherExecutablePath,
+                        commandLine: record.launcherCommandLine,
+                      }
+                    : null;
+                const wrapperInfo =
+                  capturedWrapperIdentity ??
+                  (await this.probeProcess(launched.pid ?? 0, {
+                    includeCommandLine: true,
+                  }).catch(() => null));
                 wrapperIdentity = wrapperInfo && !isProbeFailed(wrapperInfo) ? wrapperInfo : null;
                 const launchPatch: Partial<InstanceRecord> = {
                   launcherPid: launched.pid,
