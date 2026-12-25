@@ -37,6 +37,13 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+function failureScreenshotPath() {
+  const evidencePath = process.env.SSN_POC_EVIDENCE_PATH;
+  if (!evidencePath) return null;
+  const parsed = path.parse(evidencePath);
+  return path.join(parsed.dir, `${parsed.name}-failure.png`);
+}
+
 async function waitForSelectedSession(page, expected) {
   await page.waitForFunction(
     (sessionId) => {
@@ -118,8 +125,8 @@ async function adoptWorkspace(page, directory) {
       bodyText: (await page.locator("body").innerText()).slice(0, 5000),
     };
     process.stdout.write(`Workspace action blocked: ${JSON.stringify(diagnostics)}\n`);
-    if (process.env.SSN_POC_EVIDENCE_PATH) {
-      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\.json$/u, "-failure.png");
+    const screenshotPath = failureScreenshotPath();
+    if (screenshotPath) {
       await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
     }
     throw error;
@@ -141,8 +148,8 @@ async function adoptWorkspace(page, directory) {
       ),
     };
     process.stdout.write(`Workspace picker did not open: ${JSON.stringify(diagnostics)}\\n`);
-    if (process.env.SSN_POC_EVIDENCE_PATH) {
-      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\\.json$/u, "-failure.png");
+    const screenshotPath = failureScreenshotPath();
+    if (screenshotPath) {
       await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
     }
     throw error;
@@ -265,6 +272,12 @@ async function main() {
       args: buildDshWebArgs({
         profile: MANAGED_PROFILE,
         fromDefaultProfile: MANAGED_PROFILE_TEMPLATE,
+        // Windows CI is headless. A loopback-bound Windows DSH Host normally
+        // selects the native OS folder chooser, which cannot be driven by
+        // Playwright. Trusting this inert test-only authority makes the adaptive
+        // picker select its in-app browse surface while the listener stays
+        // loopback-only and all actual test requests still use 127.0.0.1.
+        extraArgs: ["--trusted-host", "shared-host-poc.invalid"],
       }),
       timeoutMs: 120_000,
       dshHome,
