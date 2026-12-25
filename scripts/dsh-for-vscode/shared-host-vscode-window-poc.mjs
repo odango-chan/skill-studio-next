@@ -206,6 +206,19 @@ function sanitizedHostEnvironment(dshHome) {
 function vscodeChildEnvironment(configPath) {
   const env = { ...process.env, [fixtureConfigEnv]: configPath };
   delete env.ELECTRON_RUN_AS_NODE;
+  // Round-3 startup probe: when the perf driver asks for product-side P01–P10
+  // marks, give each VS Code window its own JSONL sink derived from its fixture
+  // config. Without SSN_STARTUP_PROBE_DIR the probe stays disabled.
+  const probeDir = process.env.SSN_STARTUP_PROBE_DIR?.trim() || "";
+  if (probeDir !== "") {
+    const label = path
+      .basename(configPath)
+      .replace(/^fixture-config-/u, "")
+      .replace(/\.json$/u, "");
+    env.SSN_STARTUP_PROBE_PATH = path.join(probeDir, `startup-${label}.jsonl`);
+  } else {
+    delete env.SSN_STARTUP_PROBE_PATH;
+  }
   return env;
 }
 
@@ -2380,6 +2393,163 @@ async function runPhase3Scenario(options) {
   return result;
 }
 
+// ------------------------------------------------------ round-3 startup perf
+
+function probePathFor(label) {
+  const dir = process.env.SSN_STARTUP_PROBE_DIR?.trim() || "";
+  return dir === "" ? null : path.join(dir, `startup-${label}.jsonl`);
+}
+
+function readProbeMarks(label) {
+  const file = probePathFor(label);
+  if (file === null) return [];
+  try {
+    return fs
+      .readFileSync(file, "utf8")
+      .split(/\r?\n/u)
+      .filter((line) => line.trim() !== "")
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
+async function waitForProbePoint(label, point, afterMs, timeoutMs, labelText) {
+  return await waitFor(
+    async () => {
+      const hit = readProbeMarks(label).find(
+        (mark) => mark.point === point && typeof mark.at === "number" && mark.at >= afterMs,
+      );
+      return hit ?? null;
+    },
+    timeoutMs,
+    200,
+    labelText,
+  );
+}
+
+/**
+ * Round-3 startup performance driver: uses the already-running shared-Host
+ * windows from Phase 1 and performs the three "hot" lifecycle scenarios —
+ * VS Code Reload, Open Folder and Reconnect to a running DSH — while the
+ * product-side P01–P10 probe (and its C01 connect-request boundary) records
+ * its own timestamps. Harness timeline events stay separate.
+ */
+async function runStartupPerfScenario(options) {
+  const { windows, timeline } = options;
+  const a = windows.a;
+  const result = { reload: null, openFolder: null, reconnect: null };
+
+  // 1) VS Code Reload — new Extension Host, same shared Host + same Session.
+  try {
+    const triggerAt = Date.now();
+    timeline.push({ at: new Date().toISOString(), event: "perf.reload.trigger" });
+    const reloadFacts = await reloadWindowForPhase3(a, timeline);
+    await connectChatWindow(a, timeline);
+    await waitForProbePoint(a.label, "P09", triggerAt, 120_000, "P09 after Reload Window");
+    await waitForProbePoint(a.label, "P10", triggerAt, 30_000, "P10 after Reload Window").catch(
+      () => null,
+    );
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.reload.complete",
+      detail: {
+        mainPidSame: reloadFacts.current.mainPid === reloadFacts.previous.mainPid,
+        extensionHostChanged:
+          reloadFacts.current.extensionHostPid !== reloadFacts.previous.extensionHostPid,
+      },
+    });
+    result.reload = { triggerAt };
+  } catch (error) {
+    result.reload = { error: error instanceof Error ? error.message : String(error) };
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.reload.failed",
+      detail: { error: result.reload.error },
+    });
+    throw error;
+  }
+
+  // 2) Open Folder — Close Workspace then the real native folder dialog.
+  try {
+    const triggerAt = Date.now();
+    timeline.push({ at: new Date().toISOString(), event: "perf.open-folder.trigger" });
+    const closeRows = await runCommandFromPalette(a.client, a.pageSession, "Close Workspace");
+    await delay(1500);
+    const closeState = await reconnectWorkbenchAfterFolderChange(
+      a,
+      timeline,
+      "perf-close-workspace",
+    );
+    const previousEhBeforeOpen = closeState?.extensionHostPid ?? a.extensionHostPid;
+    const dialogPromise = runNativeFolderDialog(a.workspace, 60_000);
+    const openRows = await runCommandFromPalette(a.client, a.pageSession, "File: Open Folder...");
+    const dialog = await dialogPromise;
+    await delay(1500);
+    await reconnectWorkbenchAfterFolderChange(
+      a,
+      timeline,
+      "perf-open-folder",
+      previousEhBeforeOpen,
+    );
+    await delay(1500);
+    await connectChatWindow(a, timeline);
+    await waitForProbePoint(a.label, "P09", triggerAt, 180_000, "P09 after Open Folder");
+    await waitForProbePoint(a.label, "P10", triggerAt, 30_000, "P10 after Open Folder").catch(
+      () => null,
+    );
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.open-folder.complete",
+      detail: {
+        closeCommand: closeRows.some((row) => row.includes("Close Workspace")),
+        openCommand: openRows.some((row) => row.includes("Open Folder")),
+        dialogOk: dialog.result?.ok === true,
+      },
+    });
+    result.openFolder = { triggerAt };
+  } catch (error) {
+    result.openFolder = { error: error instanceof Error ? error.message : String(error) };
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.open-folder.failed",
+      detail: { error: result.openFolder.error },
+    });
+    throw error;
+  }
+
+  // 3) Reconnect to the already-running DSH (same Extension Host + Host).
+  try {
+    const triggerAt = Date.now();
+    timeline.push({ at: new Date().toISOString(), event: "perf.reconnect.trigger" });
+    const rows = await runCommandFromPalette(a.client, a.pageSession, "Reconnect DSH Chat");
+    await waitForProbePoint(a.label, "C01", triggerAt, 30_000, "C01 after Reconnect DSH Chat");
+    await waitForProbePoint(a.label, "P09", triggerAt, 90_000, "P09 after Reconnect DSH Chat");
+    await waitForProbePoint(
+      a.label,
+      "P10",
+      triggerAt,
+      30_000,
+      "P10 after Reconnect DSH Chat",
+    ).catch(() => null);
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.reconnect.complete",
+      detail: { paletteRows: rows },
+    });
+    result.reconnect = { triggerAt };
+  } catch (error) {
+    result.reconnect = { error: error instanceof Error ? error.message : String(error) };
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "perf.reconnect.failed",
+      detail: { error: result.reconnect.error },
+    });
+    throw error;
+  }
+  return result;
+}
+
 async function startSharedHost(tempRoot, timeline) {
   const dshHome = path.join(tempRoot, "shared-dsh-home");
   const profilesDirectory = path.join(dshHome, "profiles");
@@ -3137,6 +3307,10 @@ async function driveWindow(window, timeline) {
     `real DSH title for window ${label}`,
   );
   await waitForComposer(window.dsh, 90_000);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.composer-visible`,
+  });
   const modal = await dismissOptionalGetStartedModal(window.dsh);
   timeline.push({
     at: new Date().toISOString(),
@@ -3317,25 +3491,10 @@ function forceKillOwnedHost(hostBundle) {
   return forced;
 }
 
-function buildEvidence(options) {
-  const {
-    status,
-    startedAt,
-    timeline,
-    host,
-    windows,
-    error,
-    failureStep,
-    vscodeFacts,
-    phase = "Phase 1",
-    phase2 = null,
-    phase3 = null,
-    extraChecks = {},
-    requireExtra = false,
-  } = options;
+function computePhase1Checks(host, windows) {
   const a = windows.a;
   const b = windows.b;
-  const checks = {
+  return {
     oneSharedHost: Boolean(host),
     twoRealWindows: Boolean(a?.mainPid && b?.mainPid && a.mainPid !== b.mainPid),
     distinctUserData: Boolean(a && b && a.userDataDir !== b.userDataDir),
@@ -3373,6 +3532,28 @@ function buildEvidence(options) {
     ),
     bothDraftsRoundTripped: Boolean(a?.draftRoundTripped && b?.draftRoundTripped),
   };
+}
+
+function buildEvidence(options) {
+  const {
+    status,
+    startedAt,
+    timeline,
+    host,
+    windows,
+    error,
+    failureStep,
+    vscodeFacts,
+    phase = "Phase 1",
+    phase2 = null,
+    phase3 = null,
+    extraChecks = {},
+    requireExtra = false,
+    phase1Checks = null,
+  } = options;
+  const a = windows.a;
+  const b = windows.b;
+  const checks = phase1Checks ?? computePhase1Checks(host, windows);
   const allChecks = { ...checks, ...extraChecks };
   const required = Object.values(allChecks);
   const hasRequiredExtra = !requireExtra || Object.keys(extraChecks).length > 0;
@@ -3448,6 +3629,7 @@ async function main() {
   let tempRoot = null;
   let phase2Evidence = null;
   let phase3Evidence = null;
+  let phase1ChecksBeforePerf = null;
   let evidenceStatus = "FAIL";
   let failureError = null;
   let failureStep = null;
@@ -3557,6 +3739,11 @@ async function main() {
     );
     assert(windows.a.draftRoundTripped, "window A did not receive the typed draft");
     assert(windows.b.draftRoundTripped, "window B did not receive the typed draft");
+    if (process.env.SSN_SHARED_HOST_VSCODE_PERF === "1") {
+      failureStep = "startup-perf";
+      phase1ChecksBeforePerf = computePhase1Checks(hostBundle, windows);
+      await runStartupPerfScenario({ windows, timeline, codeExecutable });
+    }
     if (phase3Enabled) {
       failureStep = "phase3";
       phase3Evidence = {
@@ -3687,6 +3874,7 @@ async function main() {
       phase3: phase3Evidence,
       extraChecks: phase2Enabled ? (phase2Evidence?.checks ?? {}) : {},
       requireExtra: phase2Enabled,
+      phase1Checks: phase1ChecksBeforePerf,
     });
     evidence.cleanup = cleanup;
     evidence.tempRoot = tempRoot;

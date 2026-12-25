@@ -59,6 +59,8 @@ export const MESSAGE = Object.freeze({
   THEME_METRICS_REQUEST: "theme-metrics-request",
   /** Shell -> host: the user asked to retry the connection. */
   RETRY: "retry",
+  /** Shell/frame -> host: an opt-in P05–P10 startup timeline mark. */
+  STARTUP_MARK: "startup-mark",
   /** Frame -> shell -> host: the controlled DSH client asks to open a workspace file. */
   EDITOR_OPEN: "ca/editor.open",
   /** Host -> shell -> frame: the editor-open result for one `ca/editor.open` request. */
@@ -74,6 +76,8 @@ export interface ShellOptions {
   nonce: string;
   /** `webview.cspSource` of the hosting Webview; may be empty. */
   cspSource: string;
+  /** Opt-in startup probe marker: names the frame only while the probe is enabled. */
+  startupProbe?: boolean;
   /** Extension version reported with `shell-ready` (for diagnostics only). */
   version: string;
   /**
@@ -254,6 +258,7 @@ export function renderShell(options: ShellOptions): string {
 
   const csp = buildCsp(nonce, cspSource);
   const srcAttribute = frameUrl === "" ? "" : ` src="${escapeHtml(frameUrl)}"`;
+  const startupProbeAttribute = options.startupProbe === true ? ' name="ssn-startup-probe"' : "";
   const spinnerHidden = error !== "" || retryable ? " hidden" : "";
   const retryHidden = retryable ? "" : " hidden";
 
@@ -317,7 +322,7 @@ export function renderShell(options: ShellOptions): string {
 </head>
 <body>
 <main>
-  <iframe id="frame" title="DeepSeek Harness" sandbox="${IFRAME_SANDBOX}"${srcAttribute}></iframe>
+  <iframe id="frame" title="DeepSeek Harness" sandbox="${IFRAME_SANDBOX}"${startupProbeAttribute}${srcAttribute}></iframe>
   <div class="overlay" id="overlay" data-visible="true">
     <div class="spinner" id="spinner"${spinnerHidden}></div>
     <strong id="overlay-title">${escapeHtml(title)}</strong>
@@ -341,6 +346,7 @@ export function renderShell(options: ShellOptions): string {
   // Exact origin of the framed real DSH document; every frame -> host bridge
   // message must come from this origin and from the frame's own window.
   let currentFrameOrigin = "";
+  let startupProbeEnabled = ${options.startupProbe === true ? "true" : "false"};
   try {
     if (currentUrl !== "" && currentUrl !== "about:blank") currentFrameOrigin = new URL(currentUrl).origin;
   } catch {
@@ -477,7 +483,18 @@ export function renderShell(options: ShellOptions): string {
       "",
       false
     );
+    // Opt-in startup probe marker: window.name is readable across the frame
+    // origin boundary and survives the adapter's Session-resume redirect. It is
+    // set only while the host's startup probe is enabled.
+    frame.name = startupProbeEnabled ? "ssn-startup-probe" : "";
     frame.src = url;
+    vscode.postMessage({
+      type: ${scriptLiteral(MESSAGE.STARTUP_MARK)},
+      point: "P05",
+      at: Date.now(),
+      source: "webview",
+      detail: { startupProbeParam: url.indexOf("ssnStartupProbe=1") !== -1 },
+    });
   }
 
   frame.addEventListener("load", function () {
@@ -506,6 +523,19 @@ export function renderShell(options: ShellOptions): string {
     // with an explicit unsupported-operation result instead of silence.
     if (event.source === frame.contentWindow) {
       if (currentFrameOrigin === "" || event.origin !== currentFrameOrigin) return;
+      if (message.type === "startup/mark") {
+        // P06–P10 from the framed DSH client (opt-in probe only). The source
+        // window and exact loopback origin were just checked; the host also
+        // validates point/at before recording.
+        vscode.postMessage({
+          type: ${scriptLiteral(MESSAGE.STARTUP_MARK)},
+          point: message.point,
+          at: message.at,
+          source: "dsh-client",
+          detail: message.detail,
+        });
+        return;
+      }
       if (message.type.indexOf("ca/") !== 0) return;
       const target = message.target;
       vscode.postMessage({
@@ -542,6 +572,7 @@ export function renderShell(options: ShellOptions): string {
       return;
     }
     if (message.status === "connected") {
+      startupProbeEnabled = message.startupProbe === true;
       if (typeof message.url === "string" && message.url !== "" && message.url !== currentUrl) {
         load(message.url, message.label, message.detail);
       } else if (frameLoaded) {

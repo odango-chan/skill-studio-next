@@ -27,6 +27,7 @@ import { LocaleSync } from "./locale/sync.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
+import { createStartupProbe } from "./startup/probe.js";
 import { THEME_METRICS_REQUEST } from "./theme/protocol.js";
 import { ThemeSync } from "./theme/sync.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
@@ -200,6 +201,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
     mainPid: process.env.VSCODE_PID ?? null,
   });
+  // Opt-in P01–P10 timeline. Disabled unless the harness sets the probe env;
+  // the marks never enter the production startup path when disabled.
+  const startupProbe = createStartupProbe({
+    log: (event, data) => log(event, data),
+    windowId: windowIdentity.id,
+  });
+  startupProbe.mark("P01", {
+    extensionVersion: context.extension.packageJSON.version,
+    vscodeVersion: vscode.version,
+  });
   log("extension.activate", {
     extensionVersion: context.extension.packageJSON.version,
     vscodeVersion: vscode.version,
@@ -323,6 +334,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     binding,
     log,
     output,
+    startupProbe,
     activationAdoption,
     onVisibilityChanged: (visible) => {
       const hidden = !visible;

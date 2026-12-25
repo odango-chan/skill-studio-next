@@ -87,7 +87,7 @@ interface BrowserDocumentLike {
 
 interface BrowserWindowLike {
   readonly parent: unknown;
-  readonly location: { readonly pathname: string };
+  readonly location: { readonly pathname: string; readonly search?: string };
   fetch(
     url: string,
     init: Record<string, unknown>,
@@ -111,6 +111,111 @@ function browserGlobals(): {
   };
 }
 
+interface StartupProbeElement {
+  getBoundingClientRect(): { width: number; height: number };
+  getAttribute(name: string): string | null;
+  isContentEditable?: boolean;
+  childElementCount?: number;
+}
+
+interface StartupProbeDocument extends BrowserDocumentLike {
+  readonly readyState?: string;
+  querySelector(selector: string): StartupProbeElement | null;
+}
+
+/**
+ * Opt-in startup timeline probe (P06–P10).
+ *
+ * Activated only when the extension appends `ssnStartupProbe=1` to the adapter
+ * frame URL (its startup probe is enabled). Without the marker no timer or
+ * observer exists. Posts plain data to the embedding Webview shell, which
+ * already source- and origin-checks the frame before forwarding to the host.
+ */
+function installStartupProbe(
+  page: BrowserWindowLike,
+  documentRef: BrowserDocumentLike,
+): () => void {
+  const doc = documentRef as StartupProbeDocument;
+  const scope = globalThis as {
+    setInterval?: (callback: () => void, ms: number) => unknown;
+    clearInterval?: (handle: unknown) => void;
+    setTimeout?: (callback: () => void, ms: number) => unknown;
+    clearTimeout?: (handle: unknown) => void;
+    getComputedStyle?: (element: unknown) => { display?: string; visibility?: string };
+    localStorage?: { getItem(key: string): string | null };
+  };
+  const parent = page.parent as {
+    postMessage?: (message: unknown, targetOrigin: string) => void;
+  } | null;
+  if (typeof parent?.postMessage !== "function") return () => {};
+  const hostParent = parent as { postMessage: (message: unknown, targetOrigin: string) => void };
+  const posted = new Set<string>();
+  const post = (point: string, detail?: Record<string, unknown>): void => {
+    if (posted.has(point)) return;
+    posted.add(point);
+    try {
+      hostParent.postMessage(
+        { type: "startup/mark", point, at: Date.now(), detail: detail ?? null },
+        "*",
+      );
+    } catch {
+      // The probe is best effort and must never disturb the theme plugin.
+    }
+  };
+  post("P06", {
+    readyState: doc.readyState ?? null,
+    timeOrigin: typeof performance === "undefined" ? null : performance.timeOrigin,
+  });
+  let stopped = false;
+  let timer: unknown;
+  let timeout: unknown;
+  const stop = (): void => {
+    if (stopped) return;
+    stopped = true;
+    if (timer !== undefined) scope.clearInterval?.(timer);
+    if (timeout !== undefined) scope.clearTimeout?.(timeout);
+  };
+  timer = scope.setInterval?.(() => {
+    if (stopped) return;
+    const root = doc.querySelector("#root");
+    if (!posted.has("P07") && root !== null && (root.childElementCount ?? 0) > 0) {
+      post("P07", { childCount: root.childElementCount ?? 0 });
+    }
+    const composer = doc.querySelector('[data-composer-input][contenteditable="true"]');
+    if (composer !== null) {
+      const rect = composer.getBoundingClientRect();
+      const style = scope.getComputedStyle?.(composer);
+      const visible =
+        rect.width > 0 &&
+        rect.height > 0 &&
+        style?.display !== "none" &&
+        style?.visibility !== "hidden";
+      if (visible) {
+        post("P08", { width: Math.round(rect.width), height: Math.round(rect.height) });
+        const editable =
+          composer.isContentEditable === true &&
+          composer.getAttribute("aria-disabled") !== "true" &&
+          composer.getAttribute("disabled") === null;
+        if (editable) post("P09", {});
+      }
+    }
+    if (!posted.has("P10")) {
+      const sessionEl = doc.querySelector("[data-conversation-session]");
+      const sessionId = sessionEl?.getAttribute("data-conversation-session") ?? "";
+      let selected: string | null = null;
+      try {
+        selected = scope.localStorage?.getItem("dsh.sessions.current") ?? null;
+      } catch {
+        selected = null;
+      }
+      if (sessionId !== "" && selected !== null) post("P10", { sessionId });
+    }
+    if (posted.has("P07") && posted.has("P08") && posted.has("P09") && posted.has("P10")) stop();
+  }, 50);
+  timeout = scope.setTimeout?.(stop, 60_000);
+  return stop;
+}
+
 const plugin: ThemeClientPlugin = {
   name: "skill-studio-theme",
   inject: ["theme"],
@@ -119,6 +224,7 @@ const plugin: ThemeClientPlugin = {
     const page = globals.window;
     const documentRef = globals.document;
     const pathname = page?.location.pathname ?? "";
+    const windowName = (globalThis as { name?: string }).name ?? "";
     const bridge = bridgeUrls(pathname);
     const theme = ctx.theme;
     // `theme/change` is DSH's only continuous-sync entry. A context without `on`
@@ -130,6 +236,9 @@ const plugin: ThemeClientPlugin = {
             return typeof disposer === "function" ? (disposer as () => void) : undefined;
           }
         : undefined;
+    if (page !== null && documentRef !== null && windowName === "ssn-startup-probe") {
+      ctx.effect(() => installStartupProbe(page, documentRef), "skill-studio-theme: startup probe");
+    }
     ctx.effect(() => {
       const runtime = new ManagedRuntime({
         theme,

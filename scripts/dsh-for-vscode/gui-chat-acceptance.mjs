@@ -1622,6 +1622,10 @@ async function runAcceptance() {
     const childEnvironment = { ...process.env };
     delete childEnvironment.ELECTRON_RUN_AS_NODE;
     childEnvironment.SSN_C3_ACCEPTANCE_NATIVE_CWD = "1";
+    // Round-3 opt-in product startup probe sink for the independent Host window.
+    if (process.env.SSN_GUI_STARTUP_PROBE_PATH?.trim()) {
+      childEnvironment.SSN_STARTUP_PROBE_PATH = process.env.SSN_GUI_STARTUP_PROBE_PATH.trim();
+    }
     state.child = spawn(
       state.codeExecutable,
       [
