@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
+import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
 
 const execFileP = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
