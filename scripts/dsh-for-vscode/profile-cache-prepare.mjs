@@ -236,15 +236,37 @@ async function main() {
   const evidencePath = path.join(runRoot, "profile-cache-poc-evidence.json");
   fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
 
-  process.stdout.write("Prepared isolated DSH profile for cache POC.\n");
-  process.stdout.write(`DSH version: ${versionMatch[0]}\n`);
-  process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\n`);
+  process.stdout.write("Prepared isolated DSH profile for cache POC.\\n");
+  process.stdout.write(`DSH version: ${versionMatch[0]}\\n`);
+  process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\\n`);
   for (const item of packages) {
-    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\n`);
+    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\\n`);
   }
-  process.stdout.write(`Temporary root: ${runRoot}\n`);
-  process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
-  process.stdout.write("The temporary source profile is retained for the clone-and-boot POC.\n");
+  process.stdout.write(`Temporary root: ${runRoot}\\n`);
+  process.stdout.write(`Sanitized evidence: ${evidencePath}\\n`);
+
+  const cloneAcceptancePath = path.join(
+    root,
+    "scripts",
+    "dsh-for-vscode",
+    "profile-cache-clone-acceptance.mjs",
+  );
+  const cloneAcceptance = await execFileP(
+    process.execPath,
+    [
+      cloneAcceptancePath,
+      "--source-dsh-home",
+      dshHome,
+      "--launcher",
+      launcher,
+      "--extension-path",
+      installedExtensionPath,
+    ],
+    { cwd: root, windowsHide: true, timeout: 240_000, maxBuffer: 2 * 1024 * 1024 },
+  );
+  process.stdout.write(cloneAcceptance.stdout);
+  process.stderr.write(cloneAcceptance.stderr);
+  process.stdout.write("The temporary source and cloned profiles are retained for inspection.\\n");
 }
 
 main().catch((error) => {
