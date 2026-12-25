@@ -830,7 +830,11 @@ export class PluginManager {
     // Compose the loader tree once after all native adds, rather than spawning a
     // separate DSH CLI process after every plugin installation.
     const needsRuntimeRefresh = [...byId.values()].some(
-      (status) => status.installed && status.state !== PLUGIN_STATE.FAILED,
+      (status) =>
+        status.installed &&
+        status.state !== PLUGIN_STATE.FAILED &&
+        status.state !== PLUGIN_STATE.PENDING_POC &&
+        status.state !== PLUGIN_STATE.UNSUPPORTED_OPERATION,
     );
     if (profile.ok && needsRuntimeRefresh) await this.refreshRuntimeFacts();
     const refreshedById = new Map((await this.status()).map((status) => [status.id, status]));
