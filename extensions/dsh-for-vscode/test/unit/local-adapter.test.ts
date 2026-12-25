@@ -407,7 +407,7 @@ describe("shared upstream / isolated window adapters POC", () => {
         `Sec-WebSocket-Protocol: ${ADAPTER_SECRET_PROTOCOL_PREFIX}${adapter.secret}`,
         "",
         "",
-      ].join("\\r\\n");
+      ].join("\r\n");
     const [wsA, wsB] = await Promise.all([
       wsRoundTrip(windowA.port, websocketHandshake(windowA)),
       wsRoundTrip(windowB.port, websocketHandshake(windowB)),
