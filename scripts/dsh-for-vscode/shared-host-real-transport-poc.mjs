@@ -14,13 +14,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  buildDshWebArgs,
-  DshHostProcess,
-} from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
-import {
   MANAGED_PROFILE,
   MANAGED_PROFILE_TEMPLATE,
 } from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
+import {
+  buildDshWebArgs,
+  DshHostProcess,
+} from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
 import { authenticateWithLaunchUrl } from "../../extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js";
 import { startLocalAdapter } from "../../extensions/dsh-for-vscode/dist/src/transport/local-adapter.js";
 
@@ -96,8 +96,14 @@ async function main() {
       log: () => {},
     });
 
-    assert(adapterA.origin !== adapterB.origin, "window adapters must have distinct browser origins");
-    assert(adapterA.secret !== adapterB.secret, "window adapters must have distinct adapter secrets");
+    assert(
+      adapterA.origin !== adapterB.origin,
+      "window adapters must have distinct browser origins",
+    );
+    assert(
+      adapterA.secret !== adapterB.secret,
+      "window adapters must have distinct adapter secrets",
+    );
 
     const [responseA, responseB] = await Promise.all([
       fetch(adapterA.baseUrl, { redirect: "manual" }),
@@ -109,8 +115,14 @@ async function main() {
     assert(responseB.status === 200, `window B entry failed with HTTP ${responseB.status}`);
     assert(htmlA.includes("__DSH_BOOT__"), "window A did not receive the real DSH boot document");
     assert(htmlB.includes("__DSH_BOOT__"), "window B did not receive the real DSH boot document");
-    assert(responseA.headers.get("set-cookie") === null, "window A received an upstream Set-Cookie header");
-    assert(responseB.headers.get("set-cookie") === null, "window B received an upstream Set-Cookie header");
+    assert(
+      responseA.headers.get("set-cookie") === null,
+      "window A received an upstream Set-Cookie header",
+    );
+    assert(
+      responseB.headers.get("set-cookie") === null,
+      "window B received an upstream Set-Cookie header",
+    );
 
     // Close one adapter while keeping the same Host and the other client alive.
     adapterA.dispose();
@@ -151,8 +163,13 @@ async function main() {
         );
       }
     }
-    if (!keepTemp) fs.rmSync(tempRoot, { recursive: true, force: true });
-    else process.stderr.write("Temporary POC DSH_HOME retained because cleanup was not fully confirmed.\n");
+    if (!keepTemp) {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    } else {
+      process.stderr.write(
+        "Temporary POC DSH_HOME retained because cleanup was not fully confirmed.\n",
+      );
+    }
   }
 }
 
