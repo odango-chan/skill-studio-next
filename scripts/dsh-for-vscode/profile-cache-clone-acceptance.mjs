@@ -180,13 +180,13 @@ function copyAtomic(sourceHome, stagingHome, cloneHome) {
     });
     const linkResult = verifyCopiedLinks(sourceHome, stagingHome);
     fs.renameSync(stagingHome, cloneHome);
+    if (!fs.existsSync(path.join(cloneHome, "profiles", PROFILE, "package.json"))) {
+      throw new Error("atomic publish did not produce a complete profile");
+    }
     return linkResult;
   } catch (error) {
     fs.rmSync(stagingHome, { recursive: true, force: true });
     throw error;
-  }
-  if (!fs.existsSync(path.join(cloneHome, "profiles", PROFILE, "package.json"))) {
-    throw new Error("atomic publish did not produce a complete profile");
   }
 }
 
