@@ -152,16 +152,11 @@ function verifyCopiedLinks(sourceHome, cloneHome) {
       failures.push({ path: link.relative, reason: "target-missing" });
       continue;
     }
-    if (link.absolute && isInside(link.resolved, sourceHome)) {
-      failures.push({ path: link.relative, reason: "absolute-link-points-to-source-home" });
-      continue;
-    }
-    if (
-      !link.absolute &&
-      isInside(link.resolved, sourceHome) &&
-      !isInside(copiedTarget, cloneHome)
-    ) {
-      failures.push({ path: link.relative, reason: "relative-link-not-rebased" });
+    const expectedTarget = isInside(link.resolved, sourceHome)
+      ? path.join(cloneHome, path.relative(sourceHome, link.resolved))
+      : link.resolved;
+    if (fs.realpathSync.native(copiedTarget).toLowerCase() !== fs.realpathSync.native(expectedTarget).toLowerCase()) {
+      failures.push({ path: link.relative, reason: "target-not-preserved" });
     }
   }
   if (failures.length) {
@@ -170,27 +165,40 @@ function verifyCopiedLinks(sourceHome, cloneHome) {
   return { count: links.length, allTargetsExist: true };
 }
 
+function restoreCopiedLinks(sourceHome, cloneHome, links) {
+  for (const link of links) {
+    const copied = path.join(cloneHome, link.relative);
+    const target = isInside(link.resolved, sourceHome)
+      ? path.join(cloneHome, path.relative(sourceHome, link.resolved))
+      : link.resolved;
+    const targetStats = fs.statSync(target);
+    fs.rmSync(copied, { recursive: true, force: true });
+    fs.symlinkSync(target, copied, targetStats.isDirectory() ? "junction" : "file");
+  }
+}
+
 function copyAtomic(sourceHome, stagingHome, cloneHome) {
   if (fs.existsSync(stagingHome) || fs.existsSync(cloneHome)) {
     throw new Error("staging or clone destination already exists; refusing overwrite");
   }
+  const links = walkLinks(sourceHome);
   try {
     fs.cpSync(sourceHome, stagingHome, {
       recursive: true,
-      dereference: false,
-      verbatimSymlinks: true,
+      dereference: true,
       preserveTimestamps: true,
       errorOnExist: true,
       force: false,
     });
-    const linkResult = verifyCopiedLinks(sourceHome, stagingHome);
     fs.renameSync(stagingHome, cloneHome);
+    restoreCopiedLinks(sourceHome, cloneHome, links);
     if (!fs.existsSync(path.join(cloneHome, "profiles", PROFILE, "package.json"))) {
       throw new Error("atomic publish did not produce a complete profile");
     }
-    return linkResult;
+    return verifyCopiedLinks(sourceHome, cloneHome);
   } catch (error) {
     fs.rmSync(stagingHome, { recursive: true, force: true });
+    fs.rmSync(cloneHome, { recursive: true, force: true });
     throw error;
   }
 }
