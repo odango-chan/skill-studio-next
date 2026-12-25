@@ -50,6 +50,7 @@ jobs:
           $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-0.2.2-rc.5"
           $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
           $env:SSN_INSTALLED_EXTENSION_PATH = Join-Path $env:GITHUB_WORKSPACE "extensions\dsh-for-vscode"
+          $env:SSN_POC_TEMP_ROOT = $env:RUNNER_TEMP
           pnpm run poc:dsh-profile-cache-prepare
           if ($LASTEXITCODE -ne 0) { throw "Real DSH profile-cache acceptance failed" }
 
