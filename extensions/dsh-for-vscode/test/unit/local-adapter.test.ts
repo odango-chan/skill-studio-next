@@ -397,6 +397,32 @@ describe("shared upstream / isolated window adapters POC", () => {
     expect(upstream.requests.some((request) => request.url === "/api/window-a")).toBe(true);
     expect(upstream.requests.some((request) => request.url === "/api/window-b")).toBe(true);
 
+    const websocketHandshake = (adapter: LocalAdapter) =>
+      [
+        `GET ${adapter.prefix}/api/ws HTTP/1.1`,
+        `Host: 127.0.0.1:${adapter.port}`,
+        "Upgrade: websocket",
+        "Connection: Upgrade",
+        `Origin: ${adapter.origin}`,
+        `Sec-WebSocket-Protocol: ${ADAPTER_SECRET_PROTOCOL_PREFIX}${adapter.secret}`,
+        "",
+        "",
+      ].join("\\r\\n");
+    const [wsA, wsB] = await Promise.all([
+      wsRoundTrip(windowA.port, websocketHandshake(windowA)),
+      wsRoundTrip(windowB.port, websocketHandshake(windowB)),
+    ]);
+    expect(wsA).toContain("echo:ping");
+    expect(wsB).toContain("echo:ping");
+    expect(upstream.upgrades).toHaveLength(2);
+    expect(upstream.upgrades.every((headers) => headers.cookie === SESSION_COOKIE)).toBe(true);
+    expect(upstream.upgrades[0]?.["sec-websocket-protocol"]).toContain(
+      ADAPTER_SECRET_PROTOCOL_PREFIX,
+    );
+    expect(upstream.upgrades[1]?.["sec-websocket-protocol"]).toContain(
+      ADAPTER_SECRET_PROTOCOL_PREFIX,
+    );
+
     // Disposing one client adapter must not dispose the other client's listener.
     windowA.dispose();
     const afterDisposeB = await makeRequest(routeUrl(windowB, "/api/window-b-after-a-close"), {
