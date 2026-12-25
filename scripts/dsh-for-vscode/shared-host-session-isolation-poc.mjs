@@ -76,8 +76,35 @@ async function openDshPage(browserContext, adapter) {
   return page;
 }
 
+async function visibleOverlayDetails(page) {
+  return await page.locator('[role="dialog"]').evaluateAll((dialogs) =>
+    dialogs.map((dialog) => ({
+      text: dialog.innerText,
+      buttons: [...dialog.querySelectorAll("button")].map((button) => ({
+        text: button.innerText,
+        label: button.getAttribute("aria-label"),
+        disabled: button.disabled,
+      })),
+    })),
+  );
+}
+
 async function adoptWorkspace(page, directory) {
-  await page.getByRole("button", { name: "Add workspace" }).click();
+  try {
+    await page.getByRole("button", { name: "Add workspace" }).click();
+  } catch (error) {
+    const diagnostics = {
+      url: page.url(),
+      dialogs: await visibleOverlayDetails(page),
+      bodyText: (await page.locator("body").innerText()).slice(0, 5000),
+    };
+    process.stdout.write(`Workspace action blocked: ${JSON.stringify(diagnostics)}\\n`);
+    if (process.env.SSN_POC_EVIDENCE_PATH) {
+      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\\.json$/u, "-failure.png");
+      await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
+    }
+    throw error;
+  }
   const dialog = page.getByRole("dialog", { name: "Select folder" });
   await dialog.waitFor({ timeout: timeoutMs });
   await dialog.getByRole("button", { name: "Edit path", exact: true }).click();
