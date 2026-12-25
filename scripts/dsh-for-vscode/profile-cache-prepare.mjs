@@ -195,7 +195,7 @@ async function main() {
   const pluginInstallStartedAt = Date.now();
   const pluginSetup = await pluginManager.ensureDefaultPlugins();
   timings.pluginSetupTotalMs = Date.now() - pluginInstallStartedAt;
-  if (!pluginSetup.chatUsable || pluginSetup.statuses.some((status) => status.state === "FAILED")) {
+  if (!pluginSetup.chatUsable || pluginSetup.statuses.some((status) => status.state === "failed")) {
     throw new Error(`PluginManager.ensureDefaultPlugins failed: ${pluginSetup.summary}`);
   }
   timings.pluginInstallMs = timings.pluginSetupTotalMs;
