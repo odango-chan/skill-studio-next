@@ -107,11 +107,7 @@ function validateProfile(home, extensionPath) {
       version: pluginManifest.version || null,
     });
   }
-  return {
-    packages: result,
-    manifestName: manifest.name || null,
-    manifestVersion: manifest.version || null,
-  };
+  return { packages: result, manifestName: manifest.name || null, manifestVersion: manifest.version || null };
 }
 
 function walkLinks(rootPath) {
