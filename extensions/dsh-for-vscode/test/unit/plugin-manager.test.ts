@@ -730,6 +730,44 @@ describe("PluginManager.ensureDefaultPlugins", () => {
     expect(adds).toHaveLength(1);
     expect(adds[0]?.args[4]).toBe(fixture.bundleDir);
   });
+
+  it("refreshes the composed runtime facts once after all default plugin installs", async () => {
+    const fixture = createFixture({
+      seedManifest: (_home, dir) => seedProfile(dir),
+      definitions: (bundleDir) => {
+        const secondBundleDir = path.join(path.dirname(bundleDir), "second-plugin");
+        fs.mkdirSync(secondBundleDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(secondBundleDir, "package.json"),
+          JSON.stringify({ name: "@test/second-plugin", version: "1.0.0" }),
+          "utf8",
+        );
+        return [
+          definition(bundleDir),
+          definition(secondBundleDir, {
+            id: "second-plugin",
+            packageName: "@test/second-plugin",
+            displayName: "Second Plugin",
+            entryId: "second-plugin",
+          }),
+        ];
+      },
+    });
+
+    const result = await fixture.manager.ensureDefaultPlugins();
+    const adds = fixture.fake.state.calls.filter(
+      (call) => call.args[0] === "plugin" && call.args[3] === "add",
+    );
+    const dumps = fixture.fake.state.calls.filter((call) => call.args.includes("--dump-config"));
+
+    expect(result.chatUsable).toBe(true);
+    expect(result.statuses.map((entry) => entry.state)).toEqual([
+      PLUGIN_STATE.INSTALLED,
+      PLUGIN_STATE.INSTALLED,
+    ]);
+    expect(adds).toHaveLength(2);
+    expect(dumps).toHaveLength(1);
+  });
 });
 
 describe("boot document and manifest helpers", () => {
