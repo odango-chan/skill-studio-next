@@ -166,6 +166,29 @@ function isAlive(pid) {
   }
 }
 
+function processMemory(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  const result = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `$p=Get-Process -Id ${pid} -ErrorAction SilentlyContinue; if($p){ [pscustomobject]@{workingSet64=$p.WorkingSet64;privateMemorySize64=$p.PrivateMemorySize64}|ConvertTo-Json -Compress }`,
+    ],
+    { encoding: "utf8", windowsHide: true },
+  );
+  if (result.status !== 0 || !result.stdout || result.stdout.trim() === "") return null;
+  try {
+    const parsed = JSON.parse(result.stdout.trim());
+    return {
+      workingSet64: Number(parsed.workingSet64),
+      privateMemorySize64: Number(parsed.privateMemorySize64),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function sanitizedHostEnvironment(dshHome) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
@@ -1751,6 +1774,99 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l13 = false;
+  try {
+    const beforeA13 = await currentSessionId(a.dsh);
+    const beforeB13 = await currentSessionId(b.dsh);
+    const memoryBefore = {
+      host: processMemory(host.servicePid),
+      aMain: processMemory(a.mainPid),
+      aExtensionHost: processMemory(a.extensionHostPid),
+      bMain: processMemory(b.mainPid),
+      bExtensionHost: processMemory(b.extensionHostPid),
+    };
+    const cycles = [];
+    for (let cycle = 1; cycle <= 3; cycle += 1) {
+      const previous = {
+        aMainPid: a.mainPid,
+        aExtensionHostPid: a.extensionHostPid,
+        bMainPid: b.mainPid,
+        bExtensionHostPid: b.extensionHostPid,
+        bSession: await currentSessionId(b.dsh),
+      };
+      const reloadFacts = await reloadWindowForPhase3(a, timeline);
+      await delay(1500);
+      await connectChatWindow(a, timeline);
+      let restored = false;
+      try {
+        await waitFor(
+          async () => ((await currentSessionId(a.dsh)) === beforeA13 ? true : null),
+          60_000,
+          500,
+          `window ${a.label} Session restore after repeated reload ${cycle}`,
+        );
+        restored = true;
+      } catch {
+        restored = false;
+      }
+      const aSession = await currentSessionId(a.dsh);
+      const bSession = await currentSessionId(b.dsh);
+      cycles.push({
+        cycle,
+        previous,
+        current: reloadFacts.current,
+        restored,
+        aSession,
+        bSession,
+        bSame: bSession === beforeB13,
+        hostAlive: isAlive(host.servicePid),
+        hostListening: await isPortListening(host.port),
+      });
+      if (!restored || bSession !== beforeB13) break;
+    }
+    const memoryAfter = {
+      host: processMemory(host.servicePid),
+      aMain: processMemory(a.mainPid),
+      aExtensionHost: processMemory(a.extensionHostPid),
+      bMain: processMemory(b.mainPid),
+      bExtensionHost: processMemory(b.extensionHostPid),
+    };
+    const bPromptAfterRepeatedReload = await submitPrompt(
+      b.dsh,
+      `SSN-P3-B-AFTER-REPEATED-RELOAD-${token}`,
+    );
+    const aPromptAfterRepeatedReload = await submitPrompt(
+      a.dsh,
+      `SSN-P3-A-AFTER-REPEATED-RELOAD-${token}`,
+    );
+    l13 = Boolean(
+      cycles.length === 3 &&
+        cycles.every(
+          (cycle) =>
+            cycle.restored &&
+            cycle.bSame &&
+            cycle.hostAlive &&
+            cycle.hostListening &&
+            cycle.current.extensionHostPid !== cycle.previous.aExtensionHostPid &&
+            cycle.current.mainPid === cycle.previous.aMainPid,
+        ) &&
+        bPromptAfterRepeatedReload.sessionId === beforeB13 &&
+        aPromptAfterRepeatedReload.sessionId === beforeA13,
+    );
+    result.steps.repeatedReload = {
+      beforeA13,
+      beforeB13,
+      memoryBefore,
+      memoryAfter,
+      cycles,
+      bPromptAfterRepeatedReload,
+      aPromptAfterRepeatedReload,
+    };
+  } catch (error) {
+    result.steps.repeatedReload = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   let l09 = false;
   try {
     const beforeA9 = await currentSessionId(a.dsh);
@@ -2030,16 +2146,17 @@ async function runPhase3Scenario(options) {
     l10SimultaneousStart: l10,
     l11HostAbnormalExit: "NOT_RUN",
     l12LastWindowExit: "NOT_RUN",
-    l13RepeatedReloadAndMemoryGrowth: "NOT_RUN",
+    l13RepeatedReloadAndMemoryGrowth: l13,
   };
   result.notRun = [
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
     {
-      id: "L11-L13",
-      reason: "multi-cycle reload/host-crash/simultaneous-start stress not implemented in this run",
+      id: "L11-L12",
+      reason: "Host abnormal-exit and last-window-exit semantics not implemented in this run",
     },
   ];
-  result.status = l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 ? "PARTIAL" : "FAIL";
+  result.status =
+    l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 && l13 ? "PARTIAL" : "FAIL";
   return result;
 }
 
