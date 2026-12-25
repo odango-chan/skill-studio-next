@@ -128,6 +128,36 @@ try {
     .startsWith("zh");
   evidence.checks.localePreferenceIsHostGlobal =
     evidence.checks.aChangedToZh && evidence.checks.bAlsoChangedToZh;
+  const theme = (page) =>
+    page.evaluate(() => ({
+      source: document.documentElement.dataset.dsThemeSource ?? null,
+      bodyBackground: getComputedStyle(document.body).backgroundColor,
+    }));
+  evidence.steps.initialTheme = { a: await theme(pageA), b: await theme(pageB) };
+  const themeUpdate = await pageA.evaluate(async () => {
+    const response = await fetch("api/settings/update", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        type: "client-request",
+        rpcId: crypto.randomUUID(),
+        method: "settings/update",
+        payload: { args: { ns: "ui-theme", patch: { preference: "dark" } } },
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  await pageA.waitForTimeout(1500);
+  await pageB.waitForTimeout(1500);
+  evidence.steps.afterAChangesTheme = {
+    update: themeUpdate,
+    a: await theme(pageA),
+    b: await theme(pageB),
+  };
+  evidence.checks.aChangedToDark = evidence.steps.afterAChangesTheme.a.source === "dark";
+  evidence.checks.bAlsoChangedToDark = evidence.steps.afterAChangesTheme.b.source === "dark";
+  evidence.checks.themePreferenceIsHostGlobal =
+    evidence.checks.aChangedToDark && evidence.checks.bAlsoChangedToDark;
   evidence.status = Object.values(evidence.checks).every(Boolean) ? "PASS" : "FAIL";
 } catch (error) {
   evidence.status = "FAIL";
