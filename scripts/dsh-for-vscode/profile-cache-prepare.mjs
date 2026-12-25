@@ -16,13 +16,12 @@
  *   node scripts/dsh-for-vscode/profile-cache-prepare.mjs
  */
 
-import { spawn } from "node:child_process";
-import { promisify } from "node:util";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
 
 const execFileP = promisify(execFile);
@@ -67,11 +66,9 @@ function runProcess(file, args, options = {}) {
 }
 
 async function runDsh(dshHome, args, label) {
-  const command = buildSpawnArgs(
-    { command: launcher, args: [], label: "env-pinned" },
-    args,
-    { platform: process.platform },
-  );
+  const command = buildSpawnArgs({ command: launcher, args: [], label: "env-pinned" }, args, {
+    platform: process.platform,
+  });
   const startedAt = Date.now();
   const result = await runProcess(command.file, command.args, {
     cwd: dshHome,
@@ -86,8 +83,7 @@ async function runDsh(dshHome, args, label) {
       .join(" | ")
       .slice(0, 800);
     throw new Error(
-      label + " failed (exit=" + String(result.code) + ", timedOut=" + result.timedOut + ")" +
-      (detail ? ": " + detail : ""),
+      `${label} failed (exit=${String(result.code)}, timedOut=${result.timedOut})${detail ? `: ${detail}` : ""}`,
     );
   }
   return { durationMs, stdout: result.stdout, stderr: result.stderr };
@@ -114,13 +110,18 @@ async function main() {
     installedExtensionPath = located.stdout.trim();
   }
   if (!installedExtensionPath || !fs.existsSync(installedExtensionPath)) {
-    throw new Error("Could not locate the installed SKILL Studio DSH extension. Set SSN_INSTALLED_EXTENSION_PATH.");
+    throw new Error(
+      "Could not locate the installed SKILL Studio DSH extension. Set SSN_INSTALLED_EXTENSION_PATH.",
+    );
   }
   installedExtensionPath = fs.realpathSync.native(installedExtensionPath);
   const resourceRoot = path.join(installedExtensionPath, "resources", "b-plugins");
   const extensionManifest = readJson(path.join(installedExtensionPath, "package.json"));
-  if (!extensionManifest || extensionManifest.publisher + "." + extensionManifest.name !== extensionId) {
-    throw new Error("The selected extension path does not contain " + extensionId + ".");
+  if (
+    !extensionManifest ||
+    extensionManifest.publisher + "." + extensionManifest.name !== extensionId
+  ) {
+    throw new Error(`The selected extension path does not contain ${extensionId}.`);
   }
   const packages = [
     { name: "@skill-studio-next/dsh-theme", directory: path.join(resourceRoot, "dsh-theme") },
@@ -129,11 +130,11 @@ async function main() {
   for (const item of packages) {
     const manifestPath = path.join(item.directory, "package.json");
     if (!fs.existsSync(manifestPath)) {
-      throw new Error("Installed extension is missing bundled plugin resources: " + item.name);
+      throw new Error(`Installed extension is missing bundled plugin resources: ${item.name}`);
     }
     const manifest = readJson(manifestPath);
     if (manifest.name !== item.name) {
-      throw new Error("Unexpected package identity in installed resources: " + item.name);
+      throw new Error(`Unexpected package identity in installed resources: ${item.name}`);
     }
   }
 
@@ -143,10 +144,10 @@ async function main() {
 
   const timings = {};
   const versionResult = await runDsh(dshHome, ["--version"], "DSH version probe");
-  const versionText = (versionResult.stdout + " " + versionResult.stderr).trim();
+  const versionText = (`${versionResult.stdout} ${versionResult.stderr}`).trim();
   const versionMatch = versionText.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/u);
-  if (!versionMatch || versionMatch[0] !== "0.2.2-rc.5") {
-    throw new Error("Expected DSH 0.2.2-rc.5, received: " + (versionMatch?.[0] ?? "unknown"));
+  if (versionMatch?.[0] !== "0.2.2-rc.5") {
+    throw new Error(`Expected DSH 0.2.2-rc.5, received: ${versionMatch?.[0] ?? "unknown"}`);
   }
   timings.versionProbeMs = versionResult.durationMs;
 
@@ -161,34 +162,36 @@ async function main() {
     const install = await runDsh(
       dshHome,
       ["plugin", "--profile", profile, "add", item.directory],
-      "install " + item.name,
+      `install ${item.name}`,
     );
-    timings[item.name + "InstallMs"] = install.durationMs;
+    timings[`${item.name}InstallMs`] = install.durationMs;
   }
 
   const manifestPath = path.join(dshHome, "profiles", profile, "package.json");
   if (!fs.existsSync(manifestPath)) throw new Error("The prepared profile manifest is missing.");
   const manifest = readJson(manifestPath);
-  const dependencies = manifest.dependencies && typeof manifest.dependencies === "object"
-    ? manifest.dependencies
-    : {};
-  const bundles = Array.isArray(manifest.dsh?.profile?.bundles)
-    ? manifest.dsh.profile.bundles
-    : [];
+  const dependencies =
+    manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
+  const bundles = Array.isArray(manifest.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [];
   for (const item of packages) {
     const spec = dependencies[item.name];
     if (typeof spec !== "string" || !spec.startsWith("link:")) {
-      throw new Error("Expected native link dependency for " + item.name);
+      throw new Error(`Expected native link dependency for ${item.name}`);
     }
     const rawTarget = spec.slice("link:".length).trim();
     const target = path.isAbsolute(rawTarget)
       ? path.resolve(rawTarget)
       : path.resolve(path.dirname(manifestPath), rawTarget);
     if (!fs.existsSync(target) || !bundles.includes(item.name)) {
-      throw new Error("The installed profile link or bundle selection is invalid for " + item.name);
+      throw new Error(`The installed profile link or bundle selection is invalid for ${item.name}`);
     }
-    if (fs.realpathSync.native(target).toLowerCase() !== fs.realpathSync.native(item.directory).toLowerCase()) {
-      throw new Error("The installed profile link does not resolve to the bundled extension resource for " + item.name);
+    if (
+      fs.realpathSync.native(target).toLowerCase() !==
+      fs.realpathSync.native(item.directory).toLowerCase()
+    ) {
+      throw new Error(
+        `The installed profile link does not resolve to the bundled extension resource for ${item.name}`,
+      );
     }
   }
 
@@ -228,16 +231,16 @@ async function main() {
     paths: { runRoot: "<temporary-poc-root>", dshHome: "<temporary-poc-root>/source-home" },
   };
   const evidencePath = path.join(runRoot, "profile-cache-poc-evidence.json");
-  fs.writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + "\n", "utf8");
+  fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
 
   process.stdout.write("Prepared isolated DSH profile for cache POC.\n");
-  process.stdout.write("DSH version: " + versionMatch[0] + "\n");
-  process.stdout.write("Profile bootstrap: " + timings.profileBootstrapMs + " ms\n");
+  process.stdout.write(`DSH version: ${versionMatch[0]}\n`);
+  process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\n`);
   for (const item of packages) {
-    process.stdout.write(item.name + " install: " + timings[item.name + "InstallMs"] + " ms\n");
+    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\n`);
   }
-  process.stdout.write("Temporary root: " + runRoot + "\n");
-  process.stdout.write("Sanitized evidence: " + evidencePath + "\n");
+  process.stdout.write(`Temporary root: ${runRoot}\n`);
+  process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
   process.stdout.write("The temporary source profile is retained for the clone-and-boot POC.\n");
 }
 
