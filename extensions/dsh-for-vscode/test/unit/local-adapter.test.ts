@@ -350,6 +350,66 @@ describe("startLocalAdapter loopback binding", () => {
   });
 });
 
+describe("shared upstream / isolated window adapters POC", () => {
+  it("serves two independent window adapters through one authenticated DSH upstream", async () => {
+    const upstream = await makeUpstream();
+    const windowA = await makeAdapter(upstream, { token: "windowa123456" });
+    const windowB = await makeAdapter(upstream, { token: "windowb123456" });
+
+    // Each Webview gets a distinct loopback origin (port) and adapter secret,
+    // while both adapters deliberately forward to the same verified DSH authority
+    // and the same DSH-native browser-session cookie.
+    expect(windowA.origin).not.toBe(windowB.origin);
+    expect(windowA.port).not.toBe(windowB.port);
+    expect(windowA.secret).not.toBe(windowB.secret);
+    expect(windowA.baseUrl).not.toBe(windowB.baseUrl);
+
+    const [entryA, entryB] = await Promise.all([
+      makeRequest(windowA.resumeUrl("session-window-a")),
+      makeRequest(windowB.resumeUrl("session-window-b")),
+    ]);
+    expect(entryA.status).toBe(200);
+    expect(entryB.status).toBe(200);
+    expect(entryA.body).toContain(DSH_SESSION_SELECTION_KEY);
+    expect(entryA.body).toContain("session-window-a");
+    expect(entryB.body).toContain(DSH_SESSION_SELECTION_KEY);
+    expect(entryB.body).toContain("session-window-b");
+
+    const [apiA, apiB] = await Promise.all([
+      makeRequest(routeUrl(windowA, "/api/window-a"), {
+        headers: { ...BROWSER_FETCH_METADATA },
+      }),
+      makeRequest(routeUrl(windowB, "/api/window-b"), {
+        headers: { ...BROWSER_FETCH_METADATA },
+      }),
+    ]);
+    expect(apiA.status).toBe(200);
+    expect(apiB.status).toBe(200);
+    expect(upstream.requests).toHaveLength(4);
+    expect(upstream.requests.map((request) => request.headers.cookie)).toEqual([
+      SESSION_COOKIE,
+      SESSION_COOKIE,
+      SESSION_COOKIE,
+      SESSION_COOKIE,
+    ]);
+    expect(upstream.requests.map((request) => request.headers.host)).toEqual([
+      upstream.host.authority,
+      upstream.host.authority,
+      upstream.host.authority,
+      upstream.host.authority,
+    ]);
+    expect(upstream.requests.some((request) => request.url === "/api/window-a")).toBe(true);
+    expect(upstream.requests.some((request) => request.url === "/api/window-b")).toBe(true);
+
+    // Disposing one client adapter must not dispose the other client's listener.
+    windowA.dispose();
+    const afterDisposeB = await makeRequest(routeUrl(windowB, "/api/window-b-after-a-close"), {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+    expect(afterDisposeB.status).toBe(200);
+  });
+});
+
 describe("access policy", () => {
   it("admits the entry navigation with the one-shot secret and proxies the document", async () => {
     const upstream = await makeUpstream();
