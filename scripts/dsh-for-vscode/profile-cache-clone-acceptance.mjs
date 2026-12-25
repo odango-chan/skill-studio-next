@@ -155,7 +155,10 @@ function verifyCopiedLinks(sourceHome, cloneHome) {
     const expectedTarget = isInside(link.resolved, sourceHome)
       ? path.join(cloneHome, path.relative(sourceHome, link.resolved))
       : link.resolved;
-    if (fs.realpathSync.native(copiedTarget).toLowerCase() !== fs.realpathSync.native(expectedTarget).toLowerCase()) {
+    if (
+      fs.realpathSync.native(copiedTarget).toLowerCase() !==
+      fs.realpathSync.native(expectedTarget).toLowerCase()
+    ) {
       failures.push({ path: link.relative, reason: "target-not-preserved" });
     }
   }
