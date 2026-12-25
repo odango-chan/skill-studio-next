@@ -200,7 +200,7 @@ async function main() {
   // same way the upstream Web e2e scaffold does; do not seed credentials.
   fs.writeFileSync(
     path.join(dshHome, "settings.yaml"),
-    "ui-settings-general:\\n  welcomeNoticeVersion: '2026-09-28.1'\\n",
+    "ui-settings-general:\n  welcomeNoticeVersion: '2026-09-28.1'\n",
     "utf8",
   );
 
