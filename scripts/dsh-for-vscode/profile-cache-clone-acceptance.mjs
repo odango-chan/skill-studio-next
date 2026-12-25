@@ -27,7 +27,7 @@ function parseArgs(argv) {
   for (let i = 2; i < argv.length; i += 1) {
     const key = argv[i];
     const value = argv[i + 1];
-    if (!key || !key.startsWith("--") || !value || value.startsWith("--")) {
+    if (!key?.startsWith("--") || !value || value.startsWith("--")) {
       throw new Error("expected --name value arguments");
     }
     result[key.slice(2)] = value;
@@ -64,7 +64,7 @@ function validateProfile(home, extensionPath) {
   const deps =
     manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
   const bundles = Array.isArray(
-    manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles,
+    manifest.dsh?.profile?.bundles,
   )
     ? manifest.dsh.profile.bundles
     : [];
@@ -92,7 +92,7 @@ function validateProfile(home, extensionPath) {
       fs.realpathSync.native(expected).toLowerCase()
     ) {
       throw new Error(
-        "plugin link does not resolve to installed extension resource: " + packageName,
+        `plugin link does not resolve to installed extension resource: ${packageName}`,
       );
     }
     const pluginManifest = readJson(path.join(target, "package.json"));
@@ -165,7 +165,7 @@ function verifyCopiedLinks(sourceHome, cloneHome) {
     }
   }
   if (failures.length) {
-    throw new Error("invalid copied links: " + JSON.stringify(failures.slice(0, 20)));
+    throw new Error(`invalid copied links: ${JSON.stringify(failures.slice(0, 20))}`);
   }
   return { count: links.length, allTargetsExist: true };
 }
@@ -314,13 +314,13 @@ async function bootAndVerify(launcher, cloneHome) {
     while (Date.now() < deadline) {
       try {
         const response = await fetch(launch.url, { signal: AbortSignal.timeout(5000) });
-        if (!response.ok) throw new Error("boot document HTTP " + response.status);
+        if (!response.ok) throw new Error(`boot document HTTP ${response.status}`);
         const html = await response.text();
         const entries = bootEntriesFromHtml(html);
         if (entries) {
           const missing = PACKAGES.filter((name) => !entries.includes(name));
           if (missing.length) {
-            throw new Error("boot document missing plugin entries: " + missing.join(", "));
+            throw new Error(`boot document missing plugin entries: ${missing.join(", ")}`);
           }
           return {
             launchMs: launchedAt - started,
@@ -336,7 +336,7 @@ async function bootAndVerify(launcher, cloneHome) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
     }
-    throw new Error("boot document verification timed out: " + String(lastError || "unknown"));
+    throw new Error(`boot document verification timed out: ${String(lastError || "unknown")}`);
   } finally {
     await stopChild(child);
   }
