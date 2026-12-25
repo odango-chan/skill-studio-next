@@ -969,6 +969,7 @@ async function scenarioRealConcurrentStart() {
       realTask(fixture, {
         role: "a",
         gate: "none",
+        exitAfterStart: true,
         outFile: path.join(fixture.gates, "a.result.json"),
       }),
     );
