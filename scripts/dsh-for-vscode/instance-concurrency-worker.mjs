@@ -502,11 +502,13 @@ async function realStartRole() {
   }
 
   let stopResult = null;
-  if (!error && config.holdAfterStart === true) {
+  if (!error) {
     fs.writeFileSync(marker(`${config.role}-running`), "1", "utf8");
-    await waitForFile(marker(`${config.role}-finish`));
-    if (config.stopAfterHold === true) {
-      stopResult = await manager.stop("stop-command");
+    if (config.holdAfterStart === true) {
+      await waitForFile(marker(`${config.role}-finish`));
+      if (config.stopAfterHold === true) {
+        stopResult = await manager.stop("stop-command");
+      }
     }
   }
 
