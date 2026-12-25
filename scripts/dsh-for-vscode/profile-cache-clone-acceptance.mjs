@@ -16,7 +16,7 @@ import {
   buildDshWebArgs,
   buildSpawnArgs,
   parseLaunchLine,
-} from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
+} from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
 
 const PROFILE = "skillstudio";
 const EXPECTED_DSH_VERSION = "0.2.2-rc.5";
