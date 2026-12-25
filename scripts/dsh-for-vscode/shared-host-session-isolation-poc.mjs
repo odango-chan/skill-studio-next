@@ -98,9 +98,9 @@ async function adoptWorkspace(page, directory) {
       dialogs: await visibleOverlayDetails(page),
       bodyText: (await page.locator("body").innerText()).slice(0, 5000),
     };
-    process.stdout.write(`Workspace action blocked: ${JSON.stringify(diagnostics)}\\n`);
+    process.stdout.write(`Workspace action blocked: ${JSON.stringify(diagnostics)}\n`);
     if (process.env.SSN_POC_EVIDENCE_PATH) {
-      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\\.json$/u, "-failure.png");
+      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\.json$/u, "-failure.png");
       await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
     }
     throw error;
