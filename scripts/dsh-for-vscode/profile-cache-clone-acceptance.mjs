@@ -260,7 +260,7 @@ function stopChild(child) {
 }
 
 async function bootAndVerify(launcher, cloneHome) {
-  const args = ["web", ...buildDshWebArgs({ profile: PROFILE, port: 0 })];
+  const args = buildDshWebArgs({ profile: PROFILE, port: 0 });
   const command = buildSpawnArgs({ command: launcher, args: [], label: "pinned-dsh" }, args, {
     platform: process.platform,
   });
