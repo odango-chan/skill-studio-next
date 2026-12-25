@@ -63,11 +63,7 @@ function validateProfile(home, extensionPath) {
   const manifest = getManifest(home);
   const deps =
     manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
-  const bundles = Array.isArray(
-    manifest.dsh?.profile?.bundles,
-  )
-    ? manifest.dsh.profile.bundles
-    : [];
+  const bundles = Array.isArray(manifest.dsh?.profile?.bundles) ? manifest.dsh.profile.bundles : [];
   const resourceRoot = path.join(extensionPath, "resources", "b-plugins");
   const result = [];
   for (const packageName of PACKAGES) {
@@ -107,7 +103,11 @@ function validateProfile(home, extensionPath) {
       version: pluginManifest.version || null,
     });
   }
-  return { packages: result, manifestName: manifest.name || null, manifestVersion: manifest.version || null };
+  return {
+    packages: result,
+    manifestName: manifest.name || null,
+    manifestVersion: manifest.version || null,
+  };
 }
 
 function walkLinks(rootPath) {
