@@ -173,7 +173,7 @@ describe("DshInstanceManager", () => {
     // current window's DSH. The new path returns first and schedules that janitor
     // work after the current instance has become available.
     expect(probeAlive).not.toHaveBeenCalled();
-    expect(logs.some((entry) => entry.event === "instance.stale.background-scheduled")).toBe(true);
+    expect(logs.some((entry) => entry.event === "dshChat.instance.stale.background-scheduled")).toBe(true);
   });
 
   it("adopts this window's own record instead of starting a second instance", async () => {
