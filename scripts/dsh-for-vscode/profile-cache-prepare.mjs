@@ -27,14 +27,9 @@ import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/instance/la
 
 const execFileP = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const extensionRoot = path.join(root, "extensions", "dsh-for-vscode");
-const resourceRoot = path.join(extensionRoot, "resources", "b-plugins");
 const profile = "skillstudio";
 const launcher = process.env.SSN_DSH_LAUNCHER || "";
-const packages = [
-  { name: "@skill-studio-next/dsh-theme", directory: path.join(resourceRoot, "dsh-theme") },
-  { name: "@skill-studio-next/ca-mode", directory: path.join(resourceRoot, "ca-mode") },
-];
+const extensionId = "odango-chan.skill-studio-dsh";
 
 function runProcess(file, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -109,14 +104,36 @@ async function main() {
   if (!launcher || !fs.existsSync(launcher)) {
     throw new Error("Set SSN_DSH_LAUNCHER to the pinned DSH 0.2.2-rc.5 dsh.cmd path.");
   }
+  let installedExtensionPath = process.env.SSN_INSTALLED_EXTENSION_PATH || "";
+  if (!installedExtensionPath) {
+    const located = await execFileP("code", ["--locate-extension", extensionId], {
+      cwd: root,
+      windowsHide: true,
+      timeout: 30_000,
+    });
+    installedExtensionPath = located.stdout.trim();
+  }
+  if (!installedExtensionPath || !fs.existsSync(installedExtensionPath)) {
+    throw new Error("Could not locate the installed SKILL Studio DSH extension. Set SSN_INSTALLED_EXTENSION_PATH.");
+  }
+  installedExtensionPath = fs.realpathSync.native(installedExtensionPath);
+  const resourceRoot = path.join(installedExtensionPath, "resources", "b-plugins");
+  const extensionManifest = readJson(path.join(installedExtensionPath, "package.json"));
+  if (!extensionManifest || extensionManifest.publisher + "." + extensionManifest.name !== extensionId) {
+    throw new Error("The selected extension path does not contain " + extensionId + ".");
+  }
+  const packages = [
+    { name: "@skill-studio-next/dsh-theme", directory: path.join(resourceRoot, "dsh-theme") },
+    { name: "@skill-studio-next/ca-mode", directory: path.join(resourceRoot, "ca-mode") },
+  ];
   for (const item of packages) {
     const manifestPath = path.join(item.directory, "package.json");
     if (!fs.existsSync(manifestPath)) {
-      throw new Error("Bundled plugin resources are missing; run pnpm run build:extension first.");
+      throw new Error("Installed extension is missing bundled plugin resources: " + item.name);
     }
     const manifest = readJson(manifestPath);
     if (manifest.name !== item.name) {
-      throw new Error("Unexpected package identity in bundled resources: " + item.name);
+      throw new Error("Unexpected package identity in installed resources: " + item.name);
     }
   }
 
@@ -194,7 +211,12 @@ async function main() {
     schema: 1,
     kind: "dsh-profile-cache-poc-preparation",
     generatedAt: new Date().toISOString(),
-    environment: { platform: process.platform, node: process.version, dshVersion: versionMatch[0] },
+    environment: {
+      platform: process.platform,
+      node: process.version,
+      dshVersion: versionMatch[0],
+      extensionVersion: extensionManifest.version ?? null,
+    },
     profile,
     timings,
     validation: {
