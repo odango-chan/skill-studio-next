@@ -69,7 +69,7 @@ async function openDshPage(browserContext, adapter) {
   const page = await browserContext.newPage();
   await page.goto(adapter.baseUrl, { waitUntil: "load", timeout: timeoutMs });
   await page.waitForSelector('[class*="frame"]', { timeout: timeoutMs });
-  await page.locator('[data-composer-input][contenteditable="true"]').first().waitFor({
+  await page.getByRole("button", { name: "Add workspace", exact: true }).waitFor({
     state: "visible",
     timeout: timeoutMs,
   });
@@ -270,6 +270,10 @@ async function main() {
     // localStorage selection must restore A2, not B1.
     pageA = await openDshPage(contextA, adapterA);
     await waitForSelectedSession(pageA, sessionA2);
+    await pageA.locator('[data-composer-input][contenteditable="true"]').first().waitFor({
+      state: "visible",
+      timeout: timeoutMs,
+    });
     assert(
       (await selectedSession(pageA)) === sessionA2,
       "A did not restore its own Session after reconnect",
