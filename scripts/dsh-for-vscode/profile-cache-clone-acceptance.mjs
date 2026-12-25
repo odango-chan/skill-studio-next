@@ -438,13 +438,19 @@ async function main() {
   }
 
   const sourceValidation = validateProfile(sourceHome, extensionPath);
+  // Measure the prepared source profile as the baseline using the same real DSH
+  // launcher, boot-document probe, and plugin assertions as the cloned profile.
+  const sourceColdBoot = await bootAndVerify(launcher, sourceHome);
+  const sourceWarmBoot = await bootAndVerify(launcher, sourceHome);
+
   const cloneHome = path.join(runRoot, "clone-home");
   const stagingHome = path.join(runRoot, "clone-home.staging-" + randomUUID());
   const copyStarted = Date.now();
   const linkValidation = copyAtomic(sourceHome, stagingHome, cloneHome);
   const copyMs = Date.now() - copyStarted;
   const cloneValidation = validateProfile(cloneHome, extensionPath);
-  const boot = await bootAndVerify(launcher, cloneHome);
+  const cloneColdBoot = await bootAndVerify(launcher, cloneHome);
+  const cloneWarmBoot = await bootAndVerify(launcher, cloneHome);
 
   const evidence = {
     schema: 1,
@@ -458,14 +464,20 @@ async function main() {
     },
     profile: PROFILE,
     timings: {
-      copyMs,
-      clonedHostLaunchMs: boot.launchMs,
-      bootDocumentMs: boot.bootDocumentMs,
+      profileCopyMs: copyMs,
+      sourceColdHostLaunchMs: sourceColdBoot.launchMs,
+      sourceColdBootDocumentMs: sourceColdBoot.bootDocumentMs,
+      sourceWarmHostLaunchMs: sourceWarmBoot.launchMs,
+      sourceWarmBootDocumentMs: sourceWarmBoot.bootDocumentMs,
+      cloneColdHostLaunchMs: cloneColdBoot.launchMs,
+      cloneColdBootDocumentMs: cloneColdBoot.bootDocumentMs,
+      cloneWarmHostLaunchMs: cloneWarmBoot.launchMs,
+      cloneWarmBootDocumentMs: cloneWarmBoot.bootDocumentMs,
     },
     sourceValidation: sourceValidation,
     cloneValidation: cloneValidation,
     linkValidation: linkValidation,
-    boot: boot,
+    boot: { sourceCold: sourceColdBoot, sourceWarm: sourceWarmBoot, cloneCold: cloneColdBoot, cloneWarm: cloneWarmBoot },
     paths: {
       sourceHome: "<temporary-poc-root>/source-home",
       cloneHome: "<temporary-poc-root>/clone-home",
@@ -477,8 +489,9 @@ async function main() {
     "PASS: cloned DSH_HOME booted and both bundled plugins appeared in __DSH_BOOT__.\n",
   );
   process.stdout.write(`Profile copy: ${copyMs} ms\n`);
-  process.stdout.write(`Cloned host launch: ${boot.launchMs} ms\n`);
-  process.stdout.write(`Boot document: ${boot.bootDocumentMs} ms\n`);
+  process.stdout.write(`Source cold launch: ${sourceColdBoot.launchMs} ms; warm launch: ${sourceWarmBoot.launchMs} ms\n`);
+  process.stdout.write(`Clone cold launch: ${cloneColdBoot.launchMs} ms; warm launch: ${cloneWarmBoot.launchMs} ms\n`);
+  process.stdout.write(`Boot document checks: source cold ${sourceColdBoot.bootDocumentMs} ms, source warm ${sourceWarmBoot.bootDocumentMs} ms, clone cold ${cloneColdBoot.bootDocumentMs} ms, clone warm ${cloneWarmBoot.bootDocumentMs} ms\n`);
   process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
   process.stdout.write("Source and clone are retained under the isolated temporary POC root.\n");
 }
