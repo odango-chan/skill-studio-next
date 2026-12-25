@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+/**
+ * Prepare an isolated, reproducible DSH profile for the Windows profile-cache POC.
+ *
+ * This script never starts the DSH web host and never reads or writes the user's
+ * DSH_HOME, credentials, model configuration, sessions or workspace. It creates
+ * a retained temporary source DSH_HOME, installs only the two bundled SKILL Studio
+ * plugins, and writes a sanitized profile-layout inventory beside it.
+ *
+ * Prerequisites:
+ *   - pnpm run build:extension
+ *   - pinned DSH 0.2.2-rc.5 launcher in SSN_DSH_LAUNCHER
+ *
+ * Usage:
+ *   $env:SSN_DSH_LAUNCHER = "$env:TEMP\dsh-0.2.2-rc.5\node_modules\.bin\dsh.cmd"
+ *   node scripts/dsh-for-vscode/profile-cache-prepare.mjs
+ */
+
+import { spawn } from "node:child_process";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
+
+const execFileP = promisify(execFile);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const extensionRoot = path.join(root, "extensions", "dsh-for-vscode");
+const resourceRoot = path.join(extensionRoot, "resources", "b-plugins");
+const profile = "skillstudio";
+const launcher = process.env.SSN_DSH_LAUNCHER || "";
+const packages = [
+  { name: "@skill-studio-next/dsh-theme", directory: path.join(resourceRoot, "dsh-theme") },
+  { name: "@skill-studio-next/ca-mode", directory: path.join(resourceRoot, "ca-mode") },
+];
+
+function runProcess(file, args, options = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, args, {
+      cwd: options.cwd ?? root,
+      env: options.env ?? process.env,
+      windowsHide: true,
+      windowsVerbatimArguments: options.windowsVerbatimArguments ?? false,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdout = [];
+    const stderr = [];
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      child.kill();
+    }, options.timeoutMs ?? 180_000);
+    timeout.unref?.();
+    child.stdout.on("data", (chunk) => stdout.push(Buffer.from(chunk)));
+    child.stderr.on("data", (chunk) => stderr.push(Buffer.from(chunk)));
+    child.once("error", (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+    child.once("close", (code) => {
+      clearTimeout(timeout);
+      resolve({
+        code,
+        timedOut,
+        stdout: Buffer.concat(stdout).toString("utf8"),
+        stderr: Buffer.concat(stderr).toString("utf8"),
+      });
+    });
+  });
+}
+
+async function runDsh(dshHome, args, label) {
+  const command = buildSpawnArgs(
+    { command: launcher, args: [], label: "env-pinned" },
+    args,
+    { platform: process.platform },
+  );
+  const startedAt = Date.now();
+  const result = await runProcess(command.file, command.args, {
+    cwd: dshHome,
+    env: { ...process.env, DSH_HOME: dshHome },
+    windowsVerbatimArguments: command.windowsVerbatimArguments,
+  });
+  const durationMs = Date.now() - startedAt;
+  if (result.code !== 0 || result.timedOut) {
+    const detail = [result.stderr, result.stdout]
+      .map((value) => value.replace(/\s+/gu, " ").trim())
+      .filter(Boolean)
+      .join(" | ")
+      .slice(0, 800);
+    throw new Error(
+      label + " failed (exit=" + String(result.code) + ", timedOut=" + result.timedOut + ")" +
+      (detail ? ": " + detail : ""),
+    );
+  }
+  return { durationMs, stdout: result.stdout, stderr: result.stderr };
+}
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
+async function main() {
+  if (process.platform !== "win32") {
+    throw new Error("This profile-cache POC preparation script is Windows-only.");
+  }
+  if (!launcher || !fs.existsSync(launcher)) {
+    throw new Error("Set SSN_DSH_LAUNCHER to the pinned DSH 0.2.2-rc.5 dsh.cmd path.");
+  }
+  for (const item of packages) {
+    const manifestPath = path.join(item.directory, "package.json");
+    if (!fs.existsSync(manifestPath)) {
+      throw new Error("Bundled plugin resources are missing; run pnpm run build:extension first.");
+    }
+    const manifest = readJson(manifestPath);
+    if (manifest.name !== item.name) {
+      throw new Error("Unexpected package identity in bundled resources: " + item.name);
+    }
+  }
+
+  const runRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-profile-cache-poc-"));
+  const dshHome = path.join(runRoot, "source-home");
+  fs.mkdirSync(path.join(dshHome, "profiles"), { recursive: true });
+
+  const timings = {};
+  const versionResult = await runDsh(dshHome, ["--version"], "DSH version probe");
+  const versionText = (versionResult.stdout + " " + versionResult.stderr).trim();
+  const versionMatch = versionText.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/u);
+  if (!versionMatch || versionMatch[0] !== "0.2.2-rc.5") {
+    throw new Error("Expected DSH 0.2.2-rc.5, received: " + (versionMatch?.[0] ?? "unknown"));
+  }
+  timings.versionProbeMs = versionResult.durationMs;
+
+  const bootstrap = await runDsh(
+    dshHome,
+    ["--profile", profile, "--from-default-profile", "web", "--dump-config"],
+    "managed profile bootstrap",
+  );
+  timings.profileBootstrapMs = bootstrap.durationMs;
+
+  for (const item of packages) {
+    const install = await runDsh(
+      dshHome,
+      ["plugin", "--profile", profile, "add", item.directory],
+      "install " + item.name,
+    );
+    timings[item.name + "InstallMs"] = install.durationMs;
+  }
+
+  const manifestPath = path.join(dshHome, "profiles", profile, "package.json");
+  if (!fs.existsSync(manifestPath)) throw new Error("The prepared profile manifest is missing.");
+  const manifest = readJson(manifestPath);
+  const dependencies = manifest.dependencies && typeof manifest.dependencies === "object"
+    ? manifest.dependencies
+    : {};
+  const bundles = Array.isArray(manifest.dsh?.profile?.bundles)
+    ? manifest.dsh.profile.bundles
+    : [];
+  for (const item of packages) {
+    const spec = dependencies[item.name];
+    if (typeof spec !== "string" || !spec.startsWith("link:")) {
+      throw new Error("Expected native link dependency for " + item.name);
+    }
+    const rawTarget = spec.slice("link:".length).trim();
+    const target = path.isAbsolute(rawTarget)
+      ? path.resolve(rawTarget)
+      : path.resolve(path.dirname(manifestPath), rawTarget);
+    if (!fs.existsSync(target) || !bundles.includes(item.name)) {
+      throw new Error("The installed profile link or bundle selection is invalid for " + item.name);
+    }
+    if (fs.realpathSync.native(target).toLowerCase() !== fs.realpathSync.native(item.directory).toLowerCase()) {
+      throw new Error("The installed profile link does not resolve to the bundled extension resource for " + item.name);
+    }
+  }
+
+  const inventoryPath = path.join(root, "scripts", "dsh-for-vscode", "profile-layout-inspect.mjs");
+  const inventoryOutput = await execFileP(
+    process.execPath,
+    [
+      inventoryPath,
+      "--dsh-home",
+      dshHome,
+      "--profile",
+      profile,
+      "--allowed-link-root",
+      resourceRoot,
+    ],
+    { cwd: root, windowsHide: true, timeout: 60_000 },
+  );
+  const inventory = JSON.parse(inventoryOutput.stdout);
+  const evidence = {
+    schema: 1,
+    kind: "dsh-profile-cache-poc-preparation",
+    generatedAt: new Date().toISOString(),
+    environment: { platform: process.platform, node: process.version, dshVersion: versionMatch[0] },
+    profile,
+    timings,
+    validation: {
+      bothNativeLinkDependenciesPresent: true,
+      bothBundlesSelected: true,
+      bothLinkTargetsResolveToInstalledExtensionResources: true,
+    },
+    inventory,
+    paths: { runRoot: "<temporary-poc-root>", dshHome: "<temporary-poc-root>/source-home" },
+  };
+  const evidencePath = path.join(runRoot, "profile-cache-poc-evidence.json");
+  fs.writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + "\n", "utf8");
+
+  process.stdout.write("Prepared isolated DSH profile for cache POC.\n");
+  process.stdout.write("DSH version: " + versionMatch[0] + "\n");
+  process.stdout.write("Profile bootstrap: " + timings.profileBootstrapMs + " ms\n");
+  for (const item of packages) {
+    process.stdout.write(item.name + " install: " + timings[item.name + "InstallMs"] + " ms\n");
+  }
+  process.stdout.write("Temporary root: " + runRoot + "\n");
+  process.stdout.write("Sanitized evidence: " + evidencePath + "\n");
+  process.stdout.write("The temporary source profile is retained for the clone-and-boot POC.\n");
+}
+
+main().catch((error) => {
+  process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
+  process.exitCode = 1;
+});
