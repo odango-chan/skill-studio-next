@@ -187,7 +187,8 @@ async function submitAndCapture(page, expectedSessionId, prompt) {
   // and strips browser-authored Sec-Fetch metadata; the LocalAdapter correctly
   // rejects that replay as "adapter access denied".
   const responsePromise = page.waitForResponse(
-    (response) => response.url().includes("/api/session/prompt") && response.request().method() === "POST",
+    (response) =>
+      response.url().includes("/api/session/prompt") && response.request().method() === "POST",
     { timeout: timeoutMs },
   );
   const composer = page.locator('[data-composer-input][contenteditable="true"]').first();
