@@ -105,9 +105,9 @@ async function openDshPage(browserContext, adapter) {
 async function visibleOverlayDetails(page) {
   return await page.locator('[role="dialog"]').evaluateAll((dialogs) =>
     dialogs.map((dialog) => ({
-      text: dialog.innerText,
+      text: dialog.textContent,
       buttons: [...dialog.querySelectorAll("button")].map((button) => ({
-        text: button.innerText,
+        text: button.textContent,
         label: button.getAttribute("aria-label"),
         disabled: button.disabled,
       })),
@@ -141,7 +141,7 @@ async function adoptWorkspace(page, directory) {
       bodyText: (await page.locator("body").innerText()).slice(0, 7000),
       buttons: await page.getByRole("button").evaluateAll((buttons) =>
         buttons.map((button) => ({
-          text: button.innerText,
+          text: button.textContent,
           label: button.getAttribute("aria-label"),
           disabled: button.disabled,
         })),
@@ -196,18 +196,16 @@ async function submitAndCapture(page, expectedSessionId, prompt) {
   await composer.fill(prompt);
   await composer.press("Enter");
   const response = await responsePromise;
-  const payload = response.request().postDataJSON();
+  const wirePayload = response.request().postDataJSON();
+  const payload = wirePayload?.payload?.args?.request ?? wirePayload?.request ?? wirePayload;
   const status = response.status();
   const body = await response.json();
   assert(status === 200, `prompt admission returned HTTP ${status}`);
-  assert(
-    body?.result?.ok === true,
-    `prompt admission failed: ${JSON.stringify(body)}`,
-  );
+  assert(body?.result?.ok === true, `prompt admission failed: ${JSON.stringify(body)}`);
   assert(body.result.value?.accepted === true, "Host did not acknowledge prompt admission");
   assert(
     payload?.sessionId === expectedSessionId,
-    `prompt was routed to ${String(payload?.sessionId)}, expected ${expectedSessionId}`,
+    `prompt was routed to ${String(payload?.sessionId)}, expected ${expectedSessionId}; wire body: ${JSON.stringify(wirePayload)}`,
   );
   return { sessionId: payload.sessionId, requestId: payload.requestId };
 }
