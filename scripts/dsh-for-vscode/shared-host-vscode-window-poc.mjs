@@ -23,7 +23,9 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { zstdDecompressSync } from "node:zlib";
 import { downloadAndUnzipVSCode } from "@vscode/test-electron";
+import { writeInstanceIdentityOverlay } from "../../extensions/dsh-for-vscode/dist/src/instance/config-overlay.js";
 import { MANAGED_PROFILE } from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
 import {
   buildDshWebArgs,
@@ -63,6 +65,10 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+function progress(message) {
+  process.stderr.write(`[shared-host-vscode] ${message}\n`);
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -97,10 +103,14 @@ function samePath(left, right) {
   if (typeof left !== "string" || typeof right !== "string" || left === "" || right === "") {
     return false;
   }
-  const normalize = (value) => value.replaceAll("\\", "/").replace(/\/+$/u, "");
-  const a = normalize(left);
-  const b = normalize(right);
-  return a === b || (/^[A-Za-z]:\//u.test(a) && a.toLowerCase() === b.toLowerCase());
+  const canonical = (value) => {
+    try {
+      return fs.realpathSync.native(value).replaceAll("\\", "/").replace(/\/+$/u, "").toLowerCase();
+    } catch {
+      return path.resolve(value).replaceAll("\\", "/").replace(/\/+$/u, "").toLowerCase();
+    }
+  };
+  return canonical(left) === canonical(right);
 }
 
 function isAlive(pid) {
@@ -716,6 +726,20 @@ async function adoptWorkspace(dsh, directory) {
 }
 
 async function typeDraft(dsh, text) {
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        return Boolean(
+          input &&
+          input.getAttribute("contenteditable") === "true" &&
+          input.getAttribute("aria-disabled") !== "true"
+        );
+      })()`)) === true,
+    30_000,
+    200,
+    "composer editable",
+  );
   const composerRect = await waitFor(
     async () =>
       await rectOf(
@@ -756,6 +780,744 @@ async function typeDraft(dsh, text) {
     "draft text in composer",
   );
   return reached;
+}
+
+async function currentSessionId(dsh) {
+  return await dsh.eval(`(() => {
+    const raw = localStorage.getItem("dsh.sessions.current");
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw)?.sessionId ?? null;
+    } catch {
+      return null;
+    }
+  })()`);
+}
+
+async function waitForStableWorkspaceSession(window, workspace, timeoutMs = 90_000) {
+  try {
+    return await waitFor(
+      async () => {
+        const state = readJson(window.stateFile);
+        const sync = state?.workspaceSync;
+        const current = await currentSessionId(window.dsh).catch(() => null);
+        if (
+          !sync ||
+          !current ||
+          sync.dshSessionId !== current ||
+          !samePath(sync.dshPath, workspace)
+        ) {
+          return null;
+        }
+        const catalogue = readWorkspaceCatalogue(state.host?.dshHome ?? "");
+        const entry = catalogue.find((candidate) => samePath(candidate.path, workspace));
+        if (!entry?.sessionIds.includes(current)) return null;
+        return state;
+      },
+      timeoutMs,
+      500,
+      `stable workspace Session for window ${window.label}`,
+    );
+  } catch (error) {
+    const state = readJson(window.stateFile);
+    const current = await currentSessionId(window.dsh).catch(() => null);
+    const catalogue = readWorkspaceCatalogue(state?.host?.dshHome ?? "");
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; diagnostic=${JSON.stringify({
+        window: window.label,
+        currentSessionId: current,
+        workspaceSync: state?.workspaceSync ?? null,
+        catalogue,
+      }).slice(0, 5000)}`,
+    );
+  }
+}
+
+async function clearComposer(dsh) {
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        return Boolean(
+          input &&
+          input.getAttribute("contenteditable") === "true" &&
+          input.getAttribute("aria-disabled") !== "true"
+        );
+      })()`)) === true,
+    30_000,
+    200,
+    "composer editable for clearing",
+  );
+  await waitFor(
+    async () => (await clickSelector(dsh.client, dsh.sessionId, composerSelector)) !== null,
+    30_000,
+    300,
+    "composer for clearing",
+  );
+  await pressKey(dsh.client, dsh.sessionId, {
+    key: "A",
+    code: "KeyA",
+    virtualKeyCode: 65,
+    modifiers: 2,
+  });
+  await pressKey(dsh.client, dsh.sessionId, {
+    key: "Backspace",
+    code: "Backspace",
+    virtualKeyCode: 8,
+  });
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        return !input || (input.innerText || "").trim() === "";
+      })()`)) === true,
+    10_000,
+    200,
+    "composer clear",
+  );
+}
+
+async function installPromptObserver(dsh) {
+  await dsh.eval(`(() => {
+    if (window.__ssnSharedHostPocObserver) return true;
+    const originalFetch = window.fetch.bind(window);
+    const records = [];
+    window.__ssnSharedHostPocObserver = { records };
+    window.fetch = async (...args) => {
+      const response = await originalFetch(...args);
+      try {
+        const input = args[0];
+        const rawUrl = typeof input === "string" ? input : input && input.url ? input.url : "";
+        const url = new URL(rawUrl, location.href);
+        if (url.pathname.endsWith("/api/session/prompt")) {
+          let requestBody = null;
+          try {
+            requestBody = args[1] && typeof args[1].body === "string" ? args[1].body : null;
+          } catch {
+            requestBody = null;
+          }
+          let responseBody = null;
+          try {
+            responseBody = await response.clone().json();
+          } catch {
+            responseBody = null;
+          }
+          records.push({
+            at: Date.now(),
+            path: url.pathname,
+            requestBody,
+            status: response.status,
+            responseBody,
+          });
+        }
+      } catch {
+        // Observation must never break the real browser request.
+      }
+      return response;
+    };
+    return true;
+  })()`);
+}
+
+async function promptRecords(dsh) {
+  return (await dsh.eval(`window.__ssnSharedHostPocObserver?.records?.slice(-50) ?? []`)) ?? [];
+}
+
+async function submitPrompt(dsh, text, timeoutMs = 60_000) {
+  await installPromptObserver(dsh);
+  await clearComposer(dsh);
+  await typeDraft(dsh, text);
+  const submittedAt = Date.now();
+  await pressKey(dsh.client, dsh.sessionId, {
+    key: "Enter",
+    code: "Enter",
+    virtualKeyCode: 13,
+  });
+  let record = await waitFor(
+    async () =>
+      (await promptRecords(dsh)).find(
+        (entry) => typeof entry.requestBody === "string" && entry.requestBody.includes(text),
+      ) ?? null,
+    8_000,
+    200,
+    `prompt admission request for ${text}`,
+  ).catch(() => null);
+  if (!record) {
+    const sendRect = await rectOf(
+      dsh.client,
+      dsh.sessionId,
+      buttonRectExpression("Send message", true),
+    ).catch(() => null);
+    if (sendRect && !sendRect.disabled) {
+      await clickAt(dsh.client, dsh.sessionId, sendRect.x, sendRect.y);
+    }
+    record = await waitFor(
+      async () =>
+        (await promptRecords(dsh)).find(
+          (entry) => typeof entry.requestBody === "string" && entry.requestBody.includes(text),
+        ) ?? null,
+      timeoutMs,
+      250,
+      `prompt admission request for ${text}`,
+    );
+  }
+  let wire;
+  try {
+    wire = JSON.parse(record.requestBody);
+  } catch {
+    wire = null;
+  }
+  const payload = wire?.payload?.args?.request ?? wire?.request ?? wire;
+  assert(record.status === 200, `prompt admission returned HTTP ${record.status}`);
+  assert(
+    record.responseBody?.result?.ok === true,
+    `prompt admission failed: ${JSON.stringify(record.responseBody)}`,
+  );
+  assert(
+    record.responseBody.result.value?.accepted === true,
+    "Host did not acknowledge prompt admission",
+  );
+  assert(
+    typeof payload?.sessionId === "string" && payload.sessionId !== "",
+    `prompt wire payload has no sessionId: ${JSON.stringify(wire).slice(0, 1200)}`,
+  );
+  await waitFor(
+    async () =>
+      (await dsh.eval(`(() => {
+        const input = document.querySelector(${JSON.stringify(composerSelector)});
+        return Boolean(
+          input &&
+          input.getAttribute("contenteditable") === "true" &&
+          input.getAttribute("aria-disabled") !== "true"
+        );
+      })()`)) === true,
+    30_000,
+    200,
+    `composer idle after prompt ${text}`,
+  );
+  return {
+    prompt: text,
+    requestId: typeof payload.requestId === "string" ? payload.requestId : null,
+    sessionId: payload.sessionId,
+    status: record.status,
+    accepted: true,
+    submittedAt,
+    observedAt: record.at,
+  };
+}
+
+function decompressZstdFrames(buffer) {
+  const parts = [];
+  let offset = 0;
+  while (offset < buffer.length) {
+    const start = offset;
+    if (buffer.length - offset < 4 || buffer.readUInt32LE(offset) !== 4247762216) break;
+    offset += 4;
+    if (offset >= buffer.length) break;
+    const descriptor = buffer.readUInt8(offset);
+    offset += 1;
+    if ((descriptor & 24) !== 0) break;
+    const contentSizeFlag = descriptor >>> 6;
+    const singleSegment = (descriptor & 32) !== 0;
+    const checksum = (descriptor & 4) !== 0;
+    const dictionaryFlag = descriptor & 3;
+    const dictionaryBytes = dictionaryFlag === 3 ? 4 : dictionaryFlag;
+    const contentSizeBytes = contentSizeFlag === 0 ? (singleSegment ? 1 : 0) : 1 << contentSizeFlag;
+    offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes;
+    let complete = false;
+    let torn = false;
+    for (;;) {
+      if (buffer.length - offset < 3) {
+        torn = true;
+        break;
+      }
+      const blockHeader = buffer.readUIntLE(offset, 3);
+      offset += 3;
+      const lastBlock = (blockHeader & 1) !== 0;
+      const blockType = (blockHeader >>> 1) & 3;
+      const blockSize = blockHeader >>> 3;
+      if (blockType === 3) {
+        torn = true;
+        break;
+      }
+      const payloadBytes = blockType === 1 ? 1 : blockSize;
+      if (buffer.length - offset < payloadBytes) {
+        torn = true;
+        break;
+      }
+      offset += payloadBytes;
+      if (lastBlock) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete) break;
+    if (checksum) {
+      if (buffer.length - offset < 4) break;
+      offset += 4;
+    }
+    try {
+      parts.push(zstdDecompressSync(buffer.subarray(start, offset)));
+    } catch {
+      break;
+    }
+    if (torn) break;
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
+function readDshSessionLogs(dshHome) {
+  const root = path.join(dshHome, "sessions");
+  const result = new Map();
+  if (!fs.existsSync(root)) return result;
+  const files = [];
+  const pending = [root];
+  while (pending.length > 0) {
+    const directory = pending.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) pending.push(fullPath);
+      else if (
+        entry.isFile() &&
+        /^session(?:\.v[1-9][0-9]*)?\.jsonl(?:\.zstd)?$/u.test(entry.name)
+      ) {
+        files.push(fullPath);
+      }
+    }
+  }
+  for (const filePath of files) {
+    let text;
+    try {
+      const raw = fs.readFileSync(filePath);
+      text = filePath.endsWith(".zstd") ? decompressZstdFrames(raw) : raw.toString("utf8");
+    } catch {
+      continue;
+    }
+    const firstLine = text.split(/\r?\n/u).find((line) => line.trim() !== "");
+    if (!firstLine) continue;
+    let header;
+    try {
+      header = JSON.parse(firstLine);
+    } catch {
+      continue;
+    }
+    if (header?.type !== "session" || typeof header.id !== "string") continue;
+    const previous = result.get(header.id);
+    result.set(header.id, {
+      id: header.id,
+      cwd: typeof header.cwd === "string" ? header.cwd : (previous?.cwd ?? null),
+      files: [...(previous?.files ?? []), path.relative(root, filePath).replaceAll("\\", "/")],
+      text: `${previous?.text ?? ""}\n${text}`,
+    });
+  }
+  return result;
+}
+
+function readWorkspaceCatalogue(dshHome) {
+  const data = readJson(path.join(dshHome, "storages", "workspace.json"));
+  const workspaces = data?.tables?.workspaces;
+  if (!workspaces || typeof workspaces !== "object") return [];
+  return Object.values(workspaces).map((workspace) => ({
+    path: typeof workspace.path === "string" ? workspace.path : null,
+    title: typeof workspace.title === "string" ? workspace.title : null,
+    sessionIds: Array.isArray(workspace.sessionIds)
+      ? workspace.sessionIds.filter((id) => typeof id === "string")
+      : [],
+  }));
+}
+
+async function sendC3Open(window, filePath) {
+  const state = readJson(window.stateFile);
+  const context = state?.bridgeContext;
+  assert(
+    context?.instanceId && context.nonce && context.source && context.frameOrigin,
+    `window ${window.label} has no live bridge context`,
+  );
+  const requestId = `p2-c3-${randomUUID()}`;
+  const message = {
+    type: "ca/editor.open",
+    protocolVersion: "1.0",
+    requestId,
+    instanceId: context.instanceId,
+    nonce: context.nonce,
+    source: context.source,
+    frameOrigin: context.frameOrigin,
+    target: { uri: pathToFileURL(filePath).href, line: 1, column: 1 },
+  };
+  await window.dsh.eval(`window.parent.postMessage(${JSON.stringify(message)}, "*"); true`);
+  const updated = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      return current?.bridgeLastResult?.requestId === requestId ? current : null;
+    },
+    30_000,
+    250,
+    `C3 bridge result for window ${window.label}`,
+  );
+  assert(
+    updated.bridgeLastResult.ok === true,
+    `C3 editor bridge refused window ${window.label}'s file: ${String(updated.bridgeLastResult.error)}`,
+  );
+  await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      return samePath(current?.activeEditorPath, filePath) ? current : null;
+    },
+    20_000,
+    250,
+    `active editor routing for window ${window.label}`,
+  );
+  return { requestId, ok: true, activeEditorPath: filePath };
+}
+
+async function runPhase2Scenario(options) {
+  const { windows, host, workspaceA, workspaceA2, workspaceB, timeline, result } = options;
+  const a = windows.a;
+  const b = windows.b;
+  const token = randomUUID().slice(0, 8);
+  const prompts = {
+    a1: `SSN-P2-A1-${token}`,
+    b1: `SSN-P2-B1-${token}`,
+    a2: `SSN-P2-A2-${token}`,
+    concurrentA: `SSN-P2-CONCURRENT-A-${token}`,
+    concurrentB: `SSN-P2-CONCURRENT-B-${token}`,
+    interleavedA1: `SSN-P2-INTERLEAVED-A1-${token}`,
+    interleavedB: `SSN-P2-INTERLEAVED-B-${token}`,
+    interleavedA2: `SSN-P2-INTERLEAVED-A2-${token}`,
+  };
+  result.prompts = [];
+  result.checks = {};
+
+  await installPromptObserver(a.dsh);
+  await installPromptObserver(b.dsh);
+  // Let both clients' Session selection settle before treating it as the
+  // business-state baseline. This is also the isolation gate: a newly opened
+  // window must not select another window's active Session and move its cwd.
+  const stableA = await waitForStableWorkspaceSession(a, workspaceA, 30_000);
+  const stableB = await waitForStableWorkspaceSession(b, workspaceB, 30_000);
+  const a1Session = stableA.workspaceSync.dshSessionId;
+  const b1Session = stableB.workspaceSync.dshSessionId;
+  assert(a1Session && b1Session && a1Session !== b1Session, "Phase 2 initial Sessions are invalid");
+  result.preSwitchSessions = {
+    a1: a1Session,
+    b1: b1Session,
+    aWorkspaceSync: {
+      state: stableA.workspaceSync.state,
+      dshPath: stableA.workspaceSync.dshPath,
+      dshSessionId: stableA.workspaceSync.dshSessionId,
+    },
+    bWorkspaceSync: {
+      state: stableB.workspaceSync.state,
+      dshPath: stableB.workspaceSync.dshPath,
+      dshSessionId: stableB.workspaceSync.dshSessionId,
+    },
+  };
+  result.initialSessions = { a1: a1Session, b1: b1Session };
+  timeline.push({
+    at: new Date().toISOString(),
+    event: "phase2.initial-sessions",
+    detail: result.initialSessions,
+  });
+
+  const firstA1 = await submitPrompt(a.dsh, prompts.a1);
+  assert(firstA1.sessionId === a1Session, "A1 prompt did not route to A1 Session");
+  result.prompts.push({ window: "a", phase: "initial-a1", ...firstA1 });
+  const firstB1 = await submitPrompt(b.dsh, prompts.b1);
+  assert(firstB1.sessionId === b1Session, "B1 prompt did not route to B1 Session");
+  result.prompts.push({ window: "b", phase: "initial-b1", ...firstB1 });
+
+  // A adopts A2 through the real DSH Workspace picker. This changes A's
+  // Host-global Workspace catalogue membership and A's client-local Session
+  // selection; B's VS Code workspace binding and selected Session must not move.
+  await a.client.send("Page.bringToFront", {}, a.pageSession).catch(() => {});
+  await adoptWorkspace(a.dsh, workspaceA2);
+  const switched = await waitFor(
+    async () => {
+      const state = readJson(a.stateFile);
+      const sync = state?.workspaceSync;
+      return sync &&
+        typeof sync.dshSessionId === "string" &&
+        sync.dshSessionId !== a1Session &&
+        samePath(sync.dshPath, workspaceA2)
+        ? state
+        : null;
+    },
+    150_000,
+    500,
+    "A2 Session/cwd after DSH Workspace switch",
+  );
+  const a2Session = await currentSessionId(a.dsh);
+  assert(a2Session && a2Session !== a1Session, "A did not switch to a new A2 Session");
+  assert(
+    switched.workspaceSync.dshSessionId === a2Session,
+    "A2 state-file Session does not match A's client-local current Session",
+  );
+  const bAfterSwitch = readJson(b.stateFile);
+  assert(
+    (await currentSessionId(b.dsh)) === b1Session,
+    "A's Workspace switch changed B's client-local current Session",
+  );
+  assert(
+    samePath(bAfterSwitch?.workspaceSync?.targetPath, workspaceB) &&
+      samePath(bAfterSwitch?.workspaceSync?.dshPath, workspaceB) &&
+      bAfterSwitch?.workspaceSync?.dshSessionId === b1Session,
+    "A's Workspace switch changed B's Workspace/cwd/Session projection",
+  );
+  result.afterWorkspaceSwitch = {
+    aSession: a2Session,
+    bSession: b1Session,
+    aWorkspaceSync: {
+      state: switched.workspaceSync.state,
+      dshPath: switched.workspaceSync.dshPath,
+      dshSessionId: switched.workspaceSync.dshSessionId,
+      targetPath: switched.workspaceSync.targetPath,
+    },
+    bWorkspaceSync: {
+      state: bAfterSwitch.workspaceSync.state,
+      dshPath: bAfterSwitch.workspaceSync.dshPath,
+      dshSessionId: bAfterSwitch.workspaceSync.dshSessionId,
+      targetPath: bAfterSwitch.workspaceSync.targetPath,
+    },
+  };
+  timeline.push({
+    at: new Date().toISOString(),
+    event: "phase2.workspace-switch",
+    detail: result.afterWorkspaceSwitch,
+  });
+
+  const a2Label = path.basename(workspaceA2);
+  const bSeesA2 = await waitFor(
+    async () =>
+      (await b.dsh.eval(
+        `(document.body?.textContent || "").includes(${JSON.stringify(a2Label)})`,
+      )) === true,
+    30_000,
+    500,
+    "A2 Workspace label in B's Host-global Workspace catalogue UI",
+  );
+  result.bSeesA2WorkspaceLabel = bSeesA2;
+
+  const secondA2 = await submitPrompt(a.dsh, prompts.a2);
+  assert(secondA2.sessionId === a2Session, "A2 prompt did not route to A2 Session");
+  result.prompts.push({ window: "a", phase: "a2", ...secondA2 });
+
+  const concurrentStartedAt = Date.now();
+  const [concurrentA, concurrentB] = await Promise.all([
+    submitPrompt(a.dsh, prompts.concurrentA),
+    submitPrompt(b.dsh, prompts.concurrentB),
+  ]);
+  assert(
+    concurrentA.sessionId === a2Session && concurrentB.sessionId === b1Session,
+    "concurrent prompts did not route to their originating Sessions",
+  );
+  result.concurrent = {
+    startedAt: concurrentStartedAt,
+    finishedAt: Date.now(),
+    a: concurrentA,
+    b: concurrentB,
+  };
+  result.prompts.push(
+    { window: "a", phase: "concurrent", ...concurrentA },
+    { window: "b", phase: "concurrent", ...concurrentB },
+  );
+
+  const interleavedA1 = await submitPrompt(a.dsh, prompts.interleavedA1);
+  assert(interleavedA1.sessionId === a2Session, "first interleaved A prompt routed incorrectly");
+  const interleavedB = await submitPrompt(b.dsh, prompts.interleavedB);
+  assert(interleavedB.sessionId === b1Session, "interleaved B prompt routed incorrectly");
+  const interleavedA2 = await submitPrompt(a.dsh, prompts.interleavedA2);
+  assert(interleavedA2.sessionId === a2Session, "second interleaved A prompt routed incorrectly");
+  result.interleaved = {
+    aFirst: interleavedA1,
+    b: interleavedB,
+    aSecond: interleavedA2,
+  };
+  result.prompts.push(
+    { window: "a", phase: "interleaved", ...interleavedA1 },
+    { window: "b", phase: "interleaved", ...interleavedB },
+    { window: "a", phase: "interleaved", ...interleavedA2 },
+  );
+
+  const expected = [
+    { sessionId: a1Session, prompt: prompts.a1, window: "a" },
+    { sessionId: b1Session, prompt: prompts.b1, window: "b" },
+    { sessionId: a2Session, prompt: prompts.a2, window: "a" },
+    { sessionId: a2Session, prompt: prompts.concurrentA, window: "a" },
+    { sessionId: b1Session, prompt: prompts.concurrentB, window: "b" },
+    { sessionId: a2Session, prompt: prompts.interleavedA1, window: "a" },
+    { sessionId: b1Session, prompt: prompts.interleavedB, window: "b" },
+    { sessionId: a2Session, prompt: prompts.interleavedA2, window: "a" },
+  ];
+  const logs = await waitFor(
+    async () => {
+      const current = readDshSessionLogs(host.dshHome);
+      return expected.every((entry) => current.get(entry.sessionId)?.text.includes(entry.prompt))
+        ? current
+        : null;
+    },
+    45_000,
+    500,
+    "persisted Session history for all admitted prompts",
+  );
+  const sessionEvidence = {};
+  for (const [id, windowLabel, workspace] of [
+    [a1Session, "a", workspaceA],
+    [a2Session, "a", workspaceA2],
+    [b1Session, "b", workspaceB],
+  ]) {
+    const log = logs.get(id);
+    assert(log, `no persisted Session log found for ${id}`);
+    assert(
+      samePath(log.cwd, workspace),
+      `Session ${id} cwd is ${String(log.cwd)}, expected ${workspace}`,
+    );
+    const own = expected.filter((entry) => entry.sessionId === id);
+    const foreign = expected.filter((entry) => entry.sessionId !== id);
+    const ownFound = own
+      .filter((entry) => log.text.includes(entry.prompt))
+      .map((entry) => entry.prompt);
+    const foreignFound = foreign
+      .filter((entry) => log.text.includes(entry.prompt))
+      .map((entry) => entry.prompt);
+    assert(ownFound.length === own.length, `Session ${id} is missing its own persisted prompts`);
+    assert(foreignFound.length === 0, `Session ${id} contains another Session's prompt`);
+    sessionEvidence[id] = {
+      window: windowLabel,
+      workspace,
+      cwd: log.cwd,
+      files: log.files,
+      ownPromptsFound: ownFound.length,
+      foreignPromptsFound: foreignFound.length,
+    };
+  }
+  result.sessionHistory = sessionEvidence;
+
+  const catalogue = await waitFor(
+    async () => {
+      const entries = readWorkspaceCatalogue(host.dshHome);
+      const hasA1 = entries.some(
+        (entry) => samePath(entry.path, workspaceA) && entry.sessionIds.includes(a1Session),
+      );
+      const hasA2 = entries.some(
+        (entry) => samePath(entry.path, workspaceA2) && entry.sessionIds.includes(a2Session),
+      );
+      const hasB1 = entries.some(
+        (entry) => samePath(entry.path, workspaceB) && entry.sessionIds.includes(b1Session),
+      );
+      return hasA1 && hasA2 && hasB1 ? entries : null;
+    },
+    30_000,
+    500,
+    "Host-global Workspace catalogue with A1/A2/B1 Sessions",
+  );
+  result.workspaceCatalogue = catalogue;
+
+  const clientSelections = {
+    a: await currentSessionId(a.dsh),
+    b: await currentSessionId(b.dsh),
+  };
+  assert(clientSelections.a === a2Session, "A's client current Session is not A2");
+  assert(clientSelections.b === b1Session, "B's client current Session changed");
+  result.clientSelections = clientSelections;
+
+  // C3: send one real shell-origin ca/editor.open from each window's DSH page
+  // using that window's own EditorBridge context. This exercises the production
+  // shell origin check + per-window EditorBridge routing; ca-mode itself does
+  // not implement the B-side editor client hook (existing HOST.C3.08 blocker).
+  const aMarker = path.join(workspaceA, "marker.txt");
+  const bMarker = path.join(workspaceB, "marker.txt");
+  const c3A = await sendC3Open(a, aMarker);
+  const aEditorAfterC3A = readJson(a.stateFile)?.activeEditorPath ?? null;
+  const bEditorAfterC3A = readJson(b.stateFile)?.activeEditorPath ?? null;
+  assert(
+    samePath(aEditorAfterC3A, aMarker),
+    "A's C3 bridge did not open the file in A's own editor",
+  );
+  assert(!samePath(bEditorAfterC3A, aMarker), "A's C3 bridge routed a file into B's editor");
+  const c3B = await sendC3Open(b, bMarker);
+  const aEditorAfterC3B = readJson(a.stateFile)?.activeEditorPath ?? null;
+  const bEditorAfterC3B = readJson(b.stateFile)?.activeEditorPath ?? null;
+  assert(
+    samePath(bEditorAfterC3B, bMarker),
+    "B's C3 bridge did not open the file in B's own editor",
+  );
+  assert(samePath(aEditorAfterC3B, aMarker), "B's C3 bridge changed A's active editor");
+  result.c3EditorBridge = {
+    a: c3A,
+    b: c3B,
+    aEditorAfterAOpen: aEditorAfterC3A,
+    bEditorAfterAOpen: bEditorAfterC3A,
+    aEditorAfterBOpen: aEditorAfterC3B,
+    bEditorAfterBOpen: bEditorAfterC3B,
+    bClientHook: "BLOCKED_CA_MODE_HAS_NO_EDITOR_HOOK",
+  };
+  timeline.push({
+    at: new Date().toISOString(),
+    event: "phase2.c3-routing",
+    detail: { a: c3A, b: c3B },
+  });
+
+  result.checks = {
+    s00PreSwitchStableIsolation: Boolean(
+      stableA.workspaceSync.dshSessionId === a1Session &&
+        stableB.workspaceSync.dshSessionId === b1Session &&
+        samePath(stableA.workspaceSync.dshPath, workspaceA) &&
+        samePath(stableB.workspaceSync.dshPath, workspaceB),
+    ),
+    s01ThreeRealProjectsAndSessions: true,
+    s02IndependentInitialSessions: a1Session !== b1Session,
+    s03AWorkspaceSwitchToA2: Boolean(a2Session && a2Session !== a1Session),
+    s04BSessionCwdHistoryUnchanged: Boolean(
+      (await currentSessionId(b.dsh)) === b1Session &&
+        samePath(bAfterSwitch.workspaceSync.dshPath, workspaceB) &&
+        sessionEvidence[b1Session].foreignPromptsFound === 0,
+    ),
+    s05ConcurrentPromptAdmission: Boolean(
+      concurrentA.accepted &&
+        concurrentB.accepted &&
+        concurrentA.sessionId === a2Session &&
+        concurrentB.sessionId === b1Session,
+    ),
+    s06InterleavedPromptAdmission: Boolean(
+      interleavedA1.accepted &&
+        interleavedB.accepted &&
+        interleavedA2.accepted &&
+        interleavedA1.sessionId === a2Session &&
+        interleavedB.sessionId === b1Session &&
+        interleavedA2.sessionId === a2Session,
+    ),
+    s07HostGlobalWorkspaceCatalogue: Boolean(
+      catalogue.some(
+        (entry) => samePath(entry.path, workspaceA2) && entry.sessionIds.includes(a2Session),
+      ),
+    ),
+    s08ClientCurrentSelectionIsolated: Boolean(
+      clientSelections.a === a2Session && clientSelections.b === b1Session && bSeesA2,
+    ),
+    s09C3EditorBridgeRoutesToOriginatingWindow: Boolean(
+      c3A.ok && c3B.ok && samePath(aEditorAfterC3B, aMarker) && samePath(bEditorAfterC3B, bMarker),
+    ),
+    s10ActualCwdAndHistoryScoped: Boolean(
+      sessionEvidence[a1Session].cwd &&
+        sessionEvidence[a2Session].cwd &&
+        sessionEvidence[b1Session].cwd &&
+        Object.values(sessionEvidence).every(
+          (entry) => entry.foreignPromptsFound === 0 && entry.ownPromptsFound > 0,
+        ),
+    ),
+  };
+  assert(Object.values(result.checks).every(Boolean), "one or more Phase 2 checks failed");
+  result.modelResponses = "NOT_RUN";
+  result.toolExecution = "NOT_RUN";
+  result.reasonNoModel = "disposable DSH_HOME uses only a non-secret invalid placeholder key";
+  result.status = "PASS";
+  return result;
 }
 
 async function startSharedHost(tempRoot, timeline) {
@@ -833,6 +1595,7 @@ async function startSharedHost(tempRoot, timeline) {
       })),
     },
   });
+  progress("host profile prepared with both B plugins");
 
   const host = new DshHostProcess({
     platform: process.platform,
@@ -843,10 +1606,12 @@ async function startSharedHost(tempRoot, timeline) {
   });
   const instanceId = randomUUID();
   try {
+    const identityPatch = writeInstanceIdentityOverlay(instanceDirectory);
     const launched = await host.start({
       launcher: { command: launcher, args: [], label: "pinned-dsh-cli" },
       args: buildDshWebArgs({
         profile: MANAGED_PROFILE,
+        patchPaths: [identityPatch],
         extraArgs: ["--trusted-host", "shared-host-poc.invalid"],
       }),
       timeoutMs: 180_000,
@@ -860,6 +1625,7 @@ async function startSharedHost(tempRoot, timeline) {
       event: "host.launched",
       detail: { port: launched.port, wrapperPid: launched.pid },
     });
+    progress(`host launched on loopback port ${launched.port}`);
     const authenticated = await authenticateWithLaunchUrl(launched.url, {
       timeoutMs: 10_000,
       retries: 12,
@@ -903,6 +1669,7 @@ async function startSharedHost(tempRoot, timeline) {
         theme: loadedStatuses.find((status) => status.id === "dsh-theme")?.state ?? null,
       },
     });
+    progress("real Host boot document verified both B plugins loaded");
 
     return {
       host,
@@ -1045,6 +1812,7 @@ async function launchWindow(options) {
     event: `window.${label}.spawned`,
     detail: { mainPid: window.mainPid, cdpPort: port, workspace },
   });
+  progress(`window ${label} spawned (main pid ${window.mainPid}, cdp ${port})`);
   assert(window.mainPid, `window ${label} did not spawn a VS Code process`);
 
   const cdpVersion = await waitForCdpVersion(port, 120_000);
@@ -1079,6 +1847,7 @@ async function launchWindow(options) {
     event: `window.${label}.fixture-injected`,
     detail: { extensionHostPid: window.extensionHostPid },
   });
+  progress(`window ${label} fixture injected into Extension Host ${window.extensionHostPid}`);
   return { window, state };
 }
 
@@ -1109,6 +1878,7 @@ async function driveWindow(window, timeline) {
     event: `window.${label}.adapter-ready`,
     detail: { adapterPort: window.adapterPort, adapterOrigin: window.adapterOrigin },
   });
+  progress(`window ${label} adapter ready on ${window.adapterOrigin}`);
 
   // The shell target can be replaced once the adapter becomes ready and the
   // production Chat view re-renders its state. Attach only after that point.
@@ -1141,6 +1911,7 @@ async function driveWindow(window, timeline) {
     event: `window.${label}.dsh-target`,
     detail: { origin: window.adapterOrigin, title: dshTarget.title },
   });
+  progress(`window ${label} real DSH Webview attached at its adapter origin`);
   await waitFor(
     async () => (await window.dsh.eval("document.title")) === "DeepSeek Harness",
     60_000,
@@ -1161,6 +1932,7 @@ async function driveWindow(window, timeline) {
     event: `window.${label}.workspace-adopted`,
     detail: { pageSessionId },
   });
+  progress(`window ${label} workspace adopted via real picker`);
 
   const syncedState = await waitFor(
     async () => {
@@ -1182,7 +1954,19 @@ async function driveWindow(window, timeline) {
     150_000,
     500,
     `workspace bridge SYNCED for window ${label}`,
-  );
+  ).catch((error) => {
+    const current = readJson(window.stateFile);
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; fixture=${JSON.stringify({
+        view: current?.view ?? null,
+        manager: current?.manager ?? null,
+        workspaceSync: current?.workspaceSync ?? null,
+        workspaceBinding: current?.workspaceBinding ?? null,
+        themeSync: current?.themeSync ?? null,
+      }).slice(0, 5000)}`,
+    );
+  });
+  progress(`window ${label} workspace bridge SYNCED`);
   window.sessionId = syncedState.workspaceSync.dshSessionId;
   window.workspaceSync = {
     state: syncedState.workspaceSync.state,
@@ -1269,6 +2053,7 @@ function sanitizeWindowEvidence(window) {
     workspaceSync: window.workspaceSync,
     sessionId: window.sessionId,
     draftRoundTripped: window.draftRoundTripped,
+    finalState: window.finalState ?? null,
     screenshots: {
       dsh: window.screenshotDsh ? path.basename(window.screenshotDsh) : null,
       workbench: window.screenshotWorkbench ? path.basename(window.screenshotWorkbench) : null,
@@ -1276,8 +2061,35 @@ function sanitizeWindowEvidence(window) {
   };
 }
 
+function forceKillOwnedHost(hostBundle) {
+  const forced = [];
+  for (const pid of [hostBundle?.wrapperPid, hostBundle?.servicePid]) {
+    if (Number.isInteger(pid) && isAlive(pid)) {
+      const killed = spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+        windowsHide: true,
+        stdio: "ignore",
+      });
+      forced.push({ pid, exitCode: killed.status });
+    }
+  }
+  return forced;
+}
+
 function buildEvidence(options) {
-  const { status, startedAt, timeline, host, windows, error, failureStep, vscodeFacts } = options;
+  const {
+    status,
+    startedAt,
+    timeline,
+    host,
+    windows,
+    error,
+    failureStep,
+    vscodeFacts,
+    phase = "Phase 1",
+    phase2 = null,
+    extraChecks = {},
+    requireExtra = false,
+  } = options;
   const a = windows.a;
   const b = windows.b;
   const checks = {
@@ -1318,12 +2130,14 @@ function buildEvidence(options) {
     ),
     bothDraftsRoundTripped: Boolean(a?.draftRoundTripped && b?.draftRoundTripped),
   };
-  const required = Object.values(checks);
+  const allChecks = { ...checks, ...extraChecks };
+  const required = Object.values(allChecks);
+  const hasRequiredExtra = !requireExtra || Object.keys(extraChecks).length > 0;
   return {
     kind: "shared-host-real-vscode-window-poc",
     schema: 1,
-    phase: "Phase 1",
-    status: status === "PASS" && required.every(Boolean) ? "PASS" : "FAIL",
+    phase,
+    status: status === "PASS" && hasRequiredExtra && required.every(Boolean) ? "PASS" : "FAIL",
     at: new Date().toISOString(),
     startedAt,
     elapsedMs: Date.now() - startedAt,
@@ -1356,7 +2170,8 @@ function buildEvidence(options) {
       a: a ? sanitizeWindowEvidence(a) : null,
       b: b ? sanitizeWindowEvidence(b) : null,
     },
-    checks,
+    checks: allChecks,
+    phase2,
     failure: error
       ? {
           step: failureStep ?? null,
@@ -1366,7 +2181,9 @@ function buildEvidence(options) {
     timeline,
     notes: [
       "This harness injects the shared Host through a test-only VS Code fixture extension; no production Host ownership/startup code is changed.",
-      "Prompt model responses and tool execution are not part of Phase 1.",
+      phase2
+        ? "Phase 2 verifies prompt admission and persisted Session/cwd/history scope; model responses and tool execution remain NOT_RUN without valid model credentials."
+        : "Prompt model responses and tool execution are not part of Phase 1.",
       "Adapter URLs/secrets, launch URL, and DSH cookie are intentionally omitted from evidence.",
     ],
   };
@@ -1380,8 +2197,10 @@ async function main() {
   const startedAt = Date.now();
   const timeline = [];
   const windows = {};
+  const phase2Enabled = process.env.SSN_SHARED_HOST_VSCODE_PHASE2 === "1";
   let hostBundle = null;
   let tempRoot = null;
+  let phase2Evidence = null;
   let evidenceStatus = "FAIL";
   let failureError = null;
   let failureStep = null;
@@ -1391,9 +2210,11 @@ async function main() {
   try {
     tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-host-vscode-"));
     const workspaceA = path.join(tempRoot, "project-a");
+    const workspaceA2 = path.join(tempRoot, "project-a-two");
     const workspaceB = path.join(tempRoot, "project-b");
     for (const [workspace, marker] of [
       [workspaceA, "SHARED-HOST-PROJECT-A\n"],
+      [workspaceA2, "SHARED-HOST-PROJECT-A2\n"],
       [workspaceB, "SHARED-HOST-PROJECT-B\n"],
     ]) {
       fs.mkdirSync(workspace, { recursive: true });
@@ -1471,6 +2292,25 @@ async function main() {
     );
     assert(windows.a.draftRoundTripped, "window A did not receive the typed draft");
     assert(windows.b.draftRoundTripped, "window B did not receive the typed draft");
+    if (phase2Enabled) {
+      failureStep = "phase2";
+      phase2Evidence = {
+        status: "RUNNING",
+        checks: {},
+        prompts: [],
+        modelResponses: "NOT_RUN",
+        toolExecution: "NOT_RUN",
+      };
+      await runPhase2Scenario({
+        windows,
+        host: hostBundle,
+        workspaceA,
+        workspaceA2,
+        workspaceB,
+        timeline,
+        result: phase2Evidence,
+      });
+    }
     evidenceStatus = "PASS";
   } catch (error) {
     failureError = error;
@@ -1485,6 +2325,16 @@ async function main() {
     });
     for (const [label, window] of Object.entries(windows)) {
       try {
+        const finalState = readJson(window.stateFile);
+        window.finalState = finalState
+          ? {
+              view: finalState.view ?? null,
+              manager: finalState.manager ?? null,
+              workspaceSync: finalState.workspaceSync ?? null,
+              workspaceBinding: finalState.workspaceBinding ?? null,
+              themeSync: finalState.themeSync ?? null,
+            }
+          : null;
         if (window.dsh) {
           window.screenshotDsh = await captureScreenshot(
             window.client,
@@ -1530,10 +2380,14 @@ async function main() {
               serviceGone: stopped.serviceGone ?? null,
             },
           });
-          if (!stopped.stopped) keepTemp = true;
+          if (!stopped.stopped) {
+            keepTemp = true;
+            cleanup.push({ hostForceKill: forceKillOwnedHost(hostBundle) });
+          }
         }
       } catch (error) {
         cleanup.push({ host: { stopError: String(error) } });
+        cleanup.push({ hostForceKill: forceKillOwnedHost(hostBundle) });
         keepTemp = true;
       }
     }
@@ -1547,6 +2401,10 @@ async function main() {
       error: failureError,
       failureStep,
       vscodeFacts,
+      phase: phase2Enabled ? "Phase 2" : "Phase 1",
+      phase2: phase2Evidence,
+      extraChecks: phase2Enabled ? (phase2Evidence?.checks ?? {}) : {},
+      requireExtra: phase2Enabled,
     });
     evidence.cleanup = cleanup;
     evidence.tempRoot = tempRoot;

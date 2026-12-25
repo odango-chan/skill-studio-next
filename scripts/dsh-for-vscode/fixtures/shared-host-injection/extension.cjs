@@ -366,6 +366,9 @@ async function activate(context) {
             }
           : null,
         workspaceBinding: safeWorkspaceSnapshot(hooks.binding),
+        bridgeContext: typeof hooks.bridgeContext === "function" ? hooks.bridgeContext() : null,
+        bridgeLastResult: view.lastBridgeResult ?? null,
+        activeEditorPath: vscode.window.activeTextEditor?.document.uri.fsPath ?? null,
         events: events.slice(-100),
         error: fatalError,
       };
