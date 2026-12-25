@@ -77,6 +77,7 @@ describe("DshInstanceManager", () => {
       executablePath: "C:\\fake\\dsh.exe",
       commandLine: "dsh --profile skillstudio",
     };
+    const probeProcess = vi.fn(async () => facts);
     const manager = new DshInstanceManager(
       baseOptions({
         globalStoragePath: storage,
@@ -87,7 +88,7 @@ describe("DshInstanceManager", () => {
           setImmediate(() => child.emitLaunch(54321));
           return child;
         }) as never,
-        probeProcess: async () => facts,
+        probeProcess,
       }),
     );
     managers.push(manager);
@@ -117,6 +118,10 @@ describe("DshInstanceManager", () => {
     );
     expect(storedTokens).toHaveLength(1);
     expect(storedTokens[0]?.[1]).toContain("?token=");
+
+    // The launcher wrapper identity is captured once during spawn handoff and
+    // reused below; only the service identity needs a second process probe.
+    expect(probeProcess).toHaveBeenCalledTimes(2);
 
     // The status never exposes the launch token.
     expect(JSON.stringify(manager.status())).not.toContain("token");
