@@ -826,31 +826,15 @@ export class PluginManager {
       byId.set(definition.id, status);
     }
 
-    // Installing multiple default bundles mutates the same profile manifest.
-    // Compose the loader tree once after all native adds, rather than spawning a
-    // separate DSH CLI process after every plugin installation.
-    const needsRuntimeRefresh = [...byId.values()].some(
-      (status) =>
-        status.installed &&
-        status.state !== PLUGIN_STATE.FAILED &&
-        status.state !== PLUGIN_STATE.PENDING_POC &&
-        status.state !== PLUGIN_STATE.UNSUPPORTED_OPERATION,
-    );
-    if (profile.ok && needsRuntimeRefresh) await this.refreshRuntimeFacts();
-    const refreshedById = new Map((await this.status()).map((status) => [status.id, status]));
-
+    // Startup only needs the manifest-level install result. A composed
+    // loader-tree dump is diagnostic and does not gate Chat; the running page's
+    // DSH boot document is the authoritative proof of which client bundles loaded.
+    // Avoid spawning extra DSH CLI processes here; explicit install/upgrade paths
+    // still refresh runtime facts after their operation.
     for (const definition of this.definitions) {
       const installed = byId.get(definition.id);
       if (installed !== undefined) {
-        // Keep an operation failure / unavailable-source result verbatim; for
-        // successful installs, use the one post-batch runtime snapshot.
-        const refreshed =
-          installed.state === PLUGIN_STATE.FAILED ||
-          installed.state === PLUGIN_STATE.PENDING_POC ||
-          installed.state === PLUGIN_STATE.UNSUPPORTED_OPERATION
-            ? installed
-            : (refreshedById.get(definition.id) ?? installed);
-        statuses.push({ ...refreshed, lastOperation: "ensure-default-plugins" });
+        statuses.push({ ...installed, lastOperation: "ensure-default-plugins" });
         continue;
       }
       if (definition.placeholder === true) {
