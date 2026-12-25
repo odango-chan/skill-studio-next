@@ -125,7 +125,28 @@ async function adoptWorkspace(page, directory) {
     throw error;
   }
   const dialog = page.getByRole("dialog", { name: "Select folder" });
-  await dialog.waitFor({ timeout: timeoutMs });
+  try {
+    await dialog.waitFor({ timeout: 10_000 });
+  } catch (error) {
+    const diagnostics = {
+      url: page.url(),
+      dialogs: await visibleOverlayDetails(page),
+      bodyText: (await page.locator("body").innerText()).slice(0, 7000),
+      buttons: await page.getByRole("button").evaluateAll((buttons) =>
+        buttons.map((button) => ({
+          text: button.innerText,
+          label: button.getAttribute("aria-label"),
+          disabled: button.disabled,
+        })),
+      ),
+    };
+    process.stdout.write(`Workspace picker did not open: ${JSON.stringify(diagnostics)}\\n`);
+    if (process.env.SSN_POC_EVIDENCE_PATH) {
+      const screenshotPath = process.env.SSN_POC_EVIDENCE_PATH.replace(/\\.json$/u, "-failure.png");
+      await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
+    }
+    throw error;
+  }
   await dialog.getByRole("button", { name: "Edit path", exact: true }).click();
   const pathInput = dialog.locator('input[aria-label="Edit path"]');
   await pathInput.fill(directory);
