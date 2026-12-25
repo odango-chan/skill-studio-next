@@ -312,6 +312,9 @@ async function waitForWorkerMarker(task, markerName, description) {
     waitMarker(file),
     task.done.then(
       (result) => {
+        // The predecessor worker may intentionally exit immediately after
+        // writing its marker. Check the marker before treating exit as early.
+        if (fs.existsSync(file)) return;
         throw new Error(
           `${description}: worker exited before writing ${markerName}; result=${JSON.stringify(result)}`,
         );
