@@ -24,6 +24,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { buildSpawnArgs } from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
+import {
+  DEFAULT_CA_MODE_ID,
+  DEFAULT_THEME_ID,
+  PluginManager,
+} from "../../extensions/dsh-for-vscode/dist/src/plugins/plugin-manager.js";
 
 const execFileP = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -156,20 +161,49 @@ async function main() {
   }
   timings.versionProbeMs = versionResult.durationMs;
 
-  const bootstrap = await runDsh(
+  const pluginManager = new PluginManager({
     dshHome,
-    ["--profile", profile, "--from-default-profile", "web", "--dump-config"],
-    "managed profile bootstrap",
-  );
-  timings.profileBootstrapMs = bootstrap.durationMs;
+    profile,
+    launcherCommand: launcher,
+    userDshHome: path.join(runRoot, "separate-user-dsh-home"),
+    pluginSourceMode: "production",
+    pluginDefinitions: [
+      {
+        id: DEFAULT_THEME_ID,
+        packageName: "@skill-studio-next/dsh-theme",
+        displayName: "SKILL Studio Theme",
+        sourcePath: packages[0].directory,
+      },
+      {
+        id: DEFAULT_CA_MODE_ID,
+        packageName: "@skill-studio-next/ca-mode",
+        displayName: "CA Mode",
+        sourcePath: packages[1].directory,
+      },
+    ],
+    log: (event, data) => {
+      if (event === "pluginManager.plugin.add") {
+        process.stdout.write(`PluginManager command: ${String(data?.pluginId)}\\n`);
+      }
+    },
+  });
+  const bootstrapStartedAt = Date.now();
+  const bootstrap = await pluginManager.ensureProfile();
+  timings.profileBootstrapMs = Date.now() - bootstrapStartedAt;
+  if (!bootstrap.ok) throw new Error(`PluginManager.ensureProfile failed: ${bootstrap.error}`);
 
+  const pluginInstallStartedAt = Date.now();
+  const pluginSetup = await pluginManager.ensureDefaultPlugins();
+  timings.pluginSetupTotalMs = Date.now() - pluginInstallStartedAt;
+  if (!pluginSetup.chatUsable || pluginSetup.statuses.some((status) => status.state === "FAILED")) {
+    throw new Error(`PluginManager.ensureDefaultPlugins failed: ${pluginSetup.summary}`);
+  }
+  timings.pluginInstallMs = timings.pluginSetupTotalMs;
   for (const item of packages) {
-    const install = await runDsh(
-      dshHome,
-      ["plugin", "--profile", profile, "add", item.directory],
-      `install ${item.name}`,
-    );
-    timings[`${item.name}InstallMs`] = install.durationMs;
+    const status = pluginSetup.statuses.find((entry) => entry.packageName === item.name);
+    if (!status?.installed || !status.bundleSelected) {
+      throw new Error(`PluginManager did not install/select ${item.name}`);
+    }
   }
 
   const manifestPath = path.join(dshHome, "profiles", profile, "package.json");
