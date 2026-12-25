@@ -1703,6 +1703,54 @@ async function runPhase3Scenario(options) {
       bSessionAfterClose === beforeB &&
       bPromptAfterReopen.sessionId === beforeB,
   );
+  let l05 = false;
+  try {
+    const reloadFacts = await reloadWindowForPhase3(a, timeline);
+    await delay(3000);
+    await connectChatWindow(a, timeline);
+    let reloadRestored = false;
+    try {
+      await waitFor(
+        async () => ((await currentSessionId(a.dsh)) === beforeA ? true : null),
+        60_000,
+        500,
+        `window ${a.label} Session restore after Reload Window`,
+      );
+      reloadRestored = true;
+    } catch {
+      reloadRestored = false;
+    }
+    const aAfterReload = await currentSessionId(a.dsh);
+    const bAfterReload = await currentSessionId(b.dsh);
+    const aPromptAfterReload = await submitPrompt(a.dsh, `SSN-P3-A-AFTER-RELOAD-${token}`);
+    const bPromptAfterReload = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-RELOAD-${token}`);
+    l05 = Boolean(
+      reloadRestored &&
+        reloadFacts.current.mainPid === reloadFacts.previous.mainPid &&
+        reloadFacts.current.extensionHostPid !== reloadFacts.previous.extensionHostPid &&
+        aAfterReload === beforeA &&
+        bAfterReload === beforeB &&
+        aPromptAfterReload.sessionId === beforeA &&
+        bPromptAfterReload.sessionId === beforeB &&
+        (await isPortListening(host.port)) &&
+        isAlive(host.servicePid),
+    );
+    result.steps.reload = {
+      previous: reloadFacts.previous,
+      current: reloadFacts.current,
+      restored: reloadRestored,
+      aAfterReload,
+      bAfterReload,
+      aPromptAfterReload,
+      bPromptAfterReload,
+      hostStillListening: await isPortListening(host.port),
+      hostStillAlive: isAlive(host.servicePid),
+    };
+  } catch (error) {
+    result.steps.reload = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   result.steps.afterReopen = {
     restored,
     aCurrentSessionId: aAfterReopen,
@@ -1717,7 +1765,7 @@ async function runPhase3Scenario(options) {
     l02ReopenA_NewExtensionHostSameSharedHost: l02,
     l03ReopenA_RestoresOwnSessionAndAcceptsPrompt: l03,
     l04BUnaffectedByAReopen: l04,
-    l05ReloadA: "NOT_RUN",
+    l05ReloadA: l05,
     l06OpenCloseFolderA: "NOT_RUN",
     l07ExtensionHostAbnormalExit: "NOT_RUN",
     l08AdapterAbnormalExit: "NOT_RUN",
@@ -1728,7 +1776,6 @@ async function runPhase3Scenario(options) {
     l13RepeatedReloadAndMemoryGrowth: "NOT_RUN",
   };
   result.notRun = [
-    { id: "L05", reason: "Reload Window automation not implemented in this run" },
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
     { id: "L07-L08", reason: "EH/Adapter abnormal-exit injection not implemented in this run" },
     {
@@ -1737,7 +1784,7 @@ async function runPhase3Scenario(options) {
         "multi-cycle reload/host-crash/simultaneous-start stress not implemented; critical Phase 2 cwd interference already blocks acceptance",
     },
   ];
-  result.status = l01 && l02 && l03 && l04 ? "PARTIAL" : "FAIL";
+  result.status = l01 && l02 && l03 && l04 && l05 ? "PARTIAL" : "FAIL";
   return result;
 }
 
@@ -2190,6 +2237,84 @@ async function reopenWindow(window, options) {
   return window;
 }
 
+async function reloadWindowForPhase3(window, timeline) {
+  const previous = {
+    mainPid: window.mainPid,
+    extensionHostPid: window.extensionHostPid,
+    adapterPort: window.adapterPort,
+  };
+  try {
+    await runCommandFromPalette(window.client, window.pageSession, "Developer: Reload Window");
+  } catch (error) {
+    timeline.push({
+      at: new Date().toISOString(),
+      event: `window.${window.label}.reload-command-ended`,
+      detail: { message: error instanceof Error ? error.message : String(error) },
+    });
+  }
+  await delay(1500);
+  window.client?.close();
+  window.client = null;
+  window.pageSession = null;
+  window.dsh = null;
+  window.adapterOrigin = null;
+  window.adapterPort = null;
+  window.adapterSecretFingerprint = null;
+  window.shellFrameOrigin = null;
+  window.workspaceSync = null;
+  window.view = null;
+  window.draftRoundTripped = false;
+  window.screenshotDsh = null;
+  window.screenshotWorkbench = null;
+
+  const cdpVersion = await waitForCdpVersion(window.cdpPort, 120_000);
+  window.browserFacts = {
+    browser: cdpVersion.Browser ?? null,
+    userAgent: cdpVersion["User-Agent"] ?? null,
+  };
+  window.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+  const attached = await attachWorkbench(window.client);
+  window.pageSession = attached.pageSession;
+  const state = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      if (!current) return null;
+      if (current.error) throw new Error(`fixture activation failed: ${current.error}`);
+      return current.injected === true &&
+        Number.isInteger(current.extensionHostPid) &&
+        current.extensionHostPid !== previous.extensionHostPid
+        ? current
+        : null;
+    },
+    120_000,
+    250,
+    `reloaded fixture injection for window ${window.label}`,
+  );
+  window.extensionHostPid = state.extensionHostPid;
+  window.adapterOrigin = state.view?.adapterOrigin ?? null;
+  window.adapterPort = state.view?.adapterPort ?? null;
+  window.adapterSecretFingerprint = state.view?.adapterPrefixFingerprint ?? null;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.reloaded`,
+    detail: {
+      previous,
+      mainPid: window.mainPid,
+      extensionHostPid: window.extensionHostPid,
+      adapterPort: window.adapterPort,
+    },
+  });
+  progress(`window ${window.label} reloaded Extension Host ${window.extensionHostPid}`);
+  return {
+    previous,
+    current: {
+      ...previous,
+      extensionHostPid: window.extensionHostPid,
+      adapterPort: window.adapterPort,
+    },
+  };
+}
+
 async function connectChatWindow(window, timeline) {
   const label = window.label;
   const rows = await runCommandFromPalette(window.client, window.pageSession, openChatCommand);
@@ -2217,11 +2342,20 @@ async function connectChatWindow(window, timeline) {
   window.dsh = createDshHandle(window.client, dshTarget, window.adapterOrigin);
   window.dsh.client = window.client;
   await waitFor(
-    async () => (await window.dsh.eval("document.title")) === "DeepSeek Harness",
+    async () => (await window.dsh.eval("document.title")).includes("DeepSeek Harness"),
     60_000,
     500,
     `reopened real DSH title for window ${label}`,
-  );
+  ).catch(async (error) => {
+    const observed = await window.dsh
+      .eval(
+        `(() => ({ title: document.title, url: location.href, text: (document.body?.innerText ?? "").slice(0, 500) }))()`,
+      )
+      .catch(() => null);
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}; observed=${JSON.stringify(observed)}`,
+    );
+  });
   await waitForComposer(window.dsh, 90_000);
   await dismissOptionalGetStartedModal(window.dsh);
   await window.client.send("Page.bringToFront", {}, window.pageSession).catch(() => {});
@@ -2296,7 +2430,7 @@ async function driveWindow(window, timeline) {
   });
   progress(`window ${label} real DSH Webview attached at its adapter origin`);
   await waitFor(
-    async () => (await window.dsh.eval("document.title")) === "DeepSeek Harness",
+    async () => (await window.dsh.eval("document.title")).includes("DeepSeek Harness"),
     60_000,
     500,
     `real DSH title for window ${label}`,
