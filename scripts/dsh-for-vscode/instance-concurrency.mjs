@@ -967,7 +967,6 @@ async function scenarioRealConcurrentStart() {
         role: "a",
         gate: "none",
         holdAfterStart: true,
-        windowProcessId: 1111,
         outFile: path.join(fixture.gates, "a.result.json"),
       }),
     );
@@ -976,7 +975,7 @@ async function scenarioRealConcurrentStart() {
         role: "b",
         gate: "none",
         holdAfterStart: true,
-        windowProcessId: 2222,
+        stopAfterHold: true,
         outFile: path.join(fixture.gates, "b.result.json"),
       }),
     );
@@ -1005,12 +1004,22 @@ async function scenarioRealConcurrentStart() {
     tasks.push(c);
     const cResult = await c.done;
     assert(
-      cResult.result?.exitConfirmed === true,
-      `real Stop did not confirm exit (${JSON.stringify(cResult.result)})`,
+      cResult.result?.action === "leave" &&
+        cResult.result?.status === "unknown" &&
+        cResult.result?.reason === "owner-alive" &&
+        cResult.result?.exitConfirmed === false,
+      `a live non-owner must be refused (${JSON.stringify(cResult.result)})`,
+    );
+    // B is the current same-window owner after the real adoption handoff.
+    // It, not a third Extension Host, performs the destructive Stop.
+    fs.writeFileSync(markers("b-finish"), "1", "utf8");
+    const bResult = await b.done;
+    assert(
+      bResult.stopResult?.exitConfirmed === true,
+      `current owner B did not confirm Stop (${JSON.stringify(bResult.stopResult)})`,
     );
     fs.writeFileSync(markers("a-finish"), "1", "utf8");
-    fs.writeFileSync(markers("b-finish"), "1", "utf8");
-    const [aResult, bResult] = await Promise.all([a.done, b.done]);
+    const aResult = await a.done;
     assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
     assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
     assert(registry.scan().records.length === 0, "real Stop left a managed Registry record");
@@ -1023,10 +1032,15 @@ async function scenarioRealConcurrentStart() {
       servicePid,
       launcherPid,
       finalState: "no-record",
-      stopResult: {
-        exitConfirmed: cResult.result.exitConfirmed,
-        cleaned: cResult.result.cleaned,
+      nonOwnerStopResult: {
+        reason: cResult.result.reason,
         action: cResult.result.action,
+        exitConfirmed: cResult.result.exitConfirmed,
+      },
+      ownerStopResult: {
+        exitConfirmed: bResult.stopResult.exitConfirmed,
+        cleaned: bResult.stopResult.cleaned,
+        action: bResult.stopResult.action,
       },
     };
   } finally {
