@@ -41,11 +41,15 @@ function canonical(value) {
 function sameOrInside(candidate, root) {
   const child = canonical(candidate);
   const parent = canonical(root);
-  const normalize = (value) => process.platform === "win32" ? value.toLowerCase() : value;
+  const normalize = (value) => (process.platform === "win32" ? value.toLowerCase() : value);
   const normalizedChild = normalize(child);
   const normalizedParent = normalize(parent);
-  return normalizedChild === normalizedParent ||
-    normalizedChild.startsWith(normalizedParent.endsWith(path.sep) ? normalizedParent : normalizedParent + path.sep);
+  return (
+    normalizedChild === normalizedParent ||
+    normalizedChild.startsWith(
+      normalizedParent.endsWith(path.sep) ? normalizedParent : normalizedParent + path.sep,
+    )
+  );
 }
 
 function safeRelative(value, root) {
@@ -54,9 +58,13 @@ function safeRelative(value, root) {
 }
 
 function isExcluded(relative) {
-  return relative.split("/").some((part) =>
-    /^(?:\.credentials(?:\.|$)|credentials\.ya?ml$|session(?:s)?$|tokens?$|identity\.patch\.yml$|credentials\.patch\.yml$|model\.patch\.yml$|cordis\.patch\.yml$)$/iu.test(part)
-  );
+  return relative
+    .split("/")
+    .some((part) =>
+      /^(?:\.credentials(?:\.|$)|credentials\.ya?ml$|session(?:s)?$|tokens?$|identity\.patch\.yml$|credentials\.patch\.yml$|model\.patch\.yml$|cordis\.patch\.yml$)$/iu.test(
+        part,
+      ),
+    );
 }
 
 function readJson(file) {
@@ -71,10 +79,18 @@ function classifyTarget(target, dshHome, allowedRoot) {
   const exists = fs.existsSync(target);
   if (!exists) return { exists: false, targetClass: "missing" };
   if (sameOrInside(target, dshHome)) {
-    return { exists: true, targetClass: "inside-dsh-home", relative: safeRelative(canonical(target), canonical(dshHome)) };
+    return {
+      exists: true,
+      targetClass: "inside-dsh-home",
+      relative: safeRelative(canonical(target), canonical(dshHome)),
+    };
   }
   if (allowedRoot && sameOrInside(target, allowedRoot)) {
-    return { exists: true, targetClass: "inside-allowed-resource-root", relative: safeRelative(canonical(target), canonical(allowedRoot)) };
+    return {
+      exists: true,
+      targetClass: "inside-allowed-resource-root",
+      relative: safeRelative(canonical(target), canonical(allowedRoot)),
+    };
   }
   return { exists: true, targetClass: "external" };
 }
@@ -158,9 +174,8 @@ if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
   throw new Error("profile package.json is not a valid JSON object");
 }
 
-const dependencies = manifest.dependencies && typeof manifest.dependencies === "object"
-  ? manifest.dependencies
-  : {};
+const dependencies =
+  manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
 const linkDependencies = Object.entries(dependencies)
   .filter(([, value]) => typeof value === "string" && value.startsWith("link:"))
   .map(([name, value]) => {
@@ -209,7 +224,7 @@ const output = {
   exclusions: "credential, session, token and instance-overlay names are not inventoried",
 };
 
-const json = JSON.stringify(output, null, 2) + "\n";
+const json = `${JSON.stringify(output, null, 2)}\n`;
 if (args.output) {
   const outputPath = path.resolve(args.output);
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
