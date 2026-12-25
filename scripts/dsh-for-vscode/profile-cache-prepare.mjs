@@ -12,7 +12,7 @@
  *   - pinned DSH 0.2.2-rc.5 launcher in SSN_DSH_LAUNCHER
  *
  * Usage:
- *   $env:SSN_DSH_LAUNCHER = "$env:TEMP\\dsh-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd"
+ *   $env:SSN_DSH_LAUNCHER = "$env:TEMP\\dsh-0.2.2-rc.5\node_modules\\.bin\\dsh.cmd"
  *   $env:SSN_INSTALLED_EXTENSION_PATH = (code --locate-extension odango-chan.skill-studio-dsh)
  *   pnpm run poc:dsh-profile-cache-prepare
  */
@@ -236,14 +236,14 @@ async function main() {
   const evidencePath = path.join(runRoot, "profile-cache-poc-evidence.json");
   fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
 
-  process.stdout.write("Prepared isolated DSH profile for cache POC.\\n");
-  process.stdout.write(`DSH version: ${versionMatch[0]}\\n`);
-  process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\\n`);
+  process.stdout.write("Prepared isolated DSH profile for cache POC.\n");
+  process.stdout.write(`DSH version: ${versionMatch[0]}\n`);
+  process.stdout.write(`Profile bootstrap: ${timings.profileBootstrapMs} ms\n`);
   for (const item of packages) {
-    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\\n`);
+    process.stdout.write(`${item.name} install: ${timings[`${item.name}InstallMs`]} ms\n`);
   }
-  process.stdout.write(`Temporary root: ${runRoot}\\n`);
-  process.stdout.write(`Sanitized evidence: ${evidencePath}\\n`);
+  process.stdout.write(`Temporary root: ${runRoot}\n`);
+  process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
 
   const cloneAcceptancePath = path.join(
     root,
@@ -266,7 +266,7 @@ async function main() {
   );
   process.stdout.write(cloneAcceptance.stdout);
   process.stderr.write(cloneAcceptance.stderr);
-  process.stdout.write("The temporary source and cloned profiles are retained for inspection.\\n");
+  process.stdout.write("The temporary source and cloned profiles are retained for inspection.\n");
 }
 
 main().catch((error) => {
