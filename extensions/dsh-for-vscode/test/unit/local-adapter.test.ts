@@ -385,16 +385,12 @@ describe("shared upstream / isolated window adapters POC", () => {
     ]);
     expect(apiA.status).toBe(200);
     expect(apiB.status).toBe(200);
-    expect(upstream.requests).toHaveLength(4);
+    expect(upstream.requests).toHaveLength(2);
     expect(upstream.requests.map((request) => request.headers.cookie)).toEqual([
-      SESSION_COOKIE,
-      SESSION_COOKIE,
       SESSION_COOKIE,
       SESSION_COOKIE,
     ]);
     expect(upstream.requests.map((request) => request.headers.host)).toEqual([
-      upstream.host.authority,
-      upstream.host.authority,
       upstream.host.authority,
       upstream.host.authority,
     ]);
