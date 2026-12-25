@@ -963,14 +963,22 @@ async function scenarioRealConcurrentStart() {
   const tasks = [];
   const markers = (name) => path.join(fixture.gates, name);
   try {
+    // Model a real same-window Extension Host restart: A starts the one DSH
+    // service and exits; B only adopts after A's actual OS process is gone.
     const a = spawnWorker(
       realTask(fixture, {
         role: "a",
         gate: "none",
-        holdAfterStart: true,
         outFile: path.join(fixture.gates, "a.result.json"),
       }),
     );
+    tasks.push(a);
+    await waitForWorkerMarker(a, "a-running", "Manager A real start");
+    const aResult = await a.done;
+    assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
+    assert(aResult.host?.started === true, "Manager A did not start the DSH service");
+    assert(aResult.record?.state === "running", "Manager A did not persist RUNNING before exit");
+
     const b = spawnWorker(
       realTask(fixture, {
         role: "b",
@@ -980,8 +988,7 @@ async function scenarioRealConcurrentStart() {
         outFile: path.join(fixture.gates, "b.result.json"),
       }),
     );
-    tasks.push(a, b);
-    await waitForWorkerMarker(a, "a-running", "Manager A real start");
+    tasks.push(b);
     await waitForWorkerMarker(b, "b-running", "Manager B real start/adopt");
 
     const registry = new InstanceRegistry({
@@ -995,7 +1002,12 @@ async function scenarioRealConcurrentStart() {
     const record = records[0];
     const servicePid = record.service?.pid ?? record.pid;
     const launcherPid = record.launcherPid ?? null;
+    assert(
+      record.windowProcessId !== aResult.record?.windowProcessId,
+      "Manager B did not replace the dead A owner PID during adoption",
+    );
 
+    // A third live Extension Host must not stop B's still-owned service.
     const c = spawnWorker(
       realStopTask(fixture, {
         role: "c",
@@ -1011,18 +1023,15 @@ async function scenarioRealConcurrentStart() {
         cResult.result?.exitConfirmed === false,
       `a live non-owner must be refused (${JSON.stringify(cResult.result)})`,
     );
-    // B is the current same-window owner after the real adoption handoff.
-    // It, not a third Extension Host, performs the destructive Stop.
+
+    // B is now the recorded owner and performs the destructive Stop itself.
     fs.writeFileSync(markers("b-finish"), "1", "utf8");
     const bResult = await b.done;
+    assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
     assert(
       bResult.stopResult?.exitConfirmed === true,
       `current owner B did not confirm Stop (${JSON.stringify(bResult.stopResult)})`,
     );
-    fs.writeFileSync(markers("a-finish"), "1", "utf8");
-    const aResult = await a.done;
-    assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
-    assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
     assert(registry.scan().records.length === 0, "real Stop left a managed Registry record");
     await waitForPidGone(servicePid);
     await waitForPidGone(launcherPid);
@@ -1032,7 +1041,7 @@ async function scenarioRealConcurrentStart() {
       childLogCount: pids.length,
       servicePid,
       launcherPid,
-      finalState: "no-record",
+      ownerHandoff: "A-exited-before-B-adoption",
       nonOwnerStopResult: {
         reason: cResult.result.reason,
         action: cResult.result.action,
@@ -1043,9 +1052,9 @@ async function scenarioRealConcurrentStart() {
         cleaned: bResult.stopResult.cleaned,
         action: bResult.stopResult.action,
       },
+      finalState: "no-record",
     };
   } finally {
-    fs.writeFileSync(markers("a-finish"), "1", "utf8");
     fs.writeFileSync(markers("b-finish"), "1", "utf8");
     await settleRealWorkers(tasks, fixture.childLog);
   }
