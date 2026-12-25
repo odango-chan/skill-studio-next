@@ -26,6 +26,7 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
 import { PluginManager } from "../plugins/plugin-manager.js";
@@ -1036,7 +1037,12 @@ export class DshInstanceManager {
       if (this.hasCancelRequest(instanceId)) cancelledError = this.startCancelledError(instanceId);
       if (!cancelledError) {
         this.assertLifecycleFence(fence, "start:before-version-probe");
+        const versionProbeStartedAt = performance.now();
         await this.probeDshCompatibility(launcher);
+        this.log("instance.start.version-probe", {
+          elapsedMs: Math.round(performance.now() - versionProbeStartedAt),
+          dshVersion: this.dshVersion,
+        });
         this.assertLifecycleFence(fence, "start:after-version-probe");
         record = {
           ...record,
@@ -1048,11 +1054,17 @@ export class DshInstanceManager {
         }
       }
       if (!cancelledError && !profileExists) {
+        const bootstrapStartedAt = performance.now();
         const bootstrap = await pluginManager.ensureProfile().catch((error: unknown) => ({
           created: false,
           ok: false,
           error: String(error),
         }));
+        this.log("plugins.profile.bootstrap", {
+          elapsedMs: Math.round(performance.now() - bootstrapStartedAt),
+          created: bootstrap.created,
+          ok: bootstrap.ok,
+        });
         if (!bootstrap.ok) {
           this.log("plugins.profile.bootstrap-failed", { error: bootstrap.error });
         }
@@ -1064,6 +1076,7 @@ export class DshInstanceManager {
         cancelledError = this.startCancelledError(instanceId);
       }
       if (!cancelledError && profileExists) {
+        const pluginSetupStartedAt = performance.now();
         const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
           statuses: this.plugins,
           chatUsable: true,
@@ -1071,6 +1084,7 @@ export class DshInstanceManager {
         }));
         this.plugins = defaults.statuses;
         this.log("plugins.first-instance.setup", {
+          elapsedMs: Math.round(performance.now() - pluginSetupStartedAt),
           summary: defaults.summary,
           chatUsable: defaults.chatUsable,
           states: defaults.statuses.map((status) => `${status.id}:${status.state}`),
@@ -1139,6 +1153,7 @@ export class DshInstanceManager {
               heartbeatAt: new Date(this.now()).toISOString(),
             };
             this.log("instance.starting", { instanceId, cwd, cwdSource });
+            const hostLaunchStartedAt = performance.now();
             try {
               launched = await this.launchedHost.start({
                 launcher,
@@ -1218,6 +1233,11 @@ export class DshInstanceManager {
               launchFailure = new Error("the DSH launcher did not report a created OS child");
             }
             if (launched) {
+              this.log("instance.host.launch-ready", {
+                elapsedMs: Math.round(performance.now() - hostLaunchStartedAt),
+                port: launched.port,
+                launcher: launched.launcher,
+              });
               const authority = `127.0.0.1:${launched.port}`;
               launchAuthority = authority;
               let wrapperIdentity: ProcessFacts | null = null;

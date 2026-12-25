@@ -64,7 +64,7 @@ describe("probeWindowsListener", () => {
         const address = server.address();
         if (!address || typeof address === "string") throw new Error("Missing TCP address");
         const execFile: ExecFileFn = (file, args, options, callback) => {
-          const script = "function Get-NetTCPConnection { throw 'forced failure' }; " + args.at(-1);
+          const script = `function Get-NetTCPConnection { throw 'forced failure' }; ${args.at(-1)}`;
           return runFile(file, [...args.slice(0, -1), script], options, callback);
         };
         const result = await probeWindowsListener(address.port, {

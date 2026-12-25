@@ -279,7 +279,8 @@ function realStopTask(fixture, overrides) {
     launcher: fixture.launcher,
     childLog: fixture.childLog,
     windowId: "slc-window",
-    windowProcessId: 3333,
+    // Real workers default to their actual process.pid. Scenarios that need a
+    // specific recorded owner PID must opt in explicitly via overrides.
     ...overrides,
   });
 }
@@ -310,8 +311,13 @@ async function waitForWorkerMarker(task, markerName, description) {
   await Promise.race([
     waitMarker(file),
     task.done.then(
-      () => {
-        throw new Error(`${description}: worker exited before writing ${markerName}`);
+      (result) => {
+        // The predecessor worker may intentionally exit immediately after
+        // writing its marker. Check the marker before treating exit as early.
+        if (fs.existsSync(file)) return;
+        throw new Error(
+          `${description}: worker exited before writing ${markerName}; result=${JSON.stringify(result)}`,
+        );
       },
       (error) => {
         throw error;
@@ -962,26 +968,37 @@ async function scenarioRealConcurrentStart() {
   const tasks = [];
   const markers = (name) => path.join(fixture.gates, name);
   try {
+    // Model a real same-window Extension Host restart: A starts the one DSH
+    // service and exits; B only adopts after A's actual OS process is gone.
     const a = spawnWorker(
       realTask(fixture, {
         role: "a",
         gate: "none",
-        holdAfterStart: true,
-        windowProcessId: 1111,
+        exitAfterStart: true,
         outFile: path.join(fixture.gates, "a.result.json"),
       }),
     );
+    tasks.push(a);
+    await waitForWorkerMarker(a, "a-running", "Manager A real start");
+    const aResult = await a.done;
+    assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
+    assert(aResult.host?.started === true, "Manager A did not start the DSH service");
+    assert(
+      typeof aResult.host?.authority === "string" && Number.isInteger(aResult.host?.port),
+      "Manager A did not return a valid DSH authority",
+    );
+    assert(aResult.record?.state === "running", "Manager A did not persist RUNNING before exit");
+
     const b = spawnWorker(
       realTask(fixture, {
         role: "b",
         gate: "none",
         holdAfterStart: true,
-        windowProcessId: 2222,
+        stopAfterHold: true,
         outFile: path.join(fixture.gates, "b.result.json"),
       }),
     );
-    tasks.push(a, b);
-    await waitForWorkerMarker(a, "a-running", "Manager A real start");
+    tasks.push(b);
     await waitForWorkerMarker(b, "b-running", "Manager B real start/adopt");
 
     const registry = new InstanceRegistry({
@@ -995,7 +1012,12 @@ async function scenarioRealConcurrentStart() {
     const record = records[0];
     const servicePid = record.service?.pid ?? record.pid;
     const launcherPid = record.launcherPid ?? null;
+    assert(
+      record.windowProcessId !== aResult.record?.windowProcessId,
+      "Manager B did not replace the dead A owner PID during adoption",
+    );
 
+    // A third live Extension Host must not stop B's still-owned service.
     const c = spawnWorker(
       realStopTask(fixture, {
         role: "c",
@@ -1005,14 +1027,30 @@ async function scenarioRealConcurrentStart() {
     tasks.push(c);
     const cResult = await c.done;
     assert(
-      cResult.result?.exitConfirmed === true,
-      `real Stop did not confirm exit (${JSON.stringify(cResult.result)})`,
+      cResult.result?.action === "leave" &&
+        cResult.result?.status === "unknown" &&
+        cResult.result?.reason === "owner-alive" &&
+        cResult.result?.exitConfirmed === false,
+      `a live non-owner must be refused (${JSON.stringify(cResult.result)})`,
     );
-    fs.writeFileSync(markers("a-finish"), "1", "utf8");
+
+    // B is now the recorded owner and performs the destructive Stop itself.
     fs.writeFileSync(markers("b-finish"), "1", "utf8");
-    const [aResult, bResult] = await Promise.all([a.done, b.done]);
-    assert(aResult.errorName === null, `A failed: ${String(aResult.errorMessage)}`);
+    const bResult = await b.done;
     assert(bResult.errorName === null, `B failed: ${String(bResult.errorMessage)}`);
+    assert(
+      bResult.host?.started === false,
+      "Manager B started a second DSH instead of adopting A's Host",
+    );
+    assert(
+      bResult.host?.authority === aResult.host?.authority,
+      "Manager B adopted a different DSH authority instead of A's existing service",
+    );
+    assert(bResult.spawnCalls === 0, "Manager B unexpectedly spawned a second DSH launcher");
+    assert(
+      bResult.stopResult?.exitConfirmed === true,
+      `current owner B did not confirm Stop (${JSON.stringify(bResult.stopResult)})`,
+    );
     assert(registry.scan().records.length === 0, "real Stop left a managed Registry record");
     await waitForPidGone(servicePid);
     await waitForPidGone(launcherPid);
@@ -1022,15 +1060,20 @@ async function scenarioRealConcurrentStart() {
       childLogCount: pids.length,
       servicePid,
       launcherPid,
-      finalState: "no-record",
-      stopResult: {
-        exitConfirmed: cResult.result.exitConfirmed,
-        cleaned: cResult.result.cleaned,
+      ownerHandoff: "A-exited-before-B-adoption",
+      nonOwnerStopResult: {
+        reason: cResult.result.reason,
         action: cResult.result.action,
+        exitConfirmed: cResult.result.exitConfirmed,
       },
+      ownerStopResult: {
+        exitConfirmed: bResult.stopResult.exitConfirmed,
+        cleaned: bResult.stopResult.cleaned,
+        action: bResult.stopResult.action,
+      },
+      finalState: "no-record",
     };
   } finally {
-    fs.writeFileSync(markers("a-finish"), "1", "utf8");
     fs.writeFileSync(markers("b-finish"), "1", "utf8");
     await settleRealWorkers(tasks, fixture.childLog);
   }
@@ -1303,7 +1346,7 @@ try {
   );
   if (process.platform === "win32") {
     await step(
-      "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
+      "CONC.07 two real cross-process Starts hand off one owner; a live non-owner is refused and the current owner stops the service",
       scenarioRealConcurrentStart,
     );
     await step(

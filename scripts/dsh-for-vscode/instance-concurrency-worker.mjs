@@ -140,7 +140,7 @@ function realManagerOptions(overrides = {}) {
     platform: process.platform,
     now: () => config.now ?? Date.now(),
     windowId: config.windowId ?? "slc-window",
-    windowProcessId: config.windowProcessId ?? 1111,
+    windowProcessId: config.windowProcessId ?? process.pid,
     secretStore: new FileSecrets(config.secretsDir),
     env: {
       ...process.env,
@@ -501,9 +501,15 @@ async function realStartRole() {
     error = caught;
   }
 
-  if (!error && config.holdAfterStart === true) {
+  let stopResult = null;
+  if (!error) {
     fs.writeFileSync(marker(`${config.role}-running`), "1", "utf8");
-    await waitForFile(marker(`${config.role}-finish`));
+    if (config.holdAfterStart === true) {
+      await waitForFile(marker(`${config.role}-finish`));
+      if (config.stopAfterHold === true) {
+        stopResult = await manager.stop("stop-command");
+      }
+    }
   }
 
   writeResult({
@@ -512,11 +518,16 @@ async function realStartRole() {
     host,
     errorName: error?.name ?? null,
     errorMessage: error?.message ?? null,
+    stopResult,
     spawnCalls: realSpawnCalls,
     stillOwns: manager.ownsHost && manager.record?.state === "running",
     record: pickRecord(manager.record),
     snapshot,
   });
+  // Let the DSH OS child outlive this simulated Extension Host. The synchronous
+  // result write is complete before process.exit; B can then prove A's owner PID
+  // is gone and adopt the still-running service.
+  if (config.exitAfterStart === true) process.exit(0);
 }
 
 async function realStopRole() {
