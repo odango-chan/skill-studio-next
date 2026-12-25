@@ -1520,6 +1520,125 @@ async function runPhase2Scenario(options) {
   return result;
 }
 
+async function runPhase3Scenario(options) {
+  const { windows, host, timeline, result, codeExecutable } = options;
+  const a = windows.a;
+  const b = windows.b;
+  const token = randomUUID().slice(0, 8);
+  const beforeA = await currentSessionId(a.dsh);
+  const beforeB = await currentSessionId(b.dsh);
+  const oldA = {
+    mainPid: a.mainPid,
+    extensionHostPid: a.extensionHostPid,
+    adapterPort: a.adapterPort,
+  };
+  result.steps = { beforeA, beforeB, oldA };
+  result.checks = {};
+
+  await installPromptObserver(b.dsh);
+  await closeWindow(a, timeline);
+  const aClosed = {
+    mainExited: a.exited,
+    extensionHostAlive: isAlive(oldA.extensionHostPid),
+    adapterPortClosed: oldA.adapterPort ? !(await isPortListening(oldA.adapterPort)) : null,
+    hostStillListening: await isPortListening(host.port),
+    hostStillAlive: isAlive(host.servicePid),
+  };
+  result.steps.aClosed = aClosed;
+  const bAfterClose = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-A-CLOSE-${token}`);
+  const bSessionAfterClose = await currentSessionId(b.dsh);
+  result.steps.bAfterClose = { ...bAfterClose, currentSessionId: bSessionAfterClose };
+
+  await reopenWindow(a, { timeline, codeExecutable });
+  await connectChatWindow(a, timeline);
+  let restored = false;
+  try {
+    await waitFor(
+      async () => ((await currentSessionId(a.dsh)) === beforeA ? true : null),
+      60_000,
+      500,
+      `window ${a.label} Session restore after reopen`,
+    );
+    restored = true;
+  } catch {
+    restored = false;
+  }
+  const aAfterReopen = await currentSessionId(a.dsh);
+  const bAfterReopen = await currentSessionId(b.dsh);
+  const aStateAfterReopen = readJson(a.stateFile);
+  await a.client.send("Page.bringToFront", {}, a.pageSession).catch(() => {});
+  const aPromptAfterReopen = await submitPrompt(a.dsh, `SSN-P3-A-AFTER-REOPEN-${token}`);
+  const bPromptAfterReopen = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-REOPEN-${token}`);
+  const hostAfter = {
+    authority: host.authority,
+    instanceId: host.instanceId,
+    servicePid: host.servicePid,
+    port: host.port,
+    listening: await isPortListening(host.port),
+    servicePidAlive: isAlive(host.servicePid),
+  };
+  const l01 = Boolean(
+    aClosed.mainExited &&
+      !aClosed.extensionHostAlive &&
+      aClosed.adapterPortClosed &&
+      bAfterClose.accepted &&
+      bAfterClose.sessionId === beforeB,
+  );
+  const l02 = Boolean(
+    a.extensionHostPid &&
+      a.extensionHostPid !== oldA.extensionHostPid &&
+      a.mainPid !== oldA.mainPid &&
+      aStateAfterReopen?.host?.authority === host.authority &&
+      hostAfter.listening &&
+      hostAfter.servicePidAlive &&
+      hostAfter.servicePid === host.servicePid,
+  );
+  const l03 = Boolean(
+    restored && aAfterReopen === beforeA && aPromptAfterReopen.sessionId === beforeA,
+  );
+  const l04 = Boolean(
+    bAfterReopen === beforeB &&
+      bSessionAfterClose === beforeB &&
+      bPromptAfterReopen.sessionId === beforeB,
+  );
+  result.steps.afterReopen = {
+    restored,
+    aCurrentSessionId: aAfterReopen,
+    bCurrentSessionId: bAfterReopen,
+    aPromptAfterReopen,
+    bPromptAfterReopen,
+    aWorkspaceSync: aStateAfterReopen?.workspaceSync ?? null,
+    hostAfter,
+  };
+  result.checks = {
+    l01CloseA_BSurvivesAndContinuesRealRequest: l01,
+    l02ReopenA_NewExtensionHostSameSharedHost: l02,
+    l03ReopenA_RestoresOwnSessionAndAcceptsPrompt: l03,
+    l04BUnaffectedByAReopen: l04,
+    l05ReloadA: "NOT_RUN",
+    l06OpenCloseFolderA: "NOT_RUN",
+    l07ExtensionHostAbnormalExit: "NOT_RUN",
+    l08AdapterAbnormalExit: "NOT_RUN",
+    l09AlternatingCloseReopen: "NOT_RUN",
+    l10SimultaneousStart: "NOT_RUN",
+    l11HostAbnormalExit: "NOT_RUN",
+    l12LastWindowExit: "NOT_RUN",
+    l13RepeatedReloadAndMemoryGrowth: "NOT_RUN",
+  };
+  result.notRun = [
+    { id: "L05", reason: "Reload Window automation not implemented in this run" },
+    { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
+    { id: "L07-L08", reason: "EH/Adapter abnormal-exit injection not implemented in this run" },
+    {
+      id: "L09-L13",
+      reason:
+        "multi-cycle reload/host-crash/simultaneous-start stress not implemented; critical Phase 2 cwd interference already blocks acceptance",
+    },
+  ];
+  result.status = l01 && l02 && l03 && l04 ? "PARTIAL" : "FAIL";
+  return result;
+}
+
 async function startSharedHost(tempRoot, timeline) {
   const dshHome = path.join(tempRoot, "shared-dsh-home");
   const profilesDirectory = path.join(dshHome, "profiles");
@@ -1851,6 +1970,159 @@ async function launchWindow(options) {
   return { window, state };
 }
 
+async function reopenWindow(window, options) {
+  const { timeline, codeExecutable } = options;
+  const previousState = readJson(window.stateFile);
+  const previousManager = previousState?.manager ?? {};
+  const previousExtensionHostPid = window.extensionHostPid;
+  const previousMainPid = window.mainPid;
+  writeJsonAtomic(window.stateFile, {
+    schema: 1,
+    windowId: window.label,
+    injected: false,
+    manager: previousManager,
+  });
+  window.client?.close();
+  window.client = null;
+  window.pageSession = null;
+  window.dsh = null;
+  window.child = null;
+  window.mainPid = null;
+  window.extensionHostPid = null;
+  window.exited = false;
+  window.exitCode = null;
+  window.adapterOrigin = null;
+  window.adapterPort = null;
+  window.adapterSecretFingerprint = null;
+  window.shellFrameOrigin = null;
+  window.workspaceSync = null;
+  window.view = null;
+  window.draftRoundTripped = false;
+  window.screenshotDsh = null;
+  window.screenshotWorkbench = null;
+  window.finalState = null;
+
+  const port = await getFreePort();
+  window.cdpPort = port;
+  const args = [
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${window.userDataDir}`,
+    `--extensions-dir=${window.extensionsDir}`,
+    `--extensionDevelopmentPath=${extensionPath}`,
+    `--extensionDevelopmentPath=${fixturePath}`,
+    "--disable-workspace-trust",
+    "--disable-updates",
+    "--skip-welcome",
+    "--skip-release-notes",
+    "--no-sandbox",
+    "--disable-gpu-sandbox",
+    "--disable-gpu",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+    `--folder-uri=${pathToFileURL(window.workspace).href}`,
+  ];
+  const child = spawn(codeExecutable, args, {
+    env: vscodeChildEnvironment(window.configPath),
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  window.child = child;
+  window.mainPid = child.pid ?? null;
+  child.on("exit", (code) => {
+    window.exited = true;
+    window.exitCode = code;
+  });
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.reopened-spawned`,
+    detail: { mainPid: window.mainPid, cdpPort: port },
+  });
+  progress(`window ${window.label} respawned (main pid ${window.mainPid}, cdp ${port})`);
+  assert(window.mainPid, `reopened window ${window.label} did not spawn`);
+  const cdpVersion = await waitForCdpVersion(port, 120_000);
+  window.browserFacts = {
+    browser: cdpVersion.Browser ?? null,
+    userAgent: cdpVersion["User-Agent"] ?? null,
+  };
+  window.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+  const attached = await attachWorkbench(window.client);
+  window.pageSession = attached.pageSession;
+  const state = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      if (!current) return null;
+      if (current.error) throw new Error(`fixture activation failed: ${current.error}`);
+      return current.injected === true &&
+        Number.isInteger(current.extensionHostPid) &&
+        current.extensionHostPid !== previousExtensionHostPid
+        ? current
+        : null;
+    },
+    120_000,
+    250,
+    `reopened fixture injection for window ${window.label}`,
+  );
+  window.extensionHostPid = state.extensionHostPid;
+  window.adapterSecretFingerprint = state.view?.adapterPrefixFingerprint ?? null;
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.reopened-fixture-injected`,
+    detail: {
+      previousMainPid,
+      previousExtensionHostPid,
+      mainPid: window.mainPid,
+      extensionHostPid: window.extensionHostPid,
+    },
+  });
+  progress(`window ${window.label} reopened Extension Host ${window.extensionHostPid}`);
+  return window;
+}
+
+async function connectChatWindow(window, timeline) {
+  const label = window.label;
+  const rows = await runCommandFromPalette(window.client, window.pageSession, openChatCommand);
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.reopen-open-chat-command`,
+    detail: { paletteRows: rows },
+  });
+  const adapterState = await waitFor(
+    async () => {
+      const current = readJson(window.stateFile);
+      if (!current) return null;
+      if (current.error) throw new Error(`fixture error: ${current.error}`);
+      return current.view?.adapterOrigin ? current : null;
+    },
+    120_000,
+    250,
+    `reopened adapter ready for window ${label}`,
+  );
+  window.adapterOrigin = adapterState.view.adapterOrigin;
+  window.adapterPort = adapterState.view.adapterPort;
+  window.adapterSecretFingerprint = adapterState.view.adapterPrefixFingerprint;
+  await waitForShellTarget(window.client, 120_000);
+  const dshTarget = await attachDshDocument(window.client, window.adapterOrigin, 150_000);
+  window.dsh = createDshHandle(window.client, dshTarget, window.adapterOrigin);
+  window.dsh.client = window.client;
+  await waitFor(
+    async () => (await window.dsh.eval("document.title")) === "DeepSeek Harness",
+    60_000,
+    500,
+    `reopened real DSH title for window ${label}`,
+  );
+  await waitForComposer(window.dsh, 90_000);
+  await dismissOptionalGetStartedModal(window.dsh);
+  await window.client.send("Page.bringToFront", {}, window.pageSession).catch(() => {});
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${label}.reopened-chat-connected`,
+    detail: { adapterOrigin: window.adapterOrigin, dshOrigin: window.dsh.origin },
+  });
+  progress(`window ${label} reopened real Chat Webview connected`);
+  return window;
+}
+
 async function driveWindow(window, timeline) {
   const label = window.label;
   const rows = await runCommandFromPalette(window.client, window.pageSession, openChatCommand);
@@ -2087,6 +2359,7 @@ function buildEvidence(options) {
     vscodeFacts,
     phase = "Phase 1",
     phase2 = null,
+    phase3 = null,
     extraChecks = {},
     requireExtra = false,
   } = options;
@@ -2172,6 +2445,7 @@ function buildEvidence(options) {
     },
     checks: allChecks,
     phase2,
+    phase3,
     failure: error
       ? {
           step: failureStep ?? null,
@@ -2198,9 +2472,11 @@ async function main() {
   const timeline = [];
   const windows = {};
   const phase2Enabled = process.env.SSN_SHARED_HOST_VSCODE_PHASE2 === "1";
+  const phase3Enabled = process.env.SSN_SHARED_HOST_VSCODE_PHASE3 === "1";
   let hostBundle = null;
   let tempRoot = null;
   let phase2Evidence = null;
+  let phase3Evidence = null;
   let evidenceStatus = "FAIL";
   let failureError = null;
   let failureStep = null;
@@ -2208,6 +2484,7 @@ async function main() {
   let keepTemp = false;
 
   try {
+    let phaseIncomplete = false;
     tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-host-vscode-"));
     const workspaceA = path.join(tempRoot, "project-a");
     const workspaceA2 = path.join(tempRoot, "project-a-two");
@@ -2292,6 +2569,22 @@ async function main() {
     );
     assert(windows.a.draftRoundTripped, "window A did not receive the typed draft");
     assert(windows.b.draftRoundTripped, "window B did not receive the typed draft");
+    if (phase3Enabled) {
+      failureStep = "phase3";
+      phase3Evidence = {
+        status: "RUNNING",
+        checks: {},
+        steps: {},
+      };
+      await runPhase3Scenario({
+        windows,
+        host: hostBundle,
+        timeline,
+        result: phase3Evidence,
+        codeExecutable,
+      });
+      if (phase3Evidence.status !== "PASS") phaseIncomplete = true;
+    }
     if (phase2Enabled) {
       failureStep = "phase2";
       phase2Evidence = {
@@ -2311,7 +2604,7 @@ async function main() {
         result: phase2Evidence,
       });
     }
-    evidenceStatus = "PASS";
+    evidenceStatus = phaseIncomplete ? "FAIL" : "PASS";
   } catch (error) {
     failureError = error;
     keepTemp = true;
@@ -2401,8 +2694,9 @@ async function main() {
       error: failureError,
       failureStep,
       vscodeFacts,
-      phase: phase2Enabled ? "Phase 2" : "Phase 1",
+      phase: phase3Enabled ? "Phase 3" : phase2Enabled ? "Phase 2" : "Phase 1",
       phase2: phase2Evidence,
+      phase3: phase3Evidence,
       extraChecks: phase2Enabled ? (phase2Evidence?.checks ?? {}) : {},
       requireExtra: phase2Enabled,
     });

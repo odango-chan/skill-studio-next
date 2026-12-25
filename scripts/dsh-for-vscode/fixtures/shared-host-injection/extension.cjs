@@ -37,9 +37,22 @@ function fingerprint(value) {
 
 function writeJsonAtomic(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const serialized = `${JSON.stringify(value, null, 2)}\n`;
   const temporary = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-  fs.renameSync(temporary, filePath);
+  fs.writeFileSync(temporary, serialized, "utf8");
+  try {
+    fs.renameSync(temporary, filePath);
+  } catch {
+    // Windows can reject a rename while the harness is reading the destination.
+    // The state file is a polling test channel: a direct write is safe because a
+    // reader that sees a torn JSON document simply retries on its next poll.
+    fs.writeFileSync(filePath, serialized, "utf8");
+    try {
+      fs.rmSync(temporary, { force: true });
+    } catch {
+      // best effort cleanup of the temporary file
+    }
+  }
 }
 
 function safeWorkspaceSnapshot(binding) {
