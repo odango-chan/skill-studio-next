@@ -206,7 +206,13 @@ async function main() {
 
   const host = new DshHostProcess({
     platform: process.platform,
-    env: { ...process.env, DSH_HOME: dshHome },
+    // Override any runner value with a deliberately invalid placeholder:
+    // it satisfies the first-run credential-presence check but cannot call a model.
+    env: {
+      ...process.env,
+      DSH_HOME: dshHome,
+      DEEPSEEK_API_KEY: "shared-host-poc-placeholder-not-a-real-key",
+    },
     log: (event) => {
       if (event === "dshHost.launched") process.stdout.write("Real DSH Host launched.\n");
     },
