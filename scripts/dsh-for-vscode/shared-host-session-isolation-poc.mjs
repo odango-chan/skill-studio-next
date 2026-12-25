@@ -131,7 +131,7 @@ async function adoptWorkspace(page, directory) {
     }
     throw error;
   }
-  const dialog = page.getByRole("dialog", { name: "Select folder" });
+  const dialog = page.getByRole("dialog", { name: "Select Workspace Directory" });
   try {
     await dialog.waitFor({ timeout: 10_000 });
   } catch (error) {
