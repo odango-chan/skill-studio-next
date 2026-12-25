@@ -145,7 +145,7 @@ async function main() {
 
   const timings = {};
   const versionResult = await runDsh(dshHome, ["--version"], "DSH version probe");
-  const versionText = (`${versionResult.stdout} ${versionResult.stderr}`).trim();
+  const versionText = `${versionResult.stdout} ${versionResult.stderr}`.trim();
   const versionMatch = versionText.match(/\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/u);
   if (versionMatch?.[0] !== "0.2.2-rc.5") {
     throw new Error(`Expected DSH 0.2.2-rc.5, received: ${versionMatch?.[0] ?? "unknown"}`);
