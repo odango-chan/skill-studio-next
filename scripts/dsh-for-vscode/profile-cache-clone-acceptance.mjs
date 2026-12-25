@@ -494,9 +494,15 @@ async function main() {
     "PASS: cloned DSH_HOME booted and both bundled plugins appeared in __DSH_BOOT__.\n",
   );
   process.stdout.write(`Profile copy: ${copyMs} ms\n`);
-  process.stdout.write(`Source cold launch: ${sourceColdBoot.launchMs} ms; warm launch: ${sourceWarmBoot.launchMs} ms\n`);
-  process.stdout.write(`Clone cold launch: ${cloneColdBoot.launchMs} ms; warm launch: ${cloneWarmBoot.launchMs} ms\n`);
-  process.stdout.write(`Boot document checks: source cold ${sourceColdBoot.bootDocumentMs} ms, source warm ${sourceWarmBoot.bootDocumentMs} ms, clone cold ${cloneColdBoot.bootDocumentMs} ms, clone warm ${cloneWarmBoot.bootDocumentMs} ms\n`);
+  process.stdout.write(
+    `Source cold launch: ${sourceColdBoot.launchMs} ms; warm launch: ${sourceWarmBoot.launchMs} ms\n`,
+  );
+  process.stdout.write(
+    `Clone cold launch: ${cloneColdBoot.launchMs} ms; warm launch: ${cloneWarmBoot.launchMs} ms\n`,
+  );
+  process.stdout.write(
+    `Boot document checks: source cold ${sourceColdBoot.bootDocumentMs} ms, source warm ${sourceWarmBoot.bootDocumentMs} ms, clone cold ${cloneColdBoot.bootDocumentMs} ms, clone warm ${cloneWarmBoot.bootDocumentMs} ms\n`,
+  );
   process.stdout.write(`Sanitized evidence: ${evidencePath}\n`);
   process.stdout.write("Source and clone are retained under the isolated temporary POC root.\n");
 }
