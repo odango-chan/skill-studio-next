@@ -8,12 +8,13 @@
  * plugins, and writes a sanitized profile-layout inventory beside it.
  *
  * Prerequisites:
- *   - pnpm run build:extension
+ *   - installed SKILL Studio DSH extension in the active VS Code profile
  *   - pinned DSH 0.2.2-rc.5 launcher in SSN_DSH_LAUNCHER
  *
  * Usage:
- *   $env:SSN_DSH_LAUNCHER = "$env:TEMP\dsh-0.2.2-rc.5\node_modules\.bin\dsh.cmd"
- *   node scripts/dsh-for-vscode/profile-cache-prepare.mjs
+ *   $env:SSN_DSH_LAUNCHER = "$env:TEMP\\dsh-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd"
+ *   $env:SSN_INSTALLED_EXTENSION_PATH = (code --locate-extension odango-chan.skill-studio-dsh)
+ *   pnpm run poc:dsh-profile-cache-prepare
  */
 
 import { execFile, spawn } from "node:child_process";
