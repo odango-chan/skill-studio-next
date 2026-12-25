@@ -17,6 +17,10 @@ import {
   buildDshWebArgs,
   DshHostProcess,
 } from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
+import {
+  MANAGED_PROFILE,
+  MANAGED_PROFILE_TEMPLATE,
+} from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
 import { authenticateWithLaunchUrl } from "../../extensions/dsh-for-vscode/dist/src/transport/dsh-auth.js";
 import { startLocalAdapter } from "../../extensions/dsh-for-vscode/dist/src/transport/local-adapter.js";
 
@@ -56,7 +60,10 @@ async function main() {
   try {
     const launched = await host.start({
       launcher: { command: launcher, args: [], label: "pinned-dsh-cli" },
-      args: buildDshWebArgs({ profile: "web" }),
+      args: buildDshWebArgs({
+        profile: MANAGED_PROFILE,
+        fromDefaultProfile: MANAGED_PROFILE_TEMPLATE,
+      }),
       timeoutMs: 120_000,
       dshHome,
       instanceId: randomUUID(),
