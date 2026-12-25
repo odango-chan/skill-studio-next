@@ -106,6 +106,7 @@ jobs:
           "SSN_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-session-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SSN_NATIVE_CWD_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-native-cwd-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SSN_LOCALE_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-locale-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_LIFECYCLE_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-lifecycle-recovery.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Run real DSH two-window Session isolation acceptance
         shell: pwsh
@@ -119,11 +120,17 @@ jobs:
           node scripts/dsh-for-vscode/shared-host-native-cwd-isolation-poc.mjs
           if ($LASTEXITCODE -ne 0) { throw "Real DSH native Session cwd isolation POC failed" }
 
-      - name: Run real DSH shared-Host locale preference isolation acceptance
+      - name: Run real DSH shared-Host theme/locale scope acceptance (T01-T06)
         shell: pwsh
         run: |
           node scripts/dsh-for-vscode/shared-host-locale-isolation-poc.mjs
           if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-Host locale preference POC failed" }
+
+      - name: Run real DSH shared-Host lifecycle recovery acceptance (L11/L12)
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-lifecycle-recovery-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-Host lifecycle recovery POC failed" }
 
       - name: Upload sanitized Session isolation evidence
         if: always()
@@ -151,6 +158,15 @@ jobs:
         with:
           name: dsh-shared-host-locale-isolation-windows
           path: ${{ runner.temp }}/shared-host-locale-isolation.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload sanitized lifecycle recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-lifecycle-recovery-windows
+          path: ${{ runner.temp }}/shared-host-lifecycle-recovery.json
           if-no-files-found: warn
           retention-days: 7
 
