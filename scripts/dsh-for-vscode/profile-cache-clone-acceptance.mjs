@@ -307,7 +307,7 @@ async function bootAndVerify(launcher, cloneHome) {
     if (!settled) {
       settled = true;
       launchError = new Error(
-        "DSH exited before launch URL (code " + String(code) + "): " + stderr.slice(-1000),
+        `DSH exited before launch URL (code ${String(code)}): ${stderr.slice(-1000)}`,
       );
       clearTimeout(timer);
     }
