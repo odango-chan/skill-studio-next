@@ -1751,6 +1751,180 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l09 = false;
+  try {
+    const beforeA9 = await currentSessionId(a.dsh);
+    const beforeB9 = await currentSessionId(b.dsh);
+    const oldB = {
+      mainPid: b.mainPid,
+      extensionHostPid: b.extensionHostPid,
+      adapterPort: b.adapterPort,
+    };
+    await closeWindow(b, timeline);
+    const bClosed = {
+      mainExited: b.exited,
+      extensionHostAlive: isAlive(oldB.extensionHostPid),
+      adapterPortClosed: oldB.adapterPort ? !(await isPortListening(oldB.adapterPort)) : null,
+      hostStillListening: await isPortListening(host.port),
+      hostStillAlive: isAlive(host.servicePid),
+    };
+    const aPromptAfterBClose = await submitPrompt(a.dsh, `SSN-P3-A-AFTER-B-CLOSE-${token}`);
+    await reopenWindow(b, { timeline, codeExecutable });
+    await connectChatWindow(b, timeline);
+    let bRestored = false;
+    try {
+      await waitFor(
+        async () => ((await currentSessionId(b.dsh)) === beforeB9 ? true : null),
+        60_000,
+        500,
+        `window ${b.label} Session restore after alternating reopen`,
+      );
+      bRestored = true;
+    } catch {
+      bRestored = false;
+    }
+    const bAfterReopen = await currentSessionId(b.dsh);
+    const aPromptAfterBReopen = await submitPrompt(a.dsh, `SSN-P3-A-AFTER-B-REOPEN-${token}`);
+    const bPromptAfterBReopen = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-B-REOPEN-${token}`);
+    l09 = Boolean(
+      bClosed.mainExited &&
+        !bClosed.extensionHostAlive &&
+        bClosed.adapterPortClosed &&
+        bClosed.hostStillListening &&
+        bClosed.hostStillAlive &&
+        aPromptAfterBClose.sessionId === beforeA9 &&
+        bRestored &&
+        bAfterReopen === beforeB9 &&
+        aPromptAfterBReopen.sessionId === beforeA9 &&
+        bPromptAfterBReopen.sessionId === beforeB9 &&
+        b.extensionHostPid !== oldB.extensionHostPid &&
+        b.mainPid !== oldB.mainPid,
+    );
+    result.steps.alternatingCloseReopen = {
+      beforeA9,
+      beforeB9,
+      oldB,
+      bClosed,
+      aPromptAfterBClose,
+      bRestored,
+      bAfterReopen,
+      aPromptAfterBReopen,
+      bPromptAfterBReopen,
+      newB: {
+        mainPid: b.mainPid,
+        extensionHostPid: b.extensionHostPid,
+        adapterPort: b.adapterPort,
+      },
+    };
+  } catch (error) {
+    result.steps.alternatingCloseReopen = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  let l10 = false;
+  try {
+    const beforeA10 = await currentSessionId(a.dsh);
+    const beforeB10 = await currentSessionId(b.dsh);
+    const oldA10 = {
+      mainPid: a.mainPid,
+      extensionHostPid: a.extensionHostPid,
+      adapterPort: a.adapterPort,
+    };
+    const oldB10 = {
+      mainPid: b.mainPid,
+      extensionHostPid: b.extensionHostPid,
+      adapterPort: b.adapterPort,
+    };
+    await closeWindow(a, timeline);
+    await closeWindow(b, timeline);
+    const closed = {
+      aExited: a.exited,
+      bExited: b.exited,
+      aExtensionHostAlive: isAlive(oldA10.extensionHostPid),
+      bExtensionHostAlive: isAlive(oldB10.extensionHostPid),
+      hostStillListening: await isPortListening(host.port),
+      hostStillAlive: isAlive(host.servicePid),
+    };
+    await Promise.all([
+      reopenWindow(a, { timeline, codeExecutable }),
+      reopenWindow(b, { timeline, codeExecutable }),
+    ]);
+    await Promise.all([connectChatWindow(a, timeline), connectChatWindow(b, timeline)]);
+    let restoredA10 = false;
+    let restoredB10 = false;
+    try {
+      await Promise.all([
+        waitFor(
+          async () => ((await currentSessionId(a.dsh)) === beforeA10 ? true : null),
+          90_000,
+          500,
+          "window a Session restore after simultaneous start",
+        ),
+        waitFor(
+          async () => ((await currentSessionId(b.dsh)) === beforeB10 ? true : null),
+          90_000,
+          500,
+          "window b Session restore after simultaneous start",
+        ),
+      ]);
+      restoredA10 = true;
+      restoredB10 = true;
+    } catch {
+      restoredA10 = (await currentSessionId(a.dsh)) === beforeA10;
+      restoredB10 = (await currentSessionId(b.dsh)) === beforeB10;
+    }
+    const aAfterSimultaneous = await currentSessionId(a.dsh);
+    const bAfterSimultaneous = await currentSessionId(b.dsh);
+    const [aPromptAfterSimultaneous, bPromptAfterSimultaneous] = await Promise.all([
+      submitPrompt(a.dsh, `SSN-P3-A-AFTER-SIMULTANEOUS-START-${token}`),
+      submitPrompt(b.dsh, `SSN-P3-B-AFTER-SIMULTANEOUS-START-${token}`),
+    ]);
+    l10 = Boolean(
+      closed.aExited &&
+        closed.bExited &&
+        !closed.aExtensionHostAlive &&
+        !closed.bExtensionHostAlive &&
+        closed.hostStillListening &&
+        closed.hostStillAlive &&
+        restoredA10 &&
+        restoredB10 &&
+        aAfterSimultaneous === beforeA10 &&
+        bAfterSimultaneous === beforeB10 &&
+        aPromptAfterSimultaneous.sessionId === beforeA10 &&
+        bPromptAfterSimultaneous.sessionId === beforeB10 &&
+        a.mainPid !== oldA10.mainPid &&
+        b.mainPid !== oldB10.mainPid &&
+        a.mainPid !== b.mainPid &&
+        a.extensionHostPid !== b.extensionHostPid,
+    );
+    result.steps.simultaneousStart = {
+      beforeA10,
+      beforeB10,
+      oldA10,
+      oldB10,
+      closed,
+      restoredA10,
+      restoredB10,
+      aAfterSimultaneous,
+      bAfterSimultaneous,
+      aPromptAfterSimultaneous,
+      bPromptAfterSimultaneous,
+      newA: {
+        mainPid: a.mainPid,
+        extensionHostPid: a.extensionHostPid,
+        adapterPort: a.adapterPort,
+      },
+      newB: {
+        mainPid: b.mainPid,
+        extensionHostPid: b.extensionHostPid,
+        adapterPort: b.adapterPort,
+      },
+    };
+  } catch (error) {
+    result.steps.simultaneousStart = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   let l08 = false;
   try {
     const previous = {
@@ -1852,8 +2026,8 @@ async function runPhase3Scenario(options) {
     l06OpenCloseFolderA: "NOT_RUN",
     l07ExtensionHostAbnormalExit: l07,
     l08AdapterAbnormalExit: l08,
-    l09AlternatingCloseReopen: "NOT_RUN",
-    l10SimultaneousStart: "NOT_RUN",
+    l09AlternatingCloseReopen: l09,
+    l10SimultaneousStart: l10,
     l11HostAbnormalExit: "NOT_RUN",
     l12LastWindowExit: "NOT_RUN",
     l13RepeatedReloadAndMemoryGrowth: "NOT_RUN",
@@ -1861,11 +2035,11 @@ async function runPhase3Scenario(options) {
   result.notRun = [
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
     {
-      id: "L09-L13",
+      id: "L11-L13",
       reason: "multi-cycle reload/host-crash/simultaneous-start stress not implemented in this run",
     },
   ];
-  result.status = l01 && l02 && l03 && l04 && l05 && l07 && l08 ? "PARTIAL" : "FAIL";
+  result.status = l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 ? "PARTIAL" : "FAIL";
   return result;
 }
 
