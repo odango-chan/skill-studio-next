@@ -485,6 +485,64 @@ async function runCommandFromPalette(client, pageSession, commandTitle) {
   return rows;
 }
 
+async function runNativeFolderDialog(folderPath, timeoutMs) {
+  const dialogHelper = path.join(
+    repoRoot,
+    "scripts",
+    "dsh-for-vscode",
+    "f10-native-folder-dialog.ps1",
+  );
+  return await new Promise((resolve) => {
+    const child = spawn(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-STA",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        dialogHelper,
+        "-Path",
+        folderPath,
+        "-TimeoutSeconds",
+        String(Math.ceil(timeoutMs / 1000)),
+      ],
+      { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += String(chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += String(chunk);
+    });
+    child.once("error", (error) => {
+      resolve({
+        status: null,
+        result: { ok: false, error: error instanceof Error ? error.message : String(error) },
+        stderr,
+      });
+    });
+    child.once("close", (code) => {
+      let parsed = null;
+      for (const line of stdout.split(/\r?\n/u).map((value) => value.trim())) {
+        if (line === "") continue;
+        try {
+          parsed = JSON.parse(line);
+        } catch {
+          // ignore non-JSON diagnostics
+        }
+      }
+      resolve({
+        status: code,
+        result: parsed ?? { ok: false, error: "no-json", stdout: stdout.slice(-1000) },
+        stderr: stderr.slice(-1000),
+      });
+    });
+  });
+}
+
 function isProductShellTarget(target) {
   return (
     target.type === "iframe" &&
@@ -2041,6 +2099,89 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l06 = false;
+  try {
+    const beforeA6 = await currentSessionId(a.dsh);
+    const beforeB6 = await currentSessionId(b.dsh);
+    const oldA6 = {
+      mainPid: a.mainPid,
+      extensionHostPid: a.extensionHostPid,
+      adapterPort: a.adapterPort,
+    };
+    const closeRows = await runCommandFromPalette(a.client, a.pageSession, "Close Workspace");
+    await delay(1500);
+    const closeState = await reconnectWorkbenchAfterFolderChange(a, timeline, "close-workspace");
+    const bPromptAfterCloseFolder = await submitPrompt(
+      b.dsh,
+      `SSN-P3-B-AFTER-CLOSE-FOLDER-${token}`,
+    );
+    const bSessionAfterCloseFolder = await currentSessionId(b.dsh);
+    const previousEhBeforeOpen = closeState?.extensionHostPid ?? a.extensionHostPid;
+    const dialogPromise = runNativeFolderDialog(a.workspace, 60_000);
+    const openRows = await runCommandFromPalette(a.client, a.pageSession, "File: Open Folder...");
+    const dialog = await dialogPromise;
+    await delay(1500);
+    await reconnectWorkbenchAfterFolderChange(a, timeline, "open-folder", previousEhBeforeOpen);
+    await delay(1500);
+    await connectChatWindow(a, timeline);
+    let restored = false;
+    try {
+      await waitFor(
+        async () => ((await currentSessionId(a.dsh)) === beforeA6 ? true : null),
+        60_000,
+        500,
+        `window ${a.label} Session restore after Open Folder`,
+      );
+      restored = true;
+    } catch {
+      restored = false;
+    }
+    const aAfterOpenFolder = await currentSessionId(a.dsh);
+    const bAfterOpenFolder = await currentSessionId(b.dsh);
+    const aPromptAfterOpenFolder = await submitPrompt(a.dsh, `SSN-P3-A-AFTER-OPEN-FOLDER-${token}`);
+    const bPromptAfterOpenFolder = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-OPEN-FOLDER-${token}`);
+    l06 = Boolean(
+      closeRows.some((row) => row.includes("Close Workspace")) &&
+        openRows.some((row) => row.includes("Open Folder")) &&
+        dialog.result?.ok === true &&
+        dialog.result?.closed === true &&
+        restored &&
+        bPromptAfterCloseFolder.sessionId === beforeB6 &&
+        bSessionAfterCloseFolder === beforeB6 &&
+        aAfterOpenFolder === beforeA6 &&
+        bAfterOpenFolder === beforeB6 &&
+        aPromptAfterOpenFolder.sessionId === beforeA6 &&
+        bPromptAfterOpenFolder.sessionId === beforeB6 &&
+        a.mainPid === oldA6.mainPid &&
+        a.extensionHostPid !== oldA6.extensionHostPid &&
+        (await isPortListening(host.port)) &&
+        isAlive(host.servicePid),
+    );
+    result.steps.openCloseFolder = {
+      beforeA6,
+      beforeB6,
+      oldA6,
+      closeRows,
+      openRows,
+      dialog,
+      restored,
+      aAfterOpenFolder,
+      bAfterOpenFolder,
+      bPromptAfterCloseFolder,
+      bSessionAfterCloseFolder,
+      aPromptAfterOpenFolder,
+      bPromptAfterOpenFolder,
+      newA: {
+        mainPid: a.mainPid,
+        extensionHostPid: a.extensionHostPid,
+        adapterPort: a.adapterPort,
+      },
+    };
+  } catch (error) {
+    result.steps.openCloseFolder = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   let l08 = false;
   try {
     const previous = {
@@ -2217,7 +2358,7 @@ async function runPhase3Scenario(options) {
     l03ReopenA_RestoresOwnSessionAndAcceptsPrompt: l03,
     l04BUnaffectedByAReopen: l04,
     l05ReloadA: l05,
-    l06OpenCloseFolderA: "NOT_RUN",
+    l06OpenCloseFolderA: l06,
     l07ExtensionHostAbnormalExit: l07,
     l08AdapterAbnormalExit: l08,
     l09AlternatingCloseReopen: l09,
@@ -2227,14 +2368,13 @@ async function runPhase3Scenario(options) {
     l13RepeatedReloadAndMemoryGrowth: l13,
   };
   result.notRun = [
-    { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
     {
       id: "L12",
       reason: "last-window Host reaper semantics are harness-owned and not modeled in this run",
     },
   ];
   const basicLifecyclePassed = Boolean(
-    l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 && l13,
+    l01 && l02 && l03 && l04 && l05 && l06 && l07 && l08 && l09 && l10 && l13,
   );
   result.status = basicLifecyclePassed ? (l11Observed ? "FAIL" : "PARTIAL") : "FAIL";
   return result;
@@ -2810,6 +2950,70 @@ async function crashExtensionHostForPhase3(window, timeline, onAfterTermination 
     duringCrash,
     observed,
   };
+}
+
+async function reconnectWorkbenchAfterFolderChange(window, timeline, label, previousEh = null) {
+  window.client?.close();
+  window.client = null;
+  window.pageSession = null;
+  window.dsh = null;
+  window.adapterOrigin = null;
+  window.adapterPort = null;
+  window.adapterSecretFingerprint = null;
+  window.shellFrameOrigin = null;
+  window.workspaceSync = null;
+  window.view = null;
+  const cdpVersion = await waitForCdpVersion(window.cdpPort, 120_000);
+  window.browserFacts = {
+    browser: cdpVersion.Browser ?? null,
+    userAgent: cdpVersion["User-Agent"] ?? null,
+  };
+  window.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+  const attached = await attachWorkbench(window.client);
+  window.pageSession = attached.pageSession;
+  let state = null;
+  if (Number.isInteger(previousEh)) {
+    state = await waitFor(
+      async () => {
+        const current = readJson(window.stateFile);
+        if (!current) return null;
+        if (current.error) throw new Error(`fixture activation failed: ${current.error}`);
+        return current.injected === true &&
+          Number.isInteger(current.extensionHostPid) &&
+          current.extensionHostPid !== previousEh
+          ? current
+          : null;
+      },
+      120_000,
+      250,
+      `folder-change fixture injection for window ${window.label}`,
+    );
+    window.extensionHostPid = state.extensionHostPid;
+    window.adapterOrigin = state.view?.adapterOrigin ?? null;
+    window.adapterPort = state.view?.adapterPort ?? null;
+    window.adapterSecretFingerprint = state.view?.adapterPrefixFingerprint ?? null;
+  } else {
+    await delay(2000);
+    state = readJson(window.stateFile);
+    if (Number.isInteger(state?.extensionHostPid)) {
+      window.extensionHostPid = state.extensionHostPid;
+    }
+    if (state?.view !== undefined) {
+      window.adapterOrigin = state.view?.adapterOrigin ?? null;
+      window.adapterPort = state.view?.adapterPort ?? null;
+      window.adapterSecretFingerprint = state.view?.adapterPrefixFingerprint ?? null;
+    }
+  }
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.${label}-reconnected`,
+    detail: {
+      mainPid: window.mainPid,
+      extensionHostPid: window.extensionHostPid,
+      adapterPort: window.adapterPort,
+    },
+  });
+  return state;
 }
 
 async function connectChatWindow(window, timeline) {
