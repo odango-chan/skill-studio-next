@@ -168,7 +168,9 @@ async function main() {
   }
 
   const manifestPath = path.join(dshHome, "profiles", profile, "package.json");
-  if (!fs.existsSync(manifestPath)) throw new Error("The prepared profile manifest is missing.");
+  if (!fs.existsSync(manifestPath)) {
+    throw new Error("The prepared profile manifest is missing.");
+  }
   const manifest = readJson(manifestPath);
   const dependencies =
     manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
