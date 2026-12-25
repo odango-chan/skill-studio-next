@@ -182,47 +182,34 @@ async function adoptWorkspace(page, directory) {
 }
 
 async function submitAndCapture(page, expectedSessionId, prompt) {
-  let resolveCapture;
-  let rejectCapture;
-  const captured = new Promise((resolve, reject) => {
-    resolveCapture = resolve;
-    rejectCapture = reject;
-  });
-  const handler = async (route) => {
-    try {
-      const request = route.request();
-      const payload = request.postDataJSON();
-      const response = await route.fetch();
-      const body = await response.json();
-      await route.fulfill({ response, json: body });
-      resolveCapture({ payload, status: response.status(), body });
-      await response.dispose();
-    } catch (error) {
-      rejectCapture(error);
-      try {
-        await route.abort();
-      } catch {
-        /* route already settled */
-      }
-    }
-  };
-  await page.route("**/api/session/prompt", handler, { times: 1 });
+  // Observe the browser's real request/response without replaying it through
+  // Playwright route.fetch(). route.fetch() creates a second non-browser request
+  // and strips browser-authored Sec-Fetch metadata; the LocalAdapter correctly
+  // rejects that replay as "adapter access denied".
+  const responsePromise = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/session/prompt") &&
+      response.request().method() === "POST",
+    { timeout: timeoutMs },
+  );
   const composer = page.locator('[data-composer-input][contenteditable="true"]').first();
   await composer.fill(prompt);
   await composer.press("Enter");
-  const result = await captured;
-  assert(result.status === 200, `prompt admission returned HTTP ${result.status}`);
+  const response = await responsePromise;
+  const payload = response.request().postDataJSON();
+  const status = response.status();
+  const body = await response.json();
+  assert(status === 200, `prompt admission returned HTTP ${status}`);
   assert(
-    result.body?.result?.ok === true,
-    `prompt admission failed: ${JSON.stringify(result.body)}`,
+    body?.result?.ok === true,
+    `prompt admission failed: ${JSON.stringify(body)}`,
   );
-  assert(result.body.result.value?.accepted === true, "Host did not acknowledge prompt admission");
+  assert(body.result.value?.accepted === true, "Host did not acknowledge prompt admission");
   assert(
-    result.payload?.sessionId === expectedSessionId,
-    `prompt was routed to ${String(result.payload?.sessionId)}, expected ${expectedSessionId}`,
+    payload?.sessionId === expectedSessionId,
+    `prompt was routed to ${String(payload?.sessionId)}, expected ${expectedSessionId}`,
   );
-  await page.unroute("**/api/session/prompt", handler);
-  return { sessionId: result.payload.sessionId, requestId: result.payload.requestId };
+  return { sessionId: payload.sessionId, requestId: payload.requestId };
 }
 
 async function main() {
