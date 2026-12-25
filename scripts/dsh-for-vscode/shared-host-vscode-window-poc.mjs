@@ -1751,6 +1751,38 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l07 = false;
+  try {
+    let bPromptDuringEhCrash = null;
+    const crashFacts = await crashExtensionHostForPhase3(a, timeline, async () => {
+      bPromptDuringEhCrash = await submitPrompt(b.dsh, `SSN-P3-B-DURING-EH-CRASH-${token}`);
+      return bPromptDuringEhCrash;
+    });
+    const bAfterEhCrash = await currentSessionId(b.dsh);
+    const bPromptAfterEhCrash = await submitPrompt(b.dsh, `SSN-P3-B-AFTER-EH-CRASH-${token}`);
+    l07 = Boolean(
+      crashFacts.observed.aExtensionHostAlive === false &&
+        bAfterEhCrash === beforeB &&
+        bPromptDuringEhCrash?.sessionId === beforeB &&
+        bPromptAfterEhCrash.sessionId === beforeB &&
+        (await isPortListening(host.port)) &&
+        isAlive(host.servicePid),
+    );
+    result.steps.ehCrash = {
+      previous: crashFacts.previous,
+      killExitCode: crashFacts.killExitCode,
+      observed: crashFacts.observed,
+      bAfterEhCrash,
+      bPromptDuringEhCrash,
+      bPromptAfterEhCrash,
+      hostStillListening: await isPortListening(host.port),
+      hostStillAlive: isAlive(host.servicePid),
+    };
+  } catch (error) {
+    result.steps.ehCrash = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   result.steps.afterReopen = {
     restored,
     aCurrentSessionId: aAfterReopen,
@@ -1767,7 +1799,7 @@ async function runPhase3Scenario(options) {
     l04BUnaffectedByAReopen: l04,
     l05ReloadA: l05,
     l06OpenCloseFolderA: "NOT_RUN",
-    l07ExtensionHostAbnormalExit: "NOT_RUN",
+    l07ExtensionHostAbnormalExit: l07,
     l08AdapterAbnormalExit: "NOT_RUN",
     l09AlternatingCloseReopen: "NOT_RUN",
     l10SimultaneousStart: "NOT_RUN",
@@ -1777,14 +1809,13 @@ async function runPhase3Scenario(options) {
   };
   result.notRun = [
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
-    { id: "L07-L08", reason: "EH/Adapter abnormal-exit injection not implemented in this run" },
+    { id: "L08", reason: "Adapter abnormal-exit injection not implemented in this run" },
     {
       id: "L09-L13",
-      reason:
-        "multi-cycle reload/host-crash/simultaneous-start stress not implemented; critical Phase 2 cwd interference already blocks acceptance",
+      reason: "multi-cycle reload/host-crash/simultaneous-start stress not implemented in this run",
     },
   ];
-  result.status = l01 && l02 && l03 && l04 && l05 ? "PARTIAL" : "FAIL";
+  result.status = l01 && l02 && l03 && l04 && l05 && l07 ? "PARTIAL" : "FAIL";
   return result;
 }
 
@@ -2312,6 +2343,48 @@ async function reloadWindowForPhase3(window, timeline) {
       extensionHostPid: window.extensionHostPid,
       adapterPort: window.adapterPort,
     },
+  };
+}
+
+async function crashExtensionHostForPhase3(window, timeline, onAfterTermination = null) {
+  const previous = {
+    mainPid: window.mainPid,
+    extensionHostPid: window.extensionHostPid,
+    adapterPort: window.adapterPort,
+  };
+  const killed = spawnSync("taskkill", ["/PID", String(previous.extensionHostPid), "/F"], {
+    windowsHide: true,
+    stdio: "ignore",
+  });
+  await waitFor(
+    async () => (!isAlive(previous.extensionHostPid) ? true : null),
+    15_000,
+    250,
+    `Extension Host ${previous.extensionHostPid} termination`,
+  );
+  await delay(2500);
+  const duringCrash = typeof onAfterTermination === "function" ? await onAfterTermination() : null;
+  const observed = {
+    aWindowExited: window.exited,
+    aMainPidAlive: isAlive(window.mainPid),
+    cdpPortListening: await isPortListening(window.cdpPort),
+    aExtensionHostAlive: isAlive(previous.extensionHostPid),
+  };
+  timeline.push({
+    at: new Date().toISOString(),
+    event: `window.${window.label}.extension-host-crashed`,
+    detail: {
+      previous,
+      killExitCode: killed.status,
+      observed,
+    },
+  });
+  progress(`window ${window.label} Extension Host crashed (main alive=${observed.aMainPidAlive})`);
+  return {
+    previous,
+    killExitCode: killed.status,
+    duringCrash,
+    observed,
   };
 }
 
