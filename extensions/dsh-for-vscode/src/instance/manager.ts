@@ -486,6 +486,9 @@ export class DshInstanceManager {
   private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
+  /** Best-effort janitor work is deferred until the newly started host is usable. */
+  private staleReapRequested = false;
+  private staleReapTimer: NodeJS.Timeout | null = null;
   /** Short-lived cookie returned by the adoption proof; avoids redeeming the same
    * launch token again during the immediately following Chat connection. */
   private authenticatedHostCache: {
@@ -699,13 +702,40 @@ export class DshInstanceManager {
           "refusing to report an instance or start a second one.",
       );
     }
+    let host: ManagerHostInfo;
     try {
-      return await this.ensureInstanceHeld(lifecycle.fence);
+      host = await this.ensureInstanceHeld(lifecycle.fence);
     } finally {
       await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
+    if (this.staleReapRequested) {
+      this.staleReapRequested = false;
+      this.scheduleStaleReap();
+    }
+    return host;
+  }
+
+  /**
+   * Reap stale records from other windows only after the new DSH is already
+   * returned to the Chat view. The janitor is best-effort and must not delay the
+   * current window's first usable Chat connection.
+   */
+  private scheduleStaleReap(): void {
+    if (this.staleReapTimer) return;
+    this.log("instance.stale.background-scheduled", { delayMs: 3_000 });
+    this.staleReapTimer = setTimeout(() => {
+      this.staleReapTimer = null;
+      void this.reapStaleInstances()
+        .then(() => this.log("instance.stale.background-complete", {}))
+        .catch((error: unknown) =>
+          this.log("instance.stale.background-failed", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+    }, 3_000);
+    this.staleReapTimer.unref?.();
   }
 
   /** Ensure one instance while the per-window lifecycle claim is held. */
@@ -792,8 +822,9 @@ export class DshInstanceManager {
     this.hostInfo = null;
     this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
-    // instance) may the janitor touch stale records.
-    await this.reapStaleInstances(fence);
+    // instance) may the janitor touch stale records. Reaping other windows is
+    // independent of this window's ability to start, so defer it until after the
+    // current DSH has been returned to the Chat view.
     // Any record for THIS window/workspace that survived the restore attempt is an
     // unresolved start/cleanup context. Never start a second DSH beside it.
     const unresolved = this.registry
@@ -817,6 +848,7 @@ export class DshInstanceManager {
       );
     }
     const started = await this.startOwnHost(fence);
+    this.staleReapRequested = true;
     this.lastError = null;
     return started;
   }
@@ -3854,6 +3886,10 @@ export class DshInstanceManager {
    * never touched again.
    */
   async dispose(): Promise<void> {
+    if (this.staleReapTimer) {
+      clearTimeout(this.staleReapTimer);
+      this.staleReapTimer = null;
+    }
     this.stopHeartbeat();
     const stopOnExit = this.options.getStopOnExit?.() !== false;
     // Fast path: an instance this host already owns is marked dormant and gets its

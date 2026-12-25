@@ -730,6 +730,46 @@ describe("PluginManager.ensureDefaultPlugins", () => {
     expect(adds).toHaveLength(1);
     expect(adds[0]?.args[4]).toBe(fixture.bundleDir);
   });
+
+  it("bootstraps once and avoids diagnostic dump-config calls during default plugin installs", async () => {
+    const fixture = createFixture({
+      definitions: (bundleDir) => {
+        const secondBundleDir = path.join(path.dirname(bundleDir), "second-plugin");
+        fs.mkdirSync(secondBundleDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(secondBundleDir, "package.json"),
+          JSON.stringify({ name: "@test/second-plugin", version: "1.0.0" }),
+          "utf8",
+        );
+        return [
+          definition(bundleDir),
+          definition(secondBundleDir, {
+            id: "second-plugin",
+            packageName: "@test/second-plugin",
+            displayName: "Second Plugin",
+            entryId: "second-plugin",
+          }),
+        ];
+      },
+    });
+
+    const result = await fixture.manager.ensureDefaultPlugins();
+    const adds = fixture.fake.state.calls.filter(
+      (call) => call.args[0] === "plugin" && call.args[3] === "add",
+    );
+    const dumps = fixture.fake.state.calls.filter((call) => call.args.includes("--dump-config"));
+
+    expect(result.chatUsable).toBe(true);
+    expect(result.statuses.map((entry) => entry.state)).toEqual([
+      PLUGIN_STATE.INSTALLED,
+      PLUGIN_STATE.INSTALLED,
+    ]);
+    expect(adds).toHaveLength(2);
+    // One dump is required to create the initial profile; per-plugin diagnostic
+    // refreshes are deferred because the served DSH boot document proves loaded bundles.
+    expect(dumps).toHaveLength(1);
+    expect(dumps[0]?.args).toContain("--from-default-profile");
+  });
 });
 
 describe("boot document and manifest helpers", () => {

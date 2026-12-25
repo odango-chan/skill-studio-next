@@ -810,7 +810,7 @@ export class PluginManager {
       let status: PluginStatus;
       try {
         status = profile.ok
-          ? await this.install(definition.id)
+          ? await this.addOrUpgrade(definition.id, "install", false)
           : this.failedStatus(
               definition,
               "ensure-default-plugins",
@@ -825,6 +825,12 @@ export class PluginManager {
       }
       byId.set(definition.id, status);
     }
+
+    // Startup only needs the manifest-level install result. A composed
+    // loader-tree dump is diagnostic and does not gate Chat; the running page's
+    // DSH boot document is the authoritative proof of which client bundles loaded.
+    // Avoid spawning extra DSH CLI processes here; explicit install/upgrade paths
+    // still refresh runtime facts after their operation.
     for (const definition of this.definitions) {
       const installed = byId.get(definition.id);
       if (installed !== undefined) {
@@ -856,6 +862,7 @@ export class PluginManager {
   private async addOrUpgrade(
     pluginId: string,
     operation: "install" | "upgrade",
+    refreshRuntimeFacts = true,
   ): Promise<PluginStatus> {
     if (this.refusalReason !== null) return this.refusalStatus(pluginId, operation);
     const definition = this.definitionOrNull(pluginId);
@@ -908,7 +915,7 @@ export class PluginManager {
       );
     }
     this.facts(definition.id).loadedInBoot = null;
-    await this.refreshRuntimeFacts();
+    if (refreshRuntimeFacts) await this.refreshRuntimeFacts();
     return this.statusFor(definition, this.readManifest(), operation);
   }
 

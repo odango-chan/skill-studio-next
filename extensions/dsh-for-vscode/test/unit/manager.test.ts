@@ -122,6 +122,57 @@ describe("DshInstanceManager", () => {
     expect(JSON.stringify(manager.status())).not.toContain("token");
   });
 
+  it("returns the new host before probing stale records from other windows", async () => {
+    const child = new FakeChildProcess(4242);
+    const storage = tempDirectory();
+    storages.push(storage);
+    const facts: ProcessFacts = {
+      pid: 4242,
+      creationTime: "CT-A",
+      executablePath: "C:\\fake\\dsh.exe",
+      commandLine: "dsh --profile skillstudio",
+    };
+    const probeAlive = vi.fn(async () => false);
+    const logs: Array<{ event: string; data: Record<string, unknown> | undefined }> = [];
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: (() => {
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async () => facts,
+        probeAlive,
+        log: (event, data) => logs.push({ event, data }),
+      }),
+    );
+    managers.push(manager);
+    await manager.registry.ensure();
+    manager.registry.save(
+      makeRecord({
+        instanceId: "old-window-instance",
+        windowId: "window-old",
+        windowProcessId: 1111,
+        state: INSTANCE_STATE.DORMANT,
+        heartbeatAt: new Date().toISOString(),
+      }),
+    );
+
+    const host = await manager.ensureInstance();
+
+    expect(host.started).toBe(true);
+    expect(manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
+    // The old implementation awaited the stale-record probe before spawning the
+    // current window's DSH. The new path returns first and schedules that janitor
+    // work after the current instance has become available.
+    expect(probeAlive).not.toHaveBeenCalled();
+    expect(
+      logs.some((entry) => entry.event === "dshChat.instance.stale.background-scheduled"),
+    ).toBe(true);
+  });
+
   it("adopts this window's own record instead of starting a second instance", async () => {
     const storage = tempDirectory();
     storages.push(storage);
