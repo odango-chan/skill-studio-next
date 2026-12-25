@@ -279,7 +279,8 @@ function realStopTask(fixture, overrides) {
     launcher: fixture.launcher,
     childLog: fixture.childLog,
     windowId: "slc-window",
-    windowProcessId: 3333,
+    // Real workers default to their actual process.pid. Scenarios that need a
+    // specific recorded owner PID must opt in explicitly via overrides.
     ...overrides,
   });
 }
@@ -1317,7 +1318,7 @@ try {
   );
   if (process.platform === "win32") {
     await step(
-      "CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it",
+      "CONC.07 two real cross-process Starts hand off one owner; a live non-owner is refused and the current owner stops the service",
       scenarioRealConcurrentStart,
     );
     await step(
