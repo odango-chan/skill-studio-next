@@ -69,7 +69,7 @@ async function openDshPage(browserContext, adapter) {
   const page = await browserContext.newPage();
   await page.goto(adapter.baseUrl, { waitUntil: "load", timeout: timeoutMs });
   await page.waitForSelector('[class*="frame"]', { timeout: timeoutMs });
-  await page.getByRole("button", { name: "Add workspace", exact: true }).waitFor({
+  await page.getByRole("button", { name: "Add workspace" }).waitFor({
     state: "visible",
     timeout: timeoutMs,
   });
@@ -77,7 +77,7 @@ async function openDshPage(browserContext, adapter) {
 }
 
 async function adoptWorkspace(page, directory) {
-  await page.getByRole("button", { name: "Add workspace", exact: true }).click();
+  await page.getByRole("button", { name: "Add workspace" }).click();
   const dialog = page.getByRole("dialog", { name: "Select folder" });
   await dialog.waitFor({ timeout: timeoutMs });
   await dialog.getByRole("button", { name: "Edit path", exact: true }).click();
