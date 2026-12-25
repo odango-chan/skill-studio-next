@@ -117,6 +117,7 @@ async function visibleOverlayDetails(page) {
 }
 
 async function adoptWorkspace(page, directory) {
+  const previousSessionId = await selectedSession(page);
   try {
     await page.getByRole("button", { name: "Add workspace" }).click();
   } catch (error) {
@@ -167,16 +168,17 @@ async function adoptWorkspace(page, directory) {
     timeout: timeoutMs,
   });
   await page.waitForFunction(
-    () => {
+    (oldSessionId) => {
       const raw = localStorage.getItem("dsh.sessions.current");
       if (!raw) return false;
       try {
-        return typeof JSON.parse(raw)?.sessionId === "string";
+        const current = JSON.parse(raw)?.sessionId;
+        return typeof current === "string" && current !== oldSessionId;
       } catch {
         return false;
       }
     },
-    undefined,
+    previousSessionId,
     { timeout: timeoutMs },
   );
   return await selectedSession(page);
@@ -389,7 +391,12 @@ exports.run = async () => {
       "Extension Host PID collision",
     );
 
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      ...(process.env.SSN_PLAYWRIGHT_CHANNEL
+        ? { channel: process.env.SSN_PLAYWRIGHT_CHANNEL }
+        : {}),
+    });
     contextA = await browser.newContext({ locale: "en-US" });
     contextB = await browser.newContext({ locale: "en-US" });
     let pageA = await openDshPage(contextA, adapterA);

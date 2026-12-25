@@ -135,7 +135,10 @@ async function activate(context) {
         typeof previousManager.activeSessionId === "string" &&
         previousManager.activeSessionId !== ""
           ? previousManager.activeSessionId
-          : null,
+          : typeof config.window.bootstrapSessionId === "string" &&
+              config.window.bootstrapSessionId !== ""
+            ? config.window.bootstrapSessionId
+            : null,
       adapterPort:
         Number.isInteger(previousManager.adapterPort) && previousManager.adapterPort > 0
           ? previousManager.adapterPort
@@ -310,6 +313,8 @@ async function activate(context) {
       const currentRecord = manager.record || record;
       const workspaceSync =
         typeof hooks.workspaceSync === "function" ? hooks.workspaceSync() : null;
+      const workspaceSyncOwner =
+        typeof hooks.workspaceSyncObject === "function" ? hooks.workspaceSyncObject() : null;
       const themeSync = typeof hooks.themeSync === "function" ? hooks.themeSync() : null;
       return {
         schema: 1,
@@ -365,6 +370,7 @@ async function activate(context) {
               lastError: workspaceSync.lastError,
               lastSyncAt: workspaceSync.lastSyncAt,
               revision: workspaceSync.revision,
+              bridgeGeneration: workspaceSyncOwner?.bridgeGeneration ?? null,
               manual: workspaceSync.manual,
             }
           : null,

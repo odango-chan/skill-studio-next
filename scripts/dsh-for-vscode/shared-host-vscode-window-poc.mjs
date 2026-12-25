@@ -55,6 +55,8 @@ const evidencePath =
   path.join(repoRoot, "artifacts/shared-host-vscode-window-poc/evidence.json");
 const evidenceDirectory = path.dirname(evidencePath);
 const keepTempOnSuccess = process.env.SSN_SHARED_HOST_VSCODE_KEEP_TEMP === "1";
+const windowSessionBootstrapEnabled =
+  process.env.SSN_SHARED_HOST_VSCODE_DISABLE_WINDOW_SESSION_BOOTSTRAP !== "1";
 const productExtensionId = "odango-chan.skill-studio-dsh";
 const fixtureConfigEnv = "SSN_SHARED_HOST_VSCODE_CONFIG";
 const composerSelector = '[data-composer-input="true"]';
@@ -89,6 +91,47 @@ async function waitFor(fn, timeoutMs, intervalMs, label) {
     }
     await delay(intervalMs);
   }
+}
+
+async function dshApiCall(host, method, args) {
+  const response = await fetch(`http://${host.authority}/api/${method}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: host.cookie,
+    },
+    body: JSON.stringify({
+      type: "client-request",
+      rpcId: randomUUID(),
+      method,
+      payload: { args },
+    }),
+  });
+  const text = await response.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // The error below includes the raw status and a bounded body.
+  }
+  assert(
+    response.ok && parsed?.result?.ok === true,
+    `DSH API ${method} failed (HTTP ${response.status}): ${text.slice(0, 1000)}`,
+  );
+  return parsed.result.value;
+}
+
+async function createWindowSession(host, workspacePath) {
+  const workspace = await dshApiCall(host, "workspace/create", {
+    request: { path: workspacePath },
+  });
+  const session = await dshApiCall(host, "session/create", {
+    request: { workspaceId: workspace.workspace.workspaceId },
+  });
+  return {
+    workspaceId: workspace.workspace.workspaceId,
+    sessionId: session.sessionId,
+  };
 }
 
 function readJson(filePath) {
@@ -612,6 +655,7 @@ async function clickNamedButton(dsh, name, exact = true) {
 }
 
 async function adoptWorkspace(dsh, directory) {
+  const previousSessionId = await currentSessionId(dsh);
   await clickNamedButton(dsh, "Add workspace");
   const dialogPredicate = async () =>
     (await dsh.eval(`(() => {
@@ -718,6 +762,17 @@ async function adoptWorkspace(dsh, directory) {
     "workspace picker close",
   );
   await waitForComposer(dsh, 30_000);
+  await waitFor(
+    async () => {
+      const current = await currentSessionId(dsh);
+      return typeof current === "string" && current !== "" && current !== previousSessionId
+        ? current
+        : null;
+    },
+    60_000,
+    500,
+    `new Session selection after adopting ${directory}`,
+  );
   return await dsh.eval(`(() => {
     const raw = localStorage.getItem("dsh.sessions.current");
     if (!raw) return null;
@@ -768,17 +823,64 @@ async function typeDraft(dsh, text) {
     250,
     "composer focus",
   );
-  await dsh.client.send("Input.insertText", { text }, dsh.sessionId);
-  const reached = await waitFor(
-    async () =>
-      (await dsh.eval(`(() => {
-        const input = document.querySelector(${JSON.stringify(composerSelector)});
-        return Boolean(input && (input.innerText || "").includes(${JSON.stringify(text)}));
-      })()`)) === true,
-    10_000,
-    250,
-    "draft text in composer",
-  );
+  let reached = false;
+  let lastError = null;
+  for (let attempt = 0; attempt < 3 && !reached; attempt += 1) {
+    if (attempt > 0) {
+      const retryRect = await rectOf(
+        dsh.client,
+        dsh.sessionId,
+        `(() => {
+          const input = document.querySelector(${JSON.stringify(composerSelector)});
+          if (!input) return null;
+          input.scrollIntoView({ block: "center", inline: "center" });
+          const box = input.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width, height: box.height };
+        })()`,
+      );
+      if (retryRect) await clickAt(dsh.client, dsh.sessionId, retryRect.x, retryRect.y);
+      await waitFor(
+        async () =>
+          (await dsh.eval(`(() => {
+            const active = document.activeElement;
+            return Boolean(active && active.getAttribute && active.getAttribute("data-composer-input") === "true");
+          })()`)) === true,
+        5_000,
+        200,
+        "composer refocus",
+      ).catch(() => {});
+    }
+    await dsh.client.send("Input.insertText", { text }, dsh.sessionId);
+    try {
+      reached = await waitFor(
+        async () =>
+          (await dsh.eval(`(() => {
+            const input = document.querySelector(${JSON.stringify(composerSelector)});
+            return Boolean(input && (input.innerText || "").includes(${JSON.stringify(text)}));
+          })()`)) === true,
+        3_000,
+        200,
+        "draft text in composer",
+      );
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!reached) {
+    const diagnostic = await dsh
+      .eval(`(() => {
+      const input = document.querySelector(${JSON.stringify(composerSelector)});
+      return {
+        text: input ? (input.innerText || "").slice(0, 500) : null,
+        disabled: input ? input.getAttribute("aria-disabled") : null,
+        active: document.activeElement ? document.activeElement.outerHTML.slice(0, 500) : null,
+      };
+    })()`)
+      .catch(() => null);
+    throw new Error(
+      `draft text in composer timed out after 3 attempts${lastError instanceof Error ? `: ${lastError.message}` : ""}; diagnostic=${JSON.stringify(diagnostic)}`,
+    );
+  }
   return reached;
 }
 
@@ -1651,6 +1753,8 @@ async function startSharedHost(tempRoot, timeline) {
     "utf8",
   );
   const env = sanitizedHostEnvironment(dshHome);
+  const caModeTracePath = path.join(tempRoot, "ca-mode-trace.jsonl");
+  env.SSN_CA_MODE_TRACE_PATH = caModeTracePath;
   const definitions = [
     {
       id: "dsh-theme",
@@ -1801,6 +1905,7 @@ async function startSharedHost(tempRoot, timeline) {
       servicePid,
       profile: MANAGED_PROFILE,
       dshVersion: "0.2.2-rc.5",
+      caModeTracePath,
       pluginStatuses: loadedStatuses,
     };
   } catch (error) {
@@ -1858,6 +1963,7 @@ async function launchWindow(options) {
     adapterPort: null,
     adapterSecretFingerprint: null,
     sessionId: null,
+    bootstrapSessionId: host.bootstrapSessions?.[label]?.sessionId ?? null,
     screenshotDsh: null,
     screenshotWorkbench: null,
     workspaceSync: null,
@@ -1887,7 +1993,12 @@ async function launchWindow(options) {
           plugins: host.pluginStatuses,
           workspaceCwd: tempRoot,
         },
-        window: { id: label, label, stateFile },
+        window: {
+          id: label,
+          label,
+          stateFile,
+          bootstrapSessionId: host.bootstrapSessions?.[label]?.sessionId ?? null,
+        },
       },
       null,
       2,
@@ -2198,13 +2309,35 @@ async function driveWindow(window, timeline) {
     detail: modal,
   });
   await window.client.send("Page.bringToFront", {}, window.pageSession).catch(() => {});
-  const pageSessionId = await adoptWorkspace(window.dsh, window.workspace);
-  timeline.push({
-    at: new Date().toISOString(),
-    event: `window.${label}.workspace-adopted`,
-    detail: { pageSessionId },
-  });
-  progress(`window ${label} workspace adopted via real picker`);
+  let pageSessionId;
+  if (window.bootstrapSessionId) {
+    // The shared-Host POC binds this window's own blank Session through DSH's
+    // native session/create API and the production adapter's resume entry. This
+    // prevents DSH's fresh-origin default navigation from reusing another
+    // window's recent blank Session.
+    await waitFor(
+      async () =>
+        (await currentSessionId(window.dsh)) === window.bootstrapSessionId ? true : null,
+      30_000,
+      250,
+      `window-scoped bootstrap Session for window ${label}`,
+    );
+    pageSessionId = window.bootstrapSessionId;
+    timeline.push({
+      at: new Date().toISOString(),
+      event: `window.${label}.workspace-prebound`,
+      detail: { pageSessionId },
+    });
+    progress(`window ${label} opened its pre-bound window Session`);
+  } else {
+    pageSessionId = await adoptWorkspace(window.dsh, window.workspace);
+    timeline.push({
+      at: new Date().toISOString(),
+      event: `window.${label}.workspace-adopted`,
+      detail: { pageSessionId },
+    });
+    progress(`window ${label} workspace adopted via real picker`);
+  }
 
   const syncedState = await waitFor(
     async () => {
@@ -2217,7 +2350,8 @@ async function driveWindow(window, timeline) {
         samePath(sync.targetPath, window.workspace) &&
         samePath(sync.dshPath, window.workspace) &&
         typeof sync.dshSessionId === "string" &&
-        sync.dshSessionId !== ""
+        sync.dshSessionId !== "" &&
+        sync.dshSessionId === pageSessionId
       ) {
         return current;
       }
@@ -2324,6 +2458,7 @@ function sanitizeWindowEvidence(window) {
     view: window.view,
     workspaceSync: window.workspaceSync,
     sessionId: window.sessionId,
+    bootstrapSessionId: window.bootstrapSessionId,
     draftRoundTripped: window.draftRoundTripped,
     finalState: window.finalState ?? null,
     screenshots: {
@@ -2432,6 +2567,7 @@ function buildEvidence(options) {
           dshHome: host.dshHome,
           dshVersion: host.dshVersion,
           profile: host.profile,
+          bootstrapSessions: host.bootstrapSessions ?? null,
           plugins: host.pluginStatuses.map((plugin) => ({
             id: plugin.id,
             state: plugin.state,
@@ -2500,6 +2636,23 @@ async function main() {
     timeline.push({ at: new Date().toISOString(), event: "harness.started", detail: { tempRoot } });
     failureStep = "host.start";
     hostBundle = await startSharedHost(tempRoot, timeline);
+    failureStep = "host.window-session-bootstrap";
+    hostBundle.bootstrapSessions = windowSessionBootstrapEnabled
+      ? {
+          a: await createWindowSession(hostBundle, workspaceA),
+          b: await createWindowSession(hostBundle, workspaceB),
+        }
+      : {};
+    timeline.push({
+      at: new Date().toISOString(),
+      event: "host.window-sessions-created",
+      detail: hostBundle.bootstrapSessions,
+    });
+    progress(
+      windowSessionBootstrapEnabled
+        ? "created window-scoped DSH Sessions through native workspace/session APIs"
+        : "window-scoped Session bootstrap disabled for the control experiment",
+    );
     failureStep = "vscode.executable";
     let codeExecutable = explicitCodeExecutable;
     if (codeExecutable === "") {
@@ -2703,6 +2856,21 @@ async function main() {
     evidence.cleanup = cleanup;
     evidence.tempRoot = tempRoot;
     evidence.tempRetained = keepTemp || keepTempOnSuccess;
+    const caModeTracePath = hostBundle?.caModeTracePath ?? null;
+    if (caModeTracePath && fs.existsSync(caModeTracePath)) {
+      evidence.caModeTrace = fs
+        .readFileSync(caModeTracePath, "utf8")
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== "")
+        .slice(-400)
+        .map((line) => {
+          try {
+            return JSON.parse(line);
+          } catch {
+            return { parseError: true, line: line.slice(0, 500) };
+          }
+        });
+    }
     if (evidence.status !== "PASS") evidenceStatus = "FAIL";
     try {
       writeJsonAtomic(evidencePath, evidence);

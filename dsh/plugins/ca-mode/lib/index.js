@@ -12,7 +12,7 @@
  * without the native service still mounts this row and can answer the bridge
  * with an explicit `unsupported` result instead of silently disappearing.
  */
-import { realpathSync } from "node:fs";
+import { appendFileSync, realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { WORKSPACE_ACK_SOURCE, WORKSPACE_BRIDGE_PROTOCOL_VERSION, WORKSPACE_HOST_FENCE_PATH, WORKSPACE_HOST_SET_PATH, WORKSPACE_HOST_STATUS_PATH, } from "./contract.js";
 /** Cordis waits for the Host web server so both routes can be registered. */
@@ -39,6 +39,17 @@ export function apply(ctx) {
     const webServer = get("webServer");
     if (webServer === undefined)
         return;
+    const tracePath = process.env.SSN_CA_MODE_TRACE_PATH?.trim() || null;
+    const trace = (event, data) => {
+        if (tracePath === null)
+            return;
+        try {
+            appendFileSync(tracePath, `${JSON.stringify({ at: new Date().toISOString(), event, ...data })}\n`);
+        }
+        catch {
+            // Test-only diagnostics must never affect the workspace bridge.
+        }
+    };
     const sessions = new Map();
     const sessionState = (id) => {
         const existing = sessions.get(id);
@@ -181,6 +192,12 @@ export function apply(ctx) {
         const cwd = candidate.data?.cwd;
         if (typeof cwd !== "string" || cwd === "")
             return;
+        trace("session.cwd-event", {
+            sessionId: id,
+            type: candidate.type,
+            cwd,
+            seq: typeof candidate.seq === "number" ? candidate.seq : null,
+        });
         const state = sessionState(id);
         const seq = typeof candidate.seq === "number" && Number.isInteger(candidate.seq) && candidate.seq >= 0
             ? candidate.seq
@@ -419,6 +436,17 @@ export function apply(ctx) {
             return;
         }
         const state = sessionState(sessionId);
+        trace("set.request", {
+            sessionId,
+            path,
+            instanceId,
+            bridgeGeneration,
+            revision,
+            resumeEpoch,
+            agentId: agent.id,
+            agentSessionId: agent.session?.id ?? null,
+            before: currentCwd(workingDirectory, agent),
+        });
         const stamp = {
             bridgeGeneration,
             instanceId,
@@ -582,6 +610,14 @@ export function apply(ctx) {
                     state.target = { cwd, revision: stamp.revision };
                     state.external = null;
                     state.manualEpoch = 0;
+                    trace("set.committed", {
+                        sessionId,
+                        path,
+                        cwd,
+                        observed,
+                        before,
+                        changed: before === null || !samePath(before, cwd),
+                    });
                     writeJson(res, 200, {
                         ok: true,
                         supported: true,
@@ -631,6 +667,14 @@ export function apply(ctx) {
                         : "";
                     const mapped = mapWorkingDirectoryError(code);
                     ctx.logger?.warn?.("ca-mode: workspace set failed", mapped.error, sessionId);
+                    trace("set.failed", {
+                        sessionId,
+                        path,
+                        error: mapped.error,
+                        reason: code === "" ? null : code,
+                        before,
+                        observed: currentCwd(workingDirectory, agent),
+                    });
                     writeJson(res, mapped.status, {
                         ok: false,
                         supported: mapped.supported,
