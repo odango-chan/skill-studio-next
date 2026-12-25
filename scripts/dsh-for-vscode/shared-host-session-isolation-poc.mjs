@@ -73,6 +73,20 @@ async function openDshPage(browserContext, adapter) {
     state: "visible",
     timeout: timeoutMs,
   });
+  // The DSH Web shell may show its optional account/API-key Get started modal
+  // on an empty DSH_HOME. This POC deliberately does not test sign-in or model
+  // credentials, so close that informational entry modal without authenticating.
+  const firstRunDialog = page.getByRole("dialog");
+  if (await firstRunDialog.count()) {
+    const dialogText = await firstRunDialog.first().innerText();
+    if (
+      dialogText.includes("Sign in to your DeepSeek account") &&
+      dialogText.includes("Add API Key")
+    ) {
+      await firstRunDialog.first().getByRole("button", { name: "Close" }).click();
+      await firstRunDialog.first().waitFor({ state: "hidden", timeout: timeoutMs });
+    }
+  }
   return page;
 }
 
@@ -206,13 +220,7 @@ async function main() {
 
   const host = new DshHostProcess({
     platform: process.platform,
-    // Override any runner value with a deliberately invalid placeholder:
-    // it satisfies the first-run credential-presence check but cannot call a model.
-    env: {
-      ...process.env,
-      DSH_HOME: dshHome,
-      DEEPSEEK_API_KEY: "shared-host-poc-placeholder-not-a-real-key",
-    },
+    env: { ...process.env, DSH_HOME: dshHome },
     log: (event) => {
       if (event === "dshHost.launched") process.stdout.write("Real DSH Host launched.\n");
     },
