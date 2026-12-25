@@ -415,7 +415,10 @@ async function main() {
   if (
     path.basename(sourceHome) !== "source-home" ||
     !path.basename(runRoot).startsWith("ssn-profile-cache-poc-") ||
-    !isInside(sourceHome, os.tmpdir())
+    !isInside(
+      sourceHome,
+      process.env.SSN_POC_TEMP_ROOT ? path.resolve(process.env.SSN_POC_TEMP_ROOT) : os.tmpdir(),
+    )
   ) {
     throw new Error("source must be the isolated source-home produced by profile-cache-prepare");
   }
