@@ -269,7 +269,11 @@ async function main() {
       modelResponsesAndToolExecution: "NOT_TESTED_NO_MODEL_CREDENTIALS",
       elapsedMs: Date.now() - startedAt,
     };
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    const serialized = `${JSON.stringify(result, null, 2)}\n`;
+    process.stdout.write(serialized);
+    if (process.env.SSN_POC_EVIDENCE_PATH) {
+      fs.writeFileSync(process.env.SSN_POC_EVIDENCE_PATH, serialized, "utf8");
+    }
   } catch (error) {
     keepTemp = true;
     throw error;
