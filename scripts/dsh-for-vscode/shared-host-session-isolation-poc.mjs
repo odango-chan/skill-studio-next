@@ -12,12 +12,12 @@
  * model responses and tool execution are explicitly outside this gate.
  */
 
-import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { downloadAndUnzipVSCode, runTests } from "@vscode/test-electron";
 import {
   MANAGED_PROFILE,
   MANAGED_PROFILE_TEMPLATE,
@@ -294,17 +294,24 @@ async function main() {
     });
     assert(adapterA.origin !== adapterB.origin, "the two browser origins are not isolated");
 
-
     // Separate real VS Code processes and extension hosts, using a disposable
     // test extension rather than changing production host ownership.
     const fixture = path.join(tempRoot, "vscode-fixture");
     fs.mkdirSync(fixture);
-    fs.writeFileSync(path.join(fixture, "package.json"), JSON.stringify({
-      name: "shared-host-probe", publisher: "ssn-poc", version: "0.0.1",
-      engines: { vscode: "^1.100.0" }, main: "./extension.cjs",
-    }));
+    fs.writeFileSync(
+      path.join(fixture, "package.json"),
+      JSON.stringify({
+        name: "shared-host-probe",
+        publisher: "ssn-poc",
+        version: "0.0.1",
+        engines: { vscode: "^1.100.0" },
+        main: "./extension.cjs",
+      }),
+    );
     fs.writeFileSync(path.join(fixture, "extension.cjs"), "exports.activate = () => {};\n");
-    fs.writeFileSync(path.join(fixture, "test.cjs"), `
+    fs.writeFileSync(
+      path.join(fixture, "test.cjs"),
+      `
 const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
@@ -329,30 +336,58 @@ exports.run = async () => {
     if (peer.pid === process.pid || peer.origin === adapter.origin) throw new Error("Extension hosts or adapters not independent");
   } finally { adapter.dispose(); }
 };
-`);
+`,
+    );
     delete process.env.ELECTRON_RUN_AS_NODE;
     const vscodeExecutablePath = await downloadAndUnzipVSCode({
-      version: "1.150.0", cachePath: path.join(os.tmpdir(), "skill-studio-next-vscode-cache"),
+      version: "1.150.0",
+      cachePath: path.join(os.tmpdir(), "skill-studio-next-vscode-cache"),
     });
-    const probeResults = ["a", "b"].map(id => path.join(tempRoot, "probe-" + id + ".json"));
-    const probes = await Promise.allSettled([workspaceA1, workspaceB1].map(async (workspace, index) => {
-      const configPath = path.join(tempRoot, "probe-config-" + index + ".json");
-      fs.writeFileSync(configPath, JSON.stringify({
-        adapterModule: path.join(repoRoot, "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js"),
-        host: commonHost, token: randomBytes(12).toString("hex"), workspace,
-        result: probeResults[index], peerResult: probeResults[1 - index],
-      }));
-      await runTests({
-        vscodeExecutablePath, extensionDevelopmentPath: fixture,
-        extensionTestsPath: path.join(fixture, "test.cjs"),
-        extensionTestsEnv: { SSN_SHARED_PROBE_CONFIG: configPath },
-        launchArgs: ["--disable-workspace-trust", "--user-data-dir", path.join(tempRoot, "vscode-user-" + index),
-          "--extensions-dir", path.join(tempRoot, "vscode-ext-" + index), workspace],
-      });
-    }));
-    assert(probes.every(probe => probe.status === "fulfilled"), "Real VS Code dual extension host probe failed");
-    const extensionHostProbes = probeResults.map(file => JSON.parse(fs.readFileSync(file, "utf8")));
-    assert(extensionHostProbes[0].pid !== extensionHostProbes[1].pid, "Extension Host PID collision");
+    const probeResults = ["a", "b"].map((id) => path.join(tempRoot, "probe-" + id + ".json"));
+    const probes = await Promise.allSettled(
+      [workspaceA1, workspaceB1].map(async (workspace, index) => {
+        const configPath = path.join(tempRoot, "probe-config-" + index + ".json");
+        fs.writeFileSync(
+          configPath,
+          JSON.stringify({
+            adapterModule: path.join(
+              repoRoot,
+              "extensions/dsh-for-vscode/dist/src/transport/local-adapter.js",
+            ),
+            host: commonHost,
+            token: randomBytes(12).toString("hex"),
+            workspace,
+            result: probeResults[index],
+            peerResult: probeResults[1 - index],
+          }),
+        );
+        await runTests({
+          vscodeExecutablePath,
+          extensionDevelopmentPath: fixture,
+          extensionTestsPath: path.join(fixture, "test.cjs"),
+          extensionTestsEnv: { SSN_SHARED_PROBE_CONFIG: configPath },
+          launchArgs: [
+            "--disable-workspace-trust",
+            "--user-data-dir",
+            path.join(tempRoot, "vscode-user-" + index),
+            "--extensions-dir",
+            path.join(tempRoot, "vscode-ext-" + index),
+            workspace,
+          ],
+        });
+      }),
+    );
+    assert(
+      probes.every((probe) => probe.status === "fulfilled"),
+      "Real VS Code dual extension host probe failed",
+    );
+    const extensionHostProbes = probeResults.map((file) =>
+      JSON.parse(fs.readFileSync(file, "utf8")),
+    );
+    assert(
+      extensionHostProbes[0].pid !== extensionHostProbes[1].pid,
+      "Extension Host PID collision",
+    );
 
     browser = await chromium.launch({ headless: true });
     contextA = await browser.newContext({ locale: "en-US" });
