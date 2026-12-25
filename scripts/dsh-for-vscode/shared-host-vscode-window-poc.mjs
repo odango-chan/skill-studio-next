@@ -1751,6 +1751,57 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l08 = false;
+  try {
+    const previous = {
+      mainPid: a.mainPid,
+      extensionHostPid: a.extensionHostPid,
+      adapterPort: a.adapterPort,
+    };
+    writeJsonAtomic(a.controlFile, {
+      id: randomUUID(),
+      action: "dispose-adapter",
+    });
+    const disposed = await waitFor(
+      async () => {
+        const state = readJson(a.stateFile);
+        const event = state?.events?.find((entry) => entry.event === "test-disposed-adapter");
+        return event ? { state, event } : null;
+      },
+      15_000,
+      250,
+      `adapter disposal event for window ${a.label}`,
+    );
+    const adapterPortClosed = previous.adapterPort
+      ? !(await isPortListening(previous.adapterPort))
+      : null;
+    const bPromptAfterAdapterDispose = await submitPrompt(
+      b.dsh,
+      `SSN-P3-B-AFTER-ADAPTER-DISPOSE-${token}`,
+    );
+    const bSessionAfterAdapterDispose = await currentSessionId(b.dsh);
+    l08 = Boolean(
+      adapterPortClosed &&
+        bPromptAfterAdapterDispose.accepted &&
+        bPromptAfterAdapterDispose.sessionId === beforeB &&
+        bSessionAfterAdapterDispose === beforeB &&
+        (await isPortListening(host.port)) &&
+        isAlive(host.servicePid),
+    );
+    result.steps.adapterDispose = {
+      previous,
+      event: disposed.event,
+      adapterPortClosed,
+      bPromptAfterAdapterDispose,
+      bSessionAfterAdapterDispose,
+      hostStillListening: await isPortListening(host.port),
+      hostStillAlive: isAlive(host.servicePid),
+    };
+  } catch (error) {
+    result.steps.adapterDispose = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   let l07 = false;
   try {
     let bPromptDuringEhCrash = null;
@@ -1800,7 +1851,7 @@ async function runPhase3Scenario(options) {
     l05ReloadA: l05,
     l06OpenCloseFolderA: "NOT_RUN",
     l07ExtensionHostAbnormalExit: l07,
-    l08AdapterAbnormalExit: "NOT_RUN",
+    l08AdapterAbnormalExit: l08,
     l09AlternatingCloseReopen: "NOT_RUN",
     l10SimultaneousStart: "NOT_RUN",
     l11HostAbnormalExit: "NOT_RUN",
@@ -1809,13 +1860,12 @@ async function runPhase3Scenario(options) {
   };
   result.notRun = [
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
-    { id: "L08", reason: "Adapter abnormal-exit injection not implemented in this run" },
     {
       id: "L09-L13",
       reason: "multi-cycle reload/host-crash/simultaneous-start stress not implemented in this run",
     },
   ];
-  result.status = l01 && l02 && l03 && l04 && l05 && l07 ? "PARTIAL" : "FAIL";
+  result.status = l01 && l02 && l03 && l04 && l05 && l07 && l08 ? "PARTIAL" : "FAIL";
   return result;
 }
 
@@ -2007,6 +2057,7 @@ async function launchWindow(options) {
   const userDataDir = path.join(tempRoot, `vscode-user-${label}`);
   const extensionsDir = path.join(tempRoot, `vscode-extensions-${label}`);
   const stateFile = path.join(tempRoot, `fixture-state-${label}.json`);
+  const controlFile = path.join(tempRoot, `fixture-control-${label}.json`);
   const configPath = path.join(tempRoot, `fixture-config-${label}.json`);
   fs.mkdirSync(path.join(userDataDir, "User"), { recursive: true });
   fs.mkdirSync(extensionsDir, { recursive: true });
@@ -2030,6 +2081,7 @@ async function launchWindow(options) {
     userDataDir,
     extensionsDir,
     stateFile,
+    controlFile,
     configPath,
     cdpPort: null,
     mainPid: null,
@@ -2075,6 +2127,7 @@ async function launchWindow(options) {
           id: label,
           label,
           stateFile,
+          controlFile,
           bootstrapSessionId: host.bootstrapSessions?.[label]?.sessionId ?? null,
         },
       },

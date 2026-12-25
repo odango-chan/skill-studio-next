@@ -77,6 +77,7 @@ async function activate(context) {
   }
   const stateFile = config.window.stateFile;
   const events = [];
+  let lastControlId = null;
   const startedAt = Date.now();
   const pushEvent = (event, detail) => {
     events.push({
@@ -401,9 +402,30 @@ async function activate(context) {
       }
     };
     const interval = setInterval(flush, 250);
+    const controlInterval = config.window.controlFile
+      ? setInterval(() => {
+          const control = readJson(config.window.controlFile);
+          if (!control || control.id === lastControlId) return;
+          lastControlId = control.id;
+          if (control.action === "dispose-adapter") {
+            const beforePort = view?.adapter?.port ?? null;
+            try {
+              view?.adapter?.dispose?.();
+              pushEvent("test-disposed-adapter", { beforePort, disposed: true });
+            } catch (error) {
+              pushEvent("test-disposed-adapter", {
+                beforePort,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+            flush();
+          }
+        }, 200)
+      : null;
     context.subscriptions.push({
       dispose: () => {
         clearInterval(interval);
+        if (controlInterval !== null) clearInterval(controlInterval);
         flush();
         pushEvent("fixture-disposed");
         flush();
