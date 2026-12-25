@@ -311,8 +311,10 @@ async function waitForWorkerMarker(task, markerName, description) {
   await Promise.race([
     waitMarker(file),
     task.done.then(
-      () => {
-        throw new Error(`${description}: worker exited before writing ${markerName}`);
+      (result) => {
+        throw new Error(
+          `${description}: worker exited before writing ${markerName}; result=${JSON.stringify(result)}`,
+        );
       },
       (error) => {
         throw error;
