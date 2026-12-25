@@ -731,9 +731,8 @@ describe("PluginManager.ensureDefaultPlugins", () => {
     expect(adds[0]?.args[4]).toBe(fixture.bundleDir);
   });
 
-  it("refreshes the composed runtime facts once after all default plugin installs", async () => {
+  it("bootstraps once and avoids diagnostic dump-config calls during default plugin installs", async () => {
     const fixture = createFixture({
-      seedManifest: (_home, dir) => seedProfile(dir),
       definitions: (bundleDir) => {
         const secondBundleDir = path.join(path.dirname(bundleDir), "second-plugin");
         fs.mkdirSync(secondBundleDir, { recursive: true });
@@ -766,7 +765,10 @@ describe("PluginManager.ensureDefaultPlugins", () => {
       PLUGIN_STATE.INSTALLED,
     ]);
     expect(adds).toHaveLength(2);
+    // One dump is required to create the initial profile; per-plugin diagnostic
+    // refreshes are deferred because the served DSH boot document proves loaded bundles.
     expect(dumps).toHaveLength(1);
+    expect(dumps[0]?.args).toContain("--from-default-profile");
   });
 });
 
