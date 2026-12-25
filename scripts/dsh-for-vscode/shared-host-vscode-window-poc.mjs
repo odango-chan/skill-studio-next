@@ -2124,6 +2124,84 @@ async function runPhase3Scenario(options) {
       error: error instanceof Error ? error.message : String(error),
     };
   }
+  let l11Observed = false;
+  try {
+    const hostPid =
+      Number.isInteger(host.servicePid) && host.servicePid > 0 ? host.servicePid : host.wrapperPid;
+    const before = {
+      servicePid: host.servicePid,
+      wrapperPid: host.wrapperPid,
+      port: host.port,
+      listening: await isPortListening(host.port),
+      serviceAlive: isAlive(host.servicePid),
+    };
+    const killed = spawnSync("taskkill", ["/PID", String(hostPid), "/F"], {
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    await waitFor(
+      async () => (!(await isPortListening(host.port)) ? true : null),
+      15_000,
+      250,
+      "shared Host port close after abnormal exit",
+    );
+    await delay(1500);
+    const bProbe = await b.dsh
+      .eval(`(async () => {
+        const startedAt = Date.now();
+        try {
+          const result = await Promise.race([
+            fetch("api/session/list", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                type: "client-request",
+                rpcId: crypto.randomUUID(),
+                method: "session/list",
+                payload: { args: { _request: {} } },
+              }),
+            }).then(async (response) => ({
+              status: response.status,
+              body: (await response.text()).slice(0, 300),
+            })),
+            new Promise((resolve) => setTimeout(() => resolve({ timeout: true }), 3000)),
+          ]);
+          return { ...result, elapsedMs: Date.now() - startedAt };
+        } catch (error) {
+          return { error: String(error), elapsedMs: Date.now() - startedAt };
+        }
+      })()`)
+      .catch((error) => ({
+        evalError: error instanceof Error ? error.message : String(error),
+      }));
+    const after = {
+      listening: await isPortListening(host.port),
+      serviceAlive: isAlive(host.servicePid),
+      wrapperAlive: isAlive(host.wrapperPid),
+    };
+    l11Observed = Boolean(
+      killed.status === 0 &&
+        !after.listening &&
+        !after.serviceAlive &&
+        bProbe &&
+        bProbe.status !== 200 &&
+        bProbe.timeout !== true,
+    );
+    result.steps.hostAbnormalExit = {
+      hostPid,
+      before,
+      killExitCode: killed.status,
+      bProbe,
+      after,
+      observation: l11Observed
+        ? "shared Host was killed; B request failed and no Host auto-restart was observed"
+        : "Host abnormal-exit behavior was not fully observed",
+    };
+  } catch (error) {
+    result.steps.hostAbnormalExit = {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   result.steps.afterReopen = {
     restored,
     aCurrentSessionId: aAfterReopen,
@@ -2144,19 +2222,21 @@ async function runPhase3Scenario(options) {
     l08AdapterAbnormalExit: l08,
     l09AlternatingCloseReopen: l09,
     l10SimultaneousStart: l10,
-    l11HostAbnormalExit: "NOT_RUN",
+    l11HostAbnormalExit: l11Observed ? "FAIL" : "NOT_RUN",
     l12LastWindowExit: "NOT_RUN",
     l13RepeatedReloadAndMemoryGrowth: l13,
   };
   result.notRun = [
     { id: "L06", reason: "Open/Close Folder automation not implemented in this run" },
     {
-      id: "L11-L12",
-      reason: "Host abnormal-exit and last-window-exit semantics not implemented in this run",
+      id: "L12",
+      reason: "last-window Host reaper semantics are harness-owned and not modeled in this run",
     },
   ];
-  result.status =
-    l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 && l13 ? "PARTIAL" : "FAIL";
+  const basicLifecyclePassed = Boolean(
+    l01 && l02 && l03 && l04 && l05 && l07 && l08 && l09 && l10 && l13,
+  );
+  result.status = basicLifecyclePassed ? (l11Observed ? "FAIL" : "PARTIAL") : "FAIL";
   return result;
 }
 
