@@ -441,3 +441,115 @@ jobs:
               echo "No VSIX verification report was produced."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  shared-dsh-host-startup-perf:
+    name: Shared Host startup perf P01-P10 / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-perf-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run 5x shared-Host first/second-window startup probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\shared"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            $env:SSN_SHARED_HOST_VSCODE_PERF = ""
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "shared startup perf run $i failed" }
+          }
+
+      - name: Run 5x shared-Host Reload / Open Folder / Reconnect probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\lifecycle"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_PERF = "1"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "shared lifecycle perf run $i failed" }
+          }
+
+      - name: Run 5x independent Host cold + warm-reload probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_GUI_CA_PROBE = "1"
+          $env:SSN_GUI_CA_ONLY = "1"
+          $env:SSN_GUI_WARM_RELOAD = "1"
+          $env:SSN_DSH_VERSION = "0.2.2-rc.5"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $dshHome = Join-Path $dir "dsh-home"
+            New-Item -ItemType Directory -Force -Path $dshHome | Out-Null
+            $env:DSH_HOME = $dshHome
+            $env:SSN_GUI_EVIDENCE = Join-Path $dir "evidence.json"
+            $env:SSN_GUI_SCREENSHOT_DIR = $dir
+            $env:SSN_GUI_STARTUP_PROBE_PATH = Join-Path $dir "startup.jsonl"
+            node scripts/dsh-for-vscode/gui-chat-acceptance.mjs
+            if ($LASTEXITCODE -ne 0) { throw "independent startup perf run $i failed" }
+          }
+
+      - name: Summarize product-side startup metrics
+        if: always()
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf"
+          node scripts/dsh-for-vscode/startup-perf-summary.mjs (Join-Path $base "shared")
+          node scripts/dsh-for-vscode/startup-perf-cycles-summary.mjs (Join-Path $base "lifecycle")
+          node scripts/dsh-for-vscode/startup-perf-independent-summary.mjs (Join-Path $base "independent")
+
+      - name: Upload startup perf raw data and summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-startup-perf-windows
+          path: |
+            ${{ runner.temp }}/startup-perf/shared/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/shared/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/lifecycle/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/lifecycle/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/independent/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent/run-*/startup.jsonl
+            ${{ runner.temp }}/startup-perf/*/summary.json
+            ${{ runner.temp }}/startup-perf/*/summary.txt
+          if-no-files-found: warn
+          retention-days: 7
