@@ -91,15 +91,19 @@ async function adoptWorkspace(page, directory) {
     state: "visible",
     timeout: timeoutMs,
   });
-  await page.waitForFunction(() => {
-    const raw = localStorage.getItem("dsh.sessions.current");
-    if (!raw) return false;
-    try {
-      return typeof JSON.parse(raw)?.sessionId === "string";
-    } catch {
-      return false;
-    }
-  }, undefined, { timeout: timeoutMs });
+  await page.waitForFunction(
+    () => {
+      const raw = localStorage.getItem("dsh.sessions.current");
+      if (!raw) return false;
+      try {
+        return typeof JSON.parse(raw)?.sessionId === "string";
+      } catch {
+        return false;
+      }
+    },
+    undefined,
+    { timeout: timeoutMs },
+  );
   return await selectedSession(page);
 }
 
@@ -121,7 +125,11 @@ async function submitAndCapture(page, expectedSessionId, prompt) {
       await response.dispose();
     } catch (error) {
       rejectCapture(error);
-      try { await route.abort(); } catch { /* route already settled */ }
+      try {
+        await route.abort();
+      } catch {
+        /* route already settled */
+      }
     }
   };
   await page.route("**/api/session/prompt", handler, { times: 1 });
@@ -130,7 +138,10 @@ async function submitAndCapture(page, expectedSessionId, prompt) {
   await composer.press("Enter");
   const result = await captured;
   assert(result.status === 200, `prompt admission returned HTTP ${result.status}`);
-  assert(result.body?.result?.ok === true, `prompt admission failed: ${JSON.stringify(result.body)}`);
+  assert(
+    result.body?.result?.ok === true,
+    `prompt admission failed: ${JSON.stringify(result.body)}`,
+  );
   assert(result.body.result.value?.accepted === true, "Host did not acknowledge prompt admission");
   assert(
     result.payload?.sessionId === expectedSessionId,
@@ -218,15 +229,24 @@ async function main() {
 
     const sessionA1 = await adoptWorkspace(pageA, workspaceA1);
     const sessionB1 = await adoptWorkspace(pageB, workspaceB1);
-    assert(sessionA1 && sessionB1 && sessionA1 !== sessionB1, "A/B did not receive distinct real Session IDs");
+    assert(
+      sessionA1 && sessionB1 && sessionA1 !== sessionB1,
+      "A/B did not receive distinct real Session IDs",
+    );
 
     // Host-global Workspace catalogue: B must observe A's later Workspace.
     // Client-local navigation: B's selected Session must remain B1.
     const sessionA2 = await adoptWorkspace(pageA, workspaceA2);
-    assert(sessionA2 && sessionA2 !== sessionA1, "A's second Workspace did not create a new Session");
+    assert(
+      sessionA2 && sessionA2 !== sessionA1,
+      "A's second Workspace did not create a new Session",
+    );
     assert(sessionA2 !== sessionB1, "A's second Session collided with B's Session");
     await pageB.getByText("window-a-two", { exact: false }).first().waitFor({ timeout: timeoutMs });
-    assert(await selectedSession(pageB) === sessionB1, "A's Workspace creation changed B's selected Session");
+    assert(
+      (await selectedSession(pageB)) === sessionB1,
+      "A's Workspace creation changed B's selected Session",
+    );
 
     // Both real Web clients submit at once. The Host must acknowledge each
     // request against the Session selected in that browser's own origin.
@@ -250,8 +270,14 @@ async function main() {
     // localStorage selection must restore A2, not B1.
     pageA = await openDshPage(contextA, adapterA);
     await waitForSelectedSession(pageA, sessionA2);
-    assert(await selectedSession(pageA) === sessionA2, "A did not restore its own Session after reconnect");
-    assert(await selectedSession(pageB) === sessionB1, "A reconnect changed B's selected Session");
+    assert(
+      (await selectedSession(pageA)) === sessionA2,
+      "A did not restore its own Session after reconnect",
+    );
+    assert(
+      (await selectedSession(pageB)) === sessionB1,
+      "A reconnect changed B's selected Session",
+    );
 
     const result = {
       kind: "real-dsh-shared-host-session-isolation-poc",
@@ -292,8 +318,13 @@ async function main() {
         );
       }
     }
-    if (!keepTemp) fs.rmSync(tempRoot, { recursive: true, force: true });
-    else process.stderr.write("Temporary POC directory retained because cleanup was not fully confirmed.\n");
+    if (!keepTemp) {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    } else {
+      process.stderr.write(
+        "Temporary POC directory retained because cleanup was not fully confirmed.\n",
+      );
+    }
   }
 }
 
