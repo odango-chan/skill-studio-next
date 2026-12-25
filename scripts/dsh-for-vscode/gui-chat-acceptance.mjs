@@ -117,6 +117,11 @@ const STEP_DEFINITIONS = [
     required: false,
   },
   {
+    id: "GUI.17",
+    name: "optional warm-start probe: Reload Window adopts the already-running independent DSH Host",
+    required: false,
+  },
+  {
     id: "GUI.05",
     name: "a message is typed into the REAL DSH composer and submitted with a real key event",
     required: true,
@@ -1802,6 +1807,44 @@ async function runAcceptance() {
           observed.headlineStillNative === true
             ? "Native new-session headline is still present (pinned DSH has no official main-home headline slot)."
             : "Native new-session headline was not detected by this probe.",
+      };
+    });
+  }
+  if (process.env.SSN_GUI_WARM_RELOAD === "1") {
+    // Round-3 independent-Host warm-start probe: after the first (cold) Host is
+    // already running, reload the same VS Code window and let the production
+    // extension adopt that Host again. The product probe records a new P01→P10
+    // cycle; the harness only triggers the reload and reattaches CDP.
+    await runStep("GUI.17", async () => {
+      const triggerAt = Date.now();
+      try {
+        await runCommandFromPalette(state.client, state.pageSession, "Developer: Reload Window");
+      } catch {
+        // The reload tears down the page, so the palette call may be interrupted.
+      }
+      await delay(1500);
+      state.client?.close();
+      state.client = null;
+      state.pageSession = null;
+      state.dsh = null;
+      state.shellTargetUrl = null;
+      const cdpVersion = await waitForCdpVersion(state.debugPort, 120_000);
+      assertCondition(cdpVersion, "CDP did not return after Reload Window");
+      state.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+      const attached = await attachWorkbench(state.client);
+      state.pageSession = attached.pageSession;
+      await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+      await waitForShellTarget(state.client, 90_000);
+      const target = await attachDshDocument(state.client, 150_000);
+      state.dsh = createDshHandle(state.client, target);
+      state.adapter = adapterFacts(state.dsh);
+      await waitForInteractiveDsh(60_000);
+      const record = readInstanceRecord(state.userDataDir);
+      return {
+        triggerAt,
+        instanceId: record?.instanceId ?? null,
+        state: record?.state ?? null,
+        sameInstanceRecord: record?.instanceId === state.instanceRecord?.instanceId,
       };
     });
   }
