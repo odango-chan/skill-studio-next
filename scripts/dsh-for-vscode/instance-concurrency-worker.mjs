@@ -524,6 +524,10 @@ async function realStartRole() {
     record: pickRecord(manager.record),
     snapshot,
   });
+  // Let the DSH OS child outlive this simulated Extension Host. The synchronous
+  // result write is complete before process.exit; B can then prove A's owner PID
+  // is gone and adopt the still-running service.
+  if (config.exitAfterStart === true) process.exit(0);
 }
 
 async function realStopRole() {
