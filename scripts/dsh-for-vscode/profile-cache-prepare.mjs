@@ -139,7 +139,11 @@ async function main() {
     }
   }
 
-  const runRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-profile-cache-poc-"));
+  const evidenceRoot = process.env.SSN_POC_TEMP_ROOT
+    ? path.resolve(process.env.SSN_POC_TEMP_ROOT)
+    : os.tmpdir();
+  fs.mkdirSync(evidenceRoot, { recursive: true });
+  const runRoot = fs.mkdtempSync(path.join(evidenceRoot, "ssn-profile-cache-poc-"));
   const dshHome = path.join(runRoot, "source-home");
   fs.mkdirSync(path.join(dshHome, "profiles"), { recursive: true });
 
