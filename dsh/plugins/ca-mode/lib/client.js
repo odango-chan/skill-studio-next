@@ -1260,14 +1260,14 @@ window.__ModuleLoader__.load({
       exports.CA_MODE_LOCALE_NAMESPACE = "skillStudio.caMode";
       /** English (also the fallback for every unsupported DSH locale). */
       exports.en = {
-          "home.subtitle": "From Business Intent to Deterministic Execution",
-          "home.tagline": "Agentic Core · Skill Authoring · Execution Verification",
+          "home.title": "CA Mode",
+          "home.subtitle": "From Intent to Execution",
           "home.guide": "Describe your core network requirements. CA Agent helps you design, implement, and validate Skills.",
       };
       /** Simplified Chinese. */
       exports.zh = {
-          "home.subtitle": "从业务意图，到确定性执行",
-          "home.tagline": "智能核心网 · 技能开发 · 执行验证",
+          "home.title": "CA 模式",
+          "home.subtitle": "从意图到执行",
           "home.guide": "描述你的核心网业务需求，CA Agent 将帮助你完成 Skill 的设计、实现与验证。",
       };
 
@@ -1637,7 +1637,7 @@ window.__ModuleLoader__.load({
                   return null;
               return props.t?.("home.guide") ?? null;
           };
-          /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
+          /** CA Mode hero title/subtitle above the native Workspace controls. */
           const CaModeHomeDock = (props) => {
               const active = useCaModeBlankHome(ctx, props.sessionId);
               if (!active)
@@ -1646,32 +1646,64 @@ window.__ModuleLoader__.load({
               if (t === undefined)
                   return null;
               return React.createElement("div", {
-                  "data-skill-studio": "ca-mode-home",
+                  "data-skill-studio": "ca-mode-hero-title",
                   style: {
+                      // The dock is a direct flex item of the native hero stack through
+                      // display:contents slot outlets. Negative order moves it above the
+                      // native hero title row, while the workspace row and composer stay
+                      // in their original order.
+                      order: -1,
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "center",
-                      gap: "4px",
+                      gap: "2px",
                       maxWidth: "100%",
                       padding: "0 16px 8px",
                       textAlign: "center",
                       fontFamily: "inherit",
-                      lineHeight: 1.45,
                   },
               }, React.createElement("div", {
                   style: {
                       color: "var(--dsw-alias-label-primary)",
-                      fontSize: "14px",
-                      fontWeight: 600,
+                      fontSize: "26px",
+                      fontWeight: 500,
+                      lineHeight: "32px",
                       overflowWrap: "anywhere",
                   },
-              }, t("home.subtitle")), React.createElement("div", {
+              }, t("home.title")), React.createElement("div", {
                   style: {
                       color: "var(--dsw-alias-label-secondary)",
                       fontSize: "12px",
+                      lineHeight: "18px",
                       overflowWrap: "anywhere",
                   },
-              }, t("home.tagline")));
+              }, t("home.subtitle")));
+          };
+          /**
+           * The shipped main Conversation occurrence does not pass the `headline`
+           * owner prop to `conversation.content`. Replacing the `main.conversation`
+           * single slot only while this is the CA blank home lets us call the official
+           * factory with `headline: ""`; an empty string suppresses both the default
+           * title and preview badge while the localized CA title above supplies the
+           * visible copy. The registration is disposed as soon as the Session leaves
+           * the CA blank-home state, restoring the shipped shell unchanged.
+           */
+          const CaHeroMain = (props) => {
+              const uiWorkspace = typeof ctx.get === "function"
+                  ? ctx.get("uiWorkspace")
+                  : undefined;
+              return props.renderFactorySlot("conversation.content", {
+                  variant: "main",
+                  phase: "hero",
+                  hero: true,
+                  headline: "",
+                  onWorkspaceSelected: (workspaceId, adopt) => {
+                      if (uiWorkspace === undefined) {
+                          return Promise.reject(new Error("uiWorkspace service unavailable"));
+                      }
+                      return uiWorkspace.openWorkspace(workspaceId, adopt);
+                  },
+              });
           };
           ctx.effect(() => locale.register(i18n_js_1.CA_MODE_LOCALE_NAMESPACE, { zh: i18n_js_1.zh, en: i18n_js_1.en }), "ca-mode: locale dictionary");
           // `slots.inject()` returns the controller for one declaration-bound
@@ -1690,6 +1722,38 @@ window.__ModuleLoader__.load({
               order: 5,
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
           }, CaModeHomeDock)), "ca-mode: conversation home dock slot");
+          ctx.effect(() => slots.inject("main.conversation", () => {
+              let mainDisposer = null;
+              const syncMainShell = () => {
+                  const shouldReplace = isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined);
+                  if (shouldReplace && mainDisposer === null) {
+                      mainDisposer = slots.register({ name: "main.conversation", priority: -100 }, CaHeroMain);
+                  }
+                  else if (!shouldReplace && mainDisposer !== null) {
+                      mainDisposer();
+                      mainDisposer = null;
+                  }
+              };
+              const disposers = [];
+              const list = ctx.sessions?.list;
+              if (list !== undefined)
+                  disposers.push(list.subscribe(syncMainShell));
+              const ui = typeof ctx.get === "function"
+                  ? ctx.get("uiSession")
+                  : undefined;
+              const current = ui?.adapter?.current;
+              if (current?.subscribe !== undefined)
+                  disposers.push(current.subscribe(syncMainShell));
+              syncMainShell();
+              return () => {
+                  for (const dispose of disposers)
+                      dispose();
+                  if (mainDisposer !== null) {
+                      mainDisposer();
+                      mainDisposer = null;
+                  }
+              };
+          }), "ca-mode: conditional hero main shell");
       }
       const plugin = {
           name: "skill-studio-ca-mode",

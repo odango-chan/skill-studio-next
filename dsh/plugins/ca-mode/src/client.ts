@@ -44,8 +44,13 @@ interface UiSessionLike {
         readonly key?: unknown;
         readonly props?: Readonly<Record<string, unknown>>;
       };
+      subscribe?(listener: () => void): () => void;
     };
   };
+}
+
+interface UiWorkspaceLike {
+  openWorkspace(workspaceId: string, beforeOpen?: (sessionId: string) => void): Promise<void>;
 }
 
 interface LocaleSnapshotLike {
@@ -64,6 +69,10 @@ interface CaModeLocaleService {
 interface CaModeSlotsService {
   inject(key: string, callback: () => () => void): () => void;
   register(options: Record<string, unknown>, component: unknown): () => void;
+}
+
+interface CaHeroMainProps {
+  readonly renderFactorySlot: (name: string, props: Readonly<Record<string, unknown>>) => unknown;
 }
 
 /** The subset of the Cordis client context this plugin uses. */
@@ -161,7 +170,7 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
     if (!active) return null;
     return props.t?.("home.guide") ?? null;
   };
-  /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
+  /** CA Mode hero title/subtitle above the native Workspace controls. */
   const CaModeHomeDock = (props: SlotComponentProps): unknown => {
     const active = useCaModeBlankHome(ctx, props.sessionId);
     if (!active) return null;
@@ -170,17 +179,21 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
     return React.createElement(
       "div",
       {
-        "data-skill-studio": "ca-mode-home",
+        "data-skill-studio": "ca-mode-hero-title",
         style: {
+          // The dock is a direct flex item of the native hero stack through
+          // display:contents slot outlets. Negative order moves it above the
+          // native hero title row, while the workspace row and composer stay
+          // in their original order.
+          order: -1,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: "4px",
+          gap: "2px",
           maxWidth: "100%",
           padding: "0 16px 8px",
           textAlign: "center",
           fontFamily: "inherit",
-          lineHeight: 1.45,
         },
       },
       React.createElement(
@@ -188,12 +201,13 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
         {
           style: {
             color: "var(--dsw-alias-label-primary)",
-            fontSize: "14px",
-            fontWeight: 600,
+            fontSize: "26px",
+            fontWeight: 500,
+            lineHeight: "32px",
             overflowWrap: "anywhere",
           },
         },
-        t("home.subtitle"),
+        t("home.title"),
       ),
       React.createElement(
         "div",
@@ -201,12 +215,40 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
           style: {
             color: "var(--dsw-alias-label-secondary)",
             fontSize: "12px",
+            lineHeight: "18px",
             overflowWrap: "anywhere",
           },
         },
-        t("home.tagline"),
+        t("home.subtitle"),
       ),
     );
+  };
+  /**
+   * The shipped main Conversation occurrence does not pass the `headline`
+   * owner prop to `conversation.content`. Replacing the `main.conversation`
+   * single slot only while this is the CA blank home lets us call the official
+   * factory with `headline: ""`; an empty string suppresses both the default
+   * title and preview badge while the localized CA title above supplies the
+   * visible copy. The registration is disposed as soon as the Session leaves
+   * the CA blank-home state, restoring the shipped shell unchanged.
+   */
+  const CaHeroMain = (props: CaHeroMainProps): unknown => {
+    const uiWorkspace =
+      typeof ctx.get === "function"
+        ? ctx.get<UiWorkspaceLike>("uiWorkspace")
+        : (undefined as UiWorkspaceLike | undefined);
+    return props.renderFactorySlot("conversation.content", {
+      variant: "main",
+      phase: "hero",
+      hero: true,
+      headline: "",
+      onWorkspaceSelected: (workspaceId: string, adopt: (sessionId: string) => void) => {
+        if (uiWorkspace === undefined) {
+          return Promise.reject(new Error("uiWorkspace service unavailable"));
+        }
+        return uiWorkspace.openWorkspace(workspaceId, adopt);
+      },
+    });
   };
   ctx.effect(
     () => locale.register(CA_MODE_LOCALE_NAMESPACE, { zh, en }),
@@ -246,6 +288,42 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
         ),
       ),
     "ca-mode: conversation home dock slot",
+  );
+  ctx.effect(
+    () =>
+      slots.inject("main.conversation", () => {
+        let mainDisposer: (() => void) | null = null;
+        const syncMainShell = (): void => {
+          const shouldReplace = isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined);
+          if (shouldReplace && mainDisposer === null) {
+            mainDisposer = slots.register(
+              { name: "main.conversation", priority: -100 },
+              CaHeroMain,
+            );
+          } else if (!shouldReplace && mainDisposer !== null) {
+            mainDisposer();
+            mainDisposer = null;
+          }
+        };
+        const disposers: Array<() => void> = [];
+        const list = ctx.sessions?.list;
+        if (list !== undefined) disposers.push(list.subscribe(syncMainShell));
+        const ui =
+          typeof ctx.get === "function"
+            ? ctx.get<UiSessionLike>("uiSession")
+            : (undefined as UiSessionLike | undefined);
+        const current = ui?.adapter?.current;
+        if (current?.subscribe !== undefined) disposers.push(current.subscribe(syncMainShell));
+        syncMainShell();
+        return () => {
+          for (const dispose of disposers) dispose();
+          if (mainDisposer !== null) {
+            mainDisposer();
+            mainDisposer = null;
+          }
+        };
+      }),
+    "ca-mode: conditional hero main shell",
   );
 }
 

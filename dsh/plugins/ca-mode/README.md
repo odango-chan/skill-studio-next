@@ -16,8 +16,15 @@ It is intentionally small:
 - the browser half registers one DSH locale namespace (`skillStudio.caMode`)
   with `zh` and `en` dictionaries and follows the active DSH locale through the
   official `ctx.locale` service. In a blank Session using the `ca` preset it
-  contributes the composer guide and a compact subtitle/tagline through official
+  contributes the composer guide and the CA Mode title/subtitle through official
   slots. It never registers a second i18n runtime or language selector;
+- the CA blank home passes the official `conversation.content` owner prop
+  `headline` through a conditional `main.conversation` replacement and places
+  the title/subtitle in the official `conversation.input.dock` list with a flex
+  order above the native Workspace controls. The replacement exists only while
+  the current main Session is the CA blank home; leaving that state restores
+  the shipped main shell unchanged. No upstream source, DOM, CSS or private
+  interface is modified;
 - in a managed C instance, the extension serves `vscode.env.language` on the
   existing loopback adapter. The browser half applies the mapped DSH locale
   (`zh` or `en`, unsupported languages fall back to `en`) with
@@ -69,13 +76,18 @@ The editor (`ca/editor.open`) hook is not implemented by this bundle.
 
 ## Pinned-version limitations
 
-DeepSeek Harness `0.3.0-rc.2` has no official Slot for the main new-session
-headline. Only an embedded `conversation.content` Factory occurrence accepts a
-`headline` prop; the main occurrence used by the new-session page does not.
-The CA Mode title therefore cannot replace `Into the Unknown` through the
-official Slot API in this version. This bundle does not patch upstream source,
-inject CSS/DOM, or shadow the shipped `main` panel to fake it. The blocked
-scenario and the minimal upstream change are tracked in the engineering Issue.
+DeepSeek Harness `0.3.0-rc.5` still has no official `conversation.hero.headline`
+Slot. The `conversation.content` Factory has an owner prop `headline`, and an
+embedded occurrence may pass it; the shipped main occurrence
+(`ConversationMainPanel`) does not. The bundle therefore conditionally shadows
+the single `main.conversation` Slot only during the CA blank home, calls the
+official Factory with `headline: ""` (suppressing the default title and preview
+badge), and renders the localized title/subtitle through the official
+`conversation.input.dock` list. The shipped `conversation.header` child is
+declared by the original `main.conversation` entry and cannot be redeclared by
+a replacement; the header is not rendered during this CA blank-home-only
+replacement, and all other states use the original shell. This bundle does not
+patch upstream source, inject CSS/DOM, or use a private interface.
 
 The same version stores user-declared Agent Preset metadata as plain strings and
 localizes only shipped preset ids. The `ca` preset uses the English fallback

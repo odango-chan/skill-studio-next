@@ -72,7 +72,11 @@ moduleLoader._load = function load(request, parent, isMain) {
 const { default: plugin } = await import("../src/client.js");
 
 function createSlotsService(): FakeSlotsService {
-  const declared = new Set(["conversation.input.placeholder", "conversation.input.dock"]);
+  const declared = new Set([
+    "conversation.input.placeholder",
+    "conversation.input.dock",
+    "main.conversation",
+  ]);
   const registrations = new Map<string, RegistrationRecord>();
   const controllers: InjectController[] = [];
 
@@ -210,12 +214,13 @@ describe("CA Mode client slot lifecycle", () => {
       "conversation.input.dock:skill-studio-ca-mode-home",
       "conversation.input.placeholder:skill-studio-ca-mode-guide",
     ]);
-    expect(services.slots.controllers).toHaveLength(2);
+    expect(services.slots.controllers).toHaveLength(3);
     expect(services.locale.activeNamespaces.size).toBe(1);
     expect(ctx.labels()).toEqual([
       "ca-mode: locale dictionary",
       "ca-mode: conversation guide slot",
       "ca-mode: conversation home dock slot",
+      "ca-mode: conditional hero main shell",
     ]);
 
     ctx.dispose();
@@ -319,6 +324,92 @@ describe("CA Mode client slot lifecycle", () => {
     expect(createElement).not.toHaveBeenCalled();
     expect(dockComponent?.({ sessionId: "session-ca", t: (key) => key })).not.toBeNull();
     expect(createElement).toHaveBeenCalled();
+
+    ctx.dispose();
+    expect(services.slots.registrations.size).toBe(0);
+  });
+
+  it("replaces the main Conversation shell only while the CA blank home is active", () => {
+    const services = createServices();
+    const listeners = new Set<() => void>();
+    let snapshot = {
+      byId: {
+        "session-ca": {
+          blank: true,
+          projectionValues: { agentPreset: "ca" },
+          retainedBy: { mainView: 1 },
+        },
+      } as Record<
+        string,
+        {
+          blank: boolean;
+          projectionValues: { agentPreset: string };
+          retainedBy: { mainView: number };
+        }
+      >,
+    };
+    const sessions = {
+      list: {
+        getSnapshot: () => snapshot,
+        subscribe: (listener: () => void) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    };
+    const ctx = createContext(services, sessions);
+    plugin.apply(ctx.context);
+
+    const main = services.slots.registrations.get("main.conversation:main.conversation");
+    expect(main?.options.priority).toBe(-100);
+    if (main === undefined) throw new Error("main.conversation replacement was not registered");
+    const renderFactorySlot = vi.fn((..._args: unknown[]) => ({ type: "factory" }));
+    (main.component as (props: unknown) => unknown)({ renderFactorySlot });
+    expect(renderFactorySlot).toHaveBeenCalledWith(
+      "conversation.content",
+      expect.objectContaining({
+        variant: "main",
+        phase: "hero",
+        hero: true,
+        headline: "",
+      }),
+    );
+
+    snapshot = {
+      byId: {
+        "session-ca": {
+          blank: false,
+          projectionValues: { agentPreset: "ca" },
+          retainedBy: { mainView: 1 },
+        },
+      },
+    };
+    for (const listener of listeners) listener();
+    expect(services.slots.registrations.has("main.conversation:main.conversation")).toBe(false);
+
+    snapshot = {
+      byId: {
+        "session-ca": {
+          blank: true,
+          projectionValues: { agentPreset: "standard" },
+          retainedBy: { mainView: 1 },
+        },
+      },
+    };
+    for (const listener of listeners) listener();
+    expect(services.slots.registrations.has("main.conversation:main.conversation")).toBe(false);
+
+    snapshot = {
+      byId: {
+        "session-ca": {
+          blank: true,
+          projectionValues: { agentPreset: "ca" },
+          retainedBy: { mainView: 1 },
+        },
+      },
+    };
+    for (const listener of listeners) listener();
+    expect(services.slots.registrations.has("main.conversation:main.conversation")).toBe(true);
 
     ctx.dispose();
     expect(services.slots.registrations.size).toBe(0);
