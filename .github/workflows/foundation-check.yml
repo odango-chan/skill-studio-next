@@ -89,6 +89,37 @@ jobs:
           node scripts/dsh-for-vscode/shared-host-real-transport-poc.mjs
           if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-upstream transport POC failed" }
 
+      - name: Install pinned Playwright and Chromium
+        shell: pwsh
+        run: |
+          $pwRoot = Join-Path $env:RUNNER_TEMP "ssn-playwright-1.61.1"
+          $browserRoot = Join-Path $env:RUNNER_TEMP "ssn-playwright-browsers"
+          New-Item -ItemType Directory -Force -Path $pwRoot, $browserRoot | Out-Null
+          npm install --prefix $pwRoot --no-save --no-package-lock "playwright@1.61.1"
+          if ($LASTEXITCODE -ne 0) { throw "Playwright install failed" }
+          $env:PLAYWRIGHT_BROWSERS_PATH = $browserRoot
+          $playwrightCli = Join-Path $pwRoot "node_modules\.bin\playwright.cmd"
+          & $playwrightCli install chromium
+          if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium install failed" }
+          "SSN_PLAYWRIGHT_PACKAGE=$(Join-Path $pwRoot 'node_modules\playwright')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PLAYWRIGHT_BROWSERS_PATH=$browserRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-session-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real DSH two-window Session isolation acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-session-isolation-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-host Session isolation POC failed" }
+
+      - name: Upload sanitized Session isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-session-isolation-windows
+          path: ${{ runner.temp }}/shared-host-session-isolation.json
+          if-no-files-found: warn
+          retention-days: 7
+
   extension-pack:
     name: Demo VSIX artifact / windows-latest
     runs-on: windows-latest
