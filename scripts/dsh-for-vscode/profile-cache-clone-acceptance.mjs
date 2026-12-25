@@ -13,7 +13,11 @@ import path from "node:path";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { buildDshWebArgs, buildSpawnArgs, parseLaunchLine } from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
+import {
+  buildDshWebArgs,
+  buildSpawnArgs,
+  parseLaunchLine,
+} from "../../extensions/dsh-for-vscode/dist/instance/launcher.js";
 
 const PROFILE = "skillstudio";
 const EXPECTED_DSH_VERSION = "0.2.2-rc.5";
@@ -44,7 +48,10 @@ function readJson(file) {
 function isInside(candidate, parent) {
   const child = path.resolve(candidate).toLowerCase();
   const ancestor = path.resolve(parent).toLowerCase();
-  return child === ancestor || child.startsWith(ancestor.endsWith(path.sep) ? ancestor : ancestor + path.sep);
+  return (
+    child === ancestor ||
+    child.startsWith(ancestor.endsWith(path.sep) ? ancestor : ancestor + path.sep)
+  );
 }
 
 function getManifest(home) {
@@ -59,10 +66,12 @@ function getManifest(home) {
 
 function validateProfile(home, extensionPath) {
   const manifest = getManifest(home);
-  const deps = manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
-  const bundles = Array.isArray(manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles)
-    ? manifest.dsh.profile.bundles
-    : [];
+  const deps =
+    manifest.dependencies && typeof manifest.dependencies === "object" ? manifest.dependencies : {};
+  const bundles =
+    Array.isArray(manifest.dsh && manifest.dsh.profile && manifest.dsh.profile.bundles)
+      ? manifest.dsh.profile.bundles
+      : [];
   const resourceRoot = path.join(extensionPath, "resources", "b-plugins");
   const result = [];
   for (const packageName of PACKAGES) {
@@ -160,20 +169,25 @@ function copyAtomic(sourceHome, stagingHome, cloneHome) {
   if (fs.existsSync(stagingHome) || fs.existsSync(cloneHome)) {
     throw new Error("staging or clone destination already exists; refusing overwrite");
   }
-  fs.cpSync(sourceHome, stagingHome, {
-    recursive: true,
-    dereference: false,
-    verbatimSymlinks: true,
-    preserveTimestamps: true,
-    errorOnExist: true,
-    force: false,
-  });
-  const linkResult = verifyCopiedLinks(sourceHome, stagingHome);
-  fs.renameSync(stagingHome, cloneHome);
+  try {
+    fs.cpSync(sourceHome, stagingHome, {
+      recursive: true,
+      dereference: false,
+      verbatimSymlinks: true,
+      preserveTimestamps: true,
+      errorOnExist: true,
+      force: false,
+    });
+    const linkResult = verifyCopiedLinks(sourceHome, stagingHome);
+    fs.renameSync(stagingHome, cloneHome);
+    return linkResult;
+  } catch (error) {
+    fs.rmSync(stagingHome, { recursive: true, force: true });
+    throw error;
+  }
   if (!fs.existsSync(path.join(cloneHome, "profiles", PROFILE, "package.json"))) {
     throw new Error("atomic publish did not produce a complete profile");
   }
-  return linkResult;
 }
 
 function bootEntriesFromHtml(html) {
@@ -230,7 +244,7 @@ function stopChild(child) {
 }
 
 async function bootAndVerify(launcher, cloneHome) {
-  const args = ["web"].concat(buildDshWebArgs({ profile: PROFILE, port: 0 }));
+  const args = ["web", ...buildDshWebArgs({ profile: PROFILE, port: 0 })];
   const command = buildSpawnArgs({ command: launcher, args: [], label: "pinned-dsh" }, args, {
     platform: process.platform,
   });
@@ -386,7 +400,11 @@ async function main() {
       extensionVersion: extensionManifest.version || null,
     },
     profile: PROFILE,
-    timings: { copyMs: copyMs, clonedHostLaunchMs: boot.launchMs, bootDocumentMs: boot.bootDocumentMs },
+    timings: {
+      copyMs,
+      clonedHostLaunchMs: boot.launchMs,
+      bootDocumentMs: boot.bootDocumentMs,
+    },
     sourceValidation: sourceValidation,
     cloneValidation: cloneValidation,
     linkValidation: linkValidation,
