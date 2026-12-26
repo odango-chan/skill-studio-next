@@ -61,7 +61,7 @@ try {
   while (Date.now() < logDeadline) {
     try {
       const log = fs.readFileSync(logFile, "utf8");
-      const match = /armed pid=(\\d+)/u.exec(log);
+      const match = /armed pid=(\d+)/u.exec(log);
       if (match) { supervisorPid = Number(match[1]); break; }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -83,7 +83,7 @@ try {
     descendantTerminatedByKeeper: !alive(descendantPid),
     keeperRecordedSupervisorExit: true,
   };
-  process.stdout.write(`${JSON.stringify(result)}\\n`);
+  process.stdout.write(`${JSON.stringify(result)}\n`);
 } finally {
   if (Number.isInteger(supervisorPid) && supervisorPid > 0 && alive(supervisorPid)) {
     try { process.kill(supervisorPid, "SIGKILL"); } catch {}
