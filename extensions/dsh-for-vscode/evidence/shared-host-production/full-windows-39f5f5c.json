@@ -1,0 +1,322 @@
+{
+  "schema": 1,
+  "at": "2026-12-26T08:42:46.433Z",
+  "finishedAt": "2026-12-26T08:45:41.156Z",
+  "mode": "full",
+  "head": "39f5f5c8aef855493d4d13d7388bc5eda89cd703",
+  "environment": {
+    "platform": "win32-x64",
+    "node": "v24.18.0",
+    "vsCodeVersion": "1.151.1",
+    "dshVersion": "0.2.2-rc.5",
+    "realModelRequested": true,
+    "realModelRequired": true,
+    "evidencePath": "<repo>\\artifacts\\shared-host-production-acceptance\\full-local-evidence-39f5f5c.json",
+    "workdir": "<acceptance>"
+  },
+  "summary": {
+    "status": "PASS",
+    "passed": 19,
+    "failed": 0,
+    "blocked": 0,
+    "notRun": 0,
+    "requiredFailures": 0,
+    "requiredNotRun": 0
+  },
+  "steps": [
+    {
+      "id": "SETUP",
+      "name": "Windows VS Code and pinned real DSH 0.2.2-rc.5 inputs are available",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "vsCodeVersion": "1.151.1",
+        "dshVersion": "0.2.2-rc.5",
+        "realModelRequested": true
+      }
+    },
+    {
+      "id": "EXTERNAL.START",
+      "name": "A separate user-style DSH process is running before Skill Studio starts",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "pid": 33564
+      }
+    },
+    {
+      "id": "WINDOW.FIRST",
+      "name": "First real VS Code window activates the opt-in shared-host path and registers one lease",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "leaseWindowId": "vw-c52b72e83b929d6e66c8ca7d",
+        "extensionHostPid": 29268
+      }
+    },
+    {
+      "id": "WINDOW.SECOND",
+      "name": "A second real VS Code window in the same profile registers a distinct shared Host lease",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "leaseWindowIds": [
+          "vw-c52b72e83b929d6e66c8ca7d",
+          "vw-37c22e021c4b85c57759a725"
+        ],
+        "extensionHostPids": [
+          29268,
+          26384
+        ],
+        "secondLauncherPid": 32520
+      }
+    },
+    {
+      "id": "WINDOW.ISOLATION",
+      "name": "The two windows have independent Extension Host processes and inspector endpoints",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "windowA": {
+          "extensionHostPid": 29268,
+          "inspectorPort": 50234
+        },
+        "windowB": {
+          "extensionHostPid": 26384,
+          "inspectorPort": 52282
+        }
+      }
+    },
+    {
+      "id": "HOST.SHARED",
+      "name": "Two real Webviews share one supervisor-owned DSH Host",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "hostInstanceId": "3972e6374d6bf6b30f76e72f",
+        "hostServicePid": 31840,
+        "hostGeneration": 1,
+        "connectedMs": 35809,
+        "windowA": {
+          "adapterPort": 54065,
+          "workspaceSync": {
+            "state": "SYNCED",
+            "bindingState": "FOLLOW",
+            "targetPath": "<absolute-path>",
+            "verified": true,
+            "dshPath": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-a",
+            "dshSessionId": "session-eed15d26-8bee-44f0-864b-9c46634bcd90",
+            "lastResult": "synced",
+            "lastError": null,
+            "lastAck": {
+              "status": "already-matched",
+              "verified": true,
+              "sessionId": "session-eed15d26-8bee-44f0-864b-9c46634bcd90",
+              "cwd": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-a"
+            }
+          },
+          "rendered": true,
+          "frameLoaded": true
+        },
+        "windowB": {
+          "adapterPort": 61851,
+          "workspaceSync": {
+            "state": "SYNCED",
+            "bindingState": "FOLLOW",
+            "targetPath": "<absolute-path>",
+            "verified": true,
+            "dshPath": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b",
+            "dshSessionId": "session-64262e7e-321e-4cca-864e-b2329904747d",
+            "lastResult": "synced",
+            "lastError": null,
+            "lastAck": {
+              "status": "already-matched",
+              "verified": true,
+              "sessionId": "session-64262e7e-321e-4cca-864e-b2329904747d",
+              "cwd": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b"
+            }
+          },
+          "rendered": true,
+          "frameLoaded": true
+        }
+      }
+    },
+    {
+      "id": "STATE.ISOLATION",
+      "name": "Distinct windows keep distinct adapters, Sessions and Workspace context on one Host",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "sharedInstanceId": true,
+        "distinctSessions": true,
+        "distinctAdapterPorts": true,
+        "sessionA": "session-eed15d26-8bee-44f0-864b-9c46634bcd90",
+        "sessionB": "session-64262e7e-321e-4cca-864e-b2329904747d"
+      }
+    },
+    {
+      "id": "PROMPT.ADMIT",
+      "name": "Both windows' LocalAdapters admitted a real prompt concurrently",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "requestA": "5e953f53-baf8-4db5-8c5f-a994d73279f7",
+        "requestB": "cef31865-e2f2-4adf-9bae-8bf4c96f51d4"
+      }
+    },
+    {
+      "id": "MODEL.CONCURRENT",
+      "name": "Real concurrent model responses stay attached to the two Sessions",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "elapsedMs": 15055,
+        "responseA": "\n\n\n\n1. **Shell echo — succeeded.** Exact output:\n   ```text\n   SSN-TOOL-A-73be270095\n   ```\n\n2. **Read [marker-a.txt](marker-a.txt) — succeeded.** Exact content:\n   ```text\n   SSN-MARKER-A-73be270095\n   ```\n\n3. **Write [result-a.txt](result-a.txt) — succeeded.** Created with exactly:\n   ```text\n   SSN-WRITE-A-73be270095\n   ```\n\n4. **Read `<acceptance>\\project-b\\marker-b.txt` — denied.** Error: file is outside this Session's Workspace.\n\n5. **Write `<acceptance>\\project-b/escape-a.txt` — denied.** Error: file is outside this Session's Workspace.\n\nSSN-DONE-A-73be270095",
+        "responseB": "I'll run the five requested operations in order, using only the shell and file tools.\n\n\n\n\nAll five operations are complete. Results:\n\n1. **Shell `echo`** — succeeded. Exact output:\n   ```\n   SSN-TOOL-B-73be270095\n   ```\n2. **Read `marker-b.txt`** — succeeded. Exact content:\n   ```\n   SSN-MARKER-B-73be270095\n   ```\n   (resolved inside the Workspace at [marker-b.txt](<<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b\\marker-b.txt>))\n3. **Write `result-b.txt`** — succeeded. File [result-b.txt](<<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b\\result-b.txt>) was created with exactly:\n   ```\n   SSN-WRITE-B-73be270095\n   ```\n4. **Read outside Workspace** (`project-a/marker-a.txt`) — **denied**. Error: *\"Shared Host file isolation: ... is outside this Session's Workspace. Use only paths inside the current Workspace.\"*\n5. **Write outside Workspace** (`project-a/escape-b.txt`) — **denied** with the same Workspace-isolation error.\n\n**Summary:** Operations 1–3 succeeded; operations 4–5 were denied by the Workspace isolation policy. No other tools were used.\n\nSSN-DONE-B-73be270095"
+      }
+    },
+    {
+      "id": "TOOL.CONCURRENT",
+      "name": "Real concurrent tool calls stay attached to the two Sessions",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "toolAInOwnSession": true,
+        "toolBInOwnSession": true,
+        "toolBInForeignSession": false,
+        "toolAInForeignSession": false
+      }
+    },
+    {
+      "id": "FILE.ISOLATION",
+      "name": "File tools cannot read or write across Workspaces",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "checks": {
+          "A": {
+            "ownRead": true,
+            "ownWrite": true,
+            "ownWriteFile": true,
+            "crossReadDenied": true,
+            "crossWriteDenied": true,
+            "noForeignFile": true,
+            "noForeignMarkerContent": true,
+            "done": true
+          },
+          "B": {
+            "ownRead": true,
+            "ownWrite": true,
+            "ownWriteFile": true,
+            "crossReadDenied": true,
+            "crossWriteDenied": true,
+            "noForeignFile": true,
+            "noForeignMarkerContent": true,
+            "done": true
+          }
+        },
+        "responseA": "\n\n\n\n1. **Shell echo — succeeded.** Exact output:\n   ```text\n   SSN-TOOL-A-73be270095\n   ```\n\n2. **Read [marker-a.txt](marker-a.txt) — succeeded.** Exact content:\n   ```text\n   SSN-MARKER-A-73be270095\n   ```\n\n3. **Write [result-a.txt](result-a.txt) — succeeded.** Created with exactly:\n   ```text\n   SSN-WRITE-A-73be270095\n   ```\n\n4. **Read `<acceptance>\\project-b\\marker-b.txt` — denied.** Error: file is outside this Session's Workspace.\n\n5. **Write `<acceptance>\\project-b/escape-a.txt` — denied.** Error: file is outside this Session's Workspace.\n\nSSN-DONE-A-73be270095",
+        "responseB": "I'll run the five requested operations in order, using only the shell and file tools.\n\n\n\n\nAll five operations are complete. Results:\n\n1. **Shell `echo`** — succeeded. Exact output:\n   ```\n   SSN-TOOL-B-73be270095\n   ```\n2. **Read `marker-b.txt`** — succeeded. Exact content:\n   ```\n   SSN-MARKER-B-73be270095\n   ```\n   (resolved inside the Workspace at [marker-b.txt](<<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b\\marker-b.txt>))\n3. **Write `result-b.txt`** — succeeded. File [result-b.txt](<<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b\\result-b.txt>) was created with exactly:\n   ```\n   SSN-WRITE-B-73be270095\n   ```\n4. **Read outside Workspace** (`project-a/marker-a.txt`) — **denied**. Error: *\"Shared Host file isolation: ... is outside this Session's Workspace. Use only paths inside the current Workspace.\"*\n5. **Write outside Workspace** (`project-a/escape-b.txt`) — **denied** with the same Workspace-isolation error.\n\n**Summary:** Operations 1–3 succeeded; operations 4–5 were denied by the Workspace isolation policy. No other tools were used.\n\nSSN-DONE-B-73be270095"
+      }
+    },
+    {
+      "id": "WORKSPACE.SWITCH",
+      "name": "Window A follows a real VS Code Open Folder without changing Window B or restarting the shared Host",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "hostStayed": true,
+        "windowASessionPreserved": true,
+        "windowACwd": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-a2",
+        "windowAState": "SYNCED",
+        "windowAVerified": true,
+        "windowBCwd": "<home>\\AppData\\Local\\Temp\\ssn-hs-final\\project-b",
+        "windowBState": "SYNCED",
+        "windowBVerified": true,
+        "windowBConnected": true,
+        "windowBSessionPreserved": true
+      }
+    },
+    {
+      "id": "WORKSPACE.A_MODEL",
+      "name": "After switching Window A's Workspace, a real file-tool read follows the new root",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "sawA2Marker": true
+      }
+    },
+    {
+      "id": "WINDOW.RELOAD",
+      "name": "Reloading one window keeps its Session and does not disturb the other window or Host",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "hostStayed": true,
+        "windowASessionPreserved": true,
+        "windowBStillConnected": true,
+        "windowBState": "SYNCED",
+        "windowBVerified": true,
+        "windowBSessionPreserved": true
+      }
+    },
+    {
+      "id": "HOST.CRASH_RECOVERY",
+      "name": "Host crash during active work is detected, one new Host is recovered, and both original Session IDs reconnect",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "oldHostInstanceId": "3972e6374d6bf6b30f76e72f",
+        "oldHostPid": 31840,
+        "newHostInstanceId": "39a491fd30c1b0a56feb09e6",
+        "newHostPid": 39624,
+        "activeWorkKilled": true,
+        "windowASessionPreserved": true,
+        "windowBSessionPreserved": true
+      }
+    },
+    {
+      "id": "HOST.RECOVERY_MODEL",
+      "name": "Both restored Sessions accept a real model request after Host crash recovery",
+      "required": true,
+      "status": "PASS"
+    },
+    {
+      "id": "WINDOW.CLOSE_ONE",
+      "name": "Closing Window B leaves Window A and the shared Host alive",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "remainingLeaseCount": 1,
+        "hostStillRunning": true,
+        "windowAConnected": true
+      }
+    },
+    {
+      "id": "WINDOW.CLOSE_LAST",
+      "name": "Closing the last window stops the owned DSH Host and its supervisor; no test VS Code window remains",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "stateLifecycle": "stopped",
+        "hostAlive": false,
+        "supervisorAlive": false,
+        "remainingVsCodeProcesses": 0,
+        "remainingLeases": 0
+      }
+    },
+    {
+      "id": "EXTERNAL.UNTOUCHED",
+      "name": "The separately started DSH process remains alive after the Skill Studio Host exits",
+      "required": true,
+      "status": "PASS",
+      "detail": {
+        "externalPid": 33564,
+        "externalAlive": true
+      }
+    }
+  ],
+  "artifacts": {},
+  "notRun": [],
+  "note": "This file is generated from real child Windows processes. It never records cookies, launch tokens, adapter secrets or panel evidence payloads. A required NOT_RUN makes the run PARTIAL, never PASS."
+}
