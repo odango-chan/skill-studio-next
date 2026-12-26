@@ -167,6 +167,7 @@ export class SharedHostSupervisor {
   private readonly now: () => number;
   private readonly env: NodeJS.ProcessEnv;
   private readonly platform: NodeJS.Platform;
+  private readonly brokerDebug: boolean;
   private readonly createBackend: (
     config: SharedHostSupervisorConfig,
     log: LogSink,
@@ -235,6 +236,7 @@ export class SharedHostSupervisor {
     this.now = options.now ?? (() => Date.now());
     this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
+    this.brokerDebug = this.env.SSN_SHARED_HOST_BROKER_DEBUG === "1";
     this.onStopped = options.onStopped;
     this.createBackend =
       options.createBackend ?? ((config, log) => this.buildDefaultBackend(config, log));
@@ -731,12 +733,25 @@ export class SharedHostSupervisor {
       await this.handleRpc(request, response);
       return;
     }
+    if (this.brokerDebug) {
+      this.log("sharedHost.broker.request", {
+        method: request.method ?? null,
+        path: parsedPath,
+      });
+    }
     handleBrokerHttp(request, response, this.brokerLookup(), (event, data) =>
       this.log(event, data),
     );
   }
 
   private handleUpgrade(request: http.IncomingMessage, socket: Duplex, head: Buffer): void {
+    if (this.brokerDebug) {
+      let pathname = request.url ?? "/";
+      try {
+        pathname = new URL(pathname, "http://shared-host.invalid").pathname;
+      } catch {}
+      this.log("sharedHost.broker.upgrade-request", { path: pathname });
+    }
     handleBrokerUpgrade(request, socket, head, this.brokerLookup(), (event, data) =>
       this.log(event, data),
     );
@@ -981,7 +996,15 @@ export class SharedHostSupervisor {
     }
     this.manualStop = false;
     this.hostExpected = true;
-    this.hostLifecycle = this.hostAuth === null ? "starting" : "recovering";
+    // A routine ensure-host from another window must not make a healthy Host
+    // look as if its generation disappeared. That transient state would make
+    // other windows observe a false "host-ready" transition and force-reconnect
+    // their Webviews unnecessarily.
+    if (this.hostAuth === null) {
+      this.hostLifecycle = "starting";
+    } else if (this.hostLifecycle !== "running" && this.hostLifecycle !== "recovering") {
+      this.hostLifecycle = "recovering";
+    }
     this.persistState();
     try {
       const backend = this.backendOrThrow();

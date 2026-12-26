@@ -49,6 +49,81 @@ jobs:
         if: runner.os == 'Windows'
         run: node -e "if (require('node:fs').existsSync('.vscode-test')) process.exit(1)"
 
+  shared-host-production-lifecycle:
+    name: Shared Host production lifecycle / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # Test the exact PR head (not the synthetic merge commit) so evidence can
+      # be tied to a reportable commit SHA.
+      - name: Checkout pinned PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled B plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH CLI for the real lifecycle gate
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $launcher = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $launcher)) { throw "Pinned DSH launcher was not installed" }
+          "SSN_DSH_LAUNCHER=$launcher" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real Windows dual-window Shared Host lifecycle acceptance
+        shell: pwsh
+        env:
+          SSN_ACCEPTANCE_MODEL: "0"
+          SSN_ACCEPTANCE_EVIDENCE_PATH: ${{ runner.temp }}\shared-host-production-lifecycle.json
+          SSN_ACCEPTANCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          SSN_ACCEPTANCE_VSCODE_VERSION: "1.150.0"
+        run: |
+          node scripts/dsh-for-vscode/shared-host-production-acceptance.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Shared Host lifecycle acceptance failed" }
+          $evidence = Get-Content -LiteralPath $env:SSN_ACCEPTANCE_EVIDENCE_PATH -Raw | ConvertFrom-Json
+          if ($evidence.summary.requiredFailures -gt 0 -or $evidence.summary.blocked -gt 0) {
+            throw "Shared Host lifecycle evidence has required failures or blocked gates"
+          }
+          # This workflow has no model credentials. It must remain PARTIAL with
+          # MODEL.CONCURRENT / TOOL.CONCURRENT / FILE.ISOLATION explicitly NOT_RUN,
+          # never be reported as the full real-model acceptance.
+          if ($evidence.summary.status -ne "PARTIAL") {
+            throw "Lifecycle-only run did not retain explicit NOT_RUN model/tool/file gates"
+          }
+          if ($evidence.environment.realModelRequested -ne $false) {
+            throw "Lifecycle-only run unexpectedly claimed real model coverage"
+          }
+          $evidence.steps | Where-Object { $_.id -in @("MODEL.CONCURRENT", "TOOL.CONCURRENT", "FILE.ISOLATION") } |
+            ForEach-Object {
+              if ($_.status -ne "NOT_RUN") { throw "Model-dependent gate was not honestly marked NOT_RUN: $($_.id)" }
+            }
+
+      - name: Upload Shared Host lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-host-production-lifecycle-windows
+          path: ${{ runner.temp }}/shared-host-production-lifecycle.json
+          if-no-files-found: warn
+          retention-days: 14
+
   extension-pack:
     name: Demo VSIX artifact / windows-latest
     runs-on: windows-latest
