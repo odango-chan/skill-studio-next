@@ -207,6 +207,63 @@ function codeProcessesForUserData(userData) {
     }));
 }
 
+// Return every Code.exe process belonging to this disposable profile. The
+// force-close scenario terminates these exact PIDs individually; it must not
+// use taskkill /T because the Windows Job Object keeper is intentionally a
+// descendant of an Extension Host and must survive long enough to reap leases.
+function codePidsForUserData(userData) {
+  return codeProcessesForUserData(userData).map((entry) => entry.pid);
+}
+
+function processSnapshotForUserData(userData) {
+  const escaped = userData.replace(/'/gu, "''");
+  const raw = runPowerShell(
+    "$needle = '" + escaped + "'; " +
+      "@(Get-CimInstance Win32_Process | Where-Object { " +
+      "$_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($needle.ToLower()) " +
+      "} | Select-Object Name,ProcessId,ParentProcessId,CommandLine) | ConvertTo-Json -Depth 3 -Compress",
+  );
+  if (raw === "") return [];
+  const parsed = JSON.parse(raw);
+  const entries = Array.isArray(parsed) ? parsed : [parsed];
+  return entries.map((entry) => {
+    const commandLine = String(entry.CommandLine ?? "");
+    const name = String(entry.Name ?? "");
+    const role =
+      name.toLowerCase() === "code.exe"
+        ? "vscode"
+        : /shared-host-supervisor-job\\.ps1/iu.test(commandLine)
+          ? "windows-keeper"
+          : /supervisor\\.js/iu.test(commandLine)
+            ? "supervisor"
+            : /dsh/iu.test(commandLine)
+              ? "dsh-or-launcher"
+              : "other";
+    return {
+      name,
+      pid: Number(entry.ProcessId),
+      parentPid: Number(entry.ParentProcessId),
+      role,
+    };
+  });
+}
+
+function killExactProcess(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return { pid, killed: false, reason: "invalid-pid" };
+  const result = spawnSync("taskkill", ["/PID", String(pid), "/F"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 15_000,
+  });
+  return {
+    pid,
+    killed: result.status === 0,
+    status: result.status,
+    error: result.error ? String(result.error) : undefined,
+    stderr: String(result.stderr ?? "").trim().slice(0, 300),
+  };
+}
+
 function inspectPortsForUserData(userData) {
   const ports = [];
   for (const entry of codeProcessesForUserData(userData)) {
@@ -1881,21 +1938,27 @@ async function main() {
       waitForChatReady(forcePortB, projectB, 180_000),
     ]);
 
-    const forceRoots = mainPidsForUserData(userData);
+    const forceCodePids = codePidsForUserData(userData);
     assert(
-      forceRoots.length > 0,
-      "no exact VS Code root processes found for force-close acceptance",
+      forceCodePids.length > 0,
+      "no exact VS Code processes found for force-close acceptance",
     );
     const forceHostPid = forceTwoLeases.host?.servicePid ?? 0;
     const forceSupervisorPid = forceTwoLeases.owner?.pid ?? 0;
     const forceStartedAt = Date.now();
-    for (const pid of forceRoots) killExactProcessTree(pid);
+    const forceBeforeProcesses = processSnapshotForUserData(userData);
+    // Kill every VS Code process for this disposable profile by exact PID.
+    // Do not use /T: the PowerShell Job Object keeper must remain alive after
+    // its VS Code parent exits so the supervisor can observe lease expiry and
+    // perform the normal graceful Host shutdown.
+    const forceKillResults = forceCodePids.map((pid) => killExactProcess(pid));
     await waitFor(
       () => codeProcessesForUserData(userData).length === 0,
       30_000,
-      "all force-closed VS Code processes exit",
+      "all force-closed VS Code processes exit without terminating the keeper",
       500,
     );
+    const forceAfterVscodeExitProcesses = processSnapshotForUserData(userData);
     let forceStoppedState = null;
     try {
       forceStoppedState = await waitForState(
@@ -1905,18 +1968,22 @@ async function main() {
         "forced VS Code shutdown expires all leases and stops the owned Host",
       );
     } catch (error) {
-      // Preserve the failing evidence, then clean up the exact supervisor PID
-      // so a failed acceptance run does not leak the test-owned DSH process.
+      // Capture the still-running ownership chain before emergency cleanup.
+      const forceTimeoutProcesses = processSnapshotForUserData(userData);
       killExactProcessTree(forceSupervisorPid);
       record(
         "WINDOW.FORCE_CLOSE",
-        "Force-closing every owning VS Code process reaps all leases, supervisor and owned DSH Host",
+        "Force-closing all VS Code processes individually allows the keeper and supervisor to reap all leases and stop the owned DSH Host",
         true,
         "FAIL",
         {
-          killedVscodeRootPids: forceRoots,
+          killedVscodePids: forceCodePids,
+          killResults: forceKillResults,
           hostPid: forceHostPid,
           supervisorPid: forceSupervisorPid,
+          processesBefore: forceBeforeProcesses,
+          processesAfterVscodeExit: forceAfterVscodeExitProcesses,
+          processesAtTimeout: forceTimeoutProcesses,
           remainingVscodeProcesses: codeProcessesForUserData(userData).length,
           reason: String(error).slice(0, 800),
           elapsedMs: Date.now() - forceStartedAt,
@@ -1924,6 +1991,7 @@ async function main() {
       );
       throw error;
     }
+    const forceAfterStoppedProcesses = processSnapshotForUserData(userData);
     const forceHostAlive = isProcessAlive(forceHostPid);
     const forceSupervisorAlive = isProcessAlive(forceStoppedState.owner?.pid ?? forceSupervisorPid);
     const forceVscodeRemaining = codeProcessesForUserData(userData).length;
@@ -1939,7 +2007,8 @@ async function main() {
       true,
       forceClosePassed ? "PASS" : "FAIL",
       {
-        killedVscodeRootPids: forceRoots,
+        killedVscodePids: forceCodePids,
+        killResults: forceKillResults,
         hostPid: forceHostPid,
         supervisorPid: forceSupervisorPid,
         lifecycle: forceStoppedState.lifecycle,
@@ -1947,6 +2016,9 @@ async function main() {
         hostAlive: forceHostAlive,
         supervisorAlive: forceSupervisorAlive,
         remainingVscodeProcesses: forceVscodeRemaining,
+        processesBefore: forceBeforeProcesses,
+        processesAfterVscodeExit: forceAfterVscodeExitProcesses,
+        processesAfterStopped: forceAfterStoppedProcesses,
         elapsedMs: Date.now() - forceStartedAt,
         secondLauncherPid: forceSecond.pid ?? null,
       },
