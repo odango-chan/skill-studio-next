@@ -1728,7 +1728,9 @@ async function main() {
       Math.min(3, Number(process.env.SSN_ACCEPTANCE_REPEAT_CYCLES || 2)),
     );
     let previousHostInstanceId = stoppedState.host?.instanceId ?? null;
-    for (let cycle = 1; cycle <= repeatCycles; cycle += 1) {
+    // Cycle zero kills the complete VS Code tree, including the Windows keeper.
+    // Cycle one must then recover the same profile even if the state file is stale.
+    for (let cycle = 0; cycle <= repeatCycles; cycle += 1) {
       const cycleInspectorPort = await freePort();
       const cycleDebugPort = await freePort();
       const cycleFirst = startVscode(
@@ -1801,7 +1803,7 @@ async function main() {
         Boolean(cycleFactsB.record?.activeSessionId) &&
         cycleFactsA.record.activeSessionId !== cycleFactsB.record.activeSessionId;
       record(
-        `REPEAT.${cycle}.START`,
+        cycle === 0 ? "WINDOW.TREE_START" : `REPEAT.${cycle}.START`,
         `Same-profile repeat cycle ${cycle} starts one fresh Host and restores two isolated window Sessions`,
         true,
         cycleSessionsDistinct &&
@@ -1823,6 +1825,57 @@ async function main() {
           secondLauncherPid: cycleSecond.pid ?? null,
         },
       );
+      if (cycle === 0) {
+        const roots = mainPidsForUserData(userData);
+        assert(roots.length === 1 && roots[0] === mainPid, "expected one owned VS Code root");
+        const hostPid = cycleTwoLeases.host?.servicePid ?? 0;
+        const supervisorPid = cycleTwoLeases.owner?.pid ?? 0;
+        assert(
+          hostPid > 0 &&
+            supervisorPid > 0 &&
+            isProcessAlive(hostPid) &&
+            isProcessAlive(supervisorPid),
+          "missing live Host or supervisor before tree termination",
+        );
+        const started = Date.now();
+        const result = spawnSync("taskkill", ["/PID", String(roots[0]), "/T", "/F"], {
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 15_000,
+        });
+        assert(result.status === 0, "failed to terminate disposable VS Code process tree");
+        // A killed supervisor cannot persist a final stopped record. Check the OS
+        // here and require a fresh Host and exactly one lease on the next launch.
+        await waitFor(
+          () =>
+            !isProcessAlive(hostPid) &&
+            !isProcessAlive(supervisorPid) &&
+            codeProcessesForUserData(userData).length === 0,
+          60_000,
+          "owned processes exit after VS Code tree termination",
+          500,
+        );
+        mainPid = null;
+        const externalAlive = externalHost
+          ? Boolean(externalHost?.running && isProcessAlive(externalHost.child?.pid ?? 0))
+          : null;
+        record(
+          "WINDOW.TREE_CLOSE",
+          "Terminating the VS Code tree leaves no owned Host or supervisor and preserves any external DSH",
+          true,
+          externalAlive !== false ? "PASS" : "FAIL",
+          {
+            rootPid: roots[0],
+            hostPid,
+            supervisorPid,
+            externalAlive,
+            elapsedMs: Date.now() - started,
+            persistedLifecycle: readState(stateFile)?.lifecycle ?? null,
+          },
+        );
+        previousHostInstanceId = cycleHostInstanceId;
+        continue;
+      }
       await closeWindow(cyclePortB);
       const cycleOneRemaining = await waitForState(
         stateFile,
