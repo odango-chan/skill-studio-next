@@ -1178,7 +1178,6 @@ async function main() {
       path.join(userData, "User", "settings.json"),
       JSON.stringify(
         {
-          "skillStudio.dshChat.sharedHostEnabled": true,
           "skillStudio.dshChat.autoReveal": false,
           "skillStudio.dshChat.autoStartCommand": launcher,
           "skillStudio.dshChat.autoStartTimeoutMs": 45000,
@@ -1260,7 +1259,7 @@ async function main() {
     );
     record(
       "WINDOW.FIRST",
-      "First real VS Code window activates the opt-in shared-host path and registers one lease",
+      "First real VS Code window uses the shared Host without a feature flag and registers one lease",
       true,
       "PASS",
       {

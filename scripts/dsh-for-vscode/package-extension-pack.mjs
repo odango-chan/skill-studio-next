@@ -50,6 +50,11 @@ const CA_MODE_SOURCE_DIR = "dsh/plugins/ca-mode";
 
 const C_REQUIRED_ENTRIES = Object.freeze([
   "extension/dist/src/extension.js",
+  "extension/dist/src/shared-host/client.js",
+  "extension/dist/src/shared-host/window-manager.js",
+  "extension/dist/src/shared-host/supervisor.js",
+  "extension/dist/src/shared-host/keeper.js",
+  "extension/resources/shared-host-supervisor-job.ps1",
   "extension/resources/dsh-chat.svg",
   "extension/resources/claim-instance.ps1",
   "extension/resources/reap-instance.ps1",

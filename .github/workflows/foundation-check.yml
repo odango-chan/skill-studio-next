@@ -131,9 +131,8 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # macOS is intentionally out of scope for this Shared Host closeout.
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Checkout pinned PR head
         uses: actions/checkout@v4
@@ -152,6 +151,25 @@ jobs:
         run: pnpm run build:extension
       - name: Verify supervisor crash reaps its complete POSIX process group
         run: node scripts/dsh-for-vscode/shared-host-posix-keeper-acceptance.mjs
+
+      - name: Install packaged DSH extension in a clean macOS VS Code profile
+        if: runner.os == 'macOS'
+        run: |
+          pnpm run package:extension-pack
+          node --input-type=module <<'NODE'
+          import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath } from "@vscode/test-electron";
+          import { execFileSync } from "node:child_process";
+          import { readdirSync } from "node:fs";
+          import { resolve } from "node:path";
+          const code = resolveCliPathFromVSCodeExecutablePath(await downloadAndUnzipVSCode({ version: "1.150.0" }));
+          const dir = "artifacts/extension-pack";
+          const vsix = readdirSync(dir).find(name => /^skill-studio-dsh-.*[.]vsix$/.test(name));
+          const args = ["--user-data-dir", resolve(process.env.RUNNER_TEMP, "ssn-user"), "--extensions-dir", resolve(process.env.RUNNER_TEMP, "ssn-extensions")];
+          execFileSync(code, [...args, "--install-extension", resolve(dir, vsix), "--force"], { stdio: "inherit" });
+          const installed = execFileSync(code, [...args, "--list-extensions"], { encoding: "utf8" });
+          if (!installed.trim().split(/\s+/).includes("odango-chan.skill-studio-dsh")) throw new Error("DSH extension not installed");
+          console.log(process.platform, process.arch, installed);
+          NODE
 
   extension-pack:
     name: Demo VSIX artifact / windows-latest

@@ -1,10 +1,4 @@
-/**
- * Common surface consumed by the Chat view and extension entry point.
- *
- * DshInstanceManager keeps implementing the production per-window Host path for
- * rollback. SharedHostWindowManager implements the same surface with a lease to
- * the single shared-host supervisor.
- */
+/** Window operations backed by a lease on the shared DSH supervisor. */
 
 import type { PluginStatus } from "../plugins/plugin-manager.js";
 import type { SharedHostChangeEvent } from "../shared-host/client.js";
