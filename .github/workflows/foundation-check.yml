@@ -445,7 +445,7 @@ jobs:
   shared-dsh-host-startup-perf:
     name: Shared Host startup perf P01-P10 / windows-latest
     runs-on: windows-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -528,6 +528,38 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "independent startup perf run $i failed" }
           }
 
+      - name: Run 5x independent Host in the same dual-window harness (first/second window)
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent-harness"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_INDEPENDENT = "1"
+          $env:SSN_SHARED_HOST_VSCODE_PERF = ""
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "same-harness independent startup perf run $i failed" }
+          }
+
+      - name: Run 5x independent Host in the same dual-window harness (Reload / Open Folder / Reconnect)
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent-cycles"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_INDEPENDENT = "1"
+          $env:SSN_SHARED_HOST_VSCODE_PERF = "1"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "same-harness independent lifecycle perf run $i failed" }
+          }
+
       - name: Summarize product-side startup metrics
         if: always()
         shell: pwsh
@@ -536,6 +568,8 @@ jobs:
           node scripts/dsh-for-vscode/startup-perf-summary.mjs (Join-Path $base "shared")
           node scripts/dsh-for-vscode/startup-perf-cycles-summary.mjs (Join-Path $base "lifecycle")
           node scripts/dsh-for-vscode/startup-perf-independent-summary.mjs (Join-Path $base "independent")
+          node scripts/dsh-for-vscode/startup-perf-summary.mjs (Join-Path $base "independent-harness")
+          node scripts/dsh-for-vscode/startup-perf-cycles-summary.mjs (Join-Path $base "independent-cycles")
 
       - name: Upload startup perf raw data and summaries
         if: always()
@@ -549,6 +583,10 @@ jobs:
             ${{ runner.temp }}/startup-perf/lifecycle/run-*/startup-*.jsonl
             ${{ runner.temp }}/startup-perf/independent/run-*/evidence.json
             ${{ runner.temp }}/startup-perf/independent/run-*/startup.jsonl
+            ${{ runner.temp }}/startup-perf/independent-harness/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent-harness/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/independent-cycles/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent-cycles/run-*/startup-*.jsonl
             ${{ runner.temp }}/startup-perf/*/summary.json
             ${{ runner.temp }}/startup-perf/*/summary.txt
           if-no-files-found: warn

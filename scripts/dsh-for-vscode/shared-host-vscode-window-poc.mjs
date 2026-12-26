@@ -3534,6 +3534,59 @@ function computePhase1Checks(host, windows) {
   };
 }
 
+/**
+ * Same two-window/VS Code/probe harness, but each window has its own DSH Host.
+ * The shape mirrors computePhase1Checks so the same summary script can read it.
+ */
+function computeIndependentPhase1Checks(hostA, hostB, windows) {
+  const a = windows.a;
+  const b = windows.b;
+  return {
+    twoIndependentHosts: Boolean(
+      hostA &&
+        hostB &&
+        hostA.instanceId !== hostB.instanceId &&
+        hostA.authority !== hostB.authority,
+    ),
+    twoRealWindows: Boolean(a?.mainPid && b?.mainPid && a.mainPid !== b.mainPid),
+    distinctUserData: Boolean(a && b && a.userDataDir !== b.userDataDir),
+    distinctExtensionHostPids: Boolean(
+      a?.extensionHostPid && b?.extensionHostPid && a.extensionHostPid !== b.extensionHostPid,
+    ),
+    distinctAdapterOrigins: Boolean(
+      a?.adapterOrigin && b?.adapterOrigin && a.adapterOrigin !== b.adapterOrigin,
+    ),
+    eachWindowOwnHostAuthority: Boolean(
+      a?.adapterOrigin &&
+        b?.adapterOrigin &&
+        hostA &&
+        hostB &&
+        a.extensionHostPid &&
+        b.extensionHostPid &&
+        readJson(a.stateFile)?.host?.authority === hostA.authority &&
+        readJson(b.stateFile)?.host?.authority === hostB.authority,
+    ),
+    realChatFramesOwnAdapter: Boolean(
+      a?.dsh?.origin === a?.adapterOrigin &&
+        b?.dsh?.origin === b?.adapterOrigin &&
+        a?.view?.frameLoaded === true &&
+        b?.view?.frameLoaded === true,
+    ),
+    bothDshDocumentsLoaded: Boolean(
+      a?.dsh?.origin === a?.adapterOrigin && b?.dsh?.origin === b?.adapterOrigin,
+    ),
+    bothWorkspaceBridgesSynced: Boolean(
+      a?.sessionId &&
+        b?.sessionId &&
+        a?.workspaceSync?.state === "SYNCED" &&
+        b?.workspaceSync?.state === "SYNCED" &&
+        samePath(a?.workspaceSync?.dshPath, a.workspace) &&
+        samePath(b?.workspaceSync?.dshPath, b.workspace),
+    ),
+    bothDraftsRoundTripped: Boolean(a?.draftRoundTripped && b?.draftRoundTripped),
+  };
+}
+
 function buildEvidence(options) {
   const {
     status,
@@ -3625,7 +3678,11 @@ async function main() {
   const windows = {};
   const phase2Enabled = process.env.SSN_SHARED_HOST_VSCODE_PHASE2 === "1";
   const phase3Enabled = process.env.SSN_SHARED_HOST_VSCODE_PHASE3 === "1";
+  // Same harness, same probe, same VS Code: one DSH Host per window instead of
+  // one shared Host. Used only for the architecture performance comparison.
+  const independentMode = process.env.SSN_SHARED_HOST_VSCODE_INDEPENDENT === "1";
   let hostBundle = null;
+  let hostBundleB = null;
   let tempRoot = null;
   let phase2Evidence = null;
   let phase3Evidence = null;
@@ -3652,18 +3709,32 @@ async function main() {
     }
     timeline.push({ at: new Date().toISOString(), event: "harness.started", detail: { tempRoot } });
     failureStep = "host.start";
-    hostBundle = await startSharedHost(tempRoot, timeline);
-    failureStep = "host.window-session-bootstrap";
-    hostBundle.bootstrapSessions = windowSessionBootstrapEnabled
-      ? {
-          a: await createWindowSession(hostBundle, workspaceA),
-          b: await createWindowSession(hostBundle, workspaceB),
-        }
-      : {};
+    if (independentMode) {
+      hostBundle = await startSharedHost(path.join(tempRoot, "independent-host-a"), timeline);
+      hostBundleB = await startSharedHost(path.join(tempRoot, "independent-host-b"), timeline);
+      failureStep = "host.window-session-bootstrap";
+      hostBundle.bootstrapSessions = windowSessionBootstrapEnabled
+        ? { a: await createWindowSession(hostBundle, workspaceA) }
+        : {};
+      hostBundleB.bootstrapSessions = windowSessionBootstrapEnabled
+        ? { b: await createWindowSession(hostBundleB, workspaceB) }
+        : {};
+    } else {
+      hostBundle = await startSharedHost(tempRoot, timeline);
+      failureStep = "host.window-session-bootstrap";
+      hostBundle.bootstrapSessions = windowSessionBootstrapEnabled
+        ? {
+            a: await createWindowSession(hostBundle, workspaceA),
+            b: await createWindowSession(hostBundle, workspaceB),
+          }
+        : {};
+    }
     timeline.push({
       at: new Date().toISOString(),
       event: "host.window-sessions-created",
-      detail: hostBundle.bootstrapSessions,
+      detail: independentMode
+        ? { a: hostBundle.bootstrapSessions.a, b: hostBundleB.bootstrapSessions.b }
+        : hostBundle.bootstrapSessions,
     });
     progress(
       windowSessionBootstrapEnabled
@@ -3703,7 +3774,7 @@ async function main() {
       label: "b",
       workspace: workspaceB,
       tempRoot,
-      host: hostBundle,
+      host: independentMode ? hostBundleB : hostBundle,
       timeline,
       windows,
       codeExecutable,
@@ -3727,21 +3798,38 @@ async function main() {
       windows.a.adapterOrigin !== windows.b.adapterOrigin,
       "the two windows used the same adapter origin",
     );
-    assert(
-      stateA?.host?.authority === hostBundle.authority &&
-        stateB?.host?.authority === hostBundle.authority,
-      "the windows are not attached to the same Host authority",
-    );
-    assert(
-      stateA?.host?.instanceId === hostBundle.instanceId &&
-        stateB?.host?.instanceId === hostBundle.instanceId,
-      "the windows are not attached to the same Host instance",
-    );
+    if (independentMode) {
+      assert(
+        stateA?.host?.authority === hostBundle.authority &&
+          stateB?.host?.authority === hostBundleB.authority,
+        "the windows are not attached to their own Host authorities",
+      );
+      assert(
+        stateA?.host?.instanceId === hostBundle.instanceId &&
+          stateB?.host?.instanceId === hostBundleB.instanceId &&
+          hostBundle.instanceId !== hostBundleB.instanceId,
+        "the windows do not each own a distinct Host instance",
+      );
+    } else {
+      assert(
+        stateA?.host?.authority === hostBundle.authority &&
+          stateB?.host?.authority === hostBundle.authority,
+        "the windows are not attached to the same Host authority",
+      );
+      assert(
+        stateA?.host?.instanceId === hostBundle.instanceId &&
+          stateB?.host?.instanceId === hostBundle.instanceId,
+        "the windows are not attached to the same Host instance",
+      );
+    }
     assert(windows.a.draftRoundTripped, "window A did not receive the typed draft");
     assert(windows.b.draftRoundTripped, "window B did not receive the typed draft");
+    if (independentMode) {
+      phase1ChecksBeforePerf = computeIndependentPhase1Checks(hostBundle, hostBundleB, windows);
+    }
     if (process.env.SSN_SHARED_HOST_VSCODE_PERF === "1") {
       failureStep = "startup-perf";
-      phase1ChecksBeforePerf = computePhase1Checks(hostBundle, windows);
+      if (!independentMode) phase1ChecksBeforePerf = computePhase1Checks(hostBundle, windows);
       await runStartupPerfScenario({ windows, timeline, codeExecutable });
     }
     if (phase3Enabled) {
@@ -3837,10 +3925,11 @@ async function main() {
         });
       }
     }
-    if (hostBundle?.host) {
+    for (const bundle of [hostBundle, hostBundleB]) {
+      if (!bundle?.host) continue;
       try {
-        if (hostBundle.host.retainsContext) {
-          const stopped = await hostBundle.host.stop();
+        if (bundle.host.retainsContext) {
+          const stopped = await bundle.host.stop();
           cleanup.push({
             host: {
               stopped: stopped.stopped,
@@ -3850,12 +3939,12 @@ async function main() {
           });
           if (!stopped.stopped) {
             keepTemp = true;
-            cleanup.push({ hostForceKill: forceKillOwnedHost(hostBundle) });
+            cleanup.push({ hostForceKill: forceKillOwnedHost(bundle) });
           }
         }
       } catch (error) {
         cleanup.push({ host: { stopError: String(error) } });
-        cleanup.push({ hostForceKill: forceKillOwnedHost(hostBundle) });
+        cleanup.push({ hostForceKill: forceKillOwnedHost(bundle) });
         keepTemp = true;
       }
     }
@@ -3877,6 +3966,22 @@ async function main() {
       phase1Checks: phase1ChecksBeforePerf,
     });
     evidence.cleanup = cleanup;
+    if (independentMode) {
+      evidence.mode = "independent-host";
+      evidence.hostB = hostBundleB
+        ? {
+            instanceId: hostBundleB.instanceId,
+            authority: hostBundleB.authority,
+            port: hostBundleB.port,
+            wrapperPid: hostBundleB.wrapperPid,
+            servicePid: hostBundleB.servicePid,
+            dshHome: hostBundleB.dshHome,
+            dshVersion: hostBundleB.dshVersion,
+            profile: hostBundleB.profile,
+            bootstrapSessions: hostBundleB.bootstrapSessions ?? null,
+          }
+        : null;
+    }
     evidence.tempRoot = tempRoot;
     evidence.tempRetained = keepTemp || keepTempOnSuccess;
     const caModeTracePath = hostBundle?.caModeTracePath ?? null;
