@@ -384,7 +384,14 @@ class InspectorClient {
 async function evaluateHost(port, body, timeoutMs = 30_000) {
   const client = await InspectorClient.connect(port, 5_000);
   try {
-    const expression = `(async()=>{const mod=process.getBuiltinModule?process.getBuiltinModule("module"):null;const req=mod?mod.createRequire(process.execPath):null;const vscode=req?req("vscode"):null;if(!vscode)return {error:"vscode-module-unavailable"};const ext=vscode.extensions.getExtension(${JSON.stringify(extensionId)});if(!ext)return {error:"extension-not-found"};const exp=await ext.activate();const h=exp&&exp.__testHooks;if(!h)return {error:"test-hooks-unavailable"};${body}})()`;
+    const expression = `(async()=>{
+      let vscode=null;let method="none";const errors=[];
+      try{if(typeof require==="function"){vscode=require("vscode");method="require";}}catch(error){errors.push(String(error));}
+      if(!vscode){try{const mod=typeof process.getBuiltinModule==="function"?process.getBuiltinModule("module"):null;if(mod){vscode=mod.createRequire(process.execPath)("vscode");method="getBuiltinModule";}}catch(error){errors.push(String(error));}}
+      if(!vscode&&process.mainModule){try{vscode=process.mainModule.require("vscode");method="mainModule";}catch(error){errors.push(String(error));}}
+      if(!vscode)return {error:"vscode-module-unavailable",node:process.version,method,errors,hasRequire:typeof require,hasGetBuiltin:typeof process.getBuiltinModule,hasMainModule:Boolean(process.mainModule)};
+      const ext=vscode.extensions.getExtension(${JSON.stringify(extensionId)});if(!ext)return {error:"extension-not-found"};const exp=await ext.activate();const h=exp&&exp.__testHooks;if(!h)return {error:"test-hooks-unavailable"};${body}
+    })()`;
     return await client.evaluate(expression, timeoutMs);
   } finally {
     client.close();
@@ -393,29 +400,49 @@ async function evaluateHost(port, body, timeoutMs = 30_000) {
 
 async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
   const normalized = expectedRoots.map((item) => canonicalPathText(item));
-  return await waitFor(
-    async () => {
-      const ports = inspectPortsForUserData(userData);
-      const found = new Map();
-      for (const entry of ports) {
-        try {
-          const snapshot = await evaluateHost(entry.port, `return h.binding.snapshot();`, 5_000);
-          const rootPath = snapshot?.activeRoot?.fsPath;
-          if (typeof rootPath !== "string") continue;
-          const key = canonicalPathText(rootPath);
-          if (!normalized.includes(key)) continue;
-          found.set(key, { port: entry.port, pid: entry.pid, snapshot });
-        } catch {}
-      }
-      if (found.size < expectedRoots.length) return null;
-      return Object.fromEntries(
-        expectedRoots.map((item) => [canonicalPathText(item), found.get(canonicalPathText(item))]),
-      );
-    },
-    timeoutMs,
-    "two VS Code Extension Host windows",
-    500,
-  );
+  const diagnostics = [];
+  try {
+    return await waitFor(
+      async () => {
+        const ports = inspectPortsForUserData(userData);
+        const found = new Map();
+        for (const entry of ports) {
+          try {
+            const snapshot = await evaluateHost(entry.port, `return h.binding.snapshot();`, 5_000);
+            if (typeof snapshot?.error === "string") {
+              diagnostics.push({ port: entry.port, pid: entry.pid, snapshot });
+              continue;
+            }
+            const rootPath = snapshot?.activeRoot?.fsPath;
+            if (typeof rootPath !== "string") continue;
+            const key = canonicalPathText(rootPath);
+            if (!normalized.includes(key)) continue;
+            found.set(key, { port: entry.port, pid: entry.pid, snapshot });
+          } catch (error) {
+            diagnostics.push({
+              port: entry.port,
+              pid: entry.pid,
+              error: String(error).slice(0, 300),
+            });
+          }
+        }
+        if (found.size < expectedRoots.length) return null;
+        return Object.fromEntries(
+          expectedRoots.map((item) => [
+            canonicalPathText(item),
+            found.get(canonicalPathText(item)),
+          ]),
+        );
+      },
+      timeoutMs,
+      "two VS Code Extension Host windows",
+      500,
+    );
+  } catch (error) {
+    throw new Error(
+      `${String(error)}; inspectorPorts=${JSON.stringify(inspectPortsForUserData(userData).map((entry) => entry.port))}; codeProcesses=${codeProcessesForUserData(userData).length}; diagnostics=${JSON.stringify(diagnostics.slice(-12))}`,
+    );
+  }
 }
 
 async function windowFacts(port) {

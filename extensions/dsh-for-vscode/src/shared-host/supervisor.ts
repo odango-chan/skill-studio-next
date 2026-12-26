@@ -203,6 +203,7 @@ export class SharedHostSupervisor {
   private manualStop = false;
   private hostEverStarted = false;
   private nextHealthAt = 0;
+  private consecutiveHealthFailures = 0;
   private nextRecoveryAt = 0;
   private nextDrainAt = 0;
   private tickBusy = false;
@@ -1035,6 +1036,7 @@ export class SharedHostSupervisor {
         this.hostAuth.port !== auth.port;
       const host = this.publishHost(auth, record, isNewHost);
       this.hostLifecycle = "running";
+      this.consecutiveHealthFailures = 0;
       this.recovery.active = false;
       this.recovery.consecutiveFailures = 0;
       this.recovery.nextRetryAt = null;
@@ -1137,8 +1139,24 @@ export class SharedHostSupervisor {
         this.nextHealthAt =
           nowMs + (this.config.healthIntervalMs ?? SHARED_HOST_HEALTH_INTERVAL_MS);
         const healthy = await this.probeHost();
-        if (!healthy) {
+        if (healthy) {
+          this.consecutiveHealthFailures = 0;
+          if (changed) this.persistState();
+        } else {
+          this.consecutiveHealthFailures += 1;
+          // A busy DSH Host can miss one short probe while a Webview reloads.
+          // Require several consecutive failures before declaring the Host
+          // crashed; otherwise one slow response makes every other window see
+          // a false host-ready transition and reconnect its Webview.
+          if (this.consecutiveHealthFailures < 3) {
+            this.log("sharedHost.host.health-failed", {
+              attempts: this.consecutiveHealthFailures,
+              hostGeneration: this.hostGeneration,
+            });
+            return;
+          }
           this.counts.hostCrashes += 1;
+          this.consecutiveHealthFailures = 0;
           this.hostLifecycle = "recovering";
           this.recovery.active = true;
           this.recovery.lastError = "host health probe failed";
@@ -1150,8 +1168,6 @@ export class SharedHostSupervisor {
             hostInstanceId: this.hostAuth?.instanceId ?? null,
           });
           void this.recoverHost("health-probe");
-        } else if (changed) {
-          this.persistState();
         }
         return;
       }

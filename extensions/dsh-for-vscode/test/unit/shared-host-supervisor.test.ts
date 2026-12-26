@@ -60,6 +60,7 @@ interface FakeBackendState {
     authCalls: number;
     stopCalls: number;
     markDead(): void;
+    failNextHealthChecks(count: number): void;
     setPaused(value: boolean): void;
     realCookie: string;
     requests: Array<{ url?: string; cookie?: string; host?: string }>;
@@ -73,6 +74,7 @@ interface FakeBackendState {
 async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
   const requests: Array<{ url?: string; cookie?: string; host?: string }> = [];
   let healthy = true;
+  let transientHealthFailures = 0;
   let paused = false;
   let pausedRelease: (() => void) | null = null;
   let record: InstanceRecord | null = null;
@@ -84,6 +86,12 @@ async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
       cookie: request.headers.cookie,
       host: request.headers.host,
     });
+    if (transientHealthFailures > 0) {
+      transientHealthFailures -= 1;
+      response.writeHead(503, { "content-type": "text/plain" });
+      response.end("transiently busy");
+      return;
+    }
     if (!healthy || record === null) {
       response.writeHead(503, { "content-type": "text/plain" });
       response.end("down");
@@ -114,6 +122,9 @@ async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
     markDead(): void {
       healthy = false;
       if (record !== null) record = { ...record, state: "exited" };
+    },
+    failNextHealthChecks(count: number): void {
+      transientHealthFailures += count;
     },
     setPaused(value: boolean): void {
       paused = value;
@@ -401,6 +412,33 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(state.host?.lifecycle).toBe("stopped");
     expect(state.lifecycle).toBe("stopped");
     expect(fake.backend.ensureCalls).toBe(ensureCallsBeforeCrash + 1);
+  });
+
+  it("does not declare the Host crashed after one failed health probe", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-health-blipped-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake, { healthIntervalMs: 75 });
+    const registration = await register(root);
+    const first = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
+      host: { instanceId: string; generation: number };
+    };
+    expect(first.host).toMatchObject({ instanceId: "fake-host-1", generation: 1 });
+
+    fake.backend.failNextHealthChecks(1);
+    await delay(300);
+
+    const status = (await rpc(root, "status", { leaseId: registration.leaseId })) as {
+      host?: { instanceId: string; generation: number; lifecycle: string };
+      counts: { hostCrashes: number };
+    };
+    expect(status.host).toMatchObject({
+      instanceId: "fake-host-1",
+      generation: 1,
+      lifecycle: "running",
+    });
+    expect(status.counts.hostCrashes).toBe(0);
+    expect(fake.backend.ensureCalls).toBe(1);
   });
 
   it("keeps the host alive on one release, stops it after the last, and does not restart on a later tick", async () => {
