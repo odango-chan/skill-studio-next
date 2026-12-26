@@ -1870,7 +1870,10 @@ async function main() {
     ]);
 
     const forceRoots = mainPidsForUserData(userData);
-    assert(forceRoots.length > 0, "no exact VS Code root processes found for force-close acceptance");
+    assert(
+      forceRoots.length > 0,
+      "no exact VS Code root processes found for force-close acceptance",
+    );
     const forceHostPid = forceTwoLeases.host?.servicePid ?? 0;
     const forceSupervisorPid = forceTwoLeases.owner?.pid ?? 0;
     const forceStartedAt = Date.now();
