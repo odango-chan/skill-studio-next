@@ -131,8 +131,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # macOS is intentionally out of scope for this Shared Host closeout.
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     steps:
       - name: Checkout pinned PR head
         uses: actions/checkout@v4
