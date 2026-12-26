@@ -746,7 +746,7 @@ async function attachWorkbench(client) {
   return { pageSession, targetUrl: target.url, title };
 }
 
-async function runCommandFromPalette(client, pageSession, commandTitle) {
+async function runCommandFromPalette(client, pageSession, commandTitle, options = {}) {
   let paletteOpen = false;
   for (let attempt = 0; attempt < 3 && !paletteOpen; attempt += 1) {
     // The window can briefly lose focus while VS Code reloads the Extension
@@ -782,6 +782,15 @@ async function runCommandFromPalette(client, pageSession, commandTitle) {
     300,
   );
   assertCondition(rows, `the Command Palette showed no result for "${commandTitle}"`);
+  if (
+    typeof options.requiredText === "string" &&
+    !rows.some((row) => row.includes(options.requiredText))
+  ) {
+    // The extension's static command contributions may still be loading on a
+    // slow machine. Close the palette without executing an unrelated fuzzy match.
+    await pressKey(client, pageSession, { key: "Escape", code: "Escape", virtualKeyCode: 27 });
+    return rows;
+  }
   await pressKey(client, pageSession, {
     key: "Enter",
     code: "Enter",
@@ -1671,15 +1680,29 @@ async function runAcceptance() {
   if (!launchStep.ok) return;
 
   const chatStep = await runStep("GUI.03", async () => {
-    const rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+    let rows = [];
+    let attempts = 0;
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      attempts += 1;
+      try {
+        rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand, {
+          requiredText: "Open DSH Chat",
+        });
+      } catch {
+        rows = [];
+      }
+      if (rows.some((row) => row.includes("Open DSH Chat"))) break;
+      await delay(1500);
+    }
     assertCondition(
       rows.some((row) => row.includes("Open DSH Chat")),
-      `the Command Palette did not offer "${openChatCommand}"`,
+      `the Command Palette did not offer "${openChatCommand}" after ${attempts} attempts`,
     );
     const shellTarget = await waitForShellTarget(state.client, 90_000);
     assertCondition(shellTarget, "the DSH Chat webview did not load after opening it");
     state.shellTargetUrl = shellTarget.url;
-    return { paletteRows: rows, webviewTargetLoaded: true };
+    return { paletteRows: rows, attempts, webviewTargetLoaded: true };
   });
   if (!chatStep.ok) return;
 
