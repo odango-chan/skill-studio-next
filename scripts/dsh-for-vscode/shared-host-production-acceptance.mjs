@@ -1806,6 +1806,150 @@ async function main() {
       );
       previousHostInstanceId = cycleHostInstanceId;
     }
+
+    // Owner-required abrupt VS Code shutdown acceptance. Kill only the exact
+    // Code.exe roots whose command lines contain this isolated user-data path.
+    // The detached Windows Job Object keeper must let the supervisor observe
+    // lease expiry and stop its owned DSH Host without a graceful deactivate().
+    const forceInspectorPort = await freePort();
+    const forceDebugPort = await freePort();
+    const forceFirst = startVscode(
+      vscodeExecutable,
+      [
+        projectA,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensionsDir}`,
+        `--extensionDevelopmentPath=${extensionPath}`,
+        "--disable-workspace-trust",
+        "--disable-gpu",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--disable-updates",
+        `--remote-debugging-port=${forceDebugPort}`,
+        `--inspect-extensions=${forceInspectorPort}`,
+      ],
+      modelMode,
+    );
+    firstVscode = forceFirst;
+    mainPid = forceFirst.pid ?? null;
+    const forceOneLease = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length === 1 &&
+        candidate.host?.lifecycle === "running",
+      90_000,
+      "force-close acceptance first window lease and Host",
+    );
+    const forceSecond = startVscode(
+      vscodeExecutable,
+      [
+        "--new-window",
+        projectB,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensionsDir}`,
+      ],
+      modelMode,
+    );
+    const forceTwoLeases = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length === 2 &&
+        candidate.host?.instanceId === forceOneLease.host?.instanceId,
+      90_000,
+      "force-close acceptance second window lease",
+    );
+    const forceWindows = await discoverWindows(userData, [projectA, projectB], 90_000);
+    const forcePortA = windowEntry(forceWindows, projectA).port;
+    const forcePortB = windowEntry(forceWindows, projectB).port;
+    await Promise.all([openChat(forcePortA), openChat(forcePortB)]);
+    await Promise.all([
+      waitForChatReady(forcePortA, projectA, 180_000),
+      waitForChatReady(forcePortB, projectB, 180_000),
+    ]);
+
+    const forceRoots = mainPidsForUserData(userData);
+    assert(forceRoots.length > 0, "no exact VS Code root processes found for force-close acceptance");
+    const forceHostPid = forceTwoLeases.host?.servicePid ?? 0;
+    const forceSupervisorPid = forceTwoLeases.owner?.pid ?? 0;
+    const forceStartedAt = Date.now();
+    for (const pid of forceRoots) killExactProcessTree(pid);
+    await waitFor(
+      () => codeProcessesForUserData(userData).length === 0,
+      30_000,
+      "all force-closed VS Code processes exit",
+      500,
+    );
+    let forceStoppedState = null;
+    try {
+      forceStoppedState = await waitForState(
+        stateFile,
+        (candidate) => candidate.lifecycle === "stopped" && candidate.leases.length === 0,
+        60_000,
+        "forced VS Code shutdown expires all leases and stops the owned Host",
+      );
+    } catch (error) {
+      // Preserve the failing evidence, then clean up the exact supervisor PID
+      // so a failed acceptance run does not leak the test-owned DSH process.
+      killExactProcessTree(forceSupervisorPid);
+      record(
+        "WINDOW.FORCE_CLOSE",
+        "Force-closing every owning VS Code process reaps all leases, supervisor and owned DSH Host",
+        true,
+        "FAIL",
+        {
+          killedVscodeRootPids: forceRoots,
+          hostPid: forceHostPid,
+          supervisorPid: forceSupervisorPid,
+          remainingVscodeProcesses: codeProcessesForUserData(userData).length,
+          reason: String(error).slice(0, 800),
+          elapsedMs: Date.now() - forceStartedAt,
+        },
+      );
+      throw error;
+    }
+    const forceHostAlive = isProcessAlive(forceHostPid);
+    const forceSupervisorAlive = isProcessAlive(forceStoppedState.owner?.pid ?? forceSupervisorPid);
+    const forceVscodeRemaining = codeProcessesForUserData(userData).length;
+    const forceClosePassed =
+      forceStoppedState.lifecycle === "stopped" &&
+      forceStoppedState.leases.length === 0 &&
+      !forceHostAlive &&
+      !forceSupervisorAlive &&
+      forceVscodeRemaining === 0;
+    record(
+      "WINDOW.FORCE_CLOSE",
+      "Force-closing every owning VS Code process reaps all leases, supervisor and owned DSH Host",
+      true,
+      forceClosePassed ? "PASS" : "FAIL",
+      {
+        killedVscodeRootPids: forceRoots,
+        hostPid: forceHostPid,
+        supervisorPid: forceSupervisorPid,
+        lifecycle: forceStoppedState.lifecycle,
+        remainingLeases: forceStoppedState.leases.length,
+        hostAlive: forceHostAlive,
+        supervisorAlive: forceSupervisorAlive,
+        remainingVscodeProcesses: forceVscodeRemaining,
+        elapsedMs: Date.now() - forceStartedAt,
+        secondLauncherPid: forceSecond.pid ?? null,
+      },
+    );
+    if (externalHost) {
+      const externalAliveAfterForceClose =
+        externalHost.running && isProcessAlive(externalHost.child?.pid ?? 0);
+      record(
+        "EXTERNAL.UNTOUCHED_AFTER_FORCE_CLOSE",
+        "Force-closing all Skill Studio VS Code windows does not terminate separately started DSH",
+        true,
+        externalAliveAfterForceClose ? "PASS" : "FAIL",
+        {
+          externalPid: externalHost.child?.pid ?? null,
+          externalAlive: externalAliveAfterForceClose,
+        },
+      );
+    }
   } catch (error) {
     record(
       "FLOW.FATAL",
