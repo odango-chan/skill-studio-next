@@ -796,7 +796,11 @@ function toolCallEntries(events) {
       current = { callId, name: event.data?.name, args, seq: event.seq };
       calls.push(current);
     } else if (event.type === "tool/result") {
-      results.set(event.data?.toolCallId, {
+      const resultCallId =
+        event.data?.message?.toolCallId ??
+        event.data?.toolCallId ??
+        event.data?.message?.source?.callId;
+      results.set(resultCallId, {
         isError: event.data?.message?.isError === true,
         text: (event.data?.message?.content ?? [])
           .filter((part) => part.type === "text")

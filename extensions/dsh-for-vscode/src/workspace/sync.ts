@@ -372,6 +372,14 @@ export class WorkspaceSync {
         this.lastError = ack.error ?? ack.reason ?? "sync-failed";
         this.pendingSince = null;
         this.log("workspaceSync.failed", { reason: this.lastError });
+        if (this.lastError === "revision-conflict" || this.lastError === "stale-revision") {
+          // A Host restart can race an in-flight old-Session/state fence with
+          // the first restored-window ack. The Host rejected the stale stamp;
+          // invalidate our revision so the next bridge poll gets a fresh
+          // ackToken and retries instead of remaining SYNC_FAILED forever.
+          this.invalidateRevision("ack-conflict-retry");
+          this.log("workspaceSync.conflict-retry", { reason: this.lastError });
+        }
         break;
       }
       case "no-session": {

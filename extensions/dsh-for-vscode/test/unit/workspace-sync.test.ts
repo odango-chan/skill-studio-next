@@ -411,6 +411,31 @@ describe("C3 WorkspaceSync", () => {
     expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
   });
 
+  it("invalidates the revision and retries after a Host revision-conflict ack", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const first = body(h.sync);
+    const failed = h.sync.acceptAck(
+      ack(first, {
+        status: "failed",
+        verified: false,
+        reason: "revision-conflict",
+        error: "revision-conflict",
+      }),
+    );
+    expect(failed.status).toBe(204);
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+
+    const retry = body(h.sync);
+    expect(retry.revision).toBeGreaterThan(first.revision);
+    expect(retry.ackToken).not.toBe(first.ackToken);
+    accepted(h.sync, retry);
+    expect(h.sync.diagnostics()).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.SYNCED,
+      dshWorkspace: { path: "/work/a", sessionId: "session-1", verified: true },
+    });
+  });
+
   it("tracks a changed Session id without hiding it", () => {
     const h = harness([root("/work/a")]);
     connected(h);
