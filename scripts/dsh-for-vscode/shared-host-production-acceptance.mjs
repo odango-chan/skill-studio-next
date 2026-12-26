@@ -232,9 +232,9 @@ function processSnapshotForUserData(userData) {
     const role =
       name.toLowerCase() === "code.exe"
         ? "vscode"
-        : /shared-host-supervisor-job\\.ps1/iu.test(commandLine)
+        : commandLine.toLowerCase().includes("shared-host-supervisor-job.ps1")
           ? "windows-keeper"
-          : /supervisor\\.js/iu.test(commandLine)
+          : commandLine.toLowerCase().includes("supervisor.js")
             ? "supervisor"
             : /dsh/iu.test(commandLine)
               ? "dsh-or-launcher"
