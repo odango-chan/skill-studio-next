@@ -38,7 +38,9 @@ function waitFor(check, timeoutMs, label) {
   return new Promise((resolve, reject) => {
     const poll = () => {
       let value = false;
-      try { value = check(); } catch {}
+      try {
+        value = check();
+      } catch {}
       if (value) return resolve(value);
       if (Date.now() - started >= timeoutMs) return reject(new Error(`${label} timed out`));
       setTimeout(poll, 100);
@@ -62,7 +64,10 @@ try {
     try {
       const log = fs.readFileSync(logFile, "utf8");
       const match = /armed pid=(\d+)/u.exec(log);
-      if (match) { supervisorPid = Number(match[1]); break; }
+      if (match) {
+        supervisorPid = Number(match[1]);
+        break;
+      }
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
@@ -72,9 +77,17 @@ try {
 
   process.kill(supervisorPid, "SIGKILL");
   await waitFor(() => !alive(descendantPid), 10_000, "POSIX process-group descendant cleanup");
-  await waitFor(() => {
-    try { return /supervisor-exit/u.test(fs.readFileSync(logFile, "utf8")); } catch { return false; }
-  }, 5_000, "keeper supervisor-exit record");
+  await waitFor(
+    () => {
+      try {
+        return /supervisor-exit/u.test(fs.readFileSync(logFile, "utf8"));
+      } catch {
+        return false;
+      }
+    },
+    5_000,
+    "keeper supervisor-exit record",
+  );
 
   const result = {
     status: "PASS",
@@ -86,7 +99,9 @@ try {
   process.stdout.write(`${JSON.stringify(result)}\n`);
 } finally {
   if (Number.isInteger(supervisorPid) && supervisorPid > 0 && alive(supervisorPid)) {
-    try { process.kill(supervisorPid, "SIGKILL"); } catch {}
+    try {
+      process.kill(supervisorPid, "SIGKILL");
+    } catch {}
   }
   if (keeperProcess && keeperProcess.exitCode === null && keeperProcess.signalCode === null) {
     keeperProcess.kill("SIGTERM");
