@@ -54,6 +54,27 @@ CI artifacts are attached to run 51925789046, including `shared-host-production-
 
 **Interpretation:** the repeat-launch/close regression gap is now covered by a real Windows VS Code lifecycle run, and POSIX keeper cleanup is verified on both Linux and macOS. Do not upgrade this result to full model/tool/file isolation acceptance: that evidence remains the separate real-model Windows 19/19 run above, on the unchanged product implementation. Owner final acceptance is still required before changing the default feature gate or declaring production rollout complete.
 
+## Windows-only closeout rerun on PR #35 head `2067d05` (2026-12-26)
+
+Per Owner direction, macOS is excluded from the current acceptance scope and is not a release/closeout gate. The Windows and Linux results below are the applicable checks.
+
+- **Workflow:** [51926955538](https://github.com/odango-chan/skill-studio-next/actions/runs/51926955538). The Windows lifecycle job, Windows Foundation, Ubuntu Foundation, Ubuntu POSIX keeper, and Demo VSIX jobs all completed **SUCCESS**. The macOS keeper job remained queued and is intentionally ignored.
+- **Windows real VS Code / pinned DSH lifecycle:** **PARTIAL, 18 passed / 0 failed / 0 blocked / 5 NOT_RUN**. All required lifecycle gates passed. The five model-credential-dependent gates remain explicitly NOT_RUN (real concurrent model responses, concurrent tool execution, cross-Workspace file-tool isolation, post-Workspace-switch real file-tool read, and real model response after Host crash recovery); no CI model credentials are configured.
+- **Repeated same-profile lifecycle:** both cycles passed:
+  - `REPEAT.1.START`: fresh Host identity, two distinct Extension Hosts/adapters/Sessions, two leases.
+  - `REPEAT.1.STOP`: peer window remained healthy; final close left zero leases, owned Host, supervisor, and test VS Code processes.
+  - `REPEAT.2.START`: another fresh Host identity and higher generation, with the same two-window isolation.
+  - `REPEAT.2.STOP`: same clean final shutdown; zero leases and owned processes remained.
+- **Windows Foundation:** SUCCESS, including strict typecheck/unit/format/build checks, real VS Code Extension Host smoke, theme install/uninstall, and cache hygiene.
+- **Ubuntu Foundation / POSIX keeper:** SUCCESS. The keeper process-group cleanup test passed on Linux. This is process-group ownership evidence, not full Linux VS Code + DSH lifecycle acceptance.
+- **Demo VSIX:** SUCCESS.
+
+The Windows lifecycle artifact is attached to run 51926955538 as `shared-host-production-lifecycle-windows`. Its emitted summary is `PARTIAL` by design because the five model-dependent gates are NOT_RUN; there are no failed or blocked gates.
+
+The product runtime remains the implementation validated by the separate real-model Windows **19/19 PASS** run on commit `39f5f5c`. Subsequent commits through `2067d05` are CI/harness/evidence/package-description changes; no production runtime source was changed after that real-model run. The current PR head is `2067d058ba202600266c5f8824e1e9aa8ca279e7`.
+
+**Current interpretation:** Windows lifecycle closeout and Linux keeper cleanup pass. Full model/tool/file acceptance continues to rely on the separate Windows real-model 19/19 evidence, not on this lifecycle-only CI. Owner's final acceptance remains the outstanding product decision. macOS is deliberately out of scope for this closeout.
+
 ## Real-VS Code 1.150.0 lifecycle cross-check
 
 The same harness was also run locally in lifecycle mode with cached official VS Code `1.150.0`, because the CI job uses that version. It produced **PARTIAL, 14 passed / 0 failed / 5 NOT_RUN**, with the same lifecycle gates passing and model/tool/file gates explicitly not claimed. This run is not the full acceptance above.
