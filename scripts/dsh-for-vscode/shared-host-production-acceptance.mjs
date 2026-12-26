@@ -1208,6 +1208,8 @@ async function main() {
       },
     );
 
+    const secondInspectorPort = await freePort();
+    const secondDebugPort = await freePort();
     const second = startVscode(
       vscodeExecutable,
       [
@@ -1215,6 +1217,8 @@ async function main() {
         projectB,
         `--user-data-dir=${userData}`,
         `--extensions-dir=${extensionsDir}`,
+        `--remote-debugging-port=${secondDebugPort}`,
+        `--inspect-extensions=${secondInspectorPort}`,
       ],
       modelMode,
     );
@@ -1700,6 +1704,8 @@ async function main() {
         cycleHostInstanceId !== previousHostInstanceId,
         `repeat cycle ${cycle} reused the previous Host instance after final-window shutdown`,
       );
+      const cycleSecondInspectorPort = await freePort();
+      const cycleSecondDebugPort = await freePort();
       const cycleSecond = startVscode(
         vscodeExecutable,
         [
@@ -1707,6 +1713,8 @@ async function main() {
           projectB,
           `--user-data-dir=${userData}`,
           `--extensions-dir=${extensionsDir}`,
+          `--remote-debugging-port=${cycleSecondDebugPort}`,
+          `--inspect-extensions=${cycleSecondInspectorPort}`,
         ],
         modelMode,
       );
@@ -1841,6 +1849,8 @@ async function main() {
       90_000,
       "force-close acceptance first window lease and Host",
     );
+    const forceSecondInspectorPort = await freePort();
+    const forceSecondDebugPort = await freePort();
     const forceSecond = startVscode(
       vscodeExecutable,
       [
@@ -1848,6 +1858,8 @@ async function main() {
         projectB,
         `--user-data-dir=${userData}`,
         `--extensions-dir=${extensionsDir}`,
+        `--remote-debugging-port=${forceSecondDebugPort}`,
+        `--inspect-extensions=${forceSecondInspectorPort}`,
       ],
       modelMode,
     );
