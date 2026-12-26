@@ -1492,9 +1492,6 @@ async function closeWindow() {
 }
 
 function removeTempData() {
-  if (process.env.SSN_GUI_KEEP_TEMP === "1") {
-    return { removed: false, note: "kept because SSN_GUI_KEEP_TEMP=1" };
-  }
   if (!state.tempRoot) return { removed: true, note: "no temp directory was created" };
   for (let attempt = 0; attempt < 4; attempt += 1) {
     // Fail closed: never recursively remove a caller-supplied or redirected path.
