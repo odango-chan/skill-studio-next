@@ -218,7 +218,9 @@ function codePidsForUserData(userData) {
 function processSnapshotForUserData(userData) {
   const escaped = userData.replace(/'/gu, "''");
   const raw = runPowerShell(
-    "$needle = '" + escaped + "'; " +
+    "$needle = '" +
+      escaped +
+      "'; " +
       "@(Get-CimInstance Win32_Process | Where-Object { " +
       "$_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($needle.ToLower()) " +
       "} | Select-Object Name,ProcessId,ParentProcessId,CommandLine) | ConvertTo-Json -Depth 3 -Compress",
@@ -260,7 +262,9 @@ function killExactProcess(pid) {
     killed: result.status === 0,
     status: result.status,
     error: result.error ? String(result.error) : undefined,
-    stderr: String(result.stderr ?? "").trim().slice(0, 300),
+    stderr: String(result.stderr ?? "")
+      .trim()
+      .slice(0, 300),
   };
 }
 
@@ -1939,10 +1943,7 @@ async function main() {
     ]);
 
     const forceCodePids = codePidsForUserData(userData);
-    assert(
-      forceCodePids.length > 0,
-      "no exact VS Code processes found for force-close acceptance",
-    );
+    assert(forceCodePids.length > 0, "no exact VS Code processes found for force-close acceptance");
     const forceHostPid = forceTwoLeases.host?.servicePid ?? 0;
     const forceSupervisorPid = forceTwoLeases.owner?.pid ?? 0;
     const forceStartedAt = Date.now();
