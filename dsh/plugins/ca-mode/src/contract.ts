@@ -34,6 +34,19 @@ export const WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
  */
 export const WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
 
+/**
+ * Internal, opt-in graceful-stop route for the Skill Studio shared Host.
+ *
+ * The route exists only when the shared-host supervisor injects a random token
+ * into the Host environment. It is authenticated by both the normal DSH Host
+ * session and that process-lifetime token; ordinary per-window DSH Hosts never
+ * register it. It calls DSH's official `appExit` service, so the Host disposes its
+ * own runtime instead of being force-killed.
+ */
+export const SHARED_HOST_SHUTDOWN_PATH = "/__skill-studio/shared-host/shutdown/v1";
+export const SHARED_HOST_SHUTDOWN_HEADER = "x-skill-studio-shared-shutdown";
+export const SHARED_HOST_SHUTDOWN_ENV = "DSH_SKILL_STUDIO_SHARED_SHUTDOWN_TOKEN";
+
 /** One workspace state revision served by C. */
 export interface WorkspaceState {
   readonly protocolVersion: typeof WORKSPACE_BRIDGE_PROTOCOL_VERSION;

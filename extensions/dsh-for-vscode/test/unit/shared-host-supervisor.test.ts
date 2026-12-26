@@ -1,0 +1,456 @@
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import type { InstanceRecord, StopResult } from "../../src/instance/contracts.js";
+import type { ManagerHostInfo } from "../../src/instance/manager.js";
+import {
+  SHARED_HOST_AUTH_HEADER,
+  SHARED_HOST_RPC_PATH,
+  SHARED_HOST_SCHEMA,
+  type SharedHostRegistration,
+  type SharedHostRpcResult,
+  type SharedHostState,
+  type SharedHostSupervisorConfig,
+  type SharedHostSupervisorStatus,
+} from "../../src/shared-host/protocol.js";
+import { readSharedHostState, sharedHostStateFile } from "../../src/shared-host/storage.js";
+import type { SharedHostHostBackend } from "../../src/shared-host/supervisor.js";
+import { SharedHostSupervisor } from "../../src/shared-host/supervisor.js";
+
+const tempRoots: string[] = [];
+const supervisors: SharedHostSupervisor[] = [];
+const servers: http.Server[] = [];
+
+afterEach(async () => {
+  for (const supervisor of supervisors.splice(0)) {
+    await supervisor.stopFromSignal().catch(() => {});
+    await Promise.race([supervisor.waitForStop(), delay(3_000)]);
+  }
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+  for (const root of tempRoots.splice(0)) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor<T>(
+  check: () => T | null | undefined | false | Promise<T | null | undefined | false>,
+  timeoutMs = 8_000,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() >= deadline) throw new Error("condition timed out");
+    await delay(25);
+  }
+}
+
+interface FakeBackendState {
+  backend: SharedHostHostBackend & {
+    ensureCalls: number;
+    authCalls: number;
+    stopCalls: number;
+    markDead(): void;
+    setPaused(value: boolean): void;
+    realCookie: string;
+    requests: Array<{ url?: string; cookie?: string; host?: string }>;
+    healthy: boolean;
+  };
+  authority: string;
+  port: number;
+  close(): Promise<void>;
+}
+
+async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
+  const requests: Array<{ url?: string; cookie?: string; host?: string }> = [];
+  let healthy = true;
+  let paused = false;
+  let pausedRelease: (() => void) | null = null;
+  let record: InstanceRecord | null = null;
+  let idCounter = 0;
+  const realCookie = "dsh-auth-supervisor-test=real-dsh-cookie-never-for-window";
+  const server = http.createServer((request, response) => {
+    requests.push({
+      url: request.url,
+      cookie: request.headers.cookie,
+      host: request.headers.host,
+    });
+    if (!healthy || record === null) {
+      response.writeHead(503, { "content-type": "text/plain" });
+      response.end("down");
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end("<html><script>window.__DSH_BOOT__={}</script></html>");
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("fake server did not bind");
+  const port = address.port;
+  const authority = `127.0.0.1:${port}`;
+
+  const backend = {
+    ensureCalls: 0,
+    authCalls: 0,
+    stopCalls: 0,
+    realCookie,
+    requests,
+    get healthy(): boolean {
+      return healthy;
+    },
+    get record(): InstanceRecord | null {
+      return record;
+    },
+    markDead(): void {
+      healthy = false;
+      if (record !== null) record = { ...record, state: "exited" };
+    },
+    setPaused(value: boolean): void {
+      paused = value;
+      if (!value) pausedRelease?.();
+    },
+    async ensureInstance(): Promise<ManagerHostInfo> {
+      backend.ensureCalls += 1;
+      if (paused) {
+        await new Promise<void>((resolve) => {
+          pausedRelease = resolve;
+          if (!paused) resolve();
+        });
+        pausedRelease = null;
+      }
+      if (record === null || record.state === "exited") {
+        idCounter += 1;
+        healthy = true;
+        const now = new Date().toISOString();
+        record = {
+          schema: SHARED_HOST_SCHEMA,
+          instanceId: `fake-host-${idCounter}`,
+          owner: "odango-chan.skill-studio-dsh",
+          ownerMarker: "fake",
+          windowId: "shared-host-supervisor",
+          windowProcessId: 1,
+          workspaceKey: "fake",
+          workspaceFolders: [],
+          pid: 5000 + idCounter,
+          processCreationTime: null,
+          executablePath: null,
+          service: {
+            pid: 5000 + idCounter,
+            creationTime: null,
+            executablePath: null,
+            commandLine: null,
+            port,
+            authority,
+          },
+          authority,
+          port,
+          dshHome,
+          profile: "skillstudio",
+          startedAt: now,
+          heartbeatAt: now,
+          state: "running",
+          extensionVersion: "0.1.0",
+          dshVersion: "0.2.2-rc.5",
+        };
+      }
+      return {
+        instanceId: record.instanceId,
+        authority,
+        port,
+        started: idCounter === 1 && backend.ensureCalls === 1,
+      };
+    },
+    async authenticate() {
+      backend.authCalls += 1;
+      return { port, authority, cookie: realCookie, source: "fake" };
+    },
+    async stop(): Promise<StopResult> {
+      backend.stopCalls += 1;
+      healthy = false;
+      const stopped = record;
+      record = null;
+      return {
+        instanceId: stopped?.instanceId ?? null,
+        pid: stopped?.pid ?? null,
+        action: "kill",
+        status: "gone",
+        reason: "fake-stopped",
+        killed: true,
+        cleaned: true,
+        exitConfirmed: true,
+        killExitCode: 0,
+      };
+    },
+    async dispose(): Promise<void> {},
+    async pluginStatuses() {
+      return [];
+    },
+    async installBPlugins() {
+      return { statuses: [], chatUsable: true, summary: "fake", restartRequired: false };
+    },
+    async managePlugin() {
+      return {
+        status: {
+          id: "fake",
+          packageName: "fake",
+          displayName: "fake",
+          state: "failed" as const,
+          installed: false,
+          bundleSelected: false,
+          dependencySpec: null,
+          loaderRowPresent: null,
+          loadedInBoot: null,
+          lastOperation: "install",
+          error: "not implemented in fake",
+          reason: "fake",
+        },
+        restartRequired: false,
+      };
+    },
+  };
+  return {
+    backend,
+    authority,
+    port,
+    async close(): Promise<void> {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+function configFor(
+  root: string,
+  overrides: Partial<SharedHostSupervisorConfig> = {},
+): SharedHostSupervisorConfig {
+  return {
+    schema: SHARED_HOST_SCHEMA,
+    extensionPath: path.resolve("extensions/dsh-for-vscode"),
+    globalStoragePath: root,
+    extensionVersion: "0.1.0",
+    pluginDefinitions: [],
+    pluginSourceMode: "production",
+    autoStartCommand: "",
+    autoStartTimeoutMs: 45_000,
+    leaseTtlMs: 5_000,
+    renewIntervalMs: 500,
+    healthIntervalMs: 75,
+    stopGraceMs: 30,
+    maxBackoffMs: 200,
+    ...overrides,
+  };
+}
+
+async function startSupervisor(
+  root: string,
+  fake: FakeBackendState,
+  overrides: Partial<SharedHostSupervisorConfig> = {},
+): Promise<SharedHostSupervisor> {
+  const supervisor = new SharedHostSupervisor({
+    config: configFor(root, overrides),
+    log: () => {},
+    createBackend: () => fake.backend,
+  });
+  supervisors.push(supervisor);
+  expect(await supervisor.start()).toBe(true);
+  return supervisor;
+}
+
+function stateFor(root: string): SharedHostState {
+  const result = readSharedHostState(root);
+  if (result.status !== "ok" || result.value === undefined) {
+    throw new Error(`shared-host state is unavailable: ${result.reason ?? result.status}`);
+  }
+  return result.value;
+}
+
+async function rpc(
+  root: string,
+  method: string,
+  options: { leaseId?: string; params?: Record<string, unknown> } = {},
+): Promise<unknown> {
+  const state = stateFor(root);
+  const response = await fetch(`http://127.0.0.1:${state.rpcPort}${SHARED_HOST_RPC_PATH}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
+    },
+    body: JSON.stringify({ method, ...options }),
+  });
+  const parsed = (await response.json()) as SharedHostRpcResult;
+  if (!parsed.ok) {
+    throw Object.assign(new Error(parsed.message), { code: parsed.code });
+  }
+  return parsed.value;
+}
+
+async function register(root: string, windowId = "test-window"): Promise<SharedHostRegistration> {
+  return (await rpc(root, "register", {
+    params: { windowId, windowProcessId: process.pid },
+  })) as SharedHostRegistration;
+}
+
+describe("SharedHostSupervisor production ownership", () => {
+  it("single-flights host starts across concurrent window requests", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-supervisor-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake);
+    const a = await register(root, "window-a");
+    const b = await register(root, "window-b");
+    fake.backend.setPaused(true);
+    const callsBefore = fake.backend.ensureCalls;
+    let values: Array<{
+      host: { instanceId: string; generation: number };
+      status: SharedHostSupervisorStatus;
+    }>;
+    try {
+      const first = rpc(root, "ensure-host", { leaseId: a.leaseId });
+      await waitFor(() => fake.backend.ensureCalls > callsBefore);
+      const second = rpc(root, "ensure-host", { leaseId: b.leaseId });
+      const third = rpc(root, "ensure-host", { leaseId: a.leaseId });
+      await delay(100);
+      fake.backend.setPaused(false);
+      values = (await Promise.all([first, second, third])) as typeof values;
+    } finally {
+      fake.backend.setPaused(false);
+    }
+
+    expect(fake.backend.ensureCalls).toBe(callsBefore + 1);
+    expect(values[0]?.host.instanceId).toBe("fake-host-1");
+    expect(new Set(values.map((value) => value.host.instanceId)).size).toBe(1);
+    expect(fake.backend.authCalls).toBe(1);
+    expect(values[2]?.status.counts.hostStarts).toBe(1);
+    expect(new Set(values[0]?.status.leases.map((lease) => lease.windowId))).toEqual(
+      new Set(["window-a", "window-b"]),
+    );
+  });
+
+  it("brokers only a per-lease capability and keeps the real DSH cookie inside the supervisor", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-broker-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake);
+    const registration = await register(root);
+    await rpc(root, "ensure-host", { leaseId: registration.leaseId });
+    expect(registration.broker.cookie).not.toContain(fake.backend.realCookie);
+    expect(registration.broker.cookie).toContain("ssn-shared-host-lease=");
+
+    const boot = await fetch(`http://${registration.broker.authority}/`, {
+      headers: { cookie: registration.broker.cookie },
+    });
+    expect(boot.status).toBe(200);
+    expect(await boot.text()).toContain("__DSH_BOOT__");
+    const upstreamRequest = fake.backend.requests.at(-1);
+    expect(upstreamRequest?.cookie).toBe(fake.backend.realCookie);
+    expect(upstreamRequest?.host).toBe(fake.authority);
+
+    const refused = await fetch(`http://${registration.broker.authority}/`);
+    expect(refused.status).toBe(503);
+    expect(fake.backend.requests).toHaveLength(1);
+
+    const persisted = fs.readFileSync(sharedHostStateFile(root), "utf8");
+    expect(persisted).not.toContain(fake.backend.realCookie);
+    expect(
+      JSON.stringify(await rpc(root, "status", { leaseId: registration.leaseId })),
+    ).not.toContain(fake.backend.realCookie);
+  });
+
+  it("detects a dead host, single-flight recovers a new generation, and never restores without a lease", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-recovery-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake, { leaseTtlMs: 1_200, healthIntervalMs: 75 });
+    const registration = await register(root);
+    const first = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
+      host: { instanceId: string; generation: number };
+    };
+    expect(first.host).toMatchObject({ instanceId: "fake-host-1", generation: 1 });
+    const ensureCallsBeforeCrash = fake.backend.ensureCalls;
+    fake.backend.markDead();
+
+    const recovered = await waitFor(async () => {
+      const value = (await rpc(root, "status", { leaseId: registration.leaseId })) as
+        | SharedHostSupervisorStatus
+        | undefined;
+      return value?.host?.instanceId === "fake-host-2" ? value : null;
+    });
+    expect(recovered.host?.generation).toBe(2);
+    expect(fake.backend.ensureCalls).toBe(ensureCallsBeforeCrash + 1);
+    expect(recovered.counts.hostRestarts).toBe(1);
+
+    // Let the only lease expire. The supervisor must stop its Host and exit; it
+    // must not auto-start a replacement just because recovery previously ran.
+    const state = await waitFor(() => {
+      const current = readSharedHostState(root);
+      return current.status === "ok" && current.value?.lifecycle === "stopped"
+        ? current.value
+        : null;
+    });
+    expect(state.leases).toHaveLength(0);
+    expect(state.host?.lifecycle).toBe("stopped");
+    expect(state.lifecycle).toBe("stopped");
+    expect(fake.backend.ensureCalls).toBe(ensureCallsBeforeCrash + 1);
+  });
+
+  it("keeps the host alive on one release, stops it after the last, and does not restart on a later tick", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-last-window-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    const supervisor = await startSupervisor(root, fake, { leaseTtlMs: 5_000 });
+    const a = await register(root, "window-a");
+    const b = await register(root, "window-b");
+    await rpc(root, "ensure-host", { leaseId: a.leaseId });
+    expect(stateFor(root).leases).toHaveLength(2);
+
+    await rpc(root, "release", { leaseId: a.leaseId });
+    await delay(400);
+    expect(stateFor(root).lifecycle).toBe("running");
+    expect(stateFor(root).leases).toHaveLength(1);
+    expect(fake.backend.stopCalls).toBe(0);
+    expect(fake.backend.ensureCalls).toBe(1);
+
+    await rpc(root, "release", { leaseId: b.leaseId });
+    await Promise.race([supervisor.waitForStop(), delay(5_000)]);
+    expect(stateFor(root).lifecycle).toBe("stopped");
+    expect(fake.backend.stopCalls).toBe(1);
+    expect(fake.backend.ensureCalls).toBe(1);
+    await delay(400);
+    expect(fake.backend.ensureCalls).toBe(1);
+  });
+
+  it("explicit Stop is confirmed and remains manual until a new ensure request", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-stop-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake, { leaseTtlMs: 5_000 });
+    const registration = await register(root);
+    await rpc(root, "ensure-host", { leaseId: registration.leaseId });
+    const stopped = (await rpc(root, "stop-host", { leaseId: registration.leaseId })) as {
+      result: StopResult;
+      status: SharedHostSupervisorStatus;
+    };
+    expect(stopped.result.exitConfirmed).toBe(true);
+    expect(stopped.status.host?.lifecycle).toBe("stopped");
+    expect(stopped.status.host?.manualStop).toBe(true);
+    expect(stopped.status.lifecycle).toBe("running");
+    await delay(500);
+    expect(fake.backend.ensureCalls).toBe(1);
+    expect(fake.backend.stopCalls).toBe(1);
+    const restarted = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
+      host: { instanceId: string };
+    };
+    expect(restarted.host.instanceId).toBe("fake-host-2");
+    expect(fake.backend.ensureCalls).toBe(2);
+  });
+});

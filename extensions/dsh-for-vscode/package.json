@@ -194,7 +194,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it. The extension starts one isolated DSH instance per VS Code window and never reuses a DSH you started yourself."
+          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it. By default the extension starts one isolated DSH instance per VS Code window; with the opt-in shared host it starts the launcher obtained from this setting for the one shared Host. It never reuses a DSH you started yourself."
         },
         "skillStudio.dshChat.autoStartTimeoutMs": {
           "type": "number",
@@ -206,7 +206,13 @@
         "skillStudio.dshChat.stopOnExit": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Stop the DSH instance this window started when the window really closes. Closing the Chat never stops it; an extension-host reload re-adopts it instead. A DSH the user started is never stopped."
+          "markdownDescription": "Per-window host mode: stop the DSH instance this window started when the window really closes. Closing the Chat never stops it; an extension-host reload re-adopts it instead. The opt-in shared-host mode always stops its supervisor-owned Host when the last owning window exits. A DSH the user started is never stopped."
+        },
+        "skillStudio.dshChat.sharedHostEnabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "Opt-in production shared-Host path: one Skill Studio-owned DSH Host serves multiple VS Code windows while each window keeps its own Session, Workspace binding, LocalAdapter origin and Chat draft. The last owning window stops the Host; a crashed window's lease expires boundedly. This stays opt-in until the real Windows dual-window model/tool/file-isolation and lifecycle acceptance gates are green. Disable and reload all windows to roll back to the independent per-window Host."
         },
         "skillStudio.dshChat.themeSync": {
           "type": "boolean",
