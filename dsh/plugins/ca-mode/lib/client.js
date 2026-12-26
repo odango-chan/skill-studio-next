@@ -1625,6 +1625,29 @@ window.__ModuleLoader__.load({
               return false;
           return React.useSyncExternalStore((listener) => list.subscribe(listener), () => isCaModeBlankHome(ctx, sessionId));
       }
+      /**
+       * Whether the main-view Session is the CA blank home. `conversation.hero.headline`
+       * is root-scoped (it has no Session owner prop), so read the current Session from
+       * the existing uiSession/sessions services and subscribe to both changes.
+       */
+      function useCurrentCaModeBlankHome(ctx) {
+          const list = ctx.sessions?.list;
+          if (list === undefined)
+              return false;
+          const ui = typeof ctx.get === "function"
+              ? ctx.get("uiSession")
+              : undefined;
+          const current = ui?.adapter?.current;
+          return React.useSyncExternalStore((listener) => {
+              const disposers = [list.subscribe(listener)];
+              if (current?.subscribe !== undefined)
+                  disposers.push(current.subscribe(listener));
+              return () => {
+                  for (const dispose of disposers.splice(0).reverse())
+                      dispose();
+              };
+          }, () => isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined));
+      }
       function mountCaModeHome(ctx) {
           const slots = ctx.slots;
           const locale = ctx.locale;
@@ -1637,73 +1660,41 @@ window.__ModuleLoader__.load({
                   return null;
               return props.t?.("home.guide") ?? null;
           };
-          /** CA Mode hero title/subtitle above the native Workspace controls. */
-          const CaModeHomeDock = (props) => {
-              const active = useCaModeBlankHome(ctx, props.sessionId);
+          /**
+           * Root-scoped official HOC Slot around the standalone blank home's default
+           * headline. Omitting `children` replaces only that headline text; the native
+           * Preview badge remains after the Slot output. Returning `children` when the
+           * current main-view Session is not the CA blank home changes nothing for
+           * normal DSH/Chat Sessions. The lower order makes this layer outermost so the
+           * shipped account-greeting layer cannot replace the CA title while it is active.
+           */
+          const CaModeHeadline = (props) => {
+              const active = useCurrentCaModeBlankHome(ctx);
               if (!active)
-                  return null;
+                  return props.children;
               const t = props.t;
               if (t === undefined)
-                  return null;
-              return React.createElement("div", {
-                  "data-skill-studio": "ca-mode-hero-title",
+                  return props.children;
+              return React.createElement("span", {
+                  "data-skill-studio": "ca-mode-headline",
                   style: {
-                      // The dock is a direct flex item of the native hero stack through
-                      // display:contents slot outlets. Negative order moves it above the
-                      // native hero title row, while the workspace row and composer stay
-                      // in their original order.
-                      order: -1,
-                      display: "flex",
+                      display: "inline-flex",
                       flexDirection: "column",
                       alignItems: "center",
-                      gap: "2px",
+                      minWidth: 0,
                       maxWidth: "100%",
-                      padding: "0 16px 8px",
                       textAlign: "center",
                       fontFamily: "inherit",
                   },
-              }, React.createElement("div", {
-                  style: {
-                      color: "var(--dsw-alias-label-primary)",
-                      fontSize: "26px",
-                      fontWeight: 500,
-                      lineHeight: "32px",
-                      overflowWrap: "anywhere",
-                  },
-              }, t("home.title")), React.createElement("div", {
+              }, React.createElement("span", { style: { overflowWrap: "anywhere" } }, t("home.title")), React.createElement("span", {
                   style: {
                       color: "var(--dsw-alias-label-secondary)",
                       fontSize: "12px",
+                      fontWeight: 400,
                       lineHeight: "18px",
                       overflowWrap: "anywhere",
                   },
               }, t("home.subtitle")));
-          };
-          /**
-           * The shipped main Conversation occurrence does not pass the `headline`
-           * owner prop to `conversation.content`. Replacing the `main.conversation`
-           * single slot only while this is the CA blank home lets us call the official
-           * factory with `headline: ""`; an empty string suppresses both the default
-           * title and preview badge while the localized CA title above supplies the
-           * visible copy. The registration is disposed as soon as the Session leaves
-           * the CA blank-home state, restoring the shipped shell unchanged.
-           */
-          const CaHeroMain = (props) => {
-              const uiWorkspace = typeof ctx.get === "function"
-                  ? ctx.get("uiWorkspace")
-                  : undefined;
-              return props.renderFactorySlot("conversation.content", {
-                  variant: "main",
-                  phase: "hero",
-                  hero: true,
-                  headline: "",
-                  onWorkspaceSelected: (workspaceId, adopt) => {
-                      if (uiWorkspace === undefined) {
-                          return Promise.reject(new Error("uiWorkspace service unavailable"));
-                      }
-                      return uiWorkspace.openWorkspace(workspaceId, adopt);
-                  },
-              });
           };
           ctx.effect(() => locale.register(i18n_js_1.CA_MODE_LOCALE_NAMESPACE, { zh: i18n_js_1.zh, en: i18n_js_1.en }), "ca-mode: locale dictionary");
           // `slots.inject()` returns the controller for one declaration-bound
@@ -1716,44 +1707,12 @@ window.__ModuleLoader__.load({
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
               select: (owner) => isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
           }, CaModeGuide)), "ca-mode: conversation guide slot");
-          ctx.effect(() => slots.inject("conversation.input.dock", () => slots.register({
-              name: "conversation.input.dock",
-              id: "skill-studio-ca-mode-home",
-              order: 5,
+          ctx.effect(() => slots.inject("conversation.hero.headline", () => slots.register({
+              name: "conversation.hero.headline",
+              id: "skill-studio-ca-mode-headline",
+              order: -100,
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
-          }, CaModeHomeDock)), "ca-mode: conversation home dock slot");
-          ctx.effect(() => slots.inject("main.conversation", () => {
-              let mainDisposer = null;
-              const syncMainShell = () => {
-                  const shouldReplace = isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined);
-                  if (shouldReplace && mainDisposer === null) {
-                      mainDisposer = slots.register({ name: "main.conversation", priority: -100 }, CaHeroMain);
-                  }
-                  else if (!shouldReplace && mainDisposer !== null) {
-                      mainDisposer();
-                      mainDisposer = null;
-                  }
-              };
-              const disposers = [];
-              const list = ctx.sessions?.list;
-              if (list !== undefined)
-                  disposers.push(list.subscribe(syncMainShell));
-              const ui = typeof ctx.get === "function"
-                  ? ctx.get("uiSession")
-                  : undefined;
-              const current = ui?.adapter?.current;
-              if (current?.subscribe !== undefined)
-                  disposers.push(current.subscribe(syncMainShell));
-              syncMainShell();
-              return () => {
-                  for (const dispose of disposers)
-                      dispose();
-                  if (mainDisposer !== null) {
-                      mainDisposer();
-                      mainDisposer = null;
-                  }
-              };
-          }), "ca-mode: conditional hero main shell");
+          }, CaModeHeadline)), "ca-mode: conversation hero headline slot");
       }
       const plugin = {
           name: "skill-studio-ca-mode",

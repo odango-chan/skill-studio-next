@@ -13,8 +13,9 @@ copy and managed display-language synchronization.
   that default, and disabling the bundle restores the shipped one.
 - **Localized entry copy.** The plugin registers a DSH locale namespace with
   Simplified Chinese and English dictionaries. In a blank Session using the
-  CA preset, the composer guide and a compact subtitle/tagline follow the
-  active DSH locale.
+  CA preset, the composer guide and the CA Mode hero title/subtitle follow the
+  active DSH locale through the official `conversation.input.placeholder` and
+  `conversation.hero.headline` slots.
 - **Managed language sync.** In the VS Code-controlled managed instance, the
   extension serves `vscode.env.language` through the existing loopback
   adapter. The plugin applies the mapped DSH locale through the official
@@ -23,19 +24,24 @@ copy and managed display-language synchronization.
 - **Existing C3 workspace bridge.** The workspace channel remains unchanged.
   It still requires no extra port, restart, Session or iframe rebuild.
 
-## Pinned-version limitations
+## DSH version requirement
 
-The pinned DeepSeek Harness `0.3.0-rc.2` exposes no official Slot for the main
-new-session headline. The only `headline` input is on an embedded Conversation
-Factory occurrence, not the main home used by the new-session page. Replacing
-`Into the Unknown` with the CA Mode title therefore remains blocked upstream;
-this bundle does not use DOM/CSS injection, source patches or a shadowed
-`main` panel to work around that gap.
+DeepSeek Harness `0.4.0-alpha.1` declares the root-scoped
+`conversation.hero.headline` HOC Slot. This bundle registers one layer in that
+Slot: it replaces only the standalone blank-home headline with the localized
+CA Mode title and subtitle, while the native Preview badge, conversation
+header, Workspace controls and Composer remain DSH-owned. It never shadows
+`main.conversation` or calls `conversation.content` for the Hero.
 
-The same pinned version stores user-declared Agent Preset metadata as plain
-strings and localizes only shipped preset ids. The `ca` preset therefore
-carries the English fallback name and description; its Chinese copy is not
-claimed until the upstream preset API supports localized metadata.
+The Slot is absent in `0.2.2-rc.5`, `0.3.0-rc.4` and `0.3.0-rc.5`; on those
+versions the layer is never registered because the Slot is never declared.
+There is no DOM/CSS injection, upstream source patch or private-interface
+fallback.
+
+DSH currently stores user-declared Agent Preset metadata as plain strings and
+localizes only shipped preset ids. The `ca` preset therefore carries the
+English fallback name and description; its Chinese copy is not claimed until
+the upstream preset API supports localized metadata.
 
 ## Scope
 

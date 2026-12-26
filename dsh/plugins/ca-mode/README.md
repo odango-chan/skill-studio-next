@@ -16,15 +16,16 @@ It is intentionally small:
 - the browser half registers one DSH locale namespace (`skillStudio.caMode`)
   with `zh` and `en` dictionaries and follows the active DSH locale through the
   official `ctx.locale` service. In a blank Session using the `ca` preset it
-  contributes the composer guide and the CA Mode title/subtitle through official
-  slots. It never registers a second i18n runtime or language selector;
-- the CA blank home passes the official `conversation.content` owner prop
-  `headline` through a conditional `main.conversation` replacement and places
-  the title/subtitle in the official `conversation.input.dock` list with a flex
-  order above the native Workspace controls. The replacement exists only while
-  the current main Session is the CA blank home; leaving that state restores
-  the shipped main shell unchanged. No upstream source, DOM, CSS or private
-  interface is modified;
+  contributes the composer guide through `conversation.input.placeholder` and
+  registers a layer in DSH's root-scoped `conversation.hero.headline` HOC Slot.
+  That layer replaces only the standalone blank-home headline with the
+  localized CA Mode title and subtitle. The native Preview badge,
+  `conversation.header`, Workspace controls and Composer remain DSH-owned. When
+  the current main-view Session is not the CA blank home, the layer returns the
+  wrapped default headline unchanged. The bundle never registers
+  `main.conversation` or calls `conversation.content` for the Hero. No upstream
+  source, DOM, CSS or private interface is modified. It never registers a
+  second i18n runtime or language selector;
 - in a managed C instance, the extension serves `vscode.env.language` on the
   existing loopback adapter. The browser half applies the mapped DSH locale
   (`zh` or `en`, unsupported languages fall back to `en`) with
@@ -74,22 +75,20 @@ concept from the Session working directory this bridge updates.
 
 The editor (`ca/editor.open`) hook is not implemented by this bundle.
 
-## Pinned-version limitations
+## DSH version requirement
 
-DeepSeek Harness `0.3.0-rc.5` still has no official `conversation.hero.headline`
-Slot. The `conversation.content` Factory has an owner prop `headline`, and an
-embedded occurrence may pass it; the shipped main occurrence
-(`ConversationMainPanel`) does not. The bundle therefore conditionally shadows
-the single `main.conversation` Slot only during the CA blank home, calls the
-official Factory with `headline: ""` (suppressing the default title and preview
-badge), and renders the localized title/subtitle through the official
-`conversation.input.dock` list. The shipped `conversation.header` child is
-declared by the original `main.conversation` entry and cannot be redeclared by
-a replacement; the header is not rendered during this CA blank-home-only
-replacement, and all other states use the original shell. This bundle does not
-patch upstream source, inject CSS/DOM, or use a private interface.
+The official root-scoped `conversation.hero.headline` HOC Slot is declared by
+DSH `0.4.0-alpha.1` (introduced by upstream commit
+`8af1ae3c028acecac0f35b4dcd74133e486f3c09`). It is not present in
+`0.3.0-rc.4`/`0.3.0-rc.5`, or in the extension's current `0.2.2` compatibility
+series. The CA title requires a DSH build with that Slot; on an older build the
+Slot is never declared, so the layer is never registered and the shipped
+headline remains. The bundle does not fall back to shadowing
+`main.conversation`, calling `conversation.content` itself, DOM/CSS injection
+or a private interface. See the Hero evidence for the actual
+`0.4.0-alpha.1` runtime and VS Code Webview acceptance.
 
-The same version stores user-declared Agent Preset metadata as plain strings and
+DSH currently stores user-declared Agent Preset metadata as plain strings and
 localizes only shipped preset ids. The `ca` preset uses the English fallback
 name and description; localized preset metadata remains blocked upstream.
 
