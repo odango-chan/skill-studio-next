@@ -2263,7 +2263,6 @@ async function runAcceptance() {
           const diagnostic = await state.dsh.eval(`(() => ({
             menuItems: [...document.querySelectorAll('[role="menuitem"]')].map((element) =>
               (element.textContent || "").trim().slice(0, 120)),
-            bodyHead: (document.body?.innerText ?? "").slice(0, 400),
             accountButtons: document.querySelectorAll('button[aria-label="Account menu"]').length,
           }))()`);
           assertCondition(
