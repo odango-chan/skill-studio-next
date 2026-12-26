@@ -37,6 +37,23 @@ The harness launched one real VS Code profile and opened two windows for separat
 | Changed-file Biome | PASS |
 | Local `pnpm run lint` | BLOCKED by pre-existing nested `.agents/worktrees/*/biome.json` root configuration; not attributed to this change. |
 
+## Follow-up CI on PR #35 head `ed8d7da` (2026-12-26)
+
+The product implementation validated above remains unchanged after `39f5f5c`. A GitHub compare of `39f5f5c...ed8d7da` shows the eight follow-up commits changed only the workflow, acceptance harness, this evidence report/JSON, and extension package description; no production runtime source changed after the real-model 19/19 validation.
+
+- **Workflow run:** [51925789046](https://github.com/odango-chan/skill-studio-next/actions/runs/51925789046) — overall **SUCCESS**; all six jobs succeeded.
+- **Windows real VS Code / DSH lifecycle-only job:** **PARTIAL, 18 passed / 0 failed / 0 blocked / 5 NOT_RUN**. The five model-dependent gates are explicitly NOT_RUN because CI has no model credentials: concurrent model responses, concurrent tool execution, cross-Workspace file-tool isolation, post-Workspace-switch real file-tool read, and real model response after Host crash recovery.
+- The same-profile repeat-cycle assertions both passed:
+  - `REPEAT.1.START` / `REPEAT.1.STOP`: fresh Host identity, two distinct Extension Hosts/adapters/Sessions, surviving window remains healthy after its peer closes, then final-window shutdown leaves zero leases, Host, supervisor, or test VS Code processes.
+  - `REPEAT.2.START` / `REPEAT.2.STOP`: same assertions pass again with a new Host identity and a higher generation.
+- The primary lifecycle checks also passed: two real windows share one supervisor-owned Host; per-window Session/adapter/Workspace state remains distinct; Workspace switch and one-window reload do not disturb the peer; Host crash recovery restores both Session IDs; closing one window preserves the other; final-window close stops owned Host/supervisor; an independently started DSH process remains untouched.
+- **POSIX keeper process-group cleanup:** Linux and macOS jobs both **SUCCESS** in the same run. Each test kills the supervisor and verifies its descendant process is reaped by the keeper. This is process-group ownership evidence only, not full POSIX VS Code/DSH lifecycle acceptance.
+- **Foundation:** Ubuntu and Windows checks succeeded. Windows real VS Code Extension Host smoke, theme install/uninstall, and cache hygiene steps succeeded. Ubuntu appropriately skips Windows-only GUI checks. Demo VSIX build/package acceptance succeeded.
+
+CI artifacts are attached to run 51925789046, including `shared-host-production-lifecycle-windows` and `skill-studio-pr35-ed8d7da`.
+
+**Interpretation:** the repeat-launch/close regression gap is now covered by a real Windows VS Code lifecycle run, and POSIX keeper cleanup is verified on both Linux and macOS. Do not upgrade this result to full model/tool/file isolation acceptance: that evidence remains the separate real-model Windows 19/19 run above, on the unchanged product implementation. Owner final acceptance is still required before changing the default feature gate or declaring production rollout complete.
+
 ## Real-VS Code 1.150.0 lifecycle cross-check
 
 The same harness was also run locally in lifecycle mode with cached official VS Code `1.150.0`, because the CI job uses that version. It produced **PARTIAL, 14 passed / 0 failed / 5 NOT_RUN**, with the same lifecycle gates passing and model/tool/file gates explicitly not claimed. This run is not the full acceptance above.
@@ -44,7 +61,7 @@ The same harness was also run locally in lifecycle mode with cached official VS 
 ## Scope and limits
 
 - The file guard covers DSH file/search tools through its official `ctx.tools.guard()` facility. It is not an OS sandbox for arbitrary shell commands.
-- No real POSIX acceptance was run. No release, tag, publish, merge, Ready conversion, or `main` change was performed.
+- Full POSIX VS Code + DSH lifecycle acceptance remains NOT_RUN; only POSIX keeper process-group cleanup has been verified on Linux and macOS. No release, tag, publish, merge, Ready conversion, or `main` change was performed.
 - The harness never records cookies, launch tokens, adapter secrets or raw panel evidence. The checked-in evidence contains test marker tokens only and has local paths redacted.
 - Owner final acceptance on Windows remains a separate step.
 
