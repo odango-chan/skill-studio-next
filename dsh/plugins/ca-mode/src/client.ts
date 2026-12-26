@@ -15,6 +15,9 @@ import { WorkspaceRuntime, type WorkspaceRuntimeEnvironment } from "./runtime.js
 
 interface BrowserWindowLike {
   readonly location: { readonly pathname: string };
+  readonly __DSH_BOOT__?: {
+    readonly release?: { readonly version?: unknown };
+  };
   fetch(
     url: string,
     init?: Record<string, unknown>,
@@ -44,6 +47,7 @@ interface UiSessionLike {
         readonly key?: unknown;
         readonly props?: Readonly<Record<string, unknown>>;
       };
+      subscribe?(listener: () => void): () => void;
     };
   };
 }
@@ -89,6 +93,41 @@ function browserWindow(): BrowserWindowLike | null {
 
 /** The preset id this bundle declares in `cordis.patch.yml`. */
 export const CA_MODE_AGENT_PRESET_ID = "ca";
+
+/**
+ * CA Mode's custom Hero is part of the DSH 0.4+ skin. A prerelease such as
+ * 0.4.0-alpha.1 is intentionally not enough: the supported release boundary is
+ * a formal 0.4.0 or newer, and the Slot itself must also be declared.
+ *
+ * `SUPPORTED_DSH_SERIES` remains 0.2.2 in this build. Do not bump it in the
+ * same change as this gate; the extension's DSH-series upgrade remains a
+ * separate, evidenced acceptance step.
+ */
+const HERO_MIN_STABLE_VERSION: readonly [number, number, number] = [0, 4, 0];
+
+/** True only for a stable DSH release at or above the official Hero boundary. */
+export function heroVersionEligible(version: unknown): boolean {
+  if (typeof version !== "string") return false;
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/u.exec(version.trim());
+  if (match === null) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  const [requiredMajor, requiredMinor, requiredPatch] = HERO_MIN_STABLE_VERSION;
+  if (major !== requiredMajor) return major > requiredMajor;
+  if (minor !== requiredMinor) return minor > requiredMinor;
+  return patch >= requiredPatch;
+}
+
+/**
+ * Capability is checked twice: the version must be eligible and
+ * `slots.inject('conversation.hero.headline', ...)` only registers when DSH
+ * actually declares the official Slot. A future 0.4.x that omits the Slot
+ * therefore stays native too instead of relying on a version comparison alone.
+ */
+function heroSlotAllowed(window: BrowserWindowLike | null): boolean {
+  return heroVersionEligible(window?.__DSH_BOOT__?.release?.version);
+}
 
 /** React is supplied by the DSH browser module table, not bundled here. */
 const React = require("react") as {
@@ -151,6 +190,31 @@ function useCaModeBlankHome(ctx: CaModeClientContext, sessionId: string | undefi
   );
 }
 
+/**
+ * Whether the main-view Session is the CA blank home. `conversation.hero.headline`
+ * is root-scoped (it has no Session owner prop), so read the current Session from
+ * the existing uiSession/sessions services and subscribe to both changes.
+ */
+function useCurrentCaModeBlankHome(ctx: CaModeClientContext): boolean {
+  const list = ctx.sessions?.list;
+  if (list === undefined) return false;
+  const ui =
+    typeof ctx.get === "function"
+      ? ctx.get<UiSessionLike>("uiSession")
+      : (undefined as UiSessionLike | undefined);
+  const current = ui?.adapter?.current;
+  return React.useSyncExternalStore(
+    (listener) => {
+      const disposers: Array<() => void> = [list.subscribe(listener)];
+      if (current?.subscribe !== undefined) disposers.push(current.subscribe(listener));
+      return () => {
+        for (const dispose of disposers.splice(0).reverse()) dispose();
+      };
+    },
+    () => isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined),
+  );
+}
+
 function mountCaModeHome(ctx: CaModeClientContext): void {
   const slots = ctx.slots;
   const locale = ctx.locale;
@@ -161,50 +225,49 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
     if (!active) return null;
     return props.t?.("home.guide") ?? null;
   };
-  /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
-  const CaModeHomeDock = (props: SlotComponentProps): unknown => {
-    const active = useCaModeBlankHome(ctx, props.sessionId);
-    if (!active) return null;
+  /**
+   * Root-scoped official HOC Slot around the standalone blank home's default
+   * headline. Omitting `children` replaces only that headline text; the native
+   * Preview badge remains after the Slot output. Returning `children` when the
+   * current main-view Session is not the CA blank home changes nothing for
+   * normal DSH/Chat Sessions. The lower order makes this layer outermost so the
+   * shipped account-greeting layer cannot replace the CA title while it is active.
+   */
+  const CaModeHeadline = (props: {
+    readonly children?: unknown;
+    readonly t?: (key: string) => string;
+  }): unknown => {
+    const active = useCurrentCaModeBlankHome(ctx);
+    if (!active) return props.children;
     const t = props.t;
-    if (t === undefined) return null;
+    if (t === undefined) return props.children;
     return React.createElement(
-      "div",
+      "span",
       {
-        "data-skill-studio": "ca-mode-home",
+        "data-skill-studio": "ca-mode-headline",
         style: {
-          display: "flex",
+          display: "inline-flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: "4px",
+          minWidth: 0,
           maxWidth: "100%",
-          padding: "0 16px 8px",
           textAlign: "center",
           fontFamily: "inherit",
-          lineHeight: 1.45,
         },
       },
+      React.createElement("span", { style: { overflowWrap: "anywhere" } }, t("home.title")),
       React.createElement(
-        "div",
-        {
-          style: {
-            color: "var(--dsw-alias-label-primary)",
-            fontSize: "14px",
-            fontWeight: 600,
-            overflowWrap: "anywhere",
-          },
-        },
-        t("home.subtitle"),
-      ),
-      React.createElement(
-        "div",
+        "span",
         {
           style: {
             color: "var(--dsw-alias-label-secondary)",
             fontSize: "12px",
+            fontWeight: 400,
+            lineHeight: "18px",
             overflowWrap: "anywhere",
           },
         },
-        t("home.tagline"),
+        t("home.subtitle"),
       ),
     );
   };
@@ -232,21 +295,23 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
       ),
     "ca-mode: conversation guide slot",
   );
-  ctx.effect(
-    () =>
-      slots.inject("conversation.input.dock", () =>
-        slots.register(
-          {
-            name: "conversation.input.dock",
-            id: "skill-studio-ca-mode-home",
-            order: 5,
-            locale: CA_MODE_LOCALE_NAMESPACE,
-          },
-          CaModeHomeDock,
+  if (heroSlotAllowed(browserWindow())) {
+    ctx.effect(
+      () =>
+        slots.inject("conversation.hero.headline", () =>
+          slots.register(
+            {
+              name: "conversation.hero.headline",
+              id: "skill-studio-ca-mode-headline",
+              order: -100,
+              locale: CA_MODE_LOCALE_NAMESPACE,
+            },
+            CaModeHeadline,
+          ),
         ),
-      ),
-    "ca-mode: conversation home dock slot",
-  );
+      "ca-mode: conversation hero headline slot",
+    );
+  }
 }
 
 const plugin: CaModeClientPlugin = {

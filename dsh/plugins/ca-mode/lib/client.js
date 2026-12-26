@@ -1260,14 +1260,14 @@ window.__ModuleLoader__.load({
       exports.CA_MODE_LOCALE_NAMESPACE = "skillStudio.caMode";
       /** English (also the fallback for every unsupported DSH locale). */
       exports.en = {
-          "home.subtitle": "From Business Intent to Deterministic Execution",
-          "home.tagline": "Agentic Core · Skill Authoring · Execution Verification",
+          "home.title": "CA Mode",
+          "home.subtitle": "From Intent to Execution",
           "home.guide": "Describe your core network requirements. CA Agent helps you design, implement, and validate Skills.",
       };
       /** Simplified Chinese. */
       exports.zh = {
-          "home.subtitle": "从业务意图，到确定性执行",
-          "home.tagline": "智能核心网 · 技能开发 · 执行验证",
+          "home.title": "CA 模式",
+          "home.subtitle": "从意图到执行",
           "home.guide": "描述你的核心网业务需求，CA Agent 将帮助你完成 Skill 的设计、实现与验证。",
       };
 
@@ -1571,6 +1571,7 @@ window.__ModuleLoader__.load({
        */
       Object.defineProperty(exports, "__esModule", { value: true });
       exports.CA_MODE_AGENT_PRESET_ID = void 0;
+      exports.heroVersionEligible = heroVersionEligible;
       exports.currentSessionId = currentSessionId;
       exports.isCaModeBlankHome = isCaModeBlankHome;
       const contract_js_1 = require("./contract.js");
@@ -1583,6 +1584,42 @@ window.__ModuleLoader__.load({
       }
       /** The preset id this bundle declares in `cordis.patch.yml`. */
       exports.CA_MODE_AGENT_PRESET_ID = "ca";
+      /**
+       * CA Mode's custom Hero is part of the DSH 0.4+ skin. A prerelease such as
+       * 0.4.0-alpha.1 is intentionally not enough: the supported release boundary is
+       * a formal 0.4.0 or newer, and the Slot itself must also be declared.
+       *
+       * `SUPPORTED_DSH_SERIES` remains 0.2.2 in this build. Do not bump it in the
+       * same change as this gate; the extension's DSH-series upgrade remains a
+       * separate, evidenced acceptance step.
+       */
+      const HERO_MIN_STABLE_VERSION = [0, 4, 0];
+      /** True only for a stable DSH release at or above the official Hero boundary. */
+      function heroVersionEligible(version) {
+          if (typeof version !== "string")
+              return false;
+          const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/u.exec(version.trim());
+          if (match === null)
+              return false;
+          const major = Number(match[1]);
+          const minor = Number(match[2]);
+          const patch = Number(match[3]);
+          const [requiredMajor, requiredMinor, requiredPatch] = HERO_MIN_STABLE_VERSION;
+          if (major !== requiredMajor)
+              return major > requiredMajor;
+          if (minor !== requiredMinor)
+              return minor > requiredMinor;
+          return patch >= requiredPatch;
+      }
+      /**
+       * Capability is checked twice: the version must be eligible and
+       * `slots.inject('conversation.hero.headline', ...)` only registers when DSH
+       * actually declares the official Slot. A future 0.4.x that omits the Slot
+       * therefore stays native too instead of relying on a version comparison alone.
+       */
+      function heroSlotAllowed(window) {
+          return heroVersionEligible(window?.__DSH_BOOT__?.release?.version);
+      }
       /** React is supplied by the DSH browser module table, not bundled here. */
       const React = require("react");
       /** The current DSH main-view Session id, or null when no Session is selected. */
@@ -1625,6 +1662,29 @@ window.__ModuleLoader__.load({
               return false;
           return React.useSyncExternalStore((listener) => list.subscribe(listener), () => isCaModeBlankHome(ctx, sessionId));
       }
+      /**
+       * Whether the main-view Session is the CA blank home. `conversation.hero.headline`
+       * is root-scoped (it has no Session owner prop), so read the current Session from
+       * the existing uiSession/sessions services and subscribe to both changes.
+       */
+      function useCurrentCaModeBlankHome(ctx) {
+          const list = ctx.sessions?.list;
+          if (list === undefined)
+              return false;
+          const ui = typeof ctx.get === "function"
+              ? ctx.get("uiSession")
+              : undefined;
+          const current = ui?.adapter?.current;
+          return React.useSyncExternalStore((listener) => {
+              const disposers = [list.subscribe(listener)];
+              if (current?.subscribe !== undefined)
+                  disposers.push(current.subscribe(listener));
+              return () => {
+                  for (const dispose of disposers.splice(0).reverse())
+                      dispose();
+              };
+          }, () => isCaModeBlankHome(ctx, currentSessionId(ctx) ?? undefined));
+      }
       function mountCaModeHome(ctx) {
           const slots = ctx.slots;
           const locale = ctx.locale;
@@ -1637,41 +1697,41 @@ window.__ModuleLoader__.load({
                   return null;
               return props.t?.("home.guide") ?? null;
           };
-          /** A compact CA Mode intro above the composer, using DSH theme tokens only. */
-          const CaModeHomeDock = (props) => {
-              const active = useCaModeBlankHome(ctx, props.sessionId);
+          /**
+           * Root-scoped official HOC Slot around the standalone blank home's default
+           * headline. Omitting `children` replaces only that headline text; the native
+           * Preview badge remains after the Slot output. Returning `children` when the
+           * current main-view Session is not the CA blank home changes nothing for
+           * normal DSH/Chat Sessions. The lower order makes this layer outermost so the
+           * shipped account-greeting layer cannot replace the CA title while it is active.
+           */
+          const CaModeHeadline = (props) => {
+              const active = useCurrentCaModeBlankHome(ctx);
               if (!active)
-                  return null;
+                  return props.children;
               const t = props.t;
               if (t === undefined)
-                  return null;
-              return React.createElement("div", {
-                  "data-skill-studio": "ca-mode-home",
+                  return props.children;
+              return React.createElement("span", {
+                  "data-skill-studio": "ca-mode-headline",
                   style: {
-                      display: "flex",
+                      display: "inline-flex",
                       flexDirection: "column",
                       alignItems: "center",
-                      gap: "4px",
+                      minWidth: 0,
                       maxWidth: "100%",
-                      padding: "0 16px 8px",
                       textAlign: "center",
                       fontFamily: "inherit",
-                      lineHeight: 1.45,
                   },
-              }, React.createElement("div", {
-                  style: {
-                      color: "var(--dsw-alias-label-primary)",
-                      fontSize: "14px",
-                      fontWeight: 600,
-                      overflowWrap: "anywhere",
-                  },
-              }, t("home.subtitle")), React.createElement("div", {
+              }, React.createElement("span", { style: { overflowWrap: "anywhere" } }, t("home.title")), React.createElement("span", {
                   style: {
                       color: "var(--dsw-alias-label-secondary)",
                       fontSize: "12px",
+                      fontWeight: 400,
+                      lineHeight: "18px",
                       overflowWrap: "anywhere",
                   },
-              }, t("home.tagline")));
+              }, t("home.subtitle")));
           };
           ctx.effect(() => locale.register(i18n_js_1.CA_MODE_LOCALE_NAMESPACE, { zh: i18n_js_1.zh, en: i18n_js_1.en }), "ca-mode: locale dictionary");
           // `slots.inject()` returns the controller for one declaration-bound
@@ -1684,12 +1744,14 @@ window.__ModuleLoader__.load({
               locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
               select: (owner) => isCaModeBlankHome(ctx, owner.sessionId) ? { sessionId: owner.sessionId } : null,
           }, CaModeGuide)), "ca-mode: conversation guide slot");
-          ctx.effect(() => slots.inject("conversation.input.dock", () => slots.register({
-              name: "conversation.input.dock",
-              id: "skill-studio-ca-mode-home",
-              order: 5,
-              locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
-          }, CaModeHomeDock)), "ca-mode: conversation home dock slot");
+          if (heroSlotAllowed(browserWindow())) {
+              ctx.effect(() => slots.inject("conversation.hero.headline", () => slots.register({
+                  name: "conversation.hero.headline",
+                  id: "skill-studio-ca-mode-headline",
+                  order: -100,
+                  locale: i18n_js_1.CA_MODE_LOCALE_NAMESPACE,
+              }, CaModeHeadline)), "ca-mode: conversation hero headline slot");
+          }
       }
       const plugin = {
           name: "skill-studio-ca-mode",

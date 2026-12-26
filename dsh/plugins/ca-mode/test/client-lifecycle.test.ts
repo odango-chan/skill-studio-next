@@ -69,10 +69,10 @@ moduleLoader._load = function load(request, parent, isMain) {
   return originalLoad.call(this, request, parent, isMain);
 };
 
-const { default: plugin } = await import("../src/client.js");
+const { default: plugin, heroVersionEligible } = await import("../src/client.js");
 
 function createSlotsService(): FakeSlotsService {
-  const declared = new Set(["conversation.input.placeholder", "conversation.input.dock"]);
+  const declared = new Set(["conversation.input.placeholder", "conversation.hero.headline"]);
   const registrations = new Map<string, RegistrationRecord>();
   const controllers: InjectController[] = [];
 
@@ -187,6 +187,7 @@ function registrationIds(services: FakeServices): string[] {
 beforeEach(() => {
   globalScope.window = {
     location: { pathname: "/" },
+    __DSH_BOOT__: { release: { version: "0.4.0" } },
     fetch: async () => ({ ok: false, status: 404, json: async () => null }),
   };
 });
@@ -200,14 +201,78 @@ afterAll(() => {
 });
 
 describe("CA Mode client slot lifecycle", () => {
-  it("registers both home slots in one activation and removes them on dispose", () => {
+  it("keeps the custom Hero off on the current series and prereleases", () => {
+    for (const version of [
+      "0.2.2-rc.5",
+      "0.3.0-rc.4",
+      "0.3.0-rc.5",
+      "0.4.0-alpha.1",
+      "0.4.0-rc.1",
+    ]) {
+      globalScope.window = {
+        location: { pathname: "/" },
+        __DSH_BOOT__: { release: { version } },
+        fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+      };
+      const services = createServices();
+      const ctx = createContext(services);
+      plugin.apply(ctx.context);
+      expect(registrationIds(services)).toEqual([
+        "conversation.input.placeholder:skill-studio-ca-mode-guide",
+      ]);
+      expect(ctx.labels()).not.toContain("ca-mode: conversation hero headline slot");
+      ctx.dispose();
+    }
+    expect(heroVersionEligible("0.4.0-alpha.1")).toBe(false);
+    expect(heroVersionEligible("0.4.0-rc.1")).toBe(false);
+    expect(heroVersionEligible(undefined)).toBe(false);
+  });
+
+  it("requires both a stable 0.4.0+ release and the declared official Hero Slot", () => {
+    for (const version of ["0.4.0", "0.5.0", "1.0.0", "0.4.0+build.7"]) {
+      globalScope.window = {
+        location: { pathname: "/" },
+        __DSH_BOOT__: { release: { version } },
+        fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+      };
+      const services = createServices();
+      const ctx = createContext(services);
+      plugin.apply(ctx.context);
+      expect(registrationIds(services).sort()).toEqual([
+        "conversation.hero.headline:skill-studio-ca-mode-headline",
+        "conversation.input.placeholder:skill-studio-ca-mode-guide",
+      ]);
+      ctx.dispose();
+    }
+
+    globalScope.window = {
+      location: { pathname: "/" },
+      __DSH_BOOT__: { release: { version: "0.4.0" } },
+      fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+    };
+    const services = createServices();
+    services.slots.collapse("conversation.hero.headline");
+    const ctx = createContext(services);
+    plugin.apply(ctx.context);
+    expect(registrationIds(services)).toEqual([
+      "conversation.input.placeholder:skill-studio-ca-mode-guide",
+    ]);
+    services.slots.declare("conversation.hero.headline");
+    expect(registrationIds(services).sort()).toEqual([
+      "conversation.hero.headline:skill-studio-ca-mode-headline",
+      "conversation.input.placeholder:skill-studio-ca-mode-guide",
+    ]);
+    ctx.dispose();
+  });
+
+  it("registers the guide placeholder and official headline slot in one activation and removes them on dispose", () => {
     const services = createServices();
     const ctx = createContext(services);
 
     plugin.apply(ctx.context);
 
     expect(registrationIds(services).sort()).toEqual([
-      "conversation.input.dock:skill-studio-ca-mode-home",
+      "conversation.hero.headline:skill-studio-ca-mode-headline",
       "conversation.input.placeholder:skill-studio-ca-mode-guide",
     ]);
     expect(services.slots.controllers).toHaveLength(2);
@@ -215,8 +280,16 @@ describe("CA Mode client slot lifecycle", () => {
     expect(ctx.labels()).toEqual([
       "ca-mode: locale dictionary",
       "ca-mode: conversation guide slot",
-      "ca-mode: conversation home dock slot",
+      "ca-mode: conversation hero headline slot",
     ]);
+    const registeredKeys = [...services.slots.registrations.values()].map((record) => record.key);
+    for (const retired of [
+      "main.conversation",
+      "conversation.content",
+      "conversation.input.dock",
+    ]) {
+      expect(registeredKeys).not.toContain(retired);
+    }
 
     ctx.dispose();
 
@@ -233,7 +306,7 @@ describe("CA Mode client slot lifecycle", () => {
     const ctx = createContext(services);
     plugin.apply(ctx.context);
 
-    for (const key of ["conversation.input.placeholder", "conversation.input.dock"]) {
+    for (const key of ["conversation.input.placeholder", "conversation.hero.headline"]) {
       services.slots.collapse(key);
       expect(services.slots.registrations.size).toBe(1);
       services.slots.declare(key);
@@ -261,32 +334,34 @@ describe("CA Mode client slot lifecycle", () => {
     const ctx = createContext(services);
     plugin.apply(ctx.context);
     expect(registrationIds(services).sort()).toEqual([
-      "conversation.input.dock:skill-studio-ca-mode-home",
+      "conversation.hero.headline:skill-studio-ca-mode-headline",
       "conversation.input.placeholder:skill-studio-ca-mode-guide",
     ]);
     ctx.dispose();
   });
 
-  it("does not claim normal Sessions and only renders the CA blank home", () => {
+  it("uses the official root-scoped headline HOC only for the CA blank home", () => {
     const services = createServices();
+    type ActiveSession = "session-standard" | "session-ca" | "session-ca-history";
+    let activeId: ActiveSession = "session-standard";
     const sessions = {
       list: {
         getSnapshot: () => ({
           byId: {
-            "session-normal": {
+            "session-standard": {
               blank: true,
               projectionValues: { agentPreset: "standard" },
-              retainedBy: { mainView: 1 },
+              retainedBy: { mainView: activeId === "session-standard" ? 1 : 0 },
             },
             "session-ca": {
               blank: true,
               projectionValues: { agentPreset: "ca" },
-              retainedBy: { mainView: 1 },
+              retainedBy: { mainView: activeId === "session-ca" ? 1 : 0 },
             },
             "session-ca-history": {
               blank: false,
               projectionValues: { agentPreset: "ca" },
-              retainedBy: { mainView: 1 },
+              retainedBy: { mainView: activeId === "session-ca-history" ? 1 : 0 },
             },
           },
         }),
@@ -299,27 +374,49 @@ describe("CA Mode client slot lifecycle", () => {
     const guide = services.slots.registrations.get(
       "conversation.input.placeholder:skill-studio-ca-mode-guide",
     );
-    const dock = services.slots.registrations.get(
-      "conversation.input.dock:skill-studio-ca-mode-home",
+    const headline = services.slots.registrations.get(
+      "conversation.hero.headline:skill-studio-ca-mode-headline",
     );
     expect(guide).toBeDefined();
-    expect(dock).toBeDefined();
+    expect(headline).toBeDefined();
+    expect(headline?.options.order).toBe(-100);
     const select = guide?.options.select as
       | ((owner: { sessionId?: string }) => unknown)
       | undefined;
-    expect(select?.({ sessionId: "session-normal" })).toBeNull();
+    expect(select?.({ sessionId: "session-standard" })).toBeNull();
     expect(select?.({ sessionId: "session-ca" })).toEqual({ sessionId: "session-ca" });
     expect(select?.({ sessionId: "session-ca-history" })).toBeNull();
 
-    const dockComponent = dock?.component as
-      | ((props: { sessionId?: string; t?: (key: string) => string }) => unknown)
+    const headlineComponent = headline?.component as
+      | ((props: { children?: unknown; t?: (key: string) => string }) => unknown)
       | undefined;
+    const defaultHeadline = { type: "default-headline" };
+    const t = (key: string) => key;
     createElement.mockClear();
-    expect(dockComponent?.({ sessionId: "session-normal", t: (key) => key })).toBeNull();
+    expect(headlineComponent?.({ children: defaultHeadline, t })).toBe(defaultHeadline);
     expect(createElement).not.toHaveBeenCalled();
-    expect(dockComponent?.({ sessionId: "session-ca", t: (key) => key })).not.toBeNull();
-    expect(createElement).toHaveBeenCalled();
 
+    activeId = "session-ca-history";
+    expect(headlineComponent?.({ children: defaultHeadline, t })).toBe(defaultHeadline);
+
+    activeId = "session-ca";
+    createElement.mockClear();
+    expect(headlineComponent?.({ children: defaultHeadline, t })).not.toBe(defaultHeadline);
+    expect(createElement.mock.calls[0]?.[2]).toBe("home.title");
+    expect(createElement.mock.calls[1]?.[2]).toBe("home.subtitle");
+    expect(createElement.mock.calls[2]?.[0]).toBe("span");
+    expect(createElement.mock.calls[2]?.[1]).toMatchObject({
+      "data-skill-studio": "ca-mode-headline",
+    });
+
+    expect(services.slots.registrations.has("main.conversation:main.conversation")).toBe(false);
+    expect(
+      [...services.slots.registrations.values()].some((record) =>
+        ["main.conversation", "conversation.content", "conversation.input.dock"].includes(
+          record.key,
+        ),
+      ),
+    ).toBe(false);
     ctx.dispose();
     expect(services.slots.registrations.size).toBe(0);
   });
