@@ -49,6 +49,287 @@ jobs:
         if: runner.os == 'Windows'
         run: node -e "if (require('node:fs').existsSync('.vscode-test')) process.exit(1)"
 
+  shared-dsh-host-real-transport:
+    name: Real DSH shared-upstream transport POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension transport modules
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real DSH one-Host / two-adapter transport acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-real-transport-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-upstream transport POC failed" }
+
+      - name: Install pinned Playwright and Chromium
+        shell: pwsh
+        run: |
+          $pwRoot = Join-Path $env:RUNNER_TEMP "ssn-playwright-1.61.1"
+          $browserRoot = Join-Path $env:RUNNER_TEMP "ssn-playwright-browsers"
+          New-Item -ItemType Directory -Force -Path $pwRoot, $browserRoot | Out-Null
+          npm install --prefix $pwRoot --no-save --no-package-lock "playwright@1.61.1"
+          if ($LASTEXITCODE -ne 0) { throw "Playwright install failed" }
+          $env:PLAYWRIGHT_BROWSERS_PATH = $browserRoot
+          $playwrightCli = Join-Path $pwRoot "node_modules\.bin\playwright.cmd"
+          & $playwrightCli install chromium
+          if ($LASTEXITCODE -ne 0) { throw "Playwright Chromium install failed" }
+          "SSN_PLAYWRIGHT_PACKAGE=$(Join-Path $pwRoot 'node_modules\playwright')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PLAYWRIGHT_BROWSERS_PATH=$browserRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-session-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_NATIVE_CWD_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-native-cwd-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_LOCALE_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-locale-isolation.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_LIFECYCLE_POC_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-lifecycle-recovery.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real DSH two-window Session isolation acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-session-isolation-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-host Session isolation POC failed" }
+
+      - name: Run real DSH explicit-Session native cwd isolation acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-native-cwd-isolation-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH native Session cwd isolation POC failed" }
+
+      - name: Run real DSH shared-Host theme/locale scope acceptance (T01-T06)
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-locale-isolation-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-Host locale preference POC failed" }
+
+      - name: Run real DSH shared-Host lifecycle recovery acceptance (L11/L12)
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-lifecycle-recovery-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real DSH shared-Host lifecycle recovery POC failed" }
+
+      - name: Upload sanitized Session isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-session-isolation-windows
+          path: |
+            ${{ runner.temp }}/shared-host-session-isolation.json
+            ${{ runner.temp }}/shared-host-session-isolation-failure.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload sanitized native cwd isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-native-cwd-isolation-windows
+          path: ${{ runner.temp }}/shared-host-native-cwd-isolation.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload sanitized locale isolation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-locale-isolation-windows
+          path: ${{ runner.temp }}/shared-host-locale-isolation.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload sanitized lifecycle recovery evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-lifecycle-recovery-windows
+          path: ${{ runner.temp }}/shared-host-lifecycle-recovery.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  shared-dsh-host-vscode-window:
+    name: Real dual-window VS Code Shared Host POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-vscode-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-vscode-window\evidence.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run real dual-window VS Code Shared Host acceptance
+        shell: pwsh
+        run: |
+          node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Real dual-window VS Code Shared Host POC failed" }
+
+      - name: Upload sanitized dual-window evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-vscode-window-windows
+          path: |
+            ${{ runner.temp }}/shared-host-vscode-window/evidence.json
+            ${{ runner.temp }}/shared-host-vscode-window/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  shared-dsh-host-vscode-phase2:
+    name: Shared Host Phase 2 state/concurrency POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-vscode-phase2-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-vscode-phase2\evidence.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run Phase 2 state/concurrency acceptance
+        shell: pwsh
+        env:
+          SSN_SHARED_HOST_VSCODE_PHASE2: "1"
+        run: |
+          node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Shared Host Phase 2 state/concurrency POC failed" }
+
+      - name: Upload sanitized Phase 2 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-vscode-phase2-windows
+          path: |
+            ${{ runner.temp }}/shared-host-vscode-phase2/evidence.json
+            ${{ runner.temp }}/shared-host-vscode-phase2/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  shared-dsh-host-vscode-phase3:
+    name: Shared Host Phase 3 lifecycle POC / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-vscode-phase3-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH=$(Join-Path $env:RUNNER_TEMP 'shared-host-vscode-phase3\evidence.json')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run Phase 3 lifecycle acceptance
+        shell: pwsh
+        env:
+          SSN_SHARED_HOST_VSCODE_PHASE3: "1"
+        run: |
+          node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Shared Host Phase 3 lifecycle POC is incomplete or failed" }
+
+      - name: Upload sanitized Phase 3 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-vscode-phase3-windows
+          path: |
+            ${{ runner.temp }}/shared-host-vscode-phase3/evidence.json
+            ${{ runner.temp }}/shared-host-vscode-phase3/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
   extension-pack:
     name: Demo VSIX artifact / windows-latest
     runs-on: windows-latest
@@ -160,3 +441,153 @@ jobs:
               echo "No VSIX verification report was produced."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  shared-dsh-host-startup-perf:
+    name: Shared Host startup perf P01-P10 / windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build extension and bundled plugins
+        run: pnpm run build:extension
+
+      - name: Install pinned DSH 0.2.2-rc.5 CLI
+        shell: pwsh
+        run: |
+          $dshRoot = Join-Path $env:RUNNER_TEMP "dsh-shared-host-perf-0.2.2-rc.5"
+          New-Item -ItemType Directory -Force -Path $dshRoot | Out-Null
+          npm install --prefix $dshRoot --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH installation failed" }
+          $env:SSN_DSH_LAUNCHER = Join-Path $dshRoot "node_modules\.bin\dsh.cmd"
+          if (-not (Test-Path $env:SSN_DSH_LAUNCHER)) { throw "Pinned DSH launcher was not installed" }
+          & $env:SSN_DSH_LAUNCHER --version
+          if ($LASTEXITCODE -ne 0) { throw "Pinned DSH version probe failed" }
+          "SSN_DSH_LAUNCHER=$env:SSN_DSH_LAUNCHER" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run 5x shared-Host first/second-window startup probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\shared"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            $env:SSN_SHARED_HOST_VSCODE_PERF = ""
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "shared startup perf run $i failed" }
+          }
+
+      - name: Run 5x shared-Host Reload / Open Folder / Reconnect probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\lifecycle"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_PERF = "1"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "shared lifecycle perf run $i failed" }
+          }
+
+      - name: Run 5x independent Host cold + warm-reload probe
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_GUI_CA_PROBE = "1"
+          $env:SSN_GUI_CA_ONLY = "1"
+          $env:SSN_GUI_WARM_RELOAD = "1"
+          $env:SSN_DSH_VERSION = "0.2.2-rc.5"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $dshHome = Join-Path $dir "dsh-home"
+            New-Item -ItemType Directory -Force -Path $dshHome | Out-Null
+            $env:DSH_HOME = $dshHome
+            $env:SSN_GUI_EVIDENCE = Join-Path $dir "evidence.json"
+            $env:SSN_GUI_SCREENSHOT_DIR = $dir
+            $env:SSN_GUI_STARTUP_PROBE_PATH = Join-Path $dir "startup.jsonl"
+            node scripts/dsh-for-vscode/gui-chat-acceptance.mjs
+            if ($LASTEXITCODE -ne 0) { throw "independent startup perf run $i failed" }
+          }
+
+      - name: Run 5x independent Host in the same dual-window harness (first/second window)
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent-harness"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_INDEPENDENT = "1"
+          $env:SSN_SHARED_HOST_VSCODE_PERF = ""
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "same-harness independent startup perf run $i failed" }
+          }
+
+      - name: Run 5x independent Host in the same dual-window harness (Reload / Open Folder / Reconnect)
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf\independent-cycles"
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $env:SSN_SHARED_HOST_VSCODE_INDEPENDENT = "1"
+          $env:SSN_SHARED_HOST_VSCODE_PERF = "1"
+          for ($i = 1; $i -le 5; $i++) {
+            $dir = Join-Path $base "run-$i"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:SSN_STARTUP_PROBE_DIR = $dir
+            $env:SSN_SHARED_HOST_VSCODE_EVIDENCE_PATH = Join-Path $dir "evidence.json"
+            node scripts/dsh-for-vscode/shared-host-vscode-window-poc.mjs
+            if ($LASTEXITCODE -ne 0) { throw "same-harness independent lifecycle perf run $i failed" }
+          }
+
+      - name: Summarize product-side startup metrics
+        if: always()
+        shell: pwsh
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP "startup-perf"
+          node scripts/dsh-for-vscode/startup-perf-summary.mjs (Join-Path $base "shared")
+          node scripts/dsh-for-vscode/startup-perf-cycles-summary.mjs (Join-Path $base "lifecycle")
+          node scripts/dsh-for-vscode/startup-perf-independent-summary.mjs (Join-Path $base "independent")
+          node scripts/dsh-for-vscode/startup-perf-summary.mjs (Join-Path $base "independent-harness")
+          node scripts/dsh-for-vscode/startup-perf-cycles-summary.mjs (Join-Path $base "independent-cycles")
+
+      - name: Upload startup perf raw data and summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-shared-host-startup-perf-windows
+          path: |
+            ${{ runner.temp }}/startup-perf/shared/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/shared/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/lifecycle/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/lifecycle/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/independent/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent/run-*/startup.jsonl
+            ${{ runner.temp }}/startup-perf/independent-harness/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent-harness/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/independent-cycles/run-*/evidence.json
+            ${{ runner.temp }}/startup-perf/independent-cycles/run-*/startup-*.jsonl
+            ${{ runner.temp }}/startup-perf/*/summary.json
+            ${{ runner.temp }}/startup-perf/*/summary.txt
+          if-no-files-found: warn
+          retention-days: 7

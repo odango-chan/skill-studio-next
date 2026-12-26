@@ -34,6 +34,7 @@ import {
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
 import type { LocaleSync } from "../locale/sync.js";
+import type { StartupProbe } from "../startup/probe.js";
 import {
   parseThemeMetrics,
   THEME_METRICS_MESSAGE,
@@ -95,6 +96,8 @@ export interface ChatViewOptions {
   workspaceSync?: WorkspaceSync;
   /** Per-window VS Code display-language state owner (locale channel). */
   localeSync?: LocaleSync;
+  /** Opt-in P01–P10 startup timeline probe (disabled by default). */
+  startupProbe?: StartupProbe;
 }
 
 export interface ConnectResult {
@@ -120,6 +123,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private readonly themeSync: ThemeSync | null;
   private readonly workspaceSync: WorkspaceSync | null;
   private readonly localeSync: LocaleSync | null;
+  private readonly startupProbe: StartupProbe | null;
   private readonly bridge: EditorBridge;
   /** Routing nonce the controlled DSH client must echo in bridge messages. */
   readonly bridgeNonce: string;
@@ -170,6 +174,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.themeSync = options.themeSync ?? null;
     this.workspaceSync = options.workspaceSync ?? null;
     this.localeSync = options.localeSync ?? null;
+    this.startupProbe = options.startupProbe ?? null;
     this.activationAdoption = options.activationAdoption ?? null;
     this.bridgeNonce = randomBytes(16).toString("hex");
     this.bridge = new EditorBridge({
@@ -353,7 +358,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     if (restorable.sessionId !== null) {
       const resumeUrl = adapter.resumeUrl(restorable.sessionId);
       if (resumeUrl !== adapter.frameUrl) {
-        this.frameUrl = resumeUrl;
+        this.frameUrl = this.withStartupProbeParam(resumeUrl);
         this.frameAdapter = adapter;
         this.beginSessionRestore(restorable.sessionId);
         this.log("dshChat.session.restore-requested", { sessionId: restorable.sessionId });
@@ -368,9 +373,20 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.log("dshChat.session.restore-unavailable", { reason: restorable.reason });
       this.notifySessionRestoreFailure(restorable.reason);
     }
-    this.frameUrl = adapter.frameUrl;
+    this.frameUrl = this.withStartupProbeParam(adapter.frameUrl);
     this.frameAdapter = adapter;
     return this.frameUrl;
+  }
+
+  /**
+   * P06–P10 are emitted by the framed DSH client only when this opt-in query
+   * marker is present. It is added only while the startup probe is enabled, so
+   * the production frame URL stays byte-identical to the adapter's own URL.
+   */
+  private withStartupProbeParam(url: string): string {
+    if (this.startupProbe?.enabled !== true) return url;
+    if (url.includes("ssnStartupProbe=1")) return url;
+    return `${url}${url.includes("?") ? "&" : "?"}ssnStartupProbe=1`;
   }
 
   /**
@@ -477,6 +493,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       nonce: randomBytes(16).toString("base64"),
       cspSource,
       version: this.version(),
+      startupProbe: this.startupProbe?.enabled === true,
       frameUrl: this.frameUrl ?? "",
       colorIds: VSCODE_COLOR_IDS,
       title: "Connecting to local DSH...",
@@ -520,6 +537,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     const reason = options.reason ?? "manual";
     const force = options.force === true;
     const connectStartedAt = Date.now();
+    this.startupProbe?.mark("C01", { reason, force });
     let activationAdoptionWaitMs = 0;
     let initializationMs = 0;
     let instanceEnsureMs = 0;
@@ -581,6 +599,10 @@ export class DshChatView implements vscode.WebviewViewProvider {
       const adopted = this.manager.getRecentlyAuthenticatedInstance?.() ?? null;
       instance = adopted ?? (await this.manager.ensureInstance());
       instanceEnsureMs = Date.now() - instanceEnsureStartedAt;
+      this.startupProbe?.mark("P02", {
+        started: instance.started === true,
+        instanceId: instance.instanceId,
+      });
       this.log("dshChat.connect.instance-ready", {
         instanceId: instance.instanceId,
         started: instance.started,
@@ -711,6 +733,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.workspaceSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       this.localeSync?.setBridge(true, this.manager.record?.instanceId ?? null);
       adapterStartMs = Date.now() - adapterStartStartedAt;
+      this.startupProbe?.mark("P03", { adapterPort: adapter.port });
       this.log("dshChat.connect.adapter-ready", {
         adapterPort: adapter.port,
         elapsedMs: adapterStartMs,
@@ -940,6 +963,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
       case MESSAGE.SHELL_READY:
         this.rendered = true;
         this.clearWatchdog();
+        this.startupProbe?.mark("P04", {
+          shellVersion: typeof payload.version === "string" ? payload.version : null,
+        });
         this.log("dshChat.shell.ready", {});
         if (this.adapter) {
           this.postState({
@@ -969,6 +995,21 @@ export class DshChatView implements vscode.WebviewViewProvider {
         this.log("dshChat.frame.loaded", {});
         this.lastError = null;
         return;
+      case MESSAGE.STARTUP_MARK: {
+        // P05 comes from the Webview shell; P06–P10 come from the framed DSH
+        // client (already origin- and source-checked by the shell). Both keep
+        // their own observation timestamp; `receivedAt` is added by the probe.
+        const point = typeof payload.point === "string" ? payload.point : "";
+        const at = typeof payload.at === "number" ? payload.at : Number.NaN;
+        if (point === "" || !Number.isFinite(at)) return;
+        const source = payload.source === "webview" ? "webview" : "dsh-client";
+        const detail =
+          payload.detail !== null && typeof payload.detail === "object"
+            ? (payload.detail as Record<string, unknown>)
+            : undefined;
+        this.startupProbe?.markExternal(point, at, source, detail);
+        return;
+      }
       case MESSAGE.FRAME_ERROR:
         this.log("dshChat.frame.error", { message: payload.message ?? null });
         this.lastError =
@@ -1023,7 +1064,11 @@ export class DshChatView implements vscode.WebviewViewProvider {
   }
 
   postState(payload: Record<string, unknown>): void {
-    this.postMessage({ type: MESSAGE.STATE, ...payload });
+    this.postMessage({
+      type: MESSAGE.STATE,
+      startupProbe: this.startupProbe?.enabled === true,
+      ...payload,
+    });
   }
 
   private fail(label: string, detail: string, error: string): void {

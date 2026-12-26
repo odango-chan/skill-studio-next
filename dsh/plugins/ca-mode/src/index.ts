@@ -13,7 +13,7 @@
  * with an explicit `unsupported` result instead of silently disappearing.
  */
 
-import { realpathSync } from "node:fs";
+import { appendFileSync, realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import {
   type HostFenceStamp,
@@ -188,6 +188,18 @@ export function apply(ctx: HostContext): void {
     typeof ctx.get === "function" ? ctx.get<T>(name) : undefined;
   const webServer = get<WebServerService>("webServer");
   if (webServer === undefined) return;
+  const tracePath = process.env.SSN_CA_MODE_TRACE_PATH?.trim() || null;
+  const trace = (event: string, data: Record<string, unknown>): void => {
+    if (tracePath === null) return;
+    try {
+      appendFileSync(
+        tracePath,
+        `${JSON.stringify({ at: new Date().toISOString(), event, ...data })}\n`,
+      );
+    } catch {
+      // Test-only diagnostics must never affect the workspace bridge.
+    }
+  };
   const sessions = new Map<string, SessionState>();
 
   const sessionState = (id: string): SessionState => {
@@ -358,6 +370,12 @@ export function apply(ctx: HostContext): void {
     }
     const cwd = candidate.data?.cwd;
     if (typeof cwd !== "string" || cwd === "") return;
+    trace("session.cwd-event", {
+      sessionId: id,
+      type: candidate.type,
+      cwd,
+      seq: typeof candidate.seq === "number" ? candidate.seq : null,
+    });
     const state = sessionState(id);
     const seq =
       typeof candidate.seq === "number" && Number.isInteger(candidate.seq) && candidate.seq >= 0
@@ -601,6 +619,17 @@ export function apply(ctx: HostContext): void {
       return;
     }
     const state = sessionState(sessionId);
+    trace("set.request", {
+      sessionId,
+      path,
+      instanceId,
+      bridgeGeneration,
+      revision,
+      resumeEpoch,
+      agentId: agent.id,
+      agentSessionId: (agent.session as { id?: unknown } | undefined)?.id ?? null,
+      before: currentCwd(workingDirectory, agent),
+    });
     const stamp: RequestStamp = {
       bridgeGeneration,
       instanceId,
@@ -763,6 +792,14 @@ export function apply(ctx: HostContext): void {
           state.target = { cwd, revision: stamp.revision };
           state.external = null;
           state.manualEpoch = 0;
+          trace("set.committed", {
+            sessionId,
+            path,
+            cwd,
+            observed,
+            before,
+            changed: before === null || !samePath(before, cwd),
+          });
           writeJson(res, 200, {
             ok: true,
             supported: true,
@@ -815,6 +852,14 @@ export function apply(ctx: HostContext): void {
               : "";
           const mapped = mapWorkingDirectoryError(code);
           ctx.logger?.warn?.("ca-mode: workspace set failed", mapped.error, sessionId);
+          trace("set.failed", {
+            sessionId,
+            path,
+            error: mapped.error,
+            reason: code === "" ? null : code,
+            before,
+            observed: currentCwd(workingDirectory, agent),
+          });
           writeJson(res, mapped.status, {
             ok: false,
             supported: mapped.supported,

@@ -117,6 +117,11 @@ const STEP_DEFINITIONS = [
     required: false,
   },
   {
+    id: "GUI.17",
+    name: "optional warm-start probe: Reload Window adopts the already-running independent DSH Host",
+    required: false,
+  },
+  {
     id: "GUI.05",
     name: "a message is typed into the REAL DSH composer and submitted with a real key event",
     required: true,
@@ -741,7 +746,7 @@ async function attachWorkbench(client) {
   return { pageSession, targetUrl: target.url, title };
 }
 
-async function runCommandFromPalette(client, pageSession, commandTitle) {
+async function runCommandFromPalette(client, pageSession, commandTitle, options = {}) {
   let paletteOpen = false;
   for (let attempt = 0; attempt < 3 && !paletteOpen; attempt += 1) {
     // The window can briefly lose focus while VS Code reloads the Extension
@@ -777,6 +782,15 @@ async function runCommandFromPalette(client, pageSession, commandTitle) {
     300,
   );
   assertCondition(rows, `the Command Palette showed no result for "${commandTitle}"`);
+  if (
+    typeof options.requiredText === "string" &&
+    !rows.some((row) => row.includes(options.requiredText))
+  ) {
+    // The extension's static command contributions may still be loading on a
+    // slow machine. Close the palette without executing an unrelated fuzzy match.
+    await pressKey(client, pageSession, { key: "Escape", code: "Escape", virtualKeyCode: 27 });
+    return rows;
+  }
   await pressKey(client, pageSession, {
     key: "Enter",
     code: "Enter",
@@ -1622,6 +1636,10 @@ async function runAcceptance() {
     const childEnvironment = { ...process.env };
     delete childEnvironment.ELECTRON_RUN_AS_NODE;
     childEnvironment.SSN_C3_ACCEPTANCE_NATIVE_CWD = "1";
+    // Round-3 opt-in product startup probe sink for the independent Host window.
+    if (process.env.SSN_GUI_STARTUP_PROBE_PATH?.trim()) {
+      childEnvironment.SSN_STARTUP_PROBE_PATH = process.env.SSN_GUI_STARTUP_PROBE_PATH.trim();
+    }
     state.child = spawn(
       state.codeExecutable,
       [
@@ -1662,15 +1680,29 @@ async function runAcceptance() {
   if (!launchStep.ok) return;
 
   const chatStep = await runStep("GUI.03", async () => {
-    const rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+    let rows = [];
+    let attempts = 0;
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      attempts += 1;
+      try {
+        rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand, {
+          requiredText: "Open DSH Chat",
+        });
+      } catch {
+        rows = [];
+      }
+      if (rows.some((row) => row.includes("Open DSH Chat"))) break;
+      await delay(1500);
+    }
     assertCondition(
       rows.some((row) => row.includes("Open DSH Chat")),
-      `the Command Palette did not offer "${openChatCommand}"`,
+      `the Command Palette did not offer "${openChatCommand}" after ${attempts} attempts`,
     );
     const shellTarget = await waitForShellTarget(state.client, 90_000);
     assertCondition(shellTarget, "the DSH Chat webview did not load after opening it");
     state.shellTargetUrl = shellTarget.url;
-    return { paletteRows: rows, webviewTargetLoaded: true };
+    return { paletteRows: rows, attempts, webviewTargetLoaded: true };
   });
   if (!chatStep.ok) return;
 
@@ -1798,6 +1830,44 @@ async function runAcceptance() {
           observed.headlineStillNative === true
             ? "Native new-session headline is still present (pinned DSH has no official main-home headline slot)."
             : "Native new-session headline was not detected by this probe.",
+      };
+    });
+  }
+  if (process.env.SSN_GUI_WARM_RELOAD === "1") {
+    // Round-3 independent-Host warm-start probe: after the first (cold) Host is
+    // already running, reload the same VS Code window and let the production
+    // extension adopt that Host again. The product probe records a new P01→P10
+    // cycle; the harness only triggers the reload and reattaches CDP.
+    await runStep("GUI.17", async () => {
+      const triggerAt = Date.now();
+      try {
+        await runCommandFromPalette(state.client, state.pageSession, "Developer: Reload Window");
+      } catch {
+        // The reload tears down the page, so the palette call may be interrupted.
+      }
+      await delay(1500);
+      state.client?.close();
+      state.client = null;
+      state.pageSession = null;
+      state.dsh = null;
+      state.shellTargetUrl = null;
+      const cdpVersion = await waitForCdpVersion(state.debugPort, 120_000);
+      assertCondition(cdpVersion, "CDP did not return after Reload Window");
+      state.client = await CdpClient.connect(cdpVersion.webSocketDebuggerUrl);
+      const attached = await attachWorkbench(state.client);
+      state.pageSession = attached.pageSession;
+      await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+      await waitForShellTarget(state.client, 90_000);
+      const target = await attachDshDocument(state.client, 150_000);
+      state.dsh = createDshHandle(state.client, target);
+      state.adapter = adapterFacts(state.dsh);
+      await waitForInteractiveDsh(60_000);
+      const record = readInstanceRecord(state.userDataDir);
+      return {
+        triggerAt,
+        instanceId: record?.instanceId ?? null,
+        state: record?.state ?? null,
+        sameInstanceRecord: record?.instanceId === state.instanceRecord?.instanceId,
       };
     });
   }
