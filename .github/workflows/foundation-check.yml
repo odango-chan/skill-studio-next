@@ -124,6 +124,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+
+  shared-host-posix-keeper:
+    name: Shared Host POSIX process-group keeper / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout pinned PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build extension and compile POSIX keeper
+        run: pnpm run build:extension
+      - name: Verify supervisor crash reaps its complete POSIX process group
+        run: node scripts/dsh-for-vscode/shared-host-posix-keeper-acceptance.mjs
+
   extension-pack:
     name: Demo VSIX artifact / windows-latest
     runs-on: windows-latest
