@@ -1,5 +1,14 @@
 # CA Mode Hero — official `conversation.hero.headline` evidence
 
+> **Current-head gate (2026-12-26, later decision).** The client now requires
+> both a stable DSH release at or above `0.4.0` (prereleases are ineligible) and
+> the runtime-declared official `conversation.hero.headline` Slot. Therefore
+> `0.4.0-alpha.1` no longer activates the custom Hero. The alpha.1 Webview runs
+> below were recorded **before this gate** and remain historical compatibility
+> evidence only; they are not acceptance for the current head. A real stable
+> `0.4.0` build is not available, so current-head real-Webview acceptance is
+> **NOT_RUN**. The same gate leaves the current `0.2.2` / `0.3.0` UI native.
+
 Recorded 2026-12-26 on Windows. Product bundle:
 `@skill-studio-next/ca-mode` 0.1.0 (worktree branch
 `feat/ca-mode-rc5-hero-20261226`, base
@@ -106,11 +115,14 @@ redaction) passed in every run.
   `dsh-theme` still declares `VERIFIED_DSH_VERSION = "0.2.2-rc.5"`. This PR does
   **not** silently bump the supported series. The 0.4.0-alpha.1 results above
   were obtained by pinning `SSN_DSH_LAUNCHER` to the official 0.4.0-alpha.1
-  CLI. On the currently declared 0.2.2 series the Slot is never declared, so
-  this bundle does not register its HOC layer and the shipped headline stays;
-  there is no `main.conversation` fallback. A deliberate DSH-series upgrade
-  and deployment decision is still required before this can be called the
-  production Hero.
+  CLI and were recorded before the current-head version gate. On the currently
+  declared 0.2.2 series the version is ineligible and the Slot is also absent,
+  so this bundle does not register its HOC layer and the shipped headline
+  stays. The current gate also keeps prereleases such as 0.4.0-alpha.1 native;
+  even on stable 0.4.0+ the Slot must actually be declared at runtime. There is
+  no `main.conversation` fallback. A deliberate DSH-series upgrade and a new
+  real stable-0.4.0 Webview/plugin-lifecycle acceptance remain required before
+  this can be called the production Hero.
 - A real VS Code display-language run (`SSN_GUI_VSCODE_LOCALE=zh-cn` plus a
   language pack) still reported `vscode.env.language=en`; it is **not** used as
   Chinese evidence. The Chinese evidence above comes from DSH's own Language

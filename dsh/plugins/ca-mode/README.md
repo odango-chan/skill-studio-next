@@ -16,9 +16,10 @@ It is intentionally small:
 - the browser half registers one DSH locale namespace (`skillStudio.caMode`)
   with `zh` and `en` dictionaries and follows the active DSH locale through the
   official `ctx.locale` service. In a blank Session using the `ca` preset it
-  contributes the composer guide through `conversation.input.placeholder` and
-  registers a layer in DSH's root-scoped `conversation.hero.headline` HOC Slot.
-  That layer replaces only the standalone blank-home headline with the
+  contributes the composer guide through `conversation.input.placeholder`. Only
+  on a stable DSH release `0.4.0` or newer whose runtime also declares the
+  official root-scoped `conversation.hero.headline` HOC Slot does it register a
+  layer in that Slot. That layer replaces only the standalone blank-home headline with the
   localized CA Mode title and subtitle. The native Preview badge,
   `conversation.header`, Workspace controls and Composer remain DSH-owned. When
   the current main-view Session is not the CA blank home, the layer returns the
@@ -77,16 +78,27 @@ The editor (`ca/editor.open`) hook is not implemented by this bundle.
 
 ## DSH version requirement
 
-The official root-scoped `conversation.hero.headline` HOC Slot is declared by
-DSH `0.4.0-alpha.1` (introduced by upstream commit
+The official root-scoped `conversation.hero.headline` HOC Slot was introduced in
+DSH `0.4.0-alpha.1` (upstream commit
 `8af1ae3c028acecac0f35b4dcd74133e486f3c09`). It is not present in
-`0.3.0-rc.4`/`0.3.0-rc.5`, or in the extension's current `0.2.2` compatibility
-series. The CA title requires a DSH build with that Slot; on an older build the
-Slot is never declared, so the layer is never registered and the shipped
-headline remains. The bundle does not fall back to shadowing
-`main.conversation`, calling `conversation.content` itself, DOM/CSS injection
-or a private interface. See the Hero evidence for the actual
-`0.4.0-alpha.1` runtime and VS Code Webview acceptance.
+`0.2.2-rc.5`, `0.3.0-rc.4` or `0.3.0-rc.5`, and the extension's current
+compatibility series remains `0.2.2`.
+
+The client gate is intentionally stricter than "the Slot exists":
+
+- `window.__DSH_BOOT__.release.version` must be a stable release at or above
+  `0.4.0` (prereleases such as `0.4.0-alpha.1` and `0.4.0-rc.1` are not eligible);
+- `slots.inject("conversation.hero.headline", ...)` must actually observe the
+  official declaration at runtime. A future `0.4.x` build without the Slot
+  stays native because registration never runs.
+
+On every ineligible build only the native headline is rendered. The bundle does
+not fall back to shadowing `main.conversation`, calling `conversation.content`
+itself, DOM/CSS injection or a private interface. `SUPPORTED_DSH_SERIES` is not
+changed by this gate; a real stable-0.4.0 VS Code Webview activation,
+disable/enable/uninstall and a separate DSH-series support upgrade remain
+required. The previously recorded `0.4.0-alpha.1` evidence is historical
+pre-gate compatibility evidence, not the behavior of this gated build.
 
 DSH currently stores user-declared Agent Preset metadata as plain strings and
 localizes only shipped preset ids. The `ca` preset uses the English fallback

@@ -69,7 +69,7 @@ moduleLoader._load = function load(request, parent, isMain) {
   return originalLoad.call(this, request, parent, isMain);
 };
 
-const { default: plugin } = await import("../src/client.js");
+const { default: plugin, heroVersionEligible } = await import("../src/client.js");
 
 function createSlotsService(): FakeSlotsService {
   const declared = new Set(["conversation.input.placeholder", "conversation.hero.headline"]);
@@ -187,6 +187,7 @@ function registrationIds(services: FakeServices): string[] {
 beforeEach(() => {
   globalScope.window = {
     location: { pathname: "/" },
+    __DSH_BOOT__: { release: { version: "0.4.0" } },
     fetch: async () => ({ ok: false, status: 404, json: async () => null }),
   };
 });
@@ -200,6 +201,70 @@ afterAll(() => {
 });
 
 describe("CA Mode client slot lifecycle", () => {
+  it("keeps the custom Hero off on the current series and prereleases", () => {
+    for (const version of [
+      "0.2.2-rc.5",
+      "0.3.0-rc.4",
+      "0.3.0-rc.5",
+      "0.4.0-alpha.1",
+      "0.4.0-rc.1",
+    ]) {
+      globalScope.window = {
+        location: { pathname: "/" },
+        __DSH_BOOT__: { release: { version } },
+        fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+      };
+      const services = createServices();
+      const ctx = createContext(services);
+      plugin.apply(ctx.context);
+      expect(registrationIds(services)).toEqual([
+        "conversation.input.placeholder:skill-studio-ca-mode-guide",
+      ]);
+      expect(ctx.labels()).not.toContain("ca-mode: conversation hero headline slot");
+      ctx.dispose();
+    }
+    expect(heroVersionEligible("0.4.0-alpha.1")).toBe(false);
+    expect(heroVersionEligible("0.4.0-rc.1")).toBe(false);
+    expect(heroVersionEligible(undefined)).toBe(false);
+  });
+
+  it("requires both a stable 0.4.0+ release and the declared official Hero Slot", () => {
+    for (const version of ["0.4.0", "0.5.0", "1.0.0", "0.4.0+build.7"]) {
+      globalScope.window = {
+        location: { pathname: "/" },
+        __DSH_BOOT__: { release: { version } },
+        fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+      };
+      const services = createServices();
+      const ctx = createContext(services);
+      plugin.apply(ctx.context);
+      expect(registrationIds(services).sort()).toEqual([
+        "conversation.hero.headline:skill-studio-ca-mode-headline",
+        "conversation.input.placeholder:skill-studio-ca-mode-guide",
+      ]);
+      ctx.dispose();
+    }
+
+    globalScope.window = {
+      location: { pathname: "/" },
+      __DSH_BOOT__: { release: { version: "0.4.0" } },
+      fetch: async () => ({ ok: false, status: 404, json: async () => null }),
+    };
+    const services = createServices();
+    services.slots.collapse("conversation.hero.headline");
+    const ctx = createContext(services);
+    plugin.apply(ctx.context);
+    expect(registrationIds(services)).toEqual([
+      "conversation.input.placeholder:skill-studio-ca-mode-guide",
+    ]);
+    services.slots.declare("conversation.hero.headline");
+    expect(registrationIds(services).sort()).toEqual([
+      "conversation.hero.headline:skill-studio-ca-mode-headline",
+      "conversation.input.placeholder:skill-studio-ca-mode-guide",
+    ]);
+    ctx.dispose();
+  });
+
   it("registers the guide placeholder and official headline slot in one activation and removes them on dispose", () => {
     const services = createServices();
     const ctx = createContext(services);

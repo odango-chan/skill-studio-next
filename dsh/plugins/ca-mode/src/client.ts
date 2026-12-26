@@ -15,6 +15,9 @@ import { WorkspaceRuntime, type WorkspaceRuntimeEnvironment } from "./runtime.js
 
 interface BrowserWindowLike {
   readonly location: { readonly pathname: string };
+  readonly __DSH_BOOT__?: {
+    readonly release?: { readonly version?: unknown };
+  };
   fetch(
     url: string,
     init?: Record<string, unknown>,
@@ -90,6 +93,41 @@ function browserWindow(): BrowserWindowLike | null {
 
 /** The preset id this bundle declares in `cordis.patch.yml`. */
 export const CA_MODE_AGENT_PRESET_ID = "ca";
+
+/**
+ * CA Mode's custom Hero is part of the DSH 0.4+ skin. A prerelease such as
+ * 0.4.0-alpha.1 is intentionally not enough: the supported release boundary is
+ * a formal 0.4.0 or newer, and the Slot itself must also be declared.
+ *
+ * `SUPPORTED_DSH_SERIES` remains 0.2.2 in this build. Do not bump it in the
+ * same change as this gate; the extension's DSH-series upgrade remains a
+ * separate, evidenced acceptance step.
+ */
+const HERO_MIN_STABLE_VERSION: readonly [number, number, number] = [0, 4, 0];
+
+/** True only for a stable DSH release at or above the official Hero boundary. */
+export function heroVersionEligible(version: unknown): boolean {
+  if (typeof version !== "string") return false;
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/u.exec(version.trim());
+  if (match === null) return false;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  const [requiredMajor, requiredMinor, requiredPatch] = HERO_MIN_STABLE_VERSION;
+  if (major !== requiredMajor) return major > requiredMajor;
+  if (minor !== requiredMinor) return minor > requiredMinor;
+  return patch >= requiredPatch;
+}
+
+/**
+ * Capability is checked twice: the version must be eligible and
+ * `slots.inject('conversation.hero.headline', ...)` only registers when DSH
+ * actually declares the official Slot. A future 0.4.x that omits the Slot
+ * therefore stays native too instead of relying on a version comparison alone.
+ */
+function heroSlotAllowed(window: BrowserWindowLike | null): boolean {
+  return heroVersionEligible(window?.__DSH_BOOT__?.release?.version);
+}
 
 /** React is supplied by the DSH browser module table, not bundled here. */
 const React = require("react") as {
@@ -257,21 +295,23 @@ function mountCaModeHome(ctx: CaModeClientContext): void {
       ),
     "ca-mode: conversation guide slot",
   );
-  ctx.effect(
-    () =>
-      slots.inject("conversation.hero.headline", () =>
-        slots.register(
-          {
-            name: "conversation.hero.headline",
-            id: "skill-studio-ca-mode-headline",
-            order: -100,
-            locale: CA_MODE_LOCALE_NAMESPACE,
-          },
-          CaModeHeadline,
+  if (heroSlotAllowed(browserWindow())) {
+    ctx.effect(
+      () =>
+        slots.inject("conversation.hero.headline", () =>
+          slots.register(
+            {
+              name: "conversation.hero.headline",
+              id: "skill-studio-ca-mode-headline",
+              order: -100,
+              locale: CA_MODE_LOCALE_NAMESPACE,
+            },
+            CaModeHeadline,
+          ),
         ),
-      ),
-    "ca-mode: conversation hero headline slot",
-  );
+      "ca-mode: conversation hero headline slot",
+    );
+  }
 }
 
 const plugin: CaModeClientPlugin = {
