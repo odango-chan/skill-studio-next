@@ -1,7 +1,7 @@
 {
   "name": "skill-studio-dsh",
   "displayName": "SKILL Studio for VS Code",
-  "description": "Runs one identity-verified DeepSeek Harness instance per VS Code window and hosts the real DSH Chat in the Secondary Side Bar.",
+  "description": "Runs a managed DeepSeek Harness Host for VS Code. Defaults to an isolated Host per window, with an opt-in shared Host and independent per-window Sessions and Workspace bindings.",
   "publisher": "odango-chan",
   "version": "0.1.0",
   "private": true,
