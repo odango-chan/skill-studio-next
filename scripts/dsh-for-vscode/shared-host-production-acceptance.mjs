@@ -1653,6 +1653,155 @@ async function main() {
         },
       );
     }
+
+    // Reuse the exact same VS Code user-data profile and DSH_HOME for repeated
+    // launch/close cycles. Each cycle must create a fresh owned Host and fully
+    // release it after the last owning window exits; no process-name cleanup is
+    // used to make the assertion pass.
+    const repeatCycles = Math.max(1, Math.min(3, Number(process.env.SSN_ACCEPTANCE_REPEAT_CYCLES || 2)));
+    let previousHostInstanceId = stoppedState.host?.instanceId ?? null;
+    for (let cycle = 1; cycle <= repeatCycles; cycle += 1) {
+      const cycleInspectorPort = await freePort();
+      const cycleDebugPort = await freePort();
+      const cycleFirst = startVscode(
+        vscodeExecutable,
+        [
+          projectA,
+          `--user-data-dir=${userData}`,
+          `--extensions-dir=${extensionsDir}`,
+          `--extensionDevelopmentPath=${extensionPath}`,
+          "--disable-workspace-trust",
+          "--disable-gpu",
+          "--skip-welcome",
+          "--skip-release-notes",
+          "--disable-updates",
+          `--remote-debugging-port=${cycleDebugPort}`,
+          `--inspect-extensions=${cycleInspectorPort}`,
+        ],
+        modelMode,
+      );
+      firstVscode = cycleFirst;
+      mainPid = cycleFirst.pid ?? null;
+      const cycleOneLease = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 1 &&
+          candidate.host?.lifecycle === "running",
+        90_000,
+        `repeat cycle ${cycle} first window lease and Host`,
+      );
+      const cycleHostInstanceId = cycleOneLease.host?.instanceId ?? null;
+      assert(cycleHostInstanceId, `repeat cycle ${cycle} has no Host instance identity`);
+      assert(
+        cycleHostInstanceId !== previousHostInstanceId,
+        `repeat cycle ${cycle} reused the previous Host instance after final-window shutdown`,
+      );
+      const cycleSecond = startVscode(
+        vscodeExecutable,
+        [
+          "--new-window",
+          projectB,
+          `--user-data-dir=${userData}`,
+          `--extensions-dir=${extensionsDir}`,
+        ],
+        modelMode,
+      );
+      const cycleTwoLeases = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 2 &&
+          candidate.host?.instanceId === cycleHostInstanceId,
+        90_000,
+        `repeat cycle ${cycle} second window lease`,
+      );
+      const cycleWindows = await discoverWindows(userData, [projectA, projectB], 90_000);
+      const cyclePortA = windowEntry(cycleWindows, projectA).port;
+      const cyclePortB = windowEntry(cycleWindows, projectB).port;
+      await Promise.all([openChat(cyclePortA), openChat(cyclePortB)]);
+      const [cycleFactsA, cycleFactsB] = await Promise.all([
+        waitForChatReady(cyclePortA, projectA, 180_000),
+        waitForChatReady(cyclePortB, projectB, 180_000),
+      ]);
+      const cycleSessionsDistinct =
+        Boolean(cycleFactsA.record?.activeSessionId) &&
+        Boolean(cycleFactsB.record?.activeSessionId) &&
+        cycleFactsA.record.activeSessionId !== cycleFactsB.record.activeSessionId;
+      record(
+        `REPEAT.${cycle}.START`,
+        `Same-profile repeat cycle ${cycle} starts one fresh Host and restores two isolated window Sessions`,
+        true,
+        cycleSessionsDistinct &&
+          cycleFactsA.record?.instanceId === cycleHostInstanceId &&
+          cycleFactsB.record?.instanceId === cycleHostInstanceId
+          ? "PASS"
+          : "FAIL",
+        {
+          hostInstanceId: cycleHostInstanceId,
+          previousHostInstanceId,
+          hostGeneration: cycleTwoLeases.host?.generation,
+          leaseCount: cycleTwoLeases.leases.length,
+          distinctExtensionHosts: windowEntry(cycleWindows, projectA).pid !== windowEntry(cycleWindows, projectB).pid,
+          distinctAdapters: cycleFactsA.record?.adapterPort !== cycleFactsB.record?.adapterPort,
+          distinctSessions: cycleSessionsDistinct,
+          sessionA: cycleFactsA.record?.activeSessionId,
+          sessionB: cycleFactsB.record?.activeSessionId,
+          secondLauncherPid: cycleSecond.pid ?? null,
+        },
+      );
+      await closeWindow(cyclePortB);
+      const cycleOneRemaining = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 1 &&
+          candidate.host?.instanceId === cycleHostInstanceId,
+        45_000,
+        `repeat cycle ${cycle} one-window lease after B closes`,
+      );
+      const cycleAStillConnected = await windowFacts(cyclePortA);
+      const oneWindowHealthy =
+        cycleOneRemaining.host?.lifecycle === "running" &&
+        cycleAStillConnected.view?.connected === true &&
+        cycleAStillConnected.view?.rendered === true;
+      await closeWindow(cyclePortA);
+      const cycleStopped = await waitForState(
+        stateFile,
+        (candidate) => candidate.lifecycle === "stopped" && candidate.leases.length === 0,
+        60_000,
+        `repeat cycle ${cycle} last-window shutdown`,
+      );
+      await waitFor(
+        () => codeProcessesForUserData(userData).length === 0,
+        30_000,
+        `repeat cycle ${cycle} VS Code processes exit`,
+        500,
+      );
+      const cycleHostAlive = isProcessAlive(cycleOneRemaining.host?.servicePid ?? 0);
+      const cycleSupervisorAlive = isProcessAlive(cycleStopped.owner?.pid ?? 0);
+      const cycleShutdownPassed =
+        oneWindowHealthy &&
+        cycleStopped.lifecycle === "stopped" &&
+        cycleStopped.leases.length === 0 &&
+        !cycleHostAlive &&
+        !cycleSupervisorAlive;
+      record(
+        `REPEAT.${cycle}.STOP`,
+        `Same-profile repeat cycle ${cycle} releases the final lease and leaves no owned process behind`,
+        true,
+        cycleShutdownPassed ? "PASS" : "FAIL",
+        {
+          oneWindowStayedHealthy: oneWindowHealthy,
+          stoppedLifecycle: cycleStopped.lifecycle,
+          remainingLeases: cycleStopped.leases.length,
+          hostAlive: cycleHostAlive,
+          supervisorAlive: cycleSupervisorAlive,
+          remainingVsCodeProcesses: codeProcessesForUserData(userData).length,
+        },
+      );
+      previousHostInstanceId = cycleHostInstanceId;
+    }
   } catch (error) {
     record(
       "FLOW.FATAL",
