@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
        * not implement an editor hook, a theme, a Session manager or a second port.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.SHARED_HOST_SHUTDOWN_ENV = exports.SHARED_HOST_SHUTDOWN_HEADER = exports.SHARED_HOST_SHUTDOWN_PATH = exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
       exports.parseWorkspaceState = parseWorkspaceState;
       exports.parseHostStatus = parseHostStatus;
       exports.parseHostSetResult = parseHostSetResult;
@@ -50,6 +50,18 @@ window.__ModuleLoader__.load({
        * in-flight set.
        */
       exports.WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
+      /**
+       * Internal, opt-in graceful-stop route for the Skill Studio shared Host.
+       *
+       * The route exists only when the shared-host supervisor injects a random token
+       * into the Host environment. It is authenticated by both the normal DSH Host
+       * session and that process-lifetime token; ordinary per-window DSH Hosts never
+       * register it. It calls DSH's official `appExit` service, so the Host disposes its
+       * own runtime instead of being force-killed.
+       */
+      exports.SHARED_HOST_SHUTDOWN_PATH = "/__skill-studio/shared-host/shutdown/v1";
+      exports.SHARED_HOST_SHUTDOWN_HEADER = "x-skill-studio-shared-shutdown";
+      exports.SHARED_HOST_SHUTDOWN_ENV = "DSH_SKILL_STUDIO_SHARED_SHUTDOWN_TOKEN";
       function isRecord(value) {
           return typeof value === "object" && value !== null && !Array.isArray(value);
       }

@@ -3,7 +3,7 @@
  * Secondary Side Bar, framed through the loopback adapter.
  *
  * This module owns only the view-level state machine. The managed instance
- * lifecycle lives in `instance/manager.ts`; the DSH-native Session Cookie bootstrap in
+ * lifecycle lives in `shared-host/supervisor.ts`; the DSH-native Session Cookie bootstrap in
  * `transport/dsh-auth.ts`; the loopback bridge in
  * `transport/local-adapter.ts`; the HTML shell in `chat/shell.ts`.
  *
@@ -31,8 +31,8 @@ import {
   EDITOR_OPEN_RESULT_MESSAGE,
   UNSUPPORTED_OPERATION_REASON,
 } from "../bridge/protocol.js";
-import type { ManagerHostInfo } from "../instance/manager.js";
-import { type DshInstanceManager, InstanceUnverifiedError } from "../instance/manager.js";
+import type { DshHostManager } from "../instance/host-manager.js";
+import { InstanceUnverifiedError, type ManagerHostInfo } from "../instance/manager.js";
 import type { LocaleSync } from "../locale/sync.js";
 import {
   parseThemeMetrics,
@@ -78,7 +78,7 @@ export type ChatLogSink = (event: string, data?: Record<string, unknown>) => voi
 
 export interface ChatViewOptions {
   context: vscode.ExtensionContext;
-  manager: DshInstanceManager;
+  manager: DshHostManager;
   binding: WorkspaceBinding;
   log: ChatLogSink;
   output: vscode.OutputChannel;
@@ -110,7 +110,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   static readonly viewType = VIEW_ID;
 
   private readonly context: vscode.ExtensionContext;
-  private readonly manager: DshInstanceManager;
+  private readonly manager: DshHostManager;
   private readonly binding: WorkspaceBinding;
   private readonly log: ChatLogSink;
   private readonly output: vscode.OutputChannel;
@@ -124,6 +124,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   /** Routing nonce the controlled DSH client must echo in bridge messages. */
   readonly bridgeNonce: string;
   private lastBridgeResult: { requestId: string | null; ok: boolean; error?: string } | null = null;
+  private readonly stopHostChanges: (() => void) | null;
 
   webviewView: vscode.WebviewView | null = null;
   webview: vscode.Webview | null = null;
@@ -180,6 +181,25 @@ export class DshChatView implements vscode.WebviewViewProvider {
       openDocument: async (request) => this.openDocument(request),
       log: (event, data) => this.log(`bridge.${event}`, data),
     });
+    this.stopHostChanges =
+      this.manager.onHostChange?.((event) => {
+        this.log("dshChat.shared-host.change", {
+          type: event.type,
+          hostGeneration: event.hostGeneration,
+          manualStop: event.manualStop,
+        });
+        // A shared-host supervisor replaces the Host generation in place. Only a
+        // successful restart/recovery reloads this window's frame; an explicit
+        // Stop and the owner's manual action are never auto-restarted here.
+        if (
+          (event.type === "host-restarted" || event.type === "host-ready") &&
+          event.status.host?.lifecycle === "running" &&
+          this.adapter !== null &&
+          this.hostInfo !== null
+        ) {
+          void this.connect({ reason: `shared-host-${event.type}`, force: true });
+        }
+      }) ?? null;
   }
 
   /** The exact context a bridge message must match, or null when unbound. */
@@ -919,6 +939,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   /** Extension shutdown: dispose the adapter, never stop the instance here. */
   dispose(): void {
     this.connectionEpoch += 1;
+    this.stopHostChanges?.();
     this.clearWatchdog();
     this.clearSessionRestore();
     this.frameUrl = null;

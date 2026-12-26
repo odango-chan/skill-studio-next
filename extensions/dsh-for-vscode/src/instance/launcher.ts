@@ -576,7 +576,10 @@ export class DshHostProcess {
         env: childEnv,
         windowsVerbatimArguments: spawnArgs.windowsVerbatimArguments,
         windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        // The CLI treats stdin EOF as its supported bounded shutdown request.
+        // Keep the pipe open for the host lifetime so a normal Stop can ask it to
+        // quiesce before the identity-verified force tree termination is needed.
+        stdio: ["pipe", "pipe", "pipe"],
       }) as ChildProcess;
     } catch (error) {
       // A spawn failure is otherwise a bare "spawn EINVAL"; name the exact launch
@@ -859,6 +862,36 @@ export class DshHostProcess {
     let killOk: boolean | null = null;
     let killExitCode: number | null = null;
     let wrapperGoneByProbe = false;
+
+    if (
+      Number.isFinite(options.gracefulMs) &&
+      (options.gracefulMs as number) > 0 &&
+      this.spawnResult === "spawned" &&
+      this.exited === null &&
+      child !== null
+    ) {
+      // DSH's CLI implements bounded shutdown on stdin EOF. Try that before any
+      // force/taskkill path when the caller explicitly requested a graceful stop.
+      // Existing callers that do not pass gracefulMs keep the exact old force-first
+      // behaviour (failure cleanup must not wait for a broken startup).
+      try {
+        child.stdin?.end();
+        this.log("dshHost.stop.graceful-eof", {
+          pid: child.pid ?? null,
+          gracefulMs: options.gracefulMs,
+        });
+      } catch (error) {
+        this.log("dshHost.stop.graceful-eof-failed", {
+          pid: child.pid ?? null,
+          error: String(error),
+        });
+      }
+      await waitForChildSettled(
+        child,
+        options.gracefulMs as number,
+        () => this.exited !== null || this.childClosed || this.spawnResult !== "spawned",
+      );
+    }
 
     if (
       this.spawnResult === "spawned" &&

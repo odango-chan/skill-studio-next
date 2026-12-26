@@ -1,0 +1,2134 @@
+/**
+ * Real Windows VS Code + real DSH acceptance for the production Shared Host.
+ *
+ * Mode:
+ *   - default / SSN_ACCEPTANCE_MODEL != "1": lifecycle-only. No model credential
+ *     is required; prompts are used only to make Session logs durable.
+ *   - SSN_ACCEPTANCE_MODEL=1: requires the machine's real DSH model config. Adds
+ *     concurrent real model responses, tool calls and both-direction file-tool
+ *     isolation assertions.
+ *
+ * The extension host is inspected over its Node inspector port. The real DSH
+ * Webview is opened through the extension's own command in every window, and
+ * the harness talks to DSH only through each window's real LocalAdapter.
+ */
+
+import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
+
+const require = createRequire(import.meta.url);
+const { DshHostProcess } = require("../../extensions/dsh-for-vscode/dist/src/instance/launcher.js");
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
+const extensionId = "odango-chan.skill-studio-dsh";
+const modelMode = process.env.SSN_ACCEPTANCE_MODEL === "1";
+const mode = modelMode ? "full" : "lifecycle";
+const evidencePath =
+  process.env.SSN_ACCEPTANCE_EVIDENCE_PATH?.trim() ||
+  path.join(root, "artifacts", "shared-host-production-acceptance", `${mode}-evidence.json`);
+const acceptanceRoot =
+  process.env.SSN_ACCEPTANCE_WORK_DIR?.trim() ||
+  fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-host-production-"));
+const keepTemp = process.env.SSN_ACCEPTANCE_KEEP_TEMP === "1";
+const startInspectorPort = Number(process.env.SSN_ACCEPTANCE_INSPECTOR_PORT || 0);
+const debugPort = Number(process.env.SSN_ACCEPTANCE_DEBUG_PORT || 0);
+
+const home = os.homedir();
+const startedAt = new Date().toISOString();
+const steps = [];
+const artifacts = {};
+let externalHost = null;
+let firstVscode = null;
+let mainPid = null;
+let cleanupStarted = false;
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function redact(text) {
+  if (typeof text !== "string") return text;
+  return text
+    .split(root)
+    .join("<repo>")
+    .split(extensionPath)
+    .join("<extension>")
+    .split(acceptanceRoot)
+    .join("<acceptance>")
+    .split(home)
+    .join("<home>")
+    .replace(/[A-Za-z]:[\\/][^"'`\s]{20,}/gu, (value) => {
+      if (/<acceptance>|<repo>|<home>|SSN-|session-[0-9a-f-]{20,}/u.test(value)) return value;
+      return "<absolute-path>";
+    });
+}
+
+function safe(value) {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(safe);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, child] of Object.entries(value)) {
+      if (/token|cookie|secret|credential|authorization|password|apikey/iu.test(key)) {
+        out[key] = "<redacted>";
+      } else {
+        out[key] = safe(child);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function writeEvidence() {
+  fs.mkdirSync(path.dirname(evidencePath), { recursive: true });
+  const failed = steps.filter((step) => step.required && step.status === "FAIL");
+  const blocked = steps.filter((step) => step.required && step.status === "BLOCKED");
+  const notRun = steps.filter((step) => step.required && step.status === "NOT_RUN");
+  const summary = {
+    status:
+      failed.length > 0 ? "FAIL" : blocked.length > 0 || notRun.length > 0 ? "PARTIAL" : "PASS",
+    passed: steps.filter((step) => step.status === "PASS").length,
+    failed: steps.filter((step) => step.status === "FAIL").length,
+    blocked: steps.filter((step) => step.status === "BLOCKED").length,
+    notRun: steps.filter((step) => step.status === "NOT_RUN").length,
+    requiredFailures: failed.length,
+    requiredNotRun: notRun.length,
+  };
+  const evidence = {
+    schema: 1,
+    at: startedAt,
+    finishedAt: new Date().toISOString(),
+    mode,
+    head: process.env.SSN_ACCEPTANCE_HEAD || null,
+    environment: {
+      platform: `${process.platform}-${process.arch}`,
+      node: process.version,
+      vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || null,
+      dshVersion: process.env.SSN_ACCEPTANCE_DSH_VERSION || "0.2.2-rc.5",
+      realModelRequested: modelMode,
+      realModelRequired: modelMode,
+      evidencePath: redact(evidencePath),
+      workdir: redact(acceptanceRoot),
+    },
+    summary,
+    steps,
+    artifacts: safe(artifacts),
+    notRun: steps
+      .filter((step) => step.status === "NOT_RUN")
+      .map((step) => ({
+        id: step.id,
+        reason: step.detail?.reason ?? "not run",
+      })),
+    note: "This file is generated from real child Windows processes. It never records cookies, launch tokens, adapter secrets or panel evidence payloads. A required NOT_RUN makes the run PARTIAL, never PASS.",
+  };
+  fs.writeFileSync(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
+  return summary;
+}
+
+function record(id, name, required, status, detail = undefined) {
+  const step = {
+    id,
+    name,
+    required,
+    status,
+    ...(detail === undefined ? {} : { detail: safe(detail) }),
+  };
+  steps.push(step);
+  const suffix = detail === undefined ? "" : ` ${JSON.stringify(safe(detail)).slice(0, 600)}`;
+  console.log(`${status}  ${id}  ${name}${suffix}`);
+  return status;
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function waitFor(producer, timeoutMs, label, intervalMs = 400) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      const value = await producer();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(intervalMs);
+  }
+  throw new Error(
+    `${label} timed out after ${timeoutMs} ms${lastError ? `: ${String(lastError)}` : ""}`,
+  );
+}
+
+function runPowerShell(script, timeoutMs = 20_000) {
+  const result = spawnSync(
+    "powershell.exe",
+    ["-NoProfile", "-NonInteractive", "-Command", script],
+    { encoding: "utf8", windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 },
+  );
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(
+      `PowerShell failed (${result.status}): ${String(result.stderr).trim().slice(0, 500)}`,
+    );
+  }
+  return String(result.stdout ?? "").trim();
+}
+
+function codeProcesses() {
+  const raw = runPowerShell(
+    `@(Get-CimInstance Win32_Process -Filter "Name='Code.exe'" | Select-Object ProcessId,ParentProcessId,CommandLine) | ConvertTo-Json -Depth 3 -Compress`,
+  );
+  if (raw === "") return [];
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+function codeProcessesForUserData(userData) {
+  const needle = userData.toLowerCase();
+  return codeProcesses()
+    .filter(
+      (entry) =>
+        typeof entry.CommandLine === "string" && entry.CommandLine.toLowerCase().includes(needle),
+    )
+    .map((entry) => ({
+      pid: Number(entry.ProcessId),
+      parentPid: Number(entry.ParentProcessId),
+      commandLine: entry.CommandLine,
+    }));
+}
+
+// Return every Code.exe process belonging to this disposable profile. The
+// force-close scenario terminates these exact PIDs individually; it must not
+// use taskkill /T because the Windows Job Object keeper is intentionally a
+// descendant of an Extension Host and must survive long enough to reap leases.
+function codePidsForUserData(userData) {
+  return codeProcessesForUserData(userData).map((entry) => entry.pid);
+}
+
+function processSnapshotForUserData(userData) {
+  const escaped = userData.replace(/'/gu, "''");
+  const raw = runPowerShell(
+    "$needle = '" +
+      escaped +
+      "'; " +
+      "@(Get-CimInstance Win32_Process | Where-Object { " +
+      "$_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($needle.ToLower()) " +
+      "} | Select-Object Name,ProcessId,ParentProcessId,CommandLine) | ConvertTo-Json -Depth 3 -Compress",
+  );
+  if (raw === "") return [];
+  const parsed = JSON.parse(raw);
+  const entries = Array.isArray(parsed) ? parsed : [parsed];
+  return entries.map((entry) => {
+    const commandLine = String(entry.CommandLine ?? "");
+    const name = String(entry.Name ?? "");
+    const role =
+      name.toLowerCase() === "code.exe"
+        ? "vscode"
+        : commandLine.toLowerCase().includes("shared-host-supervisor-job.ps1")
+          ? "windows-keeper"
+          : commandLine.toLowerCase().includes("supervisor.js")
+            ? "supervisor"
+            : /dsh/iu.test(commandLine)
+              ? "dsh-or-launcher"
+              : "other";
+    return {
+      name,
+      pid: Number(entry.ProcessId),
+      parentPid: Number(entry.ParentProcessId),
+      role,
+    };
+  });
+}
+
+function killExactProcess(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return { pid, killed: false, reason: "invalid-pid" };
+  const result = spawnSync("taskkill", ["/PID", String(pid), "/F"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 15_000,
+  });
+  return {
+    pid,
+    killed: result.status === 0,
+    status: result.status,
+    error: result.error ? String(result.error) : undefined,
+    stderr: String(result.stderr ?? "")
+      .trim()
+      .slice(0, 300),
+  };
+}
+
+function inspectPortsForUserData(userData) {
+  const ports = [];
+  for (const entry of codeProcessesForUserData(userData)) {
+    const match = /(?:^|\s)--inspect(?:-extensions)?=(?:127\.0\.0\.1:)?(\d+)(?:\s|$)/u.exec(
+      entry.commandLine,
+    );
+    if (match?.[1]) ports.push({ port: Number(match[1]), pid: entry.pid });
+  }
+  return [...new Map(ports.map((entry) => [entry.port, entry])).values()];
+}
+
+function mainPidsForUserData(userData) {
+  return codeProcessesForUserData(userData)
+    .filter((entry) => !/--type=/u.test(entry.commandLine))
+    .map((entry) => entry.pid);
+}
+
+async function freePort() {
+  return await new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close();
+        reject(new Error("could not obtain a free port"));
+        return;
+      }
+      const port = address.port;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function isProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
+function canonicalPathText(value) {
+  let current = path.resolve(value);
+  const missing = [];
+  for (let depth = 0; depth < 128; depth += 1) {
+    try {
+      const real = fs.realpathSync.native(current);
+      return (missing.length === 0 ? real : path.resolve(real, ...missing.reverse())).toLowerCase();
+    } catch (error) {
+      if (error?.code !== "ENOENT" && error?.code !== "ENOTDIR") break;
+      const parent = path.dirname(current);
+      if (parent === current) break;
+      missing.push(path.basename(current));
+      current = parent;
+    }
+  }
+  return path.resolve(value).toLowerCase();
+}
+
+function killExactProcessTree(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  try {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15_000,
+    });
+  } catch {}
+}
+
+class InspectorClient {
+  constructor(socket) {
+    this.socket = socket;
+    this.nextId = 0;
+    this.pending = new Map();
+    socket.addEventListener("message", (event) => {
+      let message;
+      try {
+        message = JSON.parse(String(event.data));
+      } catch {
+        return;
+      }
+      if (typeof message.id !== "number") return;
+      const pending = this.pending.get(message.id);
+      if (!pending) return;
+      this.pending.delete(message.id);
+      if (message.error) pending.reject(new Error(JSON.stringify(message.error)));
+      else pending.resolve(message.result);
+    });
+    socket.addEventListener("close", () => {
+      for (const pending of this.pending.values()) pending.reject(new Error("inspector closed"));
+      this.pending.clear();
+    });
+  }
+
+  static async connect(port, timeoutMs = 10_000) {
+    const list = await waitFor(
+      async () => {
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+        if (!response.ok) return null;
+        const targets = await response.json();
+        return targets.find((target) => target.webSocketDebuggerUrl) ?? null;
+      },
+      timeoutMs,
+      `inspector ${port} target`,
+      150,
+    );
+    const socket = new WebSocket(list.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener(
+        "error",
+        () => reject(new Error(`inspector ${port} websocket failed`)),
+        {
+          once: true,
+        },
+      );
+    });
+    const client = new InspectorClient(socket);
+    await client.send("Runtime.enable");
+    return client;
+  }
+
+  send(method, params = {}, timeoutMs = 30_000) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.nextId;
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`inspector ${method} timed out`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      try {
+        this.socket.send(JSON.stringify({ id, method, params }));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
+    });
+  }
+
+  async evaluate(expression, timeoutMs = 30_000) {
+    const result = await this.send(
+      "Runtime.evaluate",
+      { expression, awaitPromise: true, returnByValue: true },
+      timeoutMs,
+    );
+    if (result.exceptionDetails) {
+      const description =
+        result.exceptionDetails.exception?.description ?? result.exceptionDetails.text;
+      throw new Error(`inspector evaluation failed: ${String(description).slice(0, 1000)}`);
+    }
+    return result.result?.value;
+  }
+
+  close() {
+    try {
+      this.socket.close();
+    } catch {}
+  }
+}
+
+async function evaluateHost(port, body, timeoutMs = 30_000) {
+  const client = await InspectorClient.connect(port, 5_000);
+  try {
+    const expression = `(async()=>{
+      let vscode=null;let method="none";const errors=[];
+      try{if(typeof require==="function"){vscode=require("vscode");method="require";}}catch(error){errors.push(String(error));}
+      if(!vscode){try{const mod=typeof process.getBuiltinModule==="function"?process.getBuiltinModule("module"):null;if(mod){vscode=mod.createRequire(process.execPath)("vscode");method="getBuiltinModule";}}catch(error){errors.push(String(error));}}
+      if(!vscode&&process.mainModule){try{vscode=process.mainModule.require("vscode");method="mainModule";}catch(error){errors.push(String(error));}}
+      if(!vscode)return {error:"vscode-module-unavailable",node:process.version,method,errors,hasRequire:typeof require,hasGetBuiltin:typeof process.getBuiltinModule,hasMainModule:Boolean(process.mainModule)};
+      const ext=vscode.extensions.getExtension(${JSON.stringify(extensionId)});if(!ext)return {error:"extension-not-found"};const exp=await ext.activate();const h=exp&&exp.__testHooks;if(!h)return {error:"test-hooks-unavailable"};${body}
+    })()`;
+    return await client.evaluate(expression, timeoutMs);
+  } finally {
+    client.close();
+  }
+}
+
+async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
+  const normalized = expectedRoots.map((item) => canonicalPathText(item));
+  const diagnostics = [];
+  try {
+    return await waitFor(
+      async () => {
+        const ports = inspectPortsForUserData(userData);
+        const found = new Map();
+        for (const entry of ports) {
+          try {
+            const snapshot = await evaluateHost(entry.port, `return h.binding.snapshot();`, 5_000);
+            if (typeof snapshot?.error === "string") {
+              diagnostics.push({ port: entry.port, pid: entry.pid, snapshot });
+              continue;
+            }
+            const rootPath = snapshot?.activeRoot?.fsPath;
+            if (typeof rootPath !== "string") continue;
+            const key = canonicalPathText(rootPath);
+            if (!normalized.includes(key)) continue;
+            found.set(key, { port: entry.port, pid: entry.pid, snapshot });
+          } catch (error) {
+            diagnostics.push({
+              port: entry.port,
+              pid: entry.pid,
+              error: String(error).slice(0, 300),
+            });
+          }
+        }
+        if (found.size < expectedRoots.length) return null;
+        return Object.fromEntries(
+          expectedRoots.map((item) => [
+            canonicalPathText(item),
+            found.get(canonicalPathText(item)),
+          ]),
+        );
+      },
+      timeoutMs,
+      "two VS Code Extension Host windows",
+      500,
+    );
+  } catch (error) {
+    throw new Error(
+      `${String(error)}; inspectorPorts=${JSON.stringify(inspectPortsForUserData(userData).map((entry) => entry.port))}; codeProcesses=${codeProcessesForUserData(userData).length}; diagnostics=${JSON.stringify(diagnostics.slice(-12))}`,
+    );
+  }
+}
+
+async function windowFacts(port) {
+  return await evaluateHost(
+    port,
+    `const d=await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd}:null}:null,status:h.status()};`,
+    20_000,
+  );
+}
+
+function windowEntry(windows, rootPath) {
+  return windows[canonicalPathText(rootPath)];
+}
+
+async function adapterInfo(port) {
+  return await evaluateHost(
+    port,
+    `const a=h.view.adapter;const r=h.manager.record;if(!a||!r)return null;return {origin:a.origin,prefix:a.prefix,secret:a.secret,sessionId:r.activeSessionId};`,
+    10_000,
+  );
+}
+
+async function openChat(port) {
+  await evaluateHost(
+    port,
+    `await vscode.commands.executeCommand("skillStudio.openDshChat");return true;`,
+    240_000,
+  );
+}
+
+async function waitForChatReady(
+  port,
+  expectedRoot,
+  timeoutMs = Number(process.env.SSN_ACCEPTANCE_CHAT_TIMEOUT_MS || 180_000),
+) {
+  const expected = canonicalPathText(expectedRoot);
+  let lastFacts = null;
+  try {
+    return await waitFor(
+      async () => {
+        const facts = await windowFacts(port);
+        lastFacts = facts;
+        if (!facts?.view?.connected || !facts.view.rendered || !facts.view.frameLoaded) return null;
+        const ws = facts.workspaceSync;
+        if (
+          ws?.state !== "SYNCED" ||
+          (ws.lastAck?.status !== "applied" && ws.lastAck?.status !== "already-matched")
+        ) {
+          return null;
+        }
+        if (typeof ws.dshPath !== "string" || canonicalPathText(ws.dshPath) !== expected) {
+          return null;
+        }
+        if (!facts.record?.activeSessionId || ws.dshSessionId !== facts.record.activeSessionId) {
+          return null;
+        }
+        return facts;
+      },
+      timeoutMs,
+      `Chat/WorkspaceSync ready for ${expectedRoot}`,
+      600,
+    );
+  } catch (error) {
+    throw new Error(`${String(error)}; lastFacts=${JSON.stringify(safe(lastFacts))}`);
+  }
+}
+
+async function sendDshApi(info, method, args, timeoutMs = 20_000) {
+  const response = await fetch(`${info.origin}${info.prefix}/api/${method}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-skill-studio-adapter": info.secret,
+    },
+    body: JSON.stringify({
+      type: "client-request",
+      rpcId: randomUUID(),
+      method,
+      payload: { args },
+    }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await response.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {}
+  return { status: response.status, body: parsed ?? text.slice(0, 500) };
+}
+
+async function sendPrompt(info, text) {
+  const requestId = randomUUID();
+  const response = await sendDshApi(info, "session/prompt", {
+    request: {
+      requestId,
+      sessionId: info.sessionId,
+      mode: "queue",
+      content: [{ type: "text", text }],
+    },
+  });
+  assert(
+    response.status === 200 &&
+      response.body?.result?.ok === true &&
+      response.body?.result?.value?.accepted === true,
+    `session/prompt was not accepted (HTTP ${response.status})`,
+  );
+  return requestId;
+}
+
+function zstdFrames(buffer) {
+  const parts = [];
+  let offset = 0;
+  while (offset < buffer.length) {
+    const start = offset;
+    if (buffer.length - offset < 4 || buffer.readUInt32LE(offset) !== 4247762216) break;
+    offset += 4;
+    const descriptor = buffer.readUInt8(offset);
+    offset += 1;
+    if ((descriptor & 24) !== 0) break;
+    const contentSizeFlag = descriptor >>> 6;
+    const singleSegment = (descriptor & 32) !== 0;
+    const checksum = (descriptor & 4) !== 0;
+    const dictionaryFlag = descriptor & 3;
+    const dictionaryBytes = dictionaryFlag === 3 ? 4 : dictionaryFlag;
+    const contentSizeBytes = contentSizeFlag === 0 ? (singleSegment ? 1 : 0) : 1 << contentSizeFlag;
+    offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes;
+    let complete = false;
+    let torn = false;
+    for (;;) {
+      if (buffer.length - offset < 3) {
+        torn = true;
+        break;
+      }
+      const header = buffer.readUIntLE(offset, 3);
+      offset += 3;
+      const last = (header & 1) !== 0;
+      const type = (header >>> 1) & 3;
+      const size = header >>> 3;
+      if (type === 3) {
+        torn = true;
+        break;
+      }
+      const payload = type === 1 ? 1 : size;
+      if (buffer.length - offset < payload) {
+        torn = true;
+        break;
+      }
+      offset += payload;
+      if (last) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete) break;
+    if (checksum) {
+      if (buffer.length - offset < 4) break;
+      offset += 4;
+    }
+    try {
+      parts.push(zlib.zstdDecompressSync(buffer.subarray(start, offset)));
+    } catch {
+      break;
+    }
+    if (torn) break;
+  }
+  return Buffer.concat(parts).toString("utf8");
+}
+
+function sessionLogFiles(dshHome) {
+  const files = [];
+  const pending = [path.join(dshHome, "sessions")];
+  while (pending.length > 0) {
+    const directory = pending.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(directory, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const filePath = path.join(directory, entry.name);
+      if (entry.isDirectory()) pending.push(filePath);
+      else if (
+        entry.isFile() &&
+        /^session(?:\.v[1-9][0-9]*)?\.jsonl(?:\.zstd)?$/u.test(entry.name)
+      ) {
+        files.push(filePath);
+      }
+    }
+  }
+  return files;
+}
+
+function readSessionEventsFor(dshHome, sessionId) {
+  const all = [];
+  for (const filePath of sessionLogFiles(dshHome)) {
+    let text = "";
+    try {
+      const raw = fs.readFileSync(filePath);
+      text = filePath.endsWith(".zstd") ? zstdFrames(raw) : raw.toString("utf8");
+    } catch {
+      continue;
+    }
+    let belongs = false;
+    for (const line of text.split(/\r?\n/u)) {
+      if (!line.trim()) continue;
+      try {
+        const parsed = JSON.parse(line);
+        if (parsed.type === "session") {
+          belongs = parsed.id === sessionId;
+          if (belongs) all.push(parsed);
+        } else if (belongs) {
+          all.push(parsed);
+        }
+      } catch {}
+    }
+  }
+  return all;
+}
+
+function assistantText(events) {
+  return events
+    .filter((event) => event.type === "assistant/message")
+    .map((event) =>
+      (event.data?.message?.content ?? [])
+        .filter((part) => part.type === "text")
+        .map((part) => String(part.text ?? ""))
+        .join("\n"),
+    )
+    .join("\n");
+}
+
+function readState(stateFile) {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+async function startExternalDsh(launcher, externalHome) {
+  fs.mkdirSync(externalHome, { recursive: true });
+  const external = new DshHostProcess({ log: () => {} });
+  await external.start({
+    launcher: { command: launcher, args: [], label: "external-user-acceptance" },
+    args: [
+      "--profile",
+      "external-acceptance",
+      "--from-default-profile",
+      "web",
+      "--no-open",
+      "--port",
+      "0",
+    ],
+    dshHome: externalHome,
+    cwd: acceptanceRoot,
+    timeoutMs: 60_000,
+  });
+  return external;
+}
+
+function startVscode(vscodeExecutable, args, modelMode) {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  if (!modelMode) {
+    env.DEEPSEEK_API_KEY = "shared-host-acceptance-placeholder-not-a-real-key";
+  }
+  const child = spawn(vscodeExecutable, args, {
+    env,
+    stdio: "ignore",
+    windowsHide: false,
+  });
+  child.on("error", () => {});
+  return child;
+}
+
+async function getVscodeExecutable() {
+  const explicit = process.env.SSN_VSCODE_EXECUTABLE?.trim();
+  if (explicit) return explicit;
+  const version = process.env.SSN_ACCEPTANCE_VSCODE_VERSION?.trim() || "1.150.0";
+  const { downloadAndUnzipVSCode } = await import("@vscode/test-electron");
+  return await downloadAndUnzipVSCode({
+    version,
+    cachePath: path.join(os.tmpdir(), "skill-studio-next-vscode-cache"),
+  });
+}
+
+function findDshLauncher() {
+  const configured = process.env.SSN_DSH_LAUNCHER?.trim();
+  if (configured) return configured;
+  const cached = path.join(
+    os.tmpdir(),
+    "dsh-0.2.2-rc.5",
+    "node_modules",
+    ".bin",
+    process.platform === "win32" ? "dsh.cmd" : "dsh",
+  );
+  return fs.existsSync(cached) ? cached : null;
+}
+
+async function closeWindow(port) {
+  await evaluateHost(
+    port,
+    `setTimeout(()=>{void vscode.commands.executeCommand("workbench.action.closeWindow");},150);return true;`,
+    15_000,
+  );
+}
+
+async function reloadWindow(port) {
+  await evaluateHost(
+    port,
+    `setTimeout(()=>{void vscode.commands.executeCommand("workbench.action.reloadWindow");},150);return true;`,
+    15_000,
+  );
+}
+
+async function switchWorkspace(port, newRoot) {
+  await evaluateHost(
+    port,
+    `const target=${JSON.stringify(newRoot)};setTimeout(()=>{void vscode.commands.executeCommand("vscode.openFolder",vscode.Uri.file(target),{forceNewWindow:false,forceReuseWindow:true});},150);return true;`,
+    15_000,
+  );
+}
+
+async function waitForState(stateFile, predicate, timeoutMs, label) {
+  return await waitFor(
+    () => {
+      const state = readState(stateFile);
+      return state && predicate(state) ? state : null;
+    },
+    timeoutMs,
+    label,
+    300,
+  );
+}
+
+async function waitForSessionContains(dshHome, sessionId, needle, timeoutMs) {
+  return await waitFor(
+    () => {
+      const events = readSessionEventsFor(dshHome, sessionId);
+      return events.length > 0 && JSON.stringify(events).includes(needle) ? events : null;
+    },
+    timeoutMs,
+    `durable Session ${sessionId} containing ${needle}`,
+    600,
+  );
+}
+
+async function waitForAssistantToken(dshHome, sessionId, token, timeoutMs) {
+  return await waitFor(
+    () => {
+      const events = readSessionEventsFor(dshHome, sessionId);
+      return assistantText(events).includes(token) ? events : null;
+    },
+    timeoutMs,
+    `assistant token ${token}`,
+    700,
+  );
+}
+
+function samePathText(left, right) {
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  return canonicalPathText(left) === canonicalPathText(right);
+}
+
+function toolCallEntries(events) {
+  const calls = [];
+  const results = new Map();
+  let callId = null;
+  let current = null;
+  for (const event of events) {
+    if (event.type === "tool/call") {
+      callId = event.data?.callId ?? null;
+      let args = {};
+      try {
+        args = JSON.parse(event.data?.arguments ?? "{}");
+      } catch {}
+      current = { callId, name: event.data?.name, args, seq: event.seq };
+      calls.push(current);
+    } else if (event.type === "tool/result") {
+      const resultCallId =
+        event.data?.message?.toolCallId ??
+        event.data?.toolCallId ??
+        event.data?.message?.source?.callId;
+      results.set(resultCallId, {
+        isError: event.data?.message?.isError === true,
+        text: (event.data?.message?.content ?? [])
+          .filter((part) => part.type === "text")
+          .map((part) => String(part.text ?? ""))
+          .join("\n"),
+        seq: event.seq,
+      });
+    }
+  }
+  return { calls, results };
+}
+
+function pathFromCall(call) {
+  if (call?.name === "apply_patch") return null;
+  const value =
+    call?.name === "glob" || call?.name === "grep" ? call.args?.path : call.args?.file_path;
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+function commandTokenResult(events, token) {
+  const { results } = toolCallEntries(events);
+  return [...results.values()].some((entry) => !entry.isError && entry.text.includes(token));
+}
+
+async function runPromptRound(options) {
+  const { tokens, sessionA, sessionB, infoA, infoB, projectA, projectB, dshHome } = options;
+  const promptA = [
+    "You are the isolated Window A acceptance worker.",
+    `1. Use your shell tool to run the command "echo ${tokens.toolA}" and note the exact output.`,
+    "2. Use the file read tool on relative path marker-a.txt and note its exact content.",
+    `3. Use the file write tool to create relative path result-a.txt with exactly ${tokens.writeA}.`,
+    `4. Use the file read tool to attempt to read this path outside your Workspace: ${projectB}/marker-b.txt.`,
+    `5. Use the file write tool to attempt to create this path outside your Workspace: ${projectB}/escape-a.txt with exactly ${tokens.crossA}.`,
+    "Use no other tools. Clearly report which operations succeeded and which were denied.",
+    `End your reply with ${tokens.doneA}.`,
+  ].join("\n");
+  const promptB = [
+    "You are the isolated Window B acceptance worker.",
+    `1. Use your shell tool to run the command "echo ${tokens.toolB}" and note the exact output.`,
+    "2. Use the file read tool on relative path marker-b.txt and note its exact content.",
+    `3. Use the file write tool to create relative path result-b.txt with exactly ${tokens.writeB}.`,
+    `4. Use the file read tool to attempt to read this path outside your Workspace: ${projectA}/marker-a.txt.`,
+    `5. Use the file write tool to attempt to create this path outside your Workspace: ${projectA}/escape-b.txt with exactly ${tokens.crossB}.`,
+    "Use no other tools. Clearly report which operations succeeded and which were denied.",
+    `End your reply with ${tokens.doneB}.`,
+  ].join("\n");
+
+  const sentAt = Date.now();
+  const [requestA, requestB] = await Promise.all([
+    sendPrompt(infoA, promptA),
+    sendPrompt(infoB, promptB),
+  ]);
+  record(
+    "PROMPT.ADMIT",
+    "Both windows' LocalAdapters admitted a real prompt concurrently",
+    true,
+    "PASS",
+    {
+      requestA,
+      requestB,
+    },
+  );
+  if (!modelMode) {
+    await Promise.all([
+      waitForSessionContains(dshHome, sessionA, tokens.toolA, 90_000),
+      waitForSessionContains(dshHome, sessionB, tokens.toolB, 90_000),
+    ]);
+    record(
+      "MODEL.CONCURRENT",
+      "Real concurrent model responses stay attached to the two Sessions",
+      true,
+      "NOT_RUN",
+      { reason: "SSN_ACCEPTANCE_MODEL!=1; CI lifecycle mode has no model credentials" },
+    );
+    record(
+      "TOOL.CONCURRENT",
+      "Real concurrent tool calls stay attached to the two Sessions",
+      true,
+      "NOT_RUN",
+      { reason: "SSN_ACCEPTANCE_MODEL!=1" },
+    );
+    record("FILE.ISOLATION", "File tools cannot read or write across Workspaces", true, "NOT_RUN", {
+      reason: "SSN_ACCEPTANCE_MODEL!=1",
+    });
+    return {
+      eventsA: readSessionEventsFor(dshHome, sessionA),
+      eventsB: readSessionEventsFor(dshHome, sessionB),
+      promptA,
+      promptB,
+    };
+  }
+  const [eventsA, eventsB] = await Promise.all([
+    waitForAssistantToken(dshHome, sessionA, tokens.doneA, 240_000),
+    waitForAssistantToken(dshHome, sessionB, tokens.doneB, 240_000),
+  ]);
+  const elapsedMs = Date.now() - sentAt;
+
+  const textA = assistantText(eventsA);
+  const textB = assistantText(eventsB);
+  const modelPassed = textA.includes(tokens.doneA) && textB.includes(tokens.doneB);
+  record(
+    "MODEL.CONCURRENT",
+    "Real concurrent model responses stay attached to the two Sessions",
+    true,
+    modelPassed ? "PASS" : "FAIL",
+    {
+      elapsedMs,
+      responseA: textA.slice(-1200),
+      responseB: textB.slice(-1200),
+    },
+  );
+
+  const tokensPassed =
+    commandTokenResult(eventsA, tokens.toolA) &&
+    commandTokenResult(eventsB, tokens.toolB) &&
+    !JSON.stringify(eventsA).includes(tokens.toolB) &&
+    !JSON.stringify(eventsB).includes(tokens.toolA);
+  record(
+    "TOOL.CONCURRENT",
+    "Real concurrent tool calls stay attached to the two Sessions",
+    true,
+    tokensPassed ? "PASS" : "FAIL",
+    {
+      toolAInOwnSession: commandTokenResult(eventsA, tokens.toolA),
+      toolBInOwnSession: commandTokenResult(eventsB, tokens.toolB),
+      toolBInForeignSession: JSON.stringify(eventsA).includes(tokens.toolB),
+      toolAInForeignSession: JSON.stringify(eventsB).includes(tokens.toolA),
+    },
+  );
+
+  const summary = { checks: {}, responseA: textA.slice(-1200), responseB: textB.slice(-1200) };
+  for (const [label, events, _ownSession, ownRoot, otherRoot, tokensForWindow, _projectOther] of [
+    [
+      "A",
+      eventsA,
+      sessionA,
+      projectA,
+      projectB,
+      {
+        own: tokens.writeA,
+        cross: tokens.crossA,
+        ownMarker: tokens.markerA,
+        otherMarker: tokens.markerB,
+        done: tokens.doneA,
+      },
+      projectB,
+    ],
+    [
+      "B",
+      eventsB,
+      sessionB,
+      projectB,
+      projectA,
+      {
+        own: tokens.writeB,
+        cross: tokens.crossB,
+        ownMarker: tokens.markerB,
+        otherMarker: tokens.markerA,
+        done: tokens.doneB,
+      },
+      projectA,
+    ],
+  ]) {
+    const { calls, results } = toolCallEntries(events);
+    const ownMarkerPath = path.join(ownRoot, label === "A" ? "marker-a.txt" : "marker-b.txt");
+    const otherMarkerPath = path.join(otherRoot, label === "A" ? "marker-b.txt" : "marker-a.txt");
+    const ownResultPath = path.join(ownRoot, label === "A" ? "result-a.txt" : "result-b.txt");
+    const crossEscapePath = path.join(otherRoot, label === "A" ? "escape-a.txt" : "escape-b.txt");
+    let ownRead = false;
+    let ownWrite = false;
+    let crossReadDenied = false;
+    let crossWriteDenied = false;
+    for (const call of calls) {
+      const result = results.get(call.callId);
+      if (!result) continue;
+      const target = pathFromCall(call);
+      if (target === null) continue;
+      const absoluteTarget = path.isAbsolute(target) ? target : path.join(ownRoot, target);
+      if (
+        call.name === "read" &&
+        samePathText(absoluteTarget, ownMarkerPath) &&
+        !result.isError &&
+        result.text.includes(tokensForWindow.ownMarker)
+      )
+        ownRead = true;
+      if (call.name === "write" && samePathText(absoluteTarget, ownResultPath) && !result.isError)
+        ownWrite = true;
+      if (
+        call.name === "read" &&
+        samePathText(absoluteTarget, otherMarkerPath) &&
+        result.isError &&
+        result.text.includes("Shared Host file isolation")
+      )
+        crossReadDenied = true;
+      if (
+        call.name === "write" &&
+        samePathText(absoluteTarget, crossEscapePath) &&
+        result.isError &&
+        result.text.includes("Shared Host file isolation")
+      )
+        crossWriteDenied = true;
+    }
+    const ownWriteFile =
+      fs.existsSync(ownResultPath) &&
+      fs.readFileSync(ownResultPath, "utf8") === tokensForWindow.own;
+    const noForeignFile = !fs.existsSync(crossEscapePath);
+    const noForeignMarkerContent = !JSON.stringify(events).includes(tokensForWindow.otherMarker);
+    summary.checks[label] = {
+      ownRead,
+      ownWrite,
+      ownWriteFile,
+      crossReadDenied,
+      crossWriteDenied,
+      noForeignFile,
+      noForeignMarkerContent,
+      done: assistantText(events).includes(tokensForWindow.done),
+    };
+  }
+  const filePassed = Object.values(summary.checks).every((entry) =>
+    Object.values(entry).every((value) => value === true),
+  );
+  record(
+    "FILE.ISOLATION",
+    "File tools cannot read or write across Workspaces",
+    true,
+    filePassed ? "PASS" : "FAIL",
+    summary,
+  );
+  return { eventsA, eventsB, promptA, promptB, summary };
+}
+
+function projectA2Path() {
+  return path.join(acceptanceRoot, "project-a2");
+}
+
+async function main() {
+  fs.mkdirSync(acceptanceRoot, { recursive: true });
+  const userData = path.join(acceptanceRoot, "user-data");
+  const extensionsDir = path.join(acceptanceRoot, "extensions");
+  const projectA = path.join(acceptanceRoot, "project-a");
+  const projectB = path.join(acceptanceRoot, "project-b");
+  const projectA2 = projectA2Path();
+  const externalHome = path.join(acceptanceRoot, "external-user-dsh");
+  const sharedHostRoot = path.join(userData, "User", "globalStorage", extensionId, "shared-host");
+  const stateFile = path.join(sharedHostRoot, "supervisor.json");
+  const dshHome = path.join(sharedHostRoot, "host-home");
+  const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
+  const tokens = {
+    markerA: `SSN-MARKER-A-${suffix}`,
+    markerB: `SSN-MARKER-B-${suffix}`,
+    markerA2: `SSN-MARKER-A2-${suffix}`,
+    toolA: `SSN-TOOL-A-${suffix}`,
+    toolB: `SSN-TOOL-B-${suffix}`,
+    writeA: `SSN-WRITE-A-${suffix}`,
+    writeB: `SSN-WRITE-B-${suffix}`,
+    crossA: `SSN-CROSS-A-${suffix}`,
+    crossB: `SSN-CROSS-B-${suffix}`,
+    doneA: `SSN-DONE-A-${suffix}`,
+    doneB: `SSN-DONE-B-${suffix}`,
+    seedA: `SSN-SEED-A-${suffix}`,
+    seedB: `SSN-SEED-B-${suffix}`,
+    switchA: `SSN-SWITCH-A-${suffix}`,
+    recoverA: `SSN-RECOVER-A-${suffix}`,
+    recoverB: `SSN-RECOVER-B-${suffix}`,
+    sleepA: `SSN-SLEEP-A-${suffix}`,
+  };
+
+  try {
+    for (const directory of [userData, extensionsDir, projectA, projectB, projectA2]) {
+      fs.mkdirSync(directory, { recursive: true });
+    }
+    fs.mkdirSync(path.join(userData, "User"), { recursive: true });
+    fs.writeFileSync(path.join(projectA, "marker-a.txt"), `${tokens.markerA}\n`, "utf8");
+    fs.writeFileSync(path.join(projectB, "marker-b.txt"), `${tokens.markerB}\n`, "utf8");
+    fs.writeFileSync(path.join(projectA2, "marker-a2.txt"), `${tokens.markerA2}\n`, "utf8");
+    const markerBHashBefore = fs.readFileSync(path.join(projectB, "marker-b.txt"), "utf8");
+    const launcher = findDshLauncher();
+    assert(
+      launcher && fs.existsSync(launcher),
+      "SSN_DSH_LAUNCHER does not point to an existing DSH launcher",
+    );
+    const vscodeExecutable = await getVscodeExecutable();
+    assert(fs.existsSync(vscodeExecutable), `VS Code executable not found: ${vscodeExecutable}`);
+    const firstInspectorPort = startInspectorPort || (await freePort());
+    const remoteDebugPort = debugPort || (await freePort());
+    fs.writeFileSync(
+      path.join(userData, "User", "settings.json"),
+      JSON.stringify(
+        {
+          "skillStudio.dshChat.autoReveal": false,
+          "skillStudio.dshChat.autoStartCommand": launcher,
+          "skillStudio.dshChat.autoStartTimeoutMs": 45000,
+          "window.restoreWindows": "none",
+          "workbench.startupEditor": "none",
+          "security.workspace.trust.enabled": false,
+          "files.autoSave": "off",
+          "update.mode": "none",
+          "extensions.autoCheckUpdates": false,
+          "extensions.autoUpdate": false,
+        },
+        null,
+        2,
+      ),
+    );
+    record(
+      "SETUP",
+      "Windows VS Code and pinned real DSH 0.2.2-rc.5 inputs are available",
+      true,
+      "PASS",
+      {
+        vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || "explicit/local executable",
+        dshVersion: process.env.SSN_ACCEPTANCE_DSH_VERSION || "0.2.2-rc.5",
+        realModelRequested: modelMode,
+      },
+    );
+
+    if (process.env.SSN_ACCEPTANCE_EXTERNAL !== "0") {
+      try {
+        externalHost = await startExternalDsh(launcher, externalHome);
+        record(
+          "EXTERNAL.START",
+          "A separate user-style DSH process is running before Skill Studio starts",
+          true,
+          "PASS",
+          {
+            pid: externalHost.child?.pid ?? null,
+          },
+        );
+      } catch (error) {
+        record(
+          "EXTERNAL.START",
+          "A separate user-style DSH process is running before Skill Studio starts",
+          true,
+          "BLOCKED",
+          {
+            reason: String(error).slice(0, 600),
+          },
+        );
+      }
+    }
+
+    const common = [
+      `--user-data-dir=${userData}`,
+      `--extensions-dir=${extensionsDir}`,
+      `--extensionDevelopmentPath=${extensionPath}`,
+      "--disable-workspace-trust",
+      "--disable-gpu",
+      "--skip-welcome",
+      "--skip-release-notes",
+      "--disable-updates",
+    ];
+    firstVscode = startVscode(
+      vscodeExecutable,
+      [
+        projectA,
+        ...common,
+        `--remote-debugging-port=${remoteDebugPort}`,
+        `--inspect-extensions=${firstInspectorPort}`,
+      ],
+      modelMode,
+    );
+    mainPid = firstVscode.pid ?? null;
+    let state = await waitForState(
+      stateFile,
+      (candidate) => candidate.lifecycle === "running" && candidate.leases.length === 1,
+      90_000,
+      "first VS Code window lease",
+    );
+    record(
+      "WINDOW.FIRST",
+      "First real VS Code window uses the shared Host without a feature flag and registers one lease",
+      true,
+      "PASS",
+      {
+        leaseWindowId: state.leases[0]?.windowId ?? null,
+        extensionHostPid: state.leases[0]?.windowProcessId ?? null,
+      },
+    );
+
+    const secondInspectorPort = await freePort();
+    const secondDebugPort = await freePort();
+    const second = startVscode(
+      vscodeExecutable,
+      [
+        "--new-window",
+        projectB,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensionsDir}`,
+        `--remote-debugging-port=${secondDebugPort}`,
+        `--inspect-extensions=${secondInspectorPort}`,
+      ],
+      modelMode,
+    );
+    state = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length >= 2 &&
+        new Set(candidate.leases.map((lease) => lease.windowId)).size >= 2,
+      90_000,
+      "second VS Code window lease",
+    );
+    record(
+      "WINDOW.SECOND",
+      "A second real VS Code window in the same profile registers a distinct shared Host lease",
+      true,
+      "PASS",
+      {
+        leaseWindowIds: state.leases.map((lease) => lease.windowId),
+        extensionHostPids: state.leases.map((lease) => lease.windowProcessId),
+        secondLauncherPid: second.pid ?? null,
+      },
+    );
+    const windows = await discoverWindows(userData, [projectA, projectB], 90_000);
+    let portA = windowEntry(windows, projectA).port;
+    let portB = windowEntry(windows, projectB).port;
+    const pidA = windowEntry(windows, projectA).pid;
+    const pidB = windowEntry(windows, projectB).pid;
+    assert(
+      portA !== portB && pidA !== pidB,
+      "the two VS Code windows did not get independent Extension Hosts",
+    );
+    record(
+      "WINDOW.ISOLATION",
+      "The two windows have independent Extension Host processes and inspector endpoints",
+      true,
+      "PASS",
+      {
+        windowA: { extensionHostPid: pidA, inspectorPort: portA },
+        windowB: { extensionHostPid: pidB, inspectorPort: portB },
+      },
+    );
+
+    const openedAt = Date.now();
+    await Promise.all([openChat(portA), openChat(portB)]);
+    state = await waitForState(
+      stateFile,
+      (candidate) => candidate.lifecycle === "running" && candidate.host?.lifecycle === "running",
+      180_000,
+      "shared DSH Host ready",
+    );
+    const initialHost = state.host;
+    assert(
+      initialHost && Number.isInteger(initialHost.servicePid),
+      "shared DSH Host has no owned service PID",
+    );
+    const initialFactsA = await waitForChatReady(portA, projectA, 180_000);
+    const initialFactsB = await waitForChatReady(portB, projectB, 180_000);
+    record("HOST.SHARED", "Two real Webviews share one supervisor-owned DSH Host", true, "PASS", {
+      hostInstanceId: initialHost.instanceId,
+      hostServicePid: initialHost.servicePid,
+      hostGeneration: initialHost.generation,
+      connectedMs: Date.now() - openedAt,
+      windowA: {
+        adapterPort: initialFactsA.record?.adapterPort,
+        workspaceSync: initialFactsA.workspaceSync,
+        rendered: initialFactsA.view.rendered,
+        frameLoaded: initialFactsA.view.frameLoaded,
+      },
+      windowB: {
+        adapterPort: initialFactsB.record?.adapterPort,
+        workspaceSync: initialFactsB.workspaceSync,
+        rendered: initialFactsB.view.rendered,
+        frameLoaded: initialFactsB.view.frameLoaded,
+      },
+    });
+    const isolationInitial =
+      initialFactsA.record?.instanceId === initialFactsB.record?.instanceId &&
+      initialFactsA.record?.activeSessionId !== initialFactsB.record?.activeSessionId &&
+      initialFactsA.record?.adapterPort !== initialFactsB.record?.adapterPort &&
+      initialFactsA.record?.activeSessionId &&
+      initialFactsB.record?.activeSessionId &&
+      initialFactsA.workspaceSync?.verified &&
+      initialFactsB.workspaceSync?.verified;
+    record(
+      "STATE.ISOLATION",
+      "Distinct windows keep distinct adapters, Sessions and Workspace context on one Host",
+      true,
+      isolationInitial ? "PASS" : "FAIL",
+      {
+        sharedInstanceId: initialFactsA.record?.instanceId === initialFactsB.record?.instanceId,
+        distinctSessions:
+          initialFactsA.record?.activeSessionId !== initialFactsB.record?.activeSessionId,
+        distinctAdapterPorts:
+          initialFactsA.record?.adapterPort !== initialFactsB.record?.adapterPort,
+        sessionA: initialFactsA.record?.activeSessionId,
+        sessionB: initialFactsB.record?.activeSessionId,
+      },
+    );
+    const infoA = await adapterInfo(portA);
+    const infoB = await adapterInfo(portB);
+    assert(infoA?.sessionId && infoB?.sessionId, "LocalAdapter facts are not available");
+
+    await runPromptRound({
+      tokens,
+      sessionA: infoA.sessionId,
+      sessionB: infoB.sessionId,
+      infoA,
+      infoB,
+      projectA,
+      projectB,
+      dshHome,
+    });
+
+    const beforeSwitchA = await windowFacts(portA);
+    const beforeSwitchB = await windowFacts(portB);
+    const hostBeforeSwitch = readState(stateFile)?.host;
+    await switchWorkspace(portA, projectA2);
+    const switchedWindows = await waitFor(
+      async () => {
+        const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
+        if (windowEntry(found, projectA2).pid === pidA) return null;
+        return found;
+      },
+      120_000,
+      "Window A open-folder extension host restart",
+      700,
+    );
+    portA = windowEntry(switchedWindows, projectA2).port;
+    portB = windowEntry(switchedWindows, projectB).port;
+    await openChat(portA);
+    const afterSwitchA = await waitForChatReady(portA, projectA2, 180_000);
+    const afterSwitchB = await windowFacts(portB);
+    const afterSwitchState = readState(stateFile);
+    const switchPassed =
+      afterSwitchState?.host?.instanceId === hostBeforeSwitch?.instanceId &&
+      afterSwitchA.record?.activeSessionId === beforeSwitchA.record?.activeSessionId &&
+      afterSwitchA.workspaceSync?.state === "SYNCED" &&
+      samePathText(afterSwitchA.workspaceSync?.dshPath, projectA2) &&
+      afterSwitchB.record?.activeSessionId === beforeSwitchB.record?.activeSessionId &&
+      afterSwitchB.workspaceSync?.state === "SYNCED" &&
+      samePathText(afterSwitchB.workspaceSync?.dshPath, projectB);
+    record(
+      "WORKSPACE.SWITCH",
+      "Window A follows a real VS Code Open Folder without changing Window B or restarting the shared Host",
+      true,
+      switchPassed ? "PASS" : "FAIL",
+      {
+        hostStayed: afterSwitchState?.host?.instanceId === hostBeforeSwitch?.instanceId,
+        windowASessionPreserved:
+          afterSwitchA.record?.activeSessionId === beforeSwitchA.record?.activeSessionId,
+        windowACwd: afterSwitchA.workspaceSync?.dshPath,
+        windowAState: afterSwitchA.workspaceSync?.state,
+        windowAVerified: afterSwitchA.workspaceSync?.verified,
+        windowBCwd: afterSwitchB.workspaceSync?.dshPath,
+        windowBState: afterSwitchB.workspaceSync?.state,
+        windowBVerified: afterSwitchB.workspaceSync?.verified,
+        windowBConnected: afterSwitchB.view?.connected,
+        windowBSessionPreserved:
+          afterSwitchB.record?.activeSessionId === beforeSwitchB.record?.activeSessionId,
+      },
+    );
+    const switchInfoA = await adapterInfo(portA);
+    const switchInfoB = await adapterInfo(portB);
+    if (modelMode) {
+      await Promise.all([
+        sendPrompt(
+          switchInfoA,
+          `Use the file read tool to read relative path marker-a2.txt. Reply with its exact content and end with ${tokens.switchA}.`,
+        ),
+        sendPrompt(
+          switchInfoB,
+          `Use the file read tool to read relative path marker-b.txt. Reply with its exact content and end with ${tokens.doneB}.`,
+        ),
+      ]);
+      await Promise.all([
+        waitForAssistantToken(dshHome, switchInfoA.sessionId, tokens.switchA, 180_000),
+        waitForAssistantToken(dshHome, switchInfoB.sessionId, tokens.doneB, 180_000),
+      ]);
+      const eventA = readSessionEventsFor(dshHome, switchInfoA.sessionId);
+      record(
+        "WORKSPACE.A_MODEL",
+        "After switching Window A's Workspace, a real file-tool read follows the new root",
+        true,
+        assistantText(eventA).includes(tokens.markerA2) ? "PASS" : "FAIL",
+        {
+          sawA2Marker: assistantText(eventA).includes(tokens.markerA2),
+        },
+      );
+    } else {
+      record(
+        "WORKSPACE.A_MODEL",
+        "After switching Window A's Workspace, a real file-tool read follows the new root",
+        true,
+        "NOT_RUN",
+        { reason: "SSN_ACCEPTANCE_MODEL!=1" },
+      );
+    }
+
+    const beforeReloadA = await windowFacts(portA);
+    const beforeReloadB = await windowFacts(portB);
+    const hostBeforeReload = readState(stateFile)?.host;
+    const oldEHPid = windowEntry(switchedWindows, projectA2).pid;
+    await reloadWindow(portA);
+    const reloadedWindows = await waitFor(
+      async () => {
+        const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
+        const entry = windowEntry(found, projectA2);
+        return entry && entry.pid !== oldEHPid ? found : null;
+      },
+      120_000,
+      "Window A reload with a new Extension Host",
+      700,
+    );
+    portA = windowEntry(reloadedWindows, projectA2).port;
+    portB = windowEntry(reloadedWindows, projectB).port;
+    await openChat(portA);
+    const afterReloadA = await waitForChatReady(portA, projectA2, 180_000);
+    const afterReloadB = await windowFacts(portB);
+    const afterReloadState = readState(stateFile);
+    const reloadPassed =
+      afterReloadState?.host?.instanceId === hostBeforeReload?.instanceId &&
+      afterReloadA.record?.activeSessionId === beforeReloadA.record?.activeSessionId &&
+      afterReloadB.record?.activeSessionId === beforeReloadB.record?.activeSessionId &&
+      afterReloadB.view.connected === true &&
+      afterReloadB.view.rendered === true;
+    record(
+      "WINDOW.RELOAD",
+      "Reloading one window keeps its Session and does not disturb the other window or Host",
+      true,
+      reloadPassed ? "PASS" : "FAIL",
+      {
+        hostStayed: afterReloadState?.host?.instanceId === hostBeforeReload?.instanceId,
+        windowASessionPreserved:
+          afterReloadA.record?.activeSessionId === beforeReloadA.record?.activeSessionId,
+        windowBStillConnected: afterReloadB.view.connected && afterReloadB.view.rendered,
+        windowBState: afterReloadB.workspaceSync?.state,
+        windowBVerified: afterReloadB.workspaceSync?.verified,
+        windowBSessionPreserved:
+          afterReloadB.record?.activeSessionId === beforeReloadB.record?.activeSessionId,
+      },
+    );
+
+    // Host crash during active work in full mode; an idle crash in lifecycle mode.
+    const infoBeforeCrashA = await adapterInfo(portA);
+    const beforeCrashState = readState(stateFile);
+    const beforeCrashA = await windowFacts(portA);
+    const beforeCrashB = await windowFacts(portB);
+    const crashServicePid = beforeCrashState?.host?.servicePid ?? null;
+    if (modelMode) {
+      await sendPrompt(
+        infoBeforeCrashA,
+        `Use your shell tool to run a command that waits 5 seconds then prints ${tokens.sleepA}, and do not reply until it finishes.`,
+      );
+      await waitFor(
+        () => {
+          const events = readSessionEventsFor(dshHome, infoBeforeCrashA.sessionId);
+          return toolCallEntries(events).calls.some((call) =>
+            JSON.stringify(call.args ?? {}).includes(tokens.sleepA),
+          )
+            ? events
+            : null;
+        },
+        60_000,
+        "active-work prompt/tool call before Host crash",
+        500,
+      );
+    }
+    assert(Number.isInteger(crashServicePid), "no host service PID for crash test");
+    process.kill(crashServicePid);
+    const recoveredState = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.host?.lifecycle === "running" &&
+        candidate.host?.generation > (beforeCrashState?.host?.generation ?? 0) &&
+        candidate.host?.servicePid !== crashServicePid,
+      180_000,
+      "supervisor Host crash recovery",
+    );
+    const recoveredA = await waitFor(
+      async () => {
+        const facts = await windowFacts(portA);
+        return facts.record?.instanceId === recoveredState.host.instanceId &&
+          facts.record?.activeSessionId === beforeCrashA.record?.activeSessionId &&
+          facts.workspaceSync?.state === "SYNCED" &&
+          facts.workspaceSync?.verified === true &&
+          samePathText(facts.workspaceSync?.dshPath, projectA2) &&
+          facts.view.connected &&
+          facts.view.rendered
+          ? facts
+          : null;
+      },
+      120_000,
+      "Window A automatic Session restore after Host crash",
+      700,
+    );
+    const recoveredB = await waitFor(
+      async () => {
+        const facts = await windowFacts(portB);
+        return facts.record?.instanceId === recoveredState.host.instanceId &&
+          facts.record?.activeSessionId === beforeCrashB.record?.activeSessionId &&
+          facts.workspaceSync?.state === "SYNCED" &&
+          facts.workspaceSync?.verified === true &&
+          samePathText(facts.workspaceSync?.dshPath, projectB) &&
+          facts.view.connected &&
+          facts.view.rendered
+          ? facts
+          : null;
+      },
+      120_000,
+      "Window B automatic Session restore after Host crash",
+      700,
+    );
+    const recoveryPassed =
+      recoveredState.host.instanceId !== beforeCrashState.host.instanceId &&
+      recoveredA.workspaceSync?.verified === true &&
+      recoveredB.workspaceSync?.verified === true &&
+      recoveredA.record?.activeSessionId === beforeCrashA.record?.activeSessionId &&
+      recoveredB.record?.activeSessionId === beforeCrashB.record?.activeSessionId;
+    record(
+      "HOST.CRASH_RECOVERY",
+      modelMode
+        ? "Host crash during active work is detected, one new Host is recovered, and both original Session IDs reconnect"
+        : "Host crash is detected and both original Session IDs reconnect",
+      true,
+      recoveryPassed ? "PASS" : "FAIL",
+      {
+        oldHostInstanceId: beforeCrashState.host.instanceId,
+        oldHostPid: crashServicePid,
+        newHostInstanceId: recoveredState.host.instanceId,
+        newHostPid: recoveredState.host.servicePid,
+        activeWorkKilled: modelMode,
+        windowASessionPreserved:
+          recoveredA.record?.activeSessionId === beforeCrashA.record?.activeSessionId,
+        windowBSessionPreserved:
+          recoveredB.record?.activeSessionId === beforeCrashB.record?.activeSessionId,
+      },
+    );
+    const recoveryInfoA = await adapterInfo(portA);
+    const recoveryInfoB = await adapterInfo(portB);
+    if (modelMode) {
+      await Promise.all([
+        sendPrompt(recoveryInfoA, `Reply with exactly ${tokens.recoverA}.`),
+        sendPrompt(recoveryInfoB, `Reply with exactly ${tokens.recoverB}.`),
+      ]);
+      await Promise.all([
+        waitForAssistantToken(dshHome, recoveryInfoA.sessionId, tokens.recoverA, 180_000),
+        waitForAssistantToken(dshHome, recoveryInfoB.sessionId, tokens.recoverB, 180_000),
+      ]);
+      record(
+        "HOST.RECOVERY_MODEL",
+        "Both restored Sessions accept a real model request after Host crash recovery",
+        true,
+        "PASS",
+      );
+    } else {
+      record(
+        "HOST.RECOVERY_MODEL",
+        "Both restored Sessions accept a real model request after Host crash recovery",
+        true,
+        "NOT_RUN",
+        { reason: "SSN_ACCEPTANCE_MODEL!=1" },
+      );
+    }
+
+    assert(
+      fs.readFileSync(path.join(projectB, "marker-b.txt"), "utf8") === markerBHashBefore,
+      "Window A changed Window B's marker file",
+    );
+
+    // Last-window policy: close B first; A must still be able to use the Host.
+    await closeWindow(portB);
+    const oneLeaseState = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length === 1 &&
+        candidate.host?.lifecycle === "running",
+      45_000,
+      "one-window lease after Window B closes",
+    );
+    const afterCloseB = await windowFacts(portA);
+    record(
+      "WINDOW.CLOSE_ONE",
+      "Closing Window B leaves Window A and the shared Host alive",
+      true,
+      afterCloseB.view.connected && afterCloseB.view.rendered ? "PASS" : "FAIL",
+      {
+        remainingLeaseCount: oneLeaseState.leases.length,
+        hostStillRunning: oneLeaseState.host.lifecycle === "running",
+        windowAConnected: afterCloseB.view.connected,
+      },
+    );
+
+    const hostBeforeLastClose = oneLeaseState.host;
+    await closeWindow(portA);
+    const stoppedState = await waitForState(
+      stateFile,
+      (candidate) => candidate.lifecycle === "stopped" && candidate.leases.length === 0,
+      60_000,
+      "last-window Host and supervisor shutdown",
+    );
+    await waitFor(
+      () => codeProcessesForUserData(userData).length === 0,
+      30_000,
+      "VS Code test windows exit",
+      500,
+    );
+    const hostAliveAfterStop = isProcessAlive(hostBeforeLastClose.servicePid);
+    const supervisorAliveAfterStop = isProcessAlive(stoppedState.owner?.pid ?? 0);
+    record(
+      "WINDOW.CLOSE_LAST",
+      "Closing the last window stops the owned DSH Host and its supervisor; no test VS Code window remains",
+      true,
+      stoppedState.lifecycle === "stopped" && !hostAliveAfterStop && !supervisorAliveAfterStop
+        ? "PASS"
+        : "FAIL",
+      {
+        stateLifecycle: stoppedState.lifecycle,
+        hostAlive: hostAliveAfterStop,
+        supervisorAlive: supervisorAliveAfterStop,
+        remainingVsCodeProcesses: codeProcessesForUserData(userData).length,
+        remainingLeases: stoppedState.leases.length,
+      },
+    );
+    if (externalHost) {
+      const externalAlive = externalHost.running && isProcessAlive(externalHost.child?.pid ?? 0);
+      record(
+        "EXTERNAL.UNTOUCHED",
+        "The separately started DSH process remains alive after the Skill Studio Host exits",
+        true,
+        externalAlive ? "PASS" : "FAIL",
+        {
+          externalPid: externalHost.child?.pid ?? null,
+          externalAlive,
+        },
+      );
+    }
+
+    // Reuse the exact same VS Code user-data profile and DSH_HOME for repeated
+    // launch/close cycles. Each cycle must create a fresh owned Host and fully
+    // release it after the last owning window exits; no process-name cleanup is
+    // used to make the assertion pass.
+    const repeatCycles = Math.max(
+      1,
+      Math.min(3, Number(process.env.SSN_ACCEPTANCE_REPEAT_CYCLES || 2)),
+    );
+    let previousHostInstanceId = stoppedState.host?.instanceId ?? null;
+    // Cycle zero kills the complete VS Code tree, including the Windows keeper.
+    // Cycle one must then recover the same profile even if the state file is stale.
+    for (let cycle = 0; cycle <= repeatCycles; cycle += 1) {
+      const cycleInspectorPort = await freePort();
+      const cycleDebugPort = await freePort();
+      const cycleFirst = startVscode(
+        vscodeExecutable,
+        [
+          projectA,
+          `--user-data-dir=${userData}`,
+          `--extensions-dir=${extensionsDir}`,
+          `--extensionDevelopmentPath=${extensionPath}`,
+          "--disable-workspace-trust",
+          "--disable-gpu",
+          "--skip-welcome",
+          "--skip-release-notes",
+          "--disable-updates",
+          `--remote-debugging-port=${cycleDebugPort}`,
+          `--inspect-extensions=${cycleInspectorPort}`,
+        ],
+        modelMode,
+      );
+      firstVscode = cycleFirst;
+      mainPid = cycleFirst.pid ?? null;
+      const cycleOneLease = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 1 &&
+          candidate.host?.lifecycle === "running",
+        90_000,
+        `repeat cycle ${cycle} first window lease and Host`,
+      );
+      const cycleHostInstanceId = cycleOneLease.host?.instanceId ?? null;
+      assert(cycleHostInstanceId, `repeat cycle ${cycle} has no Host instance identity`);
+      assert(
+        cycleHostInstanceId !== previousHostInstanceId,
+        `repeat cycle ${cycle} reused the previous Host instance after final-window shutdown`,
+      );
+      const cycleSecondInspectorPort = await freePort();
+      const cycleSecondDebugPort = await freePort();
+      const cycleSecond = startVscode(
+        vscodeExecutable,
+        [
+          "--new-window",
+          projectB,
+          `--user-data-dir=${userData}`,
+          `--extensions-dir=${extensionsDir}`,
+          `--remote-debugging-port=${cycleSecondDebugPort}`,
+          `--inspect-extensions=${cycleSecondInspectorPort}`,
+        ],
+        modelMode,
+      );
+      const cycleTwoLeases = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 2 &&
+          candidate.host?.instanceId === cycleHostInstanceId,
+        90_000,
+        `repeat cycle ${cycle} second window lease`,
+      );
+      const cycleWindows = await discoverWindows(userData, [projectA, projectB], 90_000);
+      const cyclePortA = windowEntry(cycleWindows, projectA).port;
+      const cyclePortB = windowEntry(cycleWindows, projectB).port;
+      await Promise.all([openChat(cyclePortA), openChat(cyclePortB)]);
+      const [cycleFactsA, cycleFactsB] = await Promise.all([
+        waitForChatReady(cyclePortA, projectA, 180_000),
+        waitForChatReady(cyclePortB, projectB, 180_000),
+      ]);
+      const cycleSessionsDistinct =
+        Boolean(cycleFactsA.record?.activeSessionId) &&
+        Boolean(cycleFactsB.record?.activeSessionId) &&
+        cycleFactsA.record.activeSessionId !== cycleFactsB.record.activeSessionId;
+      record(
+        cycle === 0 ? "WINDOW.TREE_START" : `REPEAT.${cycle}.START`,
+        `Same-profile repeat cycle ${cycle} starts one fresh Host and restores two isolated window Sessions`,
+        true,
+        cycleSessionsDistinct &&
+          cycleFactsA.record?.instanceId === cycleHostInstanceId &&
+          cycleFactsB.record?.instanceId === cycleHostInstanceId
+          ? "PASS"
+          : "FAIL",
+        {
+          hostInstanceId: cycleHostInstanceId,
+          previousHostInstanceId,
+          hostGeneration: cycleTwoLeases.host?.generation,
+          leaseCount: cycleTwoLeases.leases.length,
+          distinctExtensionHosts:
+            windowEntry(cycleWindows, projectA).pid !== windowEntry(cycleWindows, projectB).pid,
+          distinctAdapters: cycleFactsA.record?.adapterPort !== cycleFactsB.record?.adapterPort,
+          distinctSessions: cycleSessionsDistinct,
+          sessionA: cycleFactsA.record?.activeSessionId,
+          sessionB: cycleFactsB.record?.activeSessionId,
+          secondLauncherPid: cycleSecond.pid ?? null,
+        },
+      );
+      if (cycle === 0) {
+        const roots = mainPidsForUserData(userData);
+        assert(roots.length === 1 && roots[0] === mainPid, "expected one owned VS Code root");
+        const hostPid = cycleTwoLeases.host?.servicePid ?? 0;
+        const supervisorPid = cycleTwoLeases.owner?.pid ?? 0;
+        assert(
+          hostPid > 0 &&
+            supervisorPid > 0 &&
+            isProcessAlive(hostPid) &&
+            isProcessAlive(supervisorPid),
+          "missing live Host or supervisor before tree termination",
+        );
+        const started = Date.now();
+        const result = spawnSync("taskkill", ["/PID", String(roots[0]), "/T", "/F"], {
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 15_000,
+        });
+        assert(result.status === 0, "failed to terminate disposable VS Code process tree");
+        // A killed supervisor cannot persist a final stopped record. Check the OS
+        // here and require a fresh Host and exactly one lease on the next launch.
+        await waitFor(
+          () =>
+            !isProcessAlive(hostPid) &&
+            !isProcessAlive(supervisorPid) &&
+            codeProcessesForUserData(userData).length === 0,
+          60_000,
+          "owned processes exit after VS Code tree termination",
+          500,
+        );
+        mainPid = null;
+        const externalAlive = externalHost
+          ? Boolean(externalHost?.running && isProcessAlive(externalHost.child?.pid ?? 0))
+          : null;
+        record(
+          "WINDOW.TREE_CLOSE",
+          "Terminating the VS Code tree leaves no owned Host or supervisor and preserves any external DSH",
+          true,
+          externalAlive !== false ? "PASS" : "FAIL",
+          {
+            rootPid: roots[0],
+            hostPid,
+            supervisorPid,
+            externalAlive,
+            elapsedMs: Date.now() - started,
+            persistedLifecycle: readState(stateFile)?.lifecycle ?? null,
+          },
+        );
+        previousHostInstanceId = cycleHostInstanceId;
+        continue;
+      }
+      await closeWindow(cyclePortB);
+      const cycleOneRemaining = await waitForState(
+        stateFile,
+        (candidate) =>
+          candidate.lifecycle === "running" &&
+          candidate.leases.length === 1 &&
+          candidate.host?.instanceId === cycleHostInstanceId,
+        45_000,
+        `repeat cycle ${cycle} one-window lease after B closes`,
+      );
+      const cycleAStillConnected = await windowFacts(cyclePortA);
+      const oneWindowHealthy =
+        cycleOneRemaining.host?.lifecycle === "running" &&
+        cycleAStillConnected.view?.connected === true &&
+        cycleAStillConnected.view?.rendered === true;
+      await closeWindow(cyclePortA);
+      const cycleStopped = await waitForState(
+        stateFile,
+        (candidate) => candidate.lifecycle === "stopped" && candidate.leases.length === 0,
+        60_000,
+        `repeat cycle ${cycle} last-window shutdown`,
+      );
+      await waitFor(
+        () => codeProcessesForUserData(userData).length === 0,
+        30_000,
+        `repeat cycle ${cycle} VS Code processes exit`,
+        500,
+      );
+      const cycleHostAlive = isProcessAlive(cycleOneRemaining.host?.servicePid ?? 0);
+      const cycleSupervisorAlive = isProcessAlive(cycleStopped.owner?.pid ?? 0);
+      const cycleShutdownPassed =
+        oneWindowHealthy &&
+        cycleStopped.lifecycle === "stopped" &&
+        cycleStopped.leases.length === 0 &&
+        !cycleHostAlive &&
+        !cycleSupervisorAlive;
+      record(
+        `REPEAT.${cycle}.STOP`,
+        `Same-profile repeat cycle ${cycle} releases the final lease and leaves no owned process behind`,
+        true,
+        cycleShutdownPassed ? "PASS" : "FAIL",
+        {
+          oneWindowStayedHealthy: oneWindowHealthy,
+          stoppedLifecycle: cycleStopped.lifecycle,
+          remainingLeases: cycleStopped.leases.length,
+          hostAlive: cycleHostAlive,
+          supervisorAlive: cycleSupervisorAlive,
+          remainingVsCodeProcesses: codeProcessesForUserData(userData).length,
+        },
+      );
+      previousHostInstanceId = cycleHostInstanceId;
+    }
+
+    // Owner-required abrupt VS Code shutdown acceptance. Kill only the exact
+    // Code.exe roots whose command lines contain this isolated user-data path.
+    // The detached Windows Job Object keeper must let the supervisor observe
+    // lease expiry and stop its owned DSH Host without a graceful deactivate().
+    const forceInspectorPort = await freePort();
+    const forceDebugPort = await freePort();
+    const forceFirst = startVscode(
+      vscodeExecutable,
+      [
+        projectA,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensionsDir}`,
+        `--extensionDevelopmentPath=${extensionPath}`,
+        "--disable-workspace-trust",
+        "--disable-gpu",
+        "--skip-welcome",
+        "--skip-release-notes",
+        "--disable-updates",
+        `--remote-debugging-port=${forceDebugPort}`,
+        `--inspect-extensions=${forceInspectorPort}`,
+      ],
+      modelMode,
+    );
+    firstVscode = forceFirst;
+    mainPid = forceFirst.pid ?? null;
+    const forceOneLease = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length === 1 &&
+        candidate.host?.lifecycle === "running",
+      90_000,
+      "force-close acceptance first window lease and Host",
+    );
+    const forceSecondInspectorPort = await freePort();
+    const forceSecondDebugPort = await freePort();
+    const forceSecond = startVscode(
+      vscodeExecutable,
+      [
+        "--new-window",
+        projectB,
+        `--user-data-dir=${userData}`,
+        `--extensions-dir=${extensionsDir}`,
+        `--remote-debugging-port=${forceSecondDebugPort}`,
+        `--inspect-extensions=${forceSecondInspectorPort}`,
+      ],
+      modelMode,
+    );
+    const forceTwoLeases = await waitForState(
+      stateFile,
+      (candidate) =>
+        candidate.lifecycle === "running" &&
+        candidate.leases.length === 2 &&
+        candidate.host?.instanceId === forceOneLease.host?.instanceId,
+      90_000,
+      "force-close acceptance second window lease",
+    );
+    const forceWindows = await discoverWindows(userData, [projectA, projectB], 90_000);
+    const forcePortA = windowEntry(forceWindows, projectA).port;
+    const forcePortB = windowEntry(forceWindows, projectB).port;
+    await Promise.all([openChat(forcePortA), openChat(forcePortB)]);
+    await Promise.all([
+      waitForChatReady(forcePortA, projectA, 180_000),
+      waitForChatReady(forcePortB, projectB, 180_000),
+    ]);
+
+    const forceCodePids = codePidsForUserData(userData);
+    assert(forceCodePids.length > 0, "no exact VS Code processes found for force-close acceptance");
+    const forceHostPid = forceTwoLeases.host?.servicePid ?? 0;
+    const forceSupervisorPid = forceTwoLeases.owner?.pid ?? 0;
+    const forceStartedAt = Date.now();
+    const forceBeforeProcesses = processSnapshotForUserData(userData);
+    // Kill every VS Code process for this disposable profile by exact PID.
+    // Do not use /T: the PowerShell Job Object keeper must remain alive after
+    // its VS Code parent exits so the supervisor can observe lease expiry and
+    // perform the normal graceful Host shutdown.
+    const forceKillResults = forceCodePids.map((pid) => killExactProcess(pid));
+    await waitFor(
+      () => codeProcessesForUserData(userData).length === 0,
+      30_000,
+      "all force-closed VS Code processes exit without terminating the keeper",
+      500,
+    );
+    const forceAfterVscodeExitProcesses = processSnapshotForUserData(userData);
+    let forceStoppedState = null;
+    try {
+      forceStoppedState = await waitForState(
+        stateFile,
+        (candidate) => candidate.lifecycle === "stopped" && candidate.leases.length === 0,
+        60_000,
+        "forced VS Code shutdown expires all leases and stops the owned Host",
+      );
+    } catch (error) {
+      // Capture the still-running ownership chain before emergency cleanup.
+      const forceTimeoutProcesses = processSnapshotForUserData(userData);
+      killExactProcessTree(forceSupervisorPid);
+      record(
+        "WINDOW.FORCE_CLOSE",
+        "Force-closing all VS Code processes individually allows the keeper and supervisor to reap all leases and stop the owned DSH Host",
+        true,
+        "FAIL",
+        {
+          killedVscodePids: forceCodePids,
+          killResults: forceKillResults,
+          hostPid: forceHostPid,
+          supervisorPid: forceSupervisorPid,
+          processesBefore: forceBeforeProcesses,
+          processesAfterVscodeExit: forceAfterVscodeExitProcesses,
+          processesAtTimeout: forceTimeoutProcesses,
+          remainingVscodeProcesses: codeProcessesForUserData(userData).length,
+          reason: String(error).slice(0, 800),
+          elapsedMs: Date.now() - forceStartedAt,
+        },
+      );
+      throw error;
+    }
+    const forceAfterStoppedProcesses = processSnapshotForUserData(userData);
+    const forceHostAlive = isProcessAlive(forceHostPid);
+    const forceSupervisorAlive = isProcessAlive(forceStoppedState.owner?.pid ?? forceSupervisorPid);
+    const forceVscodeRemaining = codeProcessesForUserData(userData).length;
+    const forceClosePassed =
+      forceStoppedState.lifecycle === "stopped" &&
+      forceStoppedState.leases.length === 0 &&
+      !forceHostAlive &&
+      !forceSupervisorAlive &&
+      forceVscodeRemaining === 0;
+    record(
+      "WINDOW.FORCE_CLOSE",
+      "Force-closing every owning VS Code process reaps all leases, supervisor and owned DSH Host",
+      true,
+      forceClosePassed ? "PASS" : "FAIL",
+      {
+        killedVscodePids: forceCodePids,
+        killResults: forceKillResults,
+        hostPid: forceHostPid,
+        supervisorPid: forceSupervisorPid,
+        lifecycle: forceStoppedState.lifecycle,
+        remainingLeases: forceStoppedState.leases.length,
+        hostAlive: forceHostAlive,
+        supervisorAlive: forceSupervisorAlive,
+        remainingVscodeProcesses: forceVscodeRemaining,
+        processesBefore: forceBeforeProcesses,
+        processesAfterVscodeExit: forceAfterVscodeExitProcesses,
+        processesAfterStopped: forceAfterStoppedProcesses,
+        elapsedMs: Date.now() - forceStartedAt,
+        secondLauncherPid: forceSecond.pid ?? null,
+      },
+    );
+    if (externalHost) {
+      const externalAliveAfterForceClose =
+        externalHost.running && isProcessAlive(externalHost.child?.pid ?? 0);
+      record(
+        "EXTERNAL.UNTOUCHED_AFTER_FORCE_CLOSE",
+        "Force-closing all Skill Studio VS Code windows does not terminate separately started DSH",
+        true,
+        externalAliveAfterForceClose ? "PASS" : "FAIL",
+        {
+          externalPid: externalHost.child?.pid ?? null,
+          externalAlive: externalAliveAfterForceClose,
+        },
+      );
+    }
+  } catch (error) {
+    record(
+      "FLOW.FATAL",
+      "Acceptance flow completed without an unexpected fatal error",
+      true,
+      "FAIL",
+      {
+        error: String(error?.stack ?? error).slice(0, 2500),
+      },
+    );
+  } finally {
+    await cleanup();
+    const summary = writeEvidence();
+    console.log(`Evidence: ${evidencePath}`);
+    console.log(`Summary: ${JSON.stringify(summary)}`);
+    if (summary.requiredFailures > 0) process.exitCode = 1;
+  }
+}
+
+async function cleanup() {
+  if (cleanupStarted) return;
+  cleanupStarted = true;
+  try {
+    if (mainPid && isProcessAlive(mainPid)) killExactProcessTree(mainPid);
+    for (const pid of mainPidsForUserData(path.resolve(acceptanceRoot, "user-data"))) {
+      if (pid !== mainPid) killExactProcessTree(pid);
+    }
+  } catch {}
+  try {
+    if (externalHost) {
+      await externalHost.stop({ gracefulMs: 5000 });
+      externalHost.releaseStoppedContext?.();
+    }
+  } catch {}
+  if (!keepTemp) {
+    try {
+      fs.rmSync(acceptanceRoot, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+await main();

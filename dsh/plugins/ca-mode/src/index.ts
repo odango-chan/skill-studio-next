@@ -13,10 +13,14 @@
  * with an explicit `unsupported` result instead of silently disappearing.
  */
 
+import { timingSafeEqual } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import {
   type HostFenceStamp,
+  SHARED_HOST_SHUTDOWN_ENV,
+  SHARED_HOST_SHUTDOWN_HEADER,
+  SHARED_HOST_SHUTDOWN_PATH,
   WORKSPACE_ACK_SOURCE,
   WORKSPACE_BRIDGE_PROTOCOL_VERSION,
   WORKSPACE_HOST_FENCE_PATH,
@@ -25,12 +29,17 @@ import {
   type WorkspaceFencePurpose,
 } from "./contract.js";
 
-/** Cordis waits for the Host web server so both routes can be registered. */
-export const inject = ["webServer"];
+/**
+ * The Host web server serves the routes; the tools registry is needed for the
+ * shared-Host monotonic file-tool guard. Both are present in the shipped Web
+ * composition this bundle targets.
+ */
+export const inject = ["webServer", "tools"];
 
 interface IncomingRequest {
   readonly method?: string;
   readonly url?: string;
+  readonly headers?: Record<string, string | string[] | undefined>;
   on(event: string, listener: (...args: unknown[]) => void): unknown;
   destroy?(): void;
 }
@@ -73,6 +82,26 @@ interface WorkingDirectoryService {
   get(session: unknown): string;
   set(agent: AgentLike, path: string, signal?: AbortSignal): Promise<string>;
 }
+
+interface ToolExecutionLike {
+  readonly name?: unknown;
+  readonly arguments?: unknown;
+  readonly agent?: { readonly session?: unknown };
+}
+
+interface ToolsService {
+  guard(guard: (execution: ToolExecutionLike) => string | undefined): () => void;
+}
+
+const SHARED_HOST_FILE_TOOLS = new Set([
+  "read",
+  "read_image",
+  "write",
+  "edit",
+  "apply_patch",
+  "glob",
+  "grep",
+]);
 
 interface HostContext {
   get?<T>(name: string): T | undefined;
@@ -1151,13 +1180,160 @@ export function apply(ctx: HostContext): void {
             auth: "required",
           })
         : () => {};
+    const shutdownToken = process.env[SHARED_HOST_SHUTDOWN_ENV];
+    const appExit = get<(code: number) => void>("appExit");
+    const tools = get<ToolsService>("tools");
+    const disposeSharedHostToolGuard =
+      typeof shutdownToken === "string" &&
+      shutdownToken.length >= 24 &&
+      tools !== undefined &&
+      typeof tools.guard === "function"
+        ? tools.guard((execution) => guardSharedHostFileTool(execution, services()))
+        : () => {};
+    const disposeSharedHostShutdown =
+      typeof shutdownToken === "string" &&
+      shutdownToken.length >= 24 &&
+      typeof appExit === "function"
+        ? webServer.register({
+            kind: "exact",
+            path: SHARED_HOST_SHUTDOWN_PATH,
+            auth: "required",
+            handler: (req, res) => {
+              if (req.method !== "POST") {
+                res.writeHead(405, {
+                  allow: "POST",
+                  "content-type": "application/json; charset=utf-8",
+                });
+                res.end(JSON.stringify({ ok: false, error: "method-not-allowed" }));
+                return;
+              }
+              const raw = req.headers?.[SHARED_HOST_SHUTDOWN_HEADER];
+              const presented = Array.isArray(raw) ? (raw[0] ?? "") : (raw ?? "");
+              const left = Buffer.from(presented, "utf8");
+              const right = Buffer.from(shutdownToken, "utf8");
+              if (left.length !== right.length || !timingSafeEqual(left, right)) {
+                writeJson(res, 403, { ok: false, error: "forbidden" });
+                return;
+              }
+              writeJson(res, 202, { ok: true, accepted: true });
+              // Flush the acknowledgement before DSH's own bounded shutdown
+              // controller disposes the root runtime.
+              setTimeout(() => {
+                try {
+                  appExit(0);
+                } catch {
+                  // DSH may already be shutting down from another request.
+                }
+              }, 25);
+            },
+          })
+        : () => {};
     return () => {
       disposeStatus();
       disposeSet();
       disposeFence();
       disposeAcceptanceNativeCwd();
+      disposeSharedHostShutdown();
+      disposeSharedHostToolGuard();
     };
   }, "ca-mode: workspace routes");
+}
+
+/**
+ * Shared-Host-only file-tool boundary.
+ *
+ * DSH's native filesystem sandbox fences mutations but intentionally allows
+ * reads everywhere. In a shared Host that would let a Session read another
+ * window's Workspace. This monotonic guard keeps the native read/read_image/
+ * write/edit/apply_patch/glob/grep tools, but requires every path they touch to
+ * resolve under the calling Session's current working directory.
+ */
+function guardSharedHostFileTool(
+  execution: ToolExecutionLike,
+  services: {
+    agents: AgentsService | undefined;
+    workingDirectory: WorkingDirectoryService | undefined;
+  },
+): string | undefined {
+  const name = typeof execution.name === "string" ? execution.name : "";
+  if (!SHARED_HOST_FILE_TOOLS.has(name)) return undefined;
+  const args =
+    typeof execution.arguments === "object" &&
+    execution.arguments !== null &&
+    !Array.isArray(execution.arguments)
+      ? (execution.arguments as Record<string, unknown>)
+      : {};
+  let paths: string[] = [];
+  if (name === "apply_patch") {
+    if (typeof args.input !== "string") return sharedHostIsolationMessage("<invalid patch>");
+    paths = patchPaths(args.input);
+    if (paths.length === 0) return sharedHostIsolationMessage("<unparsed patch>");
+  } else {
+    const filePath = name === "glob" || name === "grep" ? args.path : args.file_path;
+    if (typeof filePath !== "string" || filePath === "") return undefined;
+    paths = [filePath];
+  }
+  const session = execution.agent?.session;
+  let cwd: string | null = null;
+  try {
+    cwd = session === undefined ? null : (services.workingDirectory?.get(session) ?? null);
+  } catch {
+    cwd = null;
+  }
+  if (typeof cwd !== "string" || cwd === "" || !isAbsolute(cwd)) {
+    return sharedHostIsolationMessage(paths[0] ?? "<path>");
+  }
+  const canonicalCwd = canonicalGuardPath(cwd);
+  for (const pathValue of paths) {
+    const canonicalTarget = canonicalGuardPath(resolve(cwd, pathValue));
+    if (!guardPathInside(canonicalCwd, canonicalTarget)) {
+      return sharedHostIsolationMessage(pathValue);
+    }
+  }
+  return undefined;
+}
+
+function sharedHostIsolationMessage(pathValue: string): string {
+  return `Shared Host file isolation: ${pathValue} is outside this Session's Workspace. Use only paths inside the current Workspace.`;
+}
+
+function patchPaths(input: string): string[] {
+  const paths: string[] = [];
+  for (const match of input.matchAll(
+    /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/gmu,
+  )) {
+    if (typeof match[1] === "string" && match[1] !== "") paths.push(match[1]);
+  }
+  return paths;
+}
+
+function canonicalGuardPath(value: string): string {
+  const absolute = resolve(value);
+  let cursor = absolute;
+  const missing: string[] = [];
+  for (let depth = 0; depth < 128; depth += 1) {
+    try {
+      const real = realpathSync.native(cursor);
+      return missing.length === 0 ? real : resolve(real, ...missing.reverse());
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code !== "ENOENT" && code !== "ENOTDIR") return absolute;
+      const parent = dirname(cursor);
+      if (parent === cursor) return absolute;
+      missing.push(basename(cursor));
+      cursor = parent;
+    }
+  }
+  return absolute;
+}
+
+function guardPathInside(cwd: string, target: string): boolean {
+  const from = process.platform === "win32" ? cwd.toLowerCase() : cwd;
+  const to = process.platform === "win32" ? target.toLowerCase() : target;
+  const rel = relative(from, to);
+  if (rel === "") return true;
+  if (isAbsolute(rel)) return false;
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !rel.startsWith("../");
 }
 
 function mapWorkingDirectoryError(code: string): {
