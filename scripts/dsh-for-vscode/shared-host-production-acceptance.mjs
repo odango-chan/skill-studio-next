@@ -1658,7 +1658,10 @@ async function main() {
     // launch/close cycles. Each cycle must create a fresh owned Host and fully
     // release it after the last owning window exits; no process-name cleanup is
     // used to make the assertion pass.
-    const repeatCycles = Math.max(1, Math.min(3, Number(process.env.SSN_ACCEPTANCE_REPEAT_CYCLES || 2)));
+    const repeatCycles = Math.max(
+      1,
+      Math.min(3, Number(process.env.SSN_ACCEPTANCE_REPEAT_CYCLES || 2)),
+    );
     let previousHostInstanceId = stoppedState.host?.instanceId ?? null;
     for (let cycle = 1; cycle <= repeatCycles; cycle += 1) {
       const cycleInspectorPort = await freePort();
@@ -1742,7 +1745,8 @@ async function main() {
           previousHostInstanceId,
           hostGeneration: cycleTwoLeases.host?.generation,
           leaseCount: cycleTwoLeases.leases.length,
-          distinctExtensionHosts: windowEntry(cycleWindows, projectA).pid !== windowEntry(cycleWindows, projectB).pid,
+          distinctExtensionHosts:
+            windowEntry(cycleWindows, projectA).pid !== windowEntry(cycleWindows, projectB).pid,
           distinctAdapters: cycleFactsA.record?.adapterPort !== cycleFactsB.record?.adapterPort,
           distinctSessions: cycleSessionsDistinct,
           sessionA: cycleFactsA.record?.activeSessionId,
