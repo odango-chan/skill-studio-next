@@ -12,6 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import type { LogSink, Platform, StopResult } from "../instance/contracts.js";
+import type { ProcessProbeAnswer } from "../instance/contracts.js";
 import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
 import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
@@ -77,6 +78,8 @@ export interface SharedHostClientOptions {
   platform?: Platform;
   now?: () => number;
   spawnProcess?: typeof spawn;
+  probeSupervisorProcess?: (pid: number) => Promise<ProcessProbeAnswer>;
+  signalSupervisorProcess?: (pid: number, signal: NodeJS.Signals) => void;
   nodeExecutable?: string;
   supervisorScript?: string;
   keeperScript?: string;
@@ -270,8 +273,13 @@ export class SharedHostClient {
       return false;
     }
 
-    const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
-    const facts = await probe(owner.pid, { platform: this.platform });
+    const probe =
+      this.options.probeSupervisorProcess ??
+      ((pid: number) =>
+        (this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess)(pid, {
+          platform: this.platform,
+        }));
+    const facts = await probe(owner.pid);
     if (facts === null) return true;
     if (
       isProbeFailed(facts) ||
@@ -283,7 +291,10 @@ export class SharedHostClient {
     }
 
     try {
-      process.kill(owner.pid, "SIGTERM");
+      (this.options.signalSupervisorProcess ?? ((pid, signal) => process.kill(pid, signal)))(
+        owner.pid,
+        "SIGTERM",
+      );
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
       this.log("upgrade-legacy-supervisor-signal-failed", {
@@ -296,7 +307,7 @@ export class SharedHostClient {
     const deadline = Date.now() + Math.max(15_000, this.config.stopGraceMs + 10_000);
     while (Date.now() < deadline) {
       await delay(REGISTRATION_POLL_MS);
-      const current = await probe(owner.pid, { platform: this.platform });
+      const current = await probe(owner.pid);
       if (current === null) return true;
       if (
         isProbeFailed(current) ||
