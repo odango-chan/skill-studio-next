@@ -34,6 +34,7 @@ function makeClient(
 }
 
 function legacyState(expiresAt: string): SharedHostState {
+  const heartbeatAt = new Date().toISOString();
   return {
     schema: 1,
     protocolVersion: 1,
@@ -47,7 +48,7 @@ function legacyState(expiresAt: string): SharedHostState {
       executablePath: "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
       generation: 1,
       startedAt: "2026-12-27T21:28:53.000Z",
-      heartbeatAt: "2026-12-27T21:28:53.000Z",
+      heartbeatAt,
     },
     rpcPort: 12345,
     rpcToken: "legacy-token",
@@ -63,7 +64,7 @@ function legacyState(expiresAt: string): SharedHostState {
       expiresAt,
     }],
     startedAt: "2026-12-27T21:28:53.000Z",
-    updatedAt: "2026-12-27T21:28:53.000Z",
+    updatedAt: heartbeatAt,
     stoppedAt: null,
   };
 }
@@ -101,6 +102,20 @@ describe("legacy Shared Host upgrade retirement", () => {
     const client = makeClient(probe, signal);
 
     await expect(retire(client, legacyState(new Date(Date.now() + 30_000).toISOString()))).resolves.toBe(false);
+
+    expect(probe).not.toHaveBeenCalled();
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("does not signal when the supervisor heartbeat is stale", async () => {
+    const probe = vi.fn().mockResolvedValue(ownerFacts);
+    const signal = vi.fn();
+    const client = makeClient(probe, signal);
+    const state = legacyState(new Date(Date.now() - 1_000).toISOString());
+    state.owner.heartbeatAt = new Date(Date.now() - 60_000).toISOString();
+    state.updatedAt = state.owner.heartbeatAt;
+
+    await expect(retire(client, state)).resolves.toBe(false);
 
     expect(probe).not.toHaveBeenCalled();
     expect(signal).not.toHaveBeenCalled();
