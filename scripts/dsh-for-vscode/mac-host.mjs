@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -11,6 +13,31 @@ import {
 import { SharedHostClient } from "../../extensions/dsh-for-vscode/dist/src/shared-host/client.js";
 
 assert.equal(process.platform, "darwin");
+const testServer = createServer();
+await new Promise((resolve) => testServer.listen(0, "127.0.0.1", resolve));
+try {
+  const port = testServer.address().port;
+  for (const [file, args] of [
+    ["/bin/ps", ["-ww", "-p", String(process.pid), "-o", "lstart=", "-o", "comm="]],
+    ["/usr/sbin/lsof", ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]],
+  ]) {
+    const result = spawnSync(file, args, {
+      encoding: "utf8",
+      env: { ...process.env, LC_ALL: "en_US.UTF-8", TZ: "UTC" },
+    });
+    console.log(
+      "self-check",
+      file,
+      result.status,
+      result.stdout.trim(),
+      result.stderr.slice(0, 180),
+    );
+  }
+  const self = await probeDarwinListener(port);
+  assert.equal(self?.pid, process.pid, "macOS loopback identity");
+} finally {
+  testServer.close();
+}
 const globalStoragePath = fs.mkdtempSync(path.join(os.tmpdir(), "SSN Mac 中文 "));
 const extensionPath = path.resolve("extensions/dsh-for-vscode");
 function client(windowId) {

@@ -442,7 +442,7 @@ async function darwinRead(file: string, args: string[], options: ProbeOptions) {
   const config = {
     timeout: options.timeoutMs ?? 8000,
     maxBuffer: 1024 * 1024,
-    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+    env: { ...process.env, LC_ALL: "en_US.UTF-8", TZ: "UTC" },
   };
   return await new Promise<{ text: string; code: number | string | null }>((resolve) => {
     exec(file, args, config, (error, stdout, stderr) => {
@@ -491,11 +491,15 @@ export async function probeDarwinListener(
 ): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return PROBE_FAILED;
   const owners = () =>
-    darwinRead("/usr/sbin/lsof", ["-nP", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"], options);
+    darwinRead(
+      "/usr/sbin/lsof",
+      ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
+      options,
+    );
   const first = await owners();
   if (first.code === 1 && !first.text) return null;
-  if (first.code !== 0 || !/^p[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
-  const facts = await probeDarwinProcess(Number(first.text.slice(1)), {
+  if (first.code !== 0 || !/^[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
+  const facts = await probeDarwinProcess(Number(first.text), {
     ...options,
     includeCommandLine: true,
   });
