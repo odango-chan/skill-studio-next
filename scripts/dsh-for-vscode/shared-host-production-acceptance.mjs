@@ -1842,11 +1842,21 @@ async function main() {
           windowsHide: true,
           timeout: 15_000,
         });
-        assert(result.status === 0, "failed to terminate disposable VS Code process tree");
+        assert(
+          !result.error && result.status !== null,
+          `taskkill could not complete: ${result.error ?? result.signal}`,
+        );
+        // A descendant may exit during enumeration. A nonzero exit code is
+        // diagnostic only if every original owner is independently confirmed gone.
+        const killDetail = String(result.stderr ?? "")
+          .trim()
+          .slice(0, 400);
+        console.log("WINDOW.TREE_CLOSE taskkill", { status: result.status, stderr: killDetail });
         // A killed supervisor cannot persist a final stopped record. Check the OS
         // here and require a fresh Host and exactly one lease on the next launch.
         await waitFor(
           () =>
+            !isProcessAlive(roots[0]) &&
             !isProcessAlive(hostPid) &&
             !isProcessAlive(supervisorPid) &&
             codeProcessesForUserData(userData).length === 0,
@@ -1865,6 +1875,8 @@ async function main() {
           externalAlive !== false ? "PASS" : "FAIL",
           {
             rootPid: roots[0],
+            taskkillStatus: result.status,
+            taskkillStderr: killDetail,
             hostPid,
             supervisorPid,
             externalAlive,
