@@ -40,7 +40,6 @@ function legacyState(expiresAt: string): SharedHostState {
     lifecycle: "running",
     supervisorId: "legacy-supervisor",
     supervisorGeneration: 1,
-    extensionVersion: undefined,
     owner: {
       extensionId: "odango-chan.skill-studio-dsh",
       pid: 1543,
@@ -92,7 +91,8 @@ describe("legacy Shared Host upgrade retirement", () => {
     await expect(retire(client, legacyState(new Date(Date.now() - 1_000).toISOString()))).resolves.toBe(true);
 
     expect(probe).toHaveBeenCalledTimes(2);
-    expect(signal).toHaveBeenCalledExactlyOnceWith(1543, "SIGTERM");
+    expect(signal).toHaveBeenCalledTimes(1);
+    expect(signal).toHaveBeenCalledWith(1543, "SIGTERM");
   });
 
   it("does not signal a legacy supervisor while any lease is still active", async () => {
