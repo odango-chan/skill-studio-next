@@ -3,7 +3,7 @@
   "displayName": "SKILL Studio for VS Code",
   "description": "Shares one managed DeepSeek Harness Host across VS Code windows in the same profile. Each window keeps its own Session, Workspace and Chat draft.",
   "publisher": "odango-chan",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "license": "UNLICENSED",
   "type": "commonjs",
