@@ -12,6 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import type { LogSink, Platform, StopResult } from "../instance/contracts.js";
+import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
 import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
@@ -194,6 +195,7 @@ export class SharedHostClient {
   private async waitForUpgrade(): Promise<void> {
     const deadline = Date.now() + REGISTRATION_WAIT_MS;
     let logged = false;
+    let retirementAttempted = false;
     for (;;) {
       if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
       const state = readSharedHostState(this.options.globalStoragePath).value;
@@ -203,13 +205,21 @@ export class SharedHostClient {
         state.extensionVersion === this.config.extensionVersion
       )
         return;
-      // A crash can leave a running snapshot. Only use PID existence to avoid
-      // waiting on a dead owner. The supervisor claim still arbitrates startup.
-      try {
-        process.kill(state.owner.pid, 0);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
+
+      if (!retirementAttempted) {
+        retirementAttempted = true;
+        const retired = await this.retireExpiredLegacySupervisor(state);
+        if (retired) {
+          this.log("upgrade-legacy-supervisor-stopped", {
+            previousVersion: state.extensionVersion ?? "unversioned",
+            ownerPid: state.owner.pid,
+          });
+          continue;
+        }
       }
+
+      // A live lease always wins over an upgrade. Never signal an old
+      // supervisor while any window lease is still within its advertised TTL.
       if (!logged) {
         logged = true;
         this.log("upgrade-wait", {
@@ -221,10 +231,84 @@ export class SharedHostClient {
       if (Date.now() >= deadline)
         throw new SharedHostClientError(
           "VERSION_MISMATCH",
-          `Shared Host ${state.extensionVersion ?? "unversioned"} (PID ${state.owner.pid}) is still active. Quit all VS Code windows and reopen to load ${this.config.extensionVersion}.`,
+          `Shared Host ${state.extensionVersion ?? "unversioned"} (PID ${state.owner.pid}) is still active or has an unexpired lease. Close all old VS Code windows and retry; no process was terminated unless its identity and all lease expiries were verified.`,
         );
       await delay(REGISTRATION_POLL_MS);
     }
+  }
+
+  /**
+   * Retire an incompatible supervisor only after every persisted lease has
+   * expired and the owner's PID, creation time, and executable still match.
+   * SIGTERM enters the supervisor's existing graceful DSH/claim shutdown path.
+   * Unknown identity or lease state is a hard no-op: never guess or force-kill.
+   */
+  private async retireExpiredLegacySupervisor(state: SharedHostState): Promise<boolean> {
+    if (this.platform !== "darwin" && this.platform !== "win32") return false;
+    const now = Date.now();
+    if (
+      !Array.isArray(state.leases) ||
+      state.leases.some((lease) => {
+        const expiresAt = Date.parse(lease.expiresAt);
+        return !Number.isFinite(expiresAt) || expiresAt > now;
+      })
+    ) {
+      return false;
+    }
+
+    const owner = state.owner;
+    if (
+      !Number.isSafeInteger(owner.pid) ||
+      owner.pid <= 1 ||
+      owner.pid === process.pid ||
+      typeof owner.processCreationTime !== "string" ||
+      owner.processCreationTime === "" ||
+      typeof owner.executablePath !== "string" ||
+      owner.executablePath === ""
+    ) {
+      this.log("upgrade-legacy-supervisor-identity-incomplete", { ownerPid: owner.pid });
+      return false;
+    }
+
+    const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
+    const facts = await probe(owner.pid, { platform: this.platform });
+    if (facts === null) return true;
+    if (
+      isProbeFailed(facts) ||
+      facts.creationTime !== owner.processCreationTime ||
+      facts.executablePath !== owner.executablePath
+    ) {
+      this.log("upgrade-legacy-supervisor-identity-mismatch", { ownerPid: owner.pid });
+      return false;
+    }
+
+    try {
+      process.kill(owner.pid, "SIGTERM");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
+      this.log("upgrade-legacy-supervisor-signal-failed", {
+        ownerPid: owner.pid,
+        error: String(error),
+      });
+      return false;
+    }
+
+    const deadline = Date.now() + Math.max(15_000, this.config.stopGraceMs + 10_000);
+    while (Date.now() < deadline) {
+      await delay(REGISTRATION_POLL_MS);
+      const current = await probe(owner.pid, { platform: this.platform });
+      if (current === null) return true;
+      if (
+        isProbeFailed(current) ||
+        current.creationTime !== owner.processCreationTime ||
+        current.executablePath !== owner.executablePath
+      ) {
+        // The original process is gone; a reused PID is not ours to touch.
+        return true;
+      }
+    }
+    this.log("upgrade-legacy-supervisor-stop-timeout", { ownerPid: owner.pid });
+    return false;
   }
 
   private async registerWithRecovery(): Promise<void> {
