@@ -209,7 +209,13 @@ export class SharedHostClient {
       )
         return;
 
-      if (!retirementAttempted) {
+      const leasesExpired =
+        Array.isArray(state.leases) &&
+        state.leases.every((lease) => {
+          const expiresAt = Date.parse(lease.expiresAt);
+          return Number.isFinite(expiresAt) && expiresAt <= Date.now();
+        });
+      if (!retirementAttempted && leasesExpired) {
         retirementAttempted = true;
         const retired = await this.retireExpiredLegacySupervisor(state);
         if (retired) {
