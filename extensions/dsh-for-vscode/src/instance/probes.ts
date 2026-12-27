@@ -379,6 +379,16 @@ export async function killProcessTree(
 ): Promise<KillResult> {
   if (!Number.isInteger(pid) || pid <= 0)
     return { ok: false, exitCode: null, error: "invalid-pid" };
+  if ((options.platform ?? process.platform) === "darwin") {
+    // The caller has already verified this exact service. Never signal a whole
+    // process group here: it may contain the shared supervisor.
+    try {
+      process.kill(pid, "SIGTERM");
+      return { ok: true, exitCode: 0 };
+    } catch (error) {
+      return { ok: false, exitCode: null, error: String(error) };
+    }
+  }
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return await new Promise((resolve) => {
     execFile(
@@ -424,4 +434,73 @@ export function withCommandLine(
   probe: (pid: number, options?: CommandLineProbeOptions) => Promise<ProcessProbeAnswer>,
 ): (pid: number, options?: CommandLineProbeOptions) => Promise<ProcessProbeAnswer> {
   return (pid, options) => probe(pid, { ...options, includeCommandLine: true });
+}
+
+/** Darwin has no procfs. Keep dates stable across locales and time zones. */
+async function darwinRead(file: string, args: string[], options: ProbeOptions) {
+  const exec = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
+  const config = {
+    timeout: options.timeoutMs ?? 8000,
+    maxBuffer: 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+  };
+  return await new Promise<{ text: string; code: number | string | null }>((resolve) => {
+    exec(file, args, config, (error, stdout, stderr) => {
+      const code = error ? (error.code ?? null) : 0;
+      resolve({ text: String(stdout).trim(), code: String(stderr).trim() ? null : code });
+    });
+  });
+}
+
+export async function probeDarwinProcess(
+  pid: number,
+  options: CommandLineProbeOptions = {},
+): Promise<ProcessProbeAnswer> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  const read = (field: string) =>
+    darwinRead(
+      "/bin/ps",
+      ["-ww", "-p", String(pid), ...field.split(",").flatMap((name) => ["-o", name])],
+      options,
+    );
+  const first = await read("lstart=,comm=");
+  if (first.code !== 0 || !first.text) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return null;
+    }
+    return PROBE_FAILED;
+  }
+  const match = /^([A-Za-z]{3}\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/u.exec(
+    first.text,
+  );
+  if (!match?.[1] || !match[2]) return PROBE_FAILED;
+  const facts = { pid, creationTime: `darwin-start:${match[1]}`, executablePath: match[2] };
+  if (!options.includeCommandLine) return facts;
+  const args = await read("command=");
+  const last = await read("lstart=,comm=");
+  if (args.code !== 0 || !args.text || last.code !== 0 || first.text !== last.text)
+    return PROBE_FAILED;
+  return { ...facts, commandLine: args.text };
+}
+
+export async function probeDarwinListener(
+  port: number,
+  options: ProbeOptions = {},
+): Promise<ListenerProbeAnswer> {
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return PROBE_FAILED;
+  const owners = () =>
+    darwinRead("/usr/sbin/lsof", ["-nP", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"], options);
+  const first = await owners();
+  if (first.code === 1 && !first.text) return null;
+  if (first.code !== 0 || !/^p[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
+  const facts = await probeDarwinProcess(Number(first.text.slice(1)), {
+    ...options,
+    includeCommandLine: true,
+  });
+  if (!facts || isProbeFailed(facts) || !facts.commandLine) return PROBE_FAILED;
+  const last = await owners();
+  if (last.code !== 0 || first.text !== last.text) return PROBE_FAILED;
+  return { ...facts, commandLine: facts.commandLine };
 }

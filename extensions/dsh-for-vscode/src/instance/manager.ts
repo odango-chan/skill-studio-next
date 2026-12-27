@@ -107,6 +107,8 @@ import {
   commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
+  probeDarwinListener,
+  probeDarwinProcess,
   probeProcessAlive,
   probeProcessesMentioningPath,
   probeWindowsListener,
@@ -530,8 +532,12 @@ export class DshInstanceManager {
         : null;
     this.legacyWindowId =
       legacyWindowId !== null && legacyWindowId !== options.windowId ? legacyWindowId : null;
-    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
-    this.probeListener = options.probeListener ?? probeWindowsListener;
+    this.probeProcess =
+      options.probeProcess ??
+      (this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess);
+    this.probeListener =
+      options.probeListener ??
+      (this.platform === "darwin" ? probeDarwinListener : probeWindowsListener);
     this.probeAlive =
       options.probeAlive ?? ((pid) => probeProcessAlive(pid, { platform: this.platform }));
     this.findProcessesByDirectory =
@@ -1282,7 +1288,7 @@ export class DshInstanceManager {
                     executablePath: string;
                     commandLine?: string;
                   } | null = null;
-                  if (this.platform === "win32") {
+                  if (this.platform === "win32" || this.platform === "darwin") {
                     const authorityFacts = await inspectAuthority(
                       { port: launched.port, instanceDirectory: layout.directory },
                       { probeListener: this.probeListener, platform: this.platform },
@@ -2247,7 +2253,10 @@ export class DshInstanceManager {
       );
     }
     let target = record;
-    if (missingServiceIdentity(record) && this.platform === "win32") {
+    if (
+      missingServiceIdentity(record) &&
+      (this.platform === "win32" || this.platform === "darwin")
+    ) {
       const authority = await inspectAuthority(record, {
         probeListener: this.probeListener,
         platform: this.platform,

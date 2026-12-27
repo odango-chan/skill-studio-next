@@ -152,6 +152,11 @@ jobs:
       - name: Verify supervisor crash reaps its complete POSIX process group
         run: node scripts/dsh-for-vscode/shared-host-posix-keeper-acceptance.mjs
 
+      - name: Start real DSH with two macOS clients and verify shutdown
+        if: runner.os == 'macOS'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/dsh" --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
+          node scripts/dsh-for-vscode/mac-host.mjs "$RUNNER_TEMP/dsh/node_modules/.bin/dsh"
       - name: Install packaged DSH extension in a clean macOS VS Code profile
         if: runner.os == 'macOS'
         run: |

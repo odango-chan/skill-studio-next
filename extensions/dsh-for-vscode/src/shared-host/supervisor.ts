@@ -28,7 +28,7 @@ import {
 } from "../instance/contracts.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { DshInstanceManager } from "../instance/manager.js";
-import { isProbeFailed, probeWindowsProcess } from "../instance/probes.js";
+import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
 import { sessionStoreContains } from "../instance/session-store.js";
 import type { PluginStatus } from "../plugins/plugin-manager.js";
 import { authenticateWithLaunchUrl, request as dshRequest } from "../transport/dsh-auth.js";
@@ -432,9 +432,10 @@ export class SharedHostSupervisor {
   }
 
   private async captureOwnerIdentity(): Promise<void> {
-    if (this.platform === "win32") {
+    if (this.platform === "win32" || this.platform === "darwin") {
       try {
-        const facts = await probeWindowsProcess(process.pid, { platform: "win32" });
+        const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
+        const facts = await probe(process.pid, { platform: this.platform });
         if (facts !== null && !isProbeFailed(facts)) {
           this.ownerProcessCreationTime = facts.creationTime;
           this.ownerExecutablePath = facts.executablePath;
@@ -1405,9 +1406,10 @@ export class SharedHostSupervisor {
   private async hostProcessAlive(record: InstanceRecord): Promise<boolean | null> {
     const pid = record.service?.pid ?? record.pid;
     if (!Number.isInteger(pid) || pid <= 0) return null;
-    if (this.platform === "win32") {
+    if (this.platform === "win32" || this.platform === "darwin") {
       try {
-        const facts = await probeWindowsProcess(pid, { platform: "win32" });
+        const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
+        const facts = await probe(pid, { platform: this.platform });
         if (facts === null) return false;
         if (isProbeFailed(facts)) return null;
         const creationTime = record.service?.creationTime ?? record.processCreationTime;
