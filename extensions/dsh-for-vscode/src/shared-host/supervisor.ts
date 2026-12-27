@@ -515,6 +515,7 @@ export class SharedHostSupervisor {
       schema: SHARED_HOST_SCHEMA,
       protocolVersion: SHARED_HOST_PROTOCOL_VERSION,
       lifecycle: this.supervisorLifecycle,
+      extensionVersion: this.config.extensionVersion,
       supervisorId: this.supervisorId,
       supervisorGeneration: this.supervisorGeneration,
       owner,
@@ -849,6 +850,12 @@ export class SharedHostSupervisor {
     params: Record<string, unknown>,
   ): Promise<unknown> {
     if (method === "register") {
+      if (params.extensionVersion !== this.config.extensionVersion) {
+        throw new RpcError(
+          "VERSION_MISMATCH",
+          "Shared Host changed version. Reload this VS Code window.",
+        );
+      }
       const windowId = params.windowId;
       const windowProcessId = params.windowProcessId;
       if (

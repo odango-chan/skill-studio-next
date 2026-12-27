@@ -96,6 +96,8 @@ export interface SharedHostOwnerRecord {
 
 /** Durable owner/generation/lease state. Contains only the local supervisor capability. */
 export interface SharedHostState {
+  /** Absent in pre-upgrade state. Never attach a new window to an unversioned owner. */
+  extensionVersion?: string;
   schema: number;
   protocolVersion: number;
   lifecycle: SharedHostSupervisorLifecycle;

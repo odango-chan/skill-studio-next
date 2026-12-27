@@ -40,11 +40,14 @@ try {
 }
 const globalStoragePath = fs.mkdtempSync(path.join(os.tmpdir(), "SSN Mac 中文 "));
 const extensionPath = path.resolve("extensions/dsh-for-vscode");
-function client(windowId) {
+const version = JSON.parse(
+  fs.readFileSync(path.join(extensionPath, "package.json"), "utf8"),
+).version;
+function client(windowId, extensionVersion = version) {
   return new SharedHostClient({
     globalStoragePath,
     extensionPath,
-    extensionVersion: "0.1.0",
+    extensionVersion,
     windowId,
     windowProcessId: process.pid,
     autoStartCommand: process.argv[2],
@@ -62,6 +65,20 @@ function client(windowId) {
 const a = client("mac-a"),
   b = client("mac-b");
 try {
+  const old = client("before-upgrade", "0.1.0");
+  await old.ensureRegistered();
+  const previous = old.debugLease().supervisorId;
+  const next = a.ensureRegistered();
+  try {
+    await delay(500);
+    assert.equal(a.debugLease(), null);
+    assert.equal((await old.getStatus()).supervisorId, previous);
+  } finally {
+    await old.dispose();
+  }
+  await next;
+  assert.notEqual(a.debugLease().supervisorId, previous);
+  console.log("PASS macOS version handoff without taking over an active lease");
   const host = await a.ensureHost();
   const other = await b.ensureHost();
   assert.ok(host.servicePid && host.port);

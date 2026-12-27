@@ -307,11 +307,26 @@ async function rpc(
 
 async function register(root: string, windowId = "test-window"): Promise<SharedHostRegistration> {
   return (await rpc(root, "register", {
-    params: { windowId, windowProcessId: process.pid },
+    params: { windowId, windowProcessId: process.pid, extensionVersion: "0.1.0" },
   })) as SharedHostRegistration;
 }
 
 describe("SharedHostSupervisor production ownership", () => {
+  it("rejects unversioned and incompatible windows before creating a lease", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-upgrade-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake);
+    for (const extensionVersion of [undefined, "0.1.1"]) {
+      await expect(
+        rpc(root, "register", {
+          params: { windowId: "other", windowProcessId: process.pid, extensionVersion },
+        }),
+      ).rejects.toMatchObject({ code: "VERSION_MISMATCH" });
+    }
+    expect(fake.backend.ensureCalls).toBe(0);
+  });
+
   it("single-flights host starts across concurrent window requests", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-supervisor-"));
     tempRoots.push(root);

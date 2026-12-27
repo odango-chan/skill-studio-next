@@ -191,13 +191,51 @@ export class SharedHostClient {
     return await run;
   }
 
+  private async waitForUpgrade(): Promise<void> {
+    const deadline = Date.now() + REGISTRATION_WAIT_MS;
+    let logged = false;
+    for (;;) {
+      if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
+      const state = readSharedHostState(this.options.globalStoragePath).value;
+      if (
+        !state ||
+        state.lifecycle === "stopped" ||
+        state.extensionVersion === this.config.extensionVersion
+      )
+        return;
+      // A crash can leave a running snapshot. Only use PID existence to avoid
+      // waiting on a dead owner. The supervisor claim still arbitrates startup.
+      try {
+        process.kill(state.owner.pid, 0);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
+      }
+      if (!logged) {
+        logged = true;
+        this.log("upgrade-wait", {
+          previousVersion: state.extensionVersion ?? "unversioned",
+          extensionVersion: this.config.extensionVersion,
+          ownerPid: state.owner.pid,
+        });
+      }
+      if (Date.now() >= deadline)
+        throw new SharedHostClientError(
+          "VERSION_MISMATCH",
+          `Shared Host ${state.extensionVersion ?? "unversioned"} (PID ${state.owner.pid}) is still active. Quit all VS Code windows and reopen to load ${this.config.extensionVersion}.`,
+        );
+      await delay(REGISTRATION_POLL_MS);
+    }
+  }
+
   private async registerWithRecovery(): Promise<void> {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < MAX_RECOVERY_ATTEMPTS; attempt += 1) {
+      await this.waitForUpgrade();
       const existing = readSharedHostState(this.options.globalStoragePath);
       if (
         existing.status === "ok" &&
         existing.value !== undefined &&
+        existing.value.extensionVersion === this.config.extensionVersion &&
         existing.value.lifecycle === "running" &&
         existing.value.rpcPort > 0 &&
         existing.value.rpcToken !== ""
@@ -226,6 +264,7 @@ export class SharedHostClient {
         if (
           state.status === "ok" &&
           state.value !== undefined &&
+          state.value.extensionVersion === this.config.extensionVersion &&
           state.value.lifecycle === "running" &&
           state.value.rpcPort > 0 &&
           state.value.rpcToken !== ""
@@ -375,6 +414,7 @@ export class SharedHostClient {
       "register",
       undefined,
       {
+        extensionVersion: this.config.extensionVersion,
         windowId: this.windowId,
         windowProcessId: this.windowProcessId,
       },
