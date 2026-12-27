@@ -265,6 +265,19 @@ export class SharedHostClient {
     }
 
     const owner = state.owner;
+    const heartbeatAt = Date.parse(owner.heartbeatAt);
+    const stateUpdatedAt = Date.parse(state.updatedAt);
+    if (
+      !Number.isFinite(heartbeatAt) ||
+      !Number.isFinite(stateUpdatedAt) ||
+      now - heartbeatAt > 10_000 ||
+      now - stateUpdatedAt > 10_000 ||
+      heartbeatAt - now > 5_000 ||
+      stateUpdatedAt - now > 5_000
+    ) {
+      this.log("upgrade-legacy-supervisor-state-stale", { ownerPid: owner.pid });
+      return false;
+    }
     if (
       !Number.isSafeInteger(owner.pid) ||
       owner.pid <= 1 ||
