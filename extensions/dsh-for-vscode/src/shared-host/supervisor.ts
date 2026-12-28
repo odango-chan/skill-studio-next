@@ -812,6 +812,7 @@ export class SharedHostSupervisor {
     request: http.IncomingMessage,
     response: http.ServerResponse,
   ): Promise<void> {
+    const rpcStartedAt = process.hrtime.bigint();
     if (request.method !== "POST") {
       this.sendJson(response, 405, { ok: false, code: "METHOD", message: "POST required" });
       return;
@@ -825,6 +826,7 @@ export class SharedHostSupervisor {
       return;
     }
     let parsed: unknown;
+    const bodyReadStartedAt = process.hrtime.bigint();
     try {
       parsed = JSON.parse(await this.readBody(request));
     } catch (error) {
@@ -846,8 +848,8 @@ export class SharedHostSupervisor {
       typeof body.params === "object" && body.params !== null && !Array.isArray(body.params)
         ? (body.params as Record<string, unknown>)
         : {};
-    const rpcStartedAt = process.hrtime.bigint();
-    const bodyReadMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
+    const bodyReadMs = Number(process.hrtime.bigint() - bodyReadStartedAt) / 1_000_000;
+    const preDispatchMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
     try {
       const dispatchStartedAt = process.hrtime.bigint();
       const value = await this.dispatchRpc(
@@ -863,6 +865,7 @@ export class SharedHostSupervisor {
             this.log("sharedHost.rpc.register-timing", {
               leaseId,
               bodyReadMs: Math.round(bodyReadMs * 10) / 10,
+              preDispatchMs: Math.round(preDispatchMs * 10) / 10,
               dispatchMs: Math.round(dispatchMs * 10) / 10,
               serverUntilResponseMs:
                 Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
