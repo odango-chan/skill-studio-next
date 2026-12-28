@@ -791,6 +791,25 @@ describe("SharedHostSupervisor production ownership", () => {
       })) as SharedHostRegistration;
       await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
+      // Warm both transports before collecting samples. This excludes the
+      // one-time TCP/named-pipe connection setup and first-use runtime costs.
+      for (let warmup = 0; warmup < 5; warmup += 1) {
+        const order =
+          warmup % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
+        for (const transport of order) {
+          const call = transport === "http" ? httpRpc : ipcRpc;
+          const registration = (await call("register", undefined, {
+            windowId: `ab-warmup-${transport}-${warmup}`,
+            windowProcessId: process.pid,
+            extensionVersion: "0.1.0",
+          })) as SharedHostRegistration;
+          await call("ensure-window", registration.leaseId, { preferredSessionId });
+          await call("renew", registration.leaseId);
+          await call("status", registration.leaseId);
+          await call("release", registration.leaseId);
+        }
+      }
+
       for (let round = 0; round < 100; round += 1) {
         const order = round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
         for (const transport of order) {
