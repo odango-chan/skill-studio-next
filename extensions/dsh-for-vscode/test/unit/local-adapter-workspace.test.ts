@@ -88,6 +88,7 @@ async function upstream(): Promise<{ origin: string; hits: string[]; close(): Pr
 
 async function adapterWithBridge(
   bridge: WorkspaceBridge,
+  options: { requestTraceLimit?: number } = {},
 ): Promise<{ adapter: LocalAdapter; hits: string[] }> {
   const host = await upstream();
   track(() => host.close());
@@ -100,6 +101,7 @@ async function adapterWithBridge(
     },
     token: "abcdefgh1234",
     workspaceBridge: bridge,
+    requestTraceLimit: options.requestTraceLimit,
   });
   track(() => adapter.dispose());
   return { adapter, hits: host.hits };
@@ -219,6 +221,40 @@ describe("LocalAdapter workspace bridge", () => {
     expect(stats.upstreamCompleteMsTotal ?? 0).toBeGreaterThanOrEqual(
       stats.upstreamHeadersMsTotal ?? 0,
     );
+  });
+
+  it("captures bounded sanitized per-request traces without exposing URLs or credentials", async () => {
+    const { adapter } = await adapterWithBridge(
+      {
+        state: () => ({ status: 200, body: {} }),
+        ack: () => ({ status: 204, body: null }),
+      },
+      { requestTraceLimit: 2 },
+    );
+    await request(adapter.baseUrl);
+    await request(`${adapter.origin}${adapter.prefix}/assets/app.js?__adapter=secret-value&sessionId=private-session-id`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+    await request(`${adapter.origin}${adapter.prefix}/plugins/client.js?revision=private-revision`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+
+    const traces = adapter.requestTraces();
+    expect(traces).toHaveLength(2);
+    expect(traces.map((trace) => trace.resourceClass)).toEqual(["asset", "plugin"]);
+    expect(traces.map((trace) => trace.routePattern)).toEqual(["/assets/*", "/plugins/*"]);
+    for (const trace of traces) {
+      expect(trace.requestId).toMatch(/^[0-9a-f-]{36}$/u);
+      expect(trace.status).toBe(200);
+      expect(trace.responseBytes).toBeGreaterThan(0);
+      expect(trace.responseHeadersMs).toBeGreaterThanOrEqual(0);
+      expect(trace.firstByteMs).toBeGreaterThanOrEqual(trace.responseHeadersMs ?? 0);
+      expect(trace.upstreamCompleteMs).toBeGreaterThanOrEqual(trace.firstByteMs ?? 0);
+      expect(trace.downstreamCompleteMs).toBeGreaterThanOrEqual(trace.upstreamCompleteMs ?? 0);
+      expect(trace.contentType).toBe("text/html");
+      expect(trace.cacheObservation).toBe("unknown-at-adapter");
+      expect(JSON.stringify(trace)).not.toMatch(/secret-value|private-session-id|private-revision|__adapter/iu);
+    }
   });
 
   it("maps a throwing ack handler to 500 instead of crashing the proxy", async () => {
