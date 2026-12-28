@@ -110,7 +110,10 @@ describe("logical window adoption and Session persistence", () => {
       ...probes,
       redeemLaunchToken,
     });
-    const cleanup = vi.spyOn(manager as never, "cleanupStoppedInstances");
+    const cleanup = vi.spyOn(
+      manager as unknown as { cleanupStoppedInstances: (...args: unknown[]) => Promise<void> },
+      "cleanupStoppedInstances",
+    );
 
     await seed(secrets, manager, record);
     const adopted = await manager.adopt();
