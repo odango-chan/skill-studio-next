@@ -333,7 +333,9 @@ describe("ca-mode WorkspaceRuntime", () => {
     const observedIndex = w.requests.findIndex((request) =>
       request.url.endsWith(WORKSPACE_SESSION_OBSERVED_PATH),
     );
-    const ackIndex = w.requests.findIndex((request) => request.url.endsWith(WORKSPACE_ACK_PATH));
+    const ackIndex = w.requests.findIndex((request) =>
+      request.url.endsWith(WORKSPACE_ACK_PATH),
+    );
     expect(observedIndex).toBeGreaterThanOrEqual(0);
     expect(observedIndex).toBeLessThan(ackIndex);
     expect(w.requests[observedIndex]).toMatchObject({
