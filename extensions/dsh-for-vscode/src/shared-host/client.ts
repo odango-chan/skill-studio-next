@@ -130,7 +130,12 @@ export class SharedHostClient {
   private hostRequested = false;
   private closed = false;
   private registerInFlight: Promise<void> | null = null;
-  private lastRegistrationTiming: { upgradeWaitMs: number; registerRpcMs: number | null; totalMs: number; path: "existing" | "spawned" } | null = null;
+  private lastRegistrationTiming: {
+    upgradeWaitMs: number;
+    registerRpcMs: number | null;
+    totalMs: number;
+    path: "existing" | "spawned";
+  } | null = null;
   private spawnInFlight: Promise<void> | null = null;
   private renewInFlight: Promise<void> | null = null;
   private recoverInFlight: Promise<void> | null = null;
@@ -933,7 +938,17 @@ export class SharedHostClient {
   }
 
   /** For diagnostics/tests only; never persisted or logged. */
-  debugLease(): { leaseId: string; brokerPort: number; supervisorId: string; registrationTiming: { upgradeWaitMs: number; registerRpcMs: number | null; totalMs: number; path: "existing" | "spawned" } | null } | null {
+  debugLease(): {
+    leaseId: string;
+    brokerPort: number;
+    supervisorId: string;
+    registrationTiming: {
+      upgradeWaitMs: number;
+      registerRpcMs: number | null;
+      totalMs: number;
+      path: "existing" | "spawned";
+    } | null;
+  } | null {
     return this.lease === null
       ? null
       : {
