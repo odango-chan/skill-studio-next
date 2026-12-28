@@ -132,3 +132,18 @@ redaction) passed in every run.
   disabling the bundle removes the CA title and restores the native headline
   while keeping the header/composer; re-enable and uninstall were not
   completed, so they are not claimed as PASS. PR #34 stays Draft.
+
+
+## Addendum — DSH 0.4.0.RC1 minimum
+
+The original report above records the earlier stable-only gate and its historical
+acceptance status. Following the DSH `0.4.0.RC1` release, the active CA Mode
+Hero gate is updated: the minimum is now **DSH 0.4.0.RC1 inclusive**. The client
+accepts both `0.4.0.RC1` and SemVer `0.4.0-rc.1` spellings, as well as every
+later prerelease or stable version by SemVer precedence. Versions below RC1
+remain native. The independent runtime declaration check for the official
+`conversation.hero.headline` Slot is retained; version alone never causes a
+registration when the Slot is absent. Unit coverage includes RC0/alpha refusal,
+RC1 acceptance, later RC acceptance, and stable releases. This addendum
+supersedes the earlier stable-only rule above for the current PR head; the
+historical results and timestamps are not rewritten.
