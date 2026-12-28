@@ -454,7 +454,8 @@ function safeCdpResourceUrl(rawUrl, resourceType) {
   try {
     const parsed = new URL(rawUrl);
     pathname = parsed.pathname;
-    isLoopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "::1";
+    isLoopback =
+      parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "::1";
   } catch {}
   let routePattern = "/other/*";
   if (/\/assets(?:\/|$)/u.test(pathname)) routePattern = "/assets/*";
