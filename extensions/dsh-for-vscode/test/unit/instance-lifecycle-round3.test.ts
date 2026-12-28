@@ -282,7 +282,7 @@ function listenerFor(registry: InstanceRegistry) {
     const record = registry
       .scan()
       .records.find((entry) => entry.port === port && entry.instanceDirectory);
-    if (!record || !record.instanceDirectory) return null;
+    if (!record?.instanceDirectory) return null;
     const pid = record.service?.pid ?? (record.pid || record.launcherPid || 4201);
     return {
       pid,
@@ -458,13 +458,14 @@ describe("Round 3 launch attempt coordination (RR3-F1)", () => {
     // launcher/authority probes continue normally.
     const options = (managerA as unknown as { options: InstanceManagerOptions }).options;
     const baseProbe = options.probeProcess;
+    if (baseProbe === undefined) throw new Error("base process probe is required for this test");
     const gatedProbe: NonNullable<InstanceManagerOptions["probeProcess"]> = async (pid, opts) => {
       probeCalls += 1;
       if (probeCalls === 3) {
         serviceProbeEntered.resolve();
         await releaseServiceProbe.promise;
       }
-      return await baseProbe!(pid, opts);
+      return await baseProbe(pid, opts);
     };
     options.probeProcess = gatedProbe;
     // DshHostProcess captured probeProcess at construction; replace its reference
