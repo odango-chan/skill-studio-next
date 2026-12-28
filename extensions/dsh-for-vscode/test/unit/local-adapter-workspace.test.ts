@@ -207,17 +207,17 @@ describe("LocalAdapter workspace bridge", () => {
     expect(plugin.status).toBe(200);
     const stats = adapter.stats();
     expect(stats.documentRequests).toBe(1);
-    expect((stats.documentHeadersMsTotal ?? 0)).toBeGreaterThanOrEqual(0);
-    expect((stats.documentCompleteMsTotal ?? 0)).toBeGreaterThanOrEqual(
-      (stats.documentHeadersMsTotal ?? 0),
+    expect(stats.documentHeadersMsTotal ?? 0).toBeGreaterThanOrEqual(0);
+    expect(stats.documentCompleteMsTotal ?? 0).toBeGreaterThanOrEqual(
+      stats.documentHeadersMsTotal ?? 0,
     );
-    expect((stats.documentBytes ?? 0)).toBeGreaterThan(0);
-    expect((stats.assetRequests ?? 0)).toBe(1);
-    expect((stats.assetBytes ?? 0)).toBeGreaterThan(0);
-    expect((stats.pluginRequests ?? 0)).toBe(1);
-    expect((stats.pluginBytes ?? 0)).toBeGreaterThan(0);
-    expect((stats.upstreamCompleteMsTotal ?? 0)).toBeGreaterThanOrEqual(
-      (stats.upstreamHeadersMsTotal ?? 0),
+    expect(stats.documentBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.assetRequests ?? 0).toBe(1);
+    expect(stats.assetBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.pluginRequests ?? 0).toBe(1);
+    expect(stats.pluginBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.upstreamCompleteMsTotal ?? 0).toBeGreaterThanOrEqual(
+      stats.upstreamHeadersMsTotal ?? 0,
     );
   });
 
