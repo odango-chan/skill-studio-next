@@ -75,7 +75,8 @@ function legacyState(expiresAt: string): SharedHostState {
 const ownerFacts = {
   pid: 1543,
   creationTime: "darwin-start:Sun Dec 27 21:28:53 2026",
-  executablePath: "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
+  executablePath:
+    "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
 };
 
 async function retire(client: SharedHostClient, state: SharedHostState): Promise<boolean> {
@@ -136,7 +137,9 @@ describe("legacy Shared Host upgrade retirement", () => {
     const signal = vi.fn();
     const client = makeClient(probe, signal);
 
-    await expect(retire(client, legacyState(new Date(Date.now() - 1_000).toISOString()))).resolves.toBe(false);
+    await expect(
+      retire(client, legacyState(new Date(Date.now() - 1_000).toISOString())),
+    ).resolves.toBe(false);
 
     expect(signal).not.toHaveBeenCalled();
   });
