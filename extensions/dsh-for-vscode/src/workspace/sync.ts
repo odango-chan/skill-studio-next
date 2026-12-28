@@ -97,6 +97,7 @@ export interface WorkspaceSyncDiagnostics {
     readonly preserved: boolean | null;
   };
   readonly lastSyncAt: number | null;
+  readonly lastAckElapsedMs: number | null;
   readonly lastResult: string | null;
   readonly lastError: string | null;
   readonly lastAck: {
@@ -160,6 +161,7 @@ export class WorkspaceSync {
   private ackToken = newAckToken();
   private resumeEpoch = 0;
   private lastAck: ObservedAck | null = null;
+  private lastAckElapsedMs: number | null = null;
   private pendingSince: number | null = null;
   private lastSyncAt: number | null = null;
   private lastResult: string | null = null;
@@ -330,7 +332,8 @@ export class WorkspaceSync {
     if (ack.source !== WORKSPACE_ACK_SOURCE) {
       return { status: 400, body: { error: "source" } };
     }
-    this.lastAck = { ack, receivedAt: this.now() };
+    this.lastAck = { ack, receivedAt: ackReceivedAt };
+    this.lastAckElapsedMs = revisionElapsedMs;
     this.observeAck(ack);
     switch (ack.status) {
       case "applied":
@@ -444,6 +447,7 @@ export class WorkspaceSync {
         preserved: originalId === null ? null : !this.sessionChanged,
       },
       lastSyncAt: this.lastSyncAt,
+      lastAckElapsedMs: this.lastAckElapsedMs,
       lastResult: this.lastResult,
       lastError: this.lastError,
       lastAck:
@@ -646,6 +650,7 @@ export class WorkspaceSync {
     this.revisionIssuedAt = Math.max(this.now(), this.revisionIssuedAt + 1);
     this.ackToken = newAckToken();
     this.lastAck = null;
+    this.lastAckElapsedMs = null;
     if (this.pendingSince === null) this.pendingSince = this.now();
     this.lastServedFingerprint = this.desiredFingerprint();
     this.log("workspaceSync.revision", { reason, revision: this.revision });
