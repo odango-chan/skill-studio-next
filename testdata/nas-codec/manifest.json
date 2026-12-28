@@ -59,7 +59,7 @@
   "replay_evidence": {
     "descriptor_snapshots": 3,
     "old_new_summaries_committed": 6,
-    "full_jsonl_sets": "committed",
+    "full_jsonl_sets": "committed_byte_exact",
     "source_archive_contains_full_jsonl": true,
     "summary_files_committed": 6,
     "summary_files_are_transcribed_reconstructions": true,
@@ -67,8 +67,14 @@
     "jsonl_files": 24,
     "jsonl_total_uncompressed_bytes": 8196868,
     "jsonl_checksum_inventory": "replay/JSONL_SHA256SUMS.txt",
-    "jsonl_contents": "committed_to_git_and_present_in_pr",
-    "jsonl_commit": "d1907d2d8a36607000d598035d8b0aae0d8d86e2"
+    "jsonl_contents": "committed_as_raw_git_blobs_no_filters",
+    "jsonl_commit": "d3048d22d10bc7a1074a26a4e9c120ed7769f37e",
+    "git_line_conversion": "disabled_for_replay_jsonl_via_nested_.gitattributes_and_hash_object_no_filters",
+    "github_sha256_sample_verification": {
+      "verified_files": 4,
+      "method": "fetch GitHub blob as base64, decode raw bytes, compute SHA-256",
+      "result": "PASS"
+    }
   },
   "recovered_archive": {
     "file": "NAS_R4_Corpus_20261228.zip",
