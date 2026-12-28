@@ -1019,6 +1019,7 @@ export class SharedHostSupervisor {
       this.hostAuth !== null &&
       this.hostPublic !== null &&
       this.hostLifecycle === "running" &&
+      !this.drainStarted &&
       this.consecutiveHealthFailures === 0 &&
       this.now() < this.nextHealthAt
     ) {
