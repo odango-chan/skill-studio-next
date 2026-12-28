@@ -8,7 +8,10 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("vscode", () => ({ version: "1.0.0", ExtensionMode: { Production: 1, Development: 2, Test: 3 } }));
+vi.mock("vscode", () => ({
+  version: "1.0.0",
+  ExtensionMode: { Production: 1, Development: 2, Test: 3 },
+}));
 vi.mock("../../src/transport/local-adapter.js", () => ({
   startLocalAdapter: vi.fn(),
 }));
