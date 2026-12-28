@@ -1573,9 +1573,12 @@ async function main() {
       portB = windowEntry(warmWindows, projectB).port;
       await openChat(portA);
 
-      const shellFacts = await waitForShellReady(portA, 120_000);
-      const shellReadyTotalMs = Date.now() - reloadStartedAt;
+      await waitForShellReady(portA, 120_000);
       const frameFacts = await waitForFrameVisible(portA, 120_000);
+      const shellReadyTotalMs =
+        typeof frameFacts.view.lastShellReadyAt === "number"
+          ? frameFacts.view.lastShellReadyAt - reloadStartedAt
+          : null;
       const frameVisibleMs = Date.now() - reloadStartedAt;
       let lastSessionFacts = null;
       let sessionFacts;
@@ -1620,14 +1623,14 @@ async function main() {
           : null;
       const workspaceAckAt = readyFacts.workspaceSync?.lastAck?.receivedAt ?? null;
       const frameLoadedAt = frameFacts.view.frameLoadedAt ?? null;
-      const shellReadyAt = shellFacts.view.lastShellReadyAt ?? null;
+      const shellReadyAt = frameFacts.view.lastShellReadyAt ?? null;
       const sample = {
         cycle,
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
         connectMs: frameFacts.view.connectTiming?.totalMs ?? null,
-        shellReadyMs: shellFacts.view.lastShellReadyMs ?? null,
+        shellReadyMs: frameFacts.view.lastShellReadyMs ?? null,
         shellReadyTotalMs,
         frameLoadMs: frameFacts.view.lastFrameLoadMs ?? null,
         frameVisibleMs,
@@ -1720,9 +1723,11 @@ async function main() {
       warmSummary.leaseAdoptionMs.count === warmReloadCycles &&
       warmSummary.shellReadyMs.count === warmReloadCycles &&
       warmSummary.sessionRestoreMs.count === warmReloadCycles &&
+      warmSummary.sessionObservationAfterFrameMs.count === warmReloadCycles &&
       warmSummary.leaseAdoptionMs.p95 <= 500 &&
       warmSummary.shellReadyMs.p95 <= 1_500 &&
-      warmSummary.sessionRestoreMs.p95 <= 2_000;
+      warmSummary.sessionRestoreMs.p95 <= 2_000 &&
+      warmSummary.sessionObservationAfterFrameMs.p95 <= 2_000;
     record(
       "WARM_RELOAD.PERFORMANCE",
       `${warmReloadCycles} warm reloads: lease/Host attach, first frame, Session restore and Workspace ACK timings`,
