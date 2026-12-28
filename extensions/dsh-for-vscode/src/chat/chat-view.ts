@@ -152,6 +152,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private frameUrl: string | null = null;
   /** Adapter that owns `frameUrl`; a new adapter must produce a new URL. */
   private frameAdapter: LocalAdapter | null = null;
+  /** Wall-clock start of the current iframe navigation, for first-visible timing. */
+  private frameLoadStartedAt: number | null = null;
   /** A restore requested for a newly (re)loaded frame, pending a B ack. */
   private sessionRestore: {
     sessionId: string;
@@ -320,6 +322,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     );
     this.frameUrl = null;
     this.frameAdapter = null;
+    this.frameLoadStartedAt = null;
     this.clearSessionRestore();
     try {
       this.webview.html = this.renderShellHtml();
@@ -369,6 +372,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private chooseFrameUrl(adapter: LocalAdapter): string {
     if (this.frameUrl !== null && this.frameAdapter === adapter) return this.frameUrl;
     this.clearSessionRestore();
+    this.frameLoaded = false;
+    this.frameLoadStartedAt = Date.now();
     const restorable = this.manager.restorableSession();
     if (restorable.sessionId !== null) {
       const resumeUrl = adapter.resumeUrl(restorable.sessionId);
@@ -405,13 +410,19 @@ export class DshChatView implements vscode.WebviewViewProvider {
     if (pending !== null) {
       if (pending.sessionId === sessionId) {
         this.clearSessionRestore();
-        this.log("dshChat.session.restore-confirmed", { sessionId });
+        this.log("dshChat.session.restore-confirmed", {
+          sessionId,
+          elapsedMs: Math.max(0, Date.now() - pending.startedAt),
+          frameLoaded: this.frameLoaded,
+        });
       } else {
         this.clearSessionRestore();
         this.log("dshChat.session.restore-failed", {
           expectedSessionId: pending.sessionId,
           observedSessionId: sessionId,
           reason: "session-mismatch",
+          elapsedMs: Math.max(0, Date.now() - pending.startedAt),
+          frameLoaded: this.frameLoaded,
         });
         this.notifySessionRestoreFailure("session-mismatch", pending.sessionId, sessionId);
       }
@@ -977,11 +988,20 @@ export class DshChatView implements vscode.WebviewViewProvider {
         });
         return;
       }
-      case MESSAGE.FRAME_LOADED:
+      case MESSAGE.FRAME_LOADED: {
         this.frameLoaded = true;
-        this.log("dshChat.frame.loaded", {});
+        const elapsedMs =
+          this.frameLoadStartedAt === null
+            ? null
+            : Math.max(0, Date.now() - this.frameLoadStartedAt);
+        this.frameLoadStartedAt = null;
+        this.log("dshChat.frame.loaded", {
+          elapsedMs,
+          sessionRestorePending: this.sessionRestore !== null,
+        });
         this.lastError = null;
         return;
+      }
       case MESSAGE.FRAME_ERROR:
         this.log("dshChat.frame.error", { message: payload.message ?? null });
         this.lastError =
