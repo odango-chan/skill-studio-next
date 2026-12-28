@@ -1587,7 +1587,9 @@ async function main() {
         otherFacts.view.rendered === true &&
         otherFacts.view.frameLoaded === true &&
         otherFacts.workspaceSync?.state === "SYNCED" &&
-        otherFacts.record?.activeSessionId === cycleBeforeB?.record?.activeSessionId;
+        otherFacts.record?.activeSessionId === cycleBeforeB?.record?.activeSessionId &&
+        otherFacts.record?.workspacePath === cycleBeforeB?.record?.workspacePath &&
+        otherFacts.workspaceSync?.targetPath === cycleBeforeB?.workspaceSync?.targetPath;
       const leaseAdoptionMs = frameFacts.view.leaseAdoptionMs;
       const windowContextMs = frameFacts.view.windowContextMs;
       const warmAttachMs =
