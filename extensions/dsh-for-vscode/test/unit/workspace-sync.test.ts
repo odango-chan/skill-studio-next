@@ -143,6 +143,7 @@ describe("C3 WorkspaceSync", () => {
     expect(second.revision).toBeGreaterThan(first.revision);
     expect(second.targetPath).toBe("/work/b");
     expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+    expect(h.sync.diagnostics().lastAckElapsedMs).toBeNull();
 
     const stale = h.sync.acceptAck(ack(first));
     expect(stale.status).toBe(409);
