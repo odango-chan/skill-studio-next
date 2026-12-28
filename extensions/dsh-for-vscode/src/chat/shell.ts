@@ -247,7 +247,7 @@ export function renderShell(options: ShellOptions): string {
   }
   const version = typeof options.version === "string" ? options.version : "";
   const renderId = typeof options.renderId === "string" ? options.renderId : nonce;
-  if (!/^[A-Za-z0-9_-]{8,128}$/u.test(renderId)) {
+  if (!NONCE_PATTERN.test(renderId)) {
     throw new TypeError("renderShell() requires a safe per-render id");
   }
   const frameUrl = normalizeFrameUrl(options.frameUrl);
