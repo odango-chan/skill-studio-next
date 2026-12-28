@@ -34,6 +34,7 @@ import {
   type SharedHostState,
   type SharedHostSupervisorConfig,
   type SharedHostSupervisorStatus,
+  type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
 import { readSharedHostState, sharedHostDirectory, writeJsonAtomic } from "./storage.js";
@@ -812,6 +813,23 @@ export class SharedHostClient {
       throw new SharedHostClientError("HOST_NOT_READY", "shared DSH Host was not started");
     }
     return value.host;
+  }
+
+  async ensureWindowContext(input: {
+    preferredSessionId?: string | null;
+    workspacePath?: string | null;
+  }): Promise<SharedHostWindowContext> {
+    this.hostRequested = true;
+    const value = (await this.rpcWithLease(
+      "ensure-window",
+      {
+        ...(input.preferredSessionId ? { preferredSessionId: input.preferredSessionId } : {}),
+        ...(input.workspacePath ? { workspacePath: input.workspacePath } : {}),
+      },
+      SHARED_HOST_START_TIMEOUT_MS,
+    )) as SharedHostWindowContext;
+    this.observeStatus(value.status, false);
+    return value;
   }
 
   async ensureWindowSession(input: {
