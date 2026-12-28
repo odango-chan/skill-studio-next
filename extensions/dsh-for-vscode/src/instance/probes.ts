@@ -293,17 +293,20 @@ export async function probeProcessAlive(
 ): Promise<boolean | null> {
   if (!Number.isInteger(pid) || pid <= 0) return null;
   if ((options.platform ?? process.platform) !== "win32") return null;
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    `$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; ` +
-    "if($p){ Write-Output 'ALIVE' } else { Write-Output 'MISSING' }";
-  const output = await runPowerShell(script, options, 64 * 1024);
-  if (output.error) return null;
-  const text = output.stdout.trim();
-  if (text === "ALIVE") return true;
-  if (text === "MISSING") return false;
-  return null;
+  // This answers only whether the previous Extension Host PID still exists.
+  // A full CIM query costs hundreds of milliseconds on Windows. PID reuse can
+  // only cause a conservative false-positive (wait/refuse adoption), never a kill.
+  // Full creation-time / executable / command-line identity remains mandatory
+  // in the separate destructive Stop path.
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
+    return null;
+  }
 }
 
 export interface KillResult {
