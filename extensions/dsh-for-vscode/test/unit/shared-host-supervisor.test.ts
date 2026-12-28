@@ -575,7 +575,8 @@ describe("SharedHostSupervisor production ownership", () => {
   it("compares real Supervisor lifecycle dispatch over HTTP and local IPC", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-http-ipc-ab-"));
     tempRoots.push(root);
-    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    const hostHome = path.join(root, "host-home");
+    const fake = await makeFakeBackend(hostHome);
     const supervisor = await startSupervisor(root, fake);
     const state = stateFor(root);
     const dispatch = (
@@ -719,7 +720,7 @@ describe("SharedHostSupervisor production ownership", () => {
       // DSH workspace/create response and the test measures an unrelated path.
       const preferredSessionId = "session-http-ipc-ab";
       const sessionDirectory = path.join(
-        fake.record?.dshHome ?? path.join(root, "host-home"),
+        hostHome,
         "sessions",
         "project",
         preferredSessionId,
