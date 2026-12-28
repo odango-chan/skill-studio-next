@@ -371,7 +371,7 @@ class InspectorClient {
     });
   }
 
-  static async connect(port, timeoutMs = 10_000, expectedWorkspaceName = null) {
+  static async connect(port, timeoutMs = 10_000) {
     const list = await waitFor(
       async () => {
         const response = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -488,7 +488,7 @@ class BrowserNetworkRecorder {
     this.client.eventHandler = (method, params) => this.onEvent(method, params);
   }
 
-  static async connect(port, timeoutMs = 10_000) {
+  static async connect(port, timeoutMs = 10_000, expectedWorkspaceName = null) {
     const target = await waitFor(
       async () => {
         const response = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -509,7 +509,9 @@ class BrowserNetworkRecorder {
           );
           if (matching.length === 1) return matching[0];
           if (matching.length > 1) {
-            throw new Error(`ambiguous VS Code target for expected workspace (matches=${matching.length})`);
+            throw new Error(
+              `ambiguous VS Code target for expected workspace (matches=${matching.length})`,
+            );
           }
         }
         if (workbench.length === 1) return workbench[0];
