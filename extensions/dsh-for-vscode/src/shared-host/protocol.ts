@@ -192,4 +192,10 @@ export interface SharedHostWindowSession {
   created: boolean;
 }
 
+export interface SharedHostWindowContext {
+  host: SharedHostPublicHost;
+  session: SharedHostWindowSession;
+  status: SharedHostSupervisorStatus;
+}
+
 export type SharedHostManagedPluginAction = ManagedPluginAction;
