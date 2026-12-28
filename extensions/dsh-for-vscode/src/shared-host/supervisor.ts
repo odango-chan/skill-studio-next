@@ -863,10 +863,7 @@ export class SharedHostSupervisor {
         typeof value === "object" &&
         value !== null
       ) {
-        const leaseId =
-          body.method === "register"
-            ? (value as { leaseId?: unknown }).leaseId
-            : body.leaseId;
+        const leaseId = body.method === "register" ? (value as { leaseId?: unknown }).leaseId : body.leaseId;
         if (typeof leaseId === "string") {
           response.once("finish", () => {
             this.log(
@@ -879,7 +876,8 @@ export class SharedHostSupervisor {
                 preDispatchMs: Math.round(preDispatchMs * 10) / 10,
                 dispatchMs: Math.round(dispatchMs * 10) / 10,
                 serverUntilResponseMs:
-                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
+                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) /
+                  10,
               },
             );
           });
