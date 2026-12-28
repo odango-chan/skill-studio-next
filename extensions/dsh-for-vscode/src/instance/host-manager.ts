@@ -17,10 +17,8 @@ export interface DshHostManager {
   ownsHost: boolean;
   plugins: PluginStatus[];
   lastError: string | null;
-  initialize(): Promise<void>;
   adopt(): Promise<AdoptResult>;
   ensureInstance(): Promise<ManagerHostInfo>;
-  getRecentlyAuthenticatedInstance?(): ManagerHostInfo | null;
   authenticate(): Promise<RedeemedHost | null>;
   stop(reason?: string): Promise<StopResult>;
   restart(): Promise<ManagerHostInfo>;
