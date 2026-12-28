@@ -362,6 +362,45 @@ describe("SharedHostSupervisor production ownership", () => {
     );
   });
 
+  it("returns Host and the existing per-window Session in one RPC and reuses a healthy Host", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-window-context-"));
+    tempRoots.push(root);
+    const dshHome = path.join(root, "host-home");
+    const sessionId = "session-warm";
+    const sessionDirectory = path.join(dshHome, "sessions", "project", sessionId);
+    fs.mkdirSync(sessionDirectory, { recursive: true });
+    fs.writeFileSync(path.join(sessionDirectory, "session.jsonl"), '{"type":"session"}\n', "utf8");
+
+    const fake = await makeFakeBackend(dshHome);
+    await startSupervisor(root, fake);
+    const registration = await register(root, "window-a");
+
+    const first = (await rpc(root, "ensure-window", {
+      leaseId: registration.leaseId,
+      params: { preferredSessionId: sessionId },
+    })) as {
+      host: { instanceId: string; generation: number };
+      session: { sessionId: string; created: boolean };
+      status: SharedHostSupervisorStatus;
+    };
+    expect(first.host).toMatchObject({ instanceId: "fake-host-1", generation: 1 });
+    expect(first.session).toEqual({ sessionId, workspaceId: null, created: false });
+    expect(first.status.host?.generation).toBe(1);
+    expect(fake.backend.ensureCalls).toBe(1);
+    expect(fake.backend.authCalls).toBe(1);
+
+    const second = (await rpc(root, "ensure-window", {
+      leaseId: registration.leaseId,
+      params: { preferredSessionId: sessionId },
+    })) as typeof first;
+    expect(second.host.generation).toBe(1);
+    expect(second.session).toEqual(first.session);
+    // The Supervisor's recent health proof is reused; the expensive DSH manager
+    // ensure/identity path is not repeated for this warm window attach.
+    expect(fake.backend.ensureCalls).toBe(1);
+    expect(fake.backend.authCalls).toBe(1);
+  });
+
   it("brokers only a per-lease capability and keeps the real DSH cookie inside the supervisor", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-broker-"));
     tempRoots.push(root);
