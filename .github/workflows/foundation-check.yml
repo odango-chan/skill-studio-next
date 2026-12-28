@@ -126,16 +126,9 @@ jobs:
 
 
   shared-host-posix-keeper:
-    # Owner-directed scope: macOS acceptance is deferred for Shared Host PR #35.
-    # Keep macOS coverage enabled for all other pull requests and branch runs.
-    if: ${{ matrix.os != 'macos-latest' || github.event.pull_request.number != 35 }}
-    name: Shared Host POSIX process-group keeper / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Shared Host POSIX process-group keeper / ubuntu-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Checkout pinned PR head
         uses: actions/checkout@v4
@@ -155,13 +148,36 @@ jobs:
       - name: Verify supervisor crash reaps its complete POSIX process group
         run: node scripts/dsh-for-vscode/shared-host-posix-keeper-acceptance.mjs
 
+  shared-host-macos-keeper:
+    # Job-level conditions can use github context, but not matrix (which is expanded later).
+    # Defer the entire macOS acceptance only for Shared Host PR #35.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.number != 35 }}
+    name: Shared Host macOS lifecycle / macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pinned PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - name: Install locked workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build extension and compile POSIX keeper
+        run: pnpm run build:extension
+      - name: Verify supervisor crash reaps its complete POSIX process group
+        run: node scripts/dsh-for-vscode/shared-host-posix-keeper-acceptance.mjs
       - name: Start real DSH with two macOS clients and verify shutdown
-        if: runner.os == 'macOS'
         run: |
           npm install --prefix "$RUNNER_TEMP/dsh" --no-save --no-package-lock "@deepseek-ai/dsh@0.2.2-rc.5"
           node scripts/dsh-for-vscode/mac-host.mjs "$RUNNER_TEMP/dsh/node_modules/.bin/dsh"
       - name: Install packaged DSH extension in a clean macOS VS Code profile
-        if: runner.os == 'macOS'
         run: |
           pnpm run package:extension-pack
           node --input-type=module <<'NODE'
@@ -175,7 +191,7 @@ jobs:
           const args = ["--user-data-dir", resolve(process.env.RUNNER_TEMP, "ssn-user"), "--extensions-dir", resolve(process.env.RUNNER_TEMP, "ssn-extensions")];
           execFileSync(code, [...args, "--install-extension", resolve(dir, vsix), "--force"], { stdio: "inherit" });
           const installed = execFileSync(code, [...args, "--list-extensions"], { encoding: "utf8" });
-          if (!installed.trim().split(/\s+/).includes("odango-chan.skill-studio-dsh")) throw new Error("DSH extension not installed");
+          if (!installed.trim().split(/\\s+/).includes("odango-chan.skill-studio-dsh")) throw new Error("DSH extension not installed");
           console.log(process.platform, process.arch, installed);
           NODE
 
