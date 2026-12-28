@@ -907,6 +907,8 @@ export class SharedHostSupervisor {
         return this.howHostShouldBeStarted()
           ? { host: await this.ensureHostNow("rpc"), status: this.status() }
           : { host: null, status: this.status() };
+      case "ensure-window":
+        return await this.ensureWindowContext(lease, params);
       case "ensure-session":
         return await this.ensureWindowSession(lease, params);
       case "restart-host":
@@ -1002,6 +1004,25 @@ export class SharedHostSupervisor {
   private async ensureHostOperation(trigger: string): Promise<SharedHostPublicHost> {
     if (this.leases.size === 0) {
       throw new RpcError("LEASE_REQUIRED", "cannot start the shared Host without an owning window");
+    }
+    // A recently health-checked Host is already owned by this Supervisor. Do
+    // not re-enter the full DSH manager/identity path for every window attach.
+    // A stale result can only affect a connection attempt; the broker health
+    // check and the Supervisor's next probe recover it. Destructive Stop still
+    // performs its full process-identity verification.
+    if (
+      this.hostAuth !== null &&
+      this.hostPublic !== null &&
+      this.hostLifecycle === "running" &&
+      this.consecutiveHealthFailures === 0 &&
+      this.now() < this.nextHealthAt
+    ) {
+      this.log("sharedHost.host.reused", {
+        trigger,
+        hostGeneration: this.hostGeneration,
+        healthFreshUntil: iso(this.nextHealthAt),
+      });
+      return this.hostPublic;
     }
     this.manualStop = false;
     this.hostExpected = true;
@@ -1478,6 +1499,15 @@ export class SharedHostSupervisor {
     });
     this.resolveStopped();
     this.onStopped?.();
+  }
+
+  private async ensureWindowContext(
+    lease: LeaseRecord,
+    params: Record<string, unknown>,
+  ): Promise<SharedHostWindowContext> {
+    const host = await this.ensureHostNow("ensure-window");
+    const session = await this.ensureWindowSession(lease, params);
+    return { host, session, status: this.status() };
   }
 
   private async ensureWindowSession(
