@@ -255,15 +255,17 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     const timer = setTimeout(() => {}, 60_000);
     timer.unref?.();
     const requestedAt = Date.now() - 3_500;
-    (view as unknown as {
-      sessionRestore: {
-        sessionId: string;
-        requestedAt: number;
-        frameLoadedAt: number | null;
-        observedAt: number | null;
-        timer: NodeJS.Timeout;
-      } | null;
-    }).sessionRestore = {
+    (
+      view as unknown as {
+        sessionRestore: {
+          sessionId: string;
+          requestedAt: number;
+          frameLoadedAt: number | null;
+          observedAt: number | null;
+          timer: NodeJS.Timeout;
+        } | null;
+      }
+    ).sessionRestore = {
       sessionId: "restored-session",
       requestedAt,
       frameLoadedAt: Date.now() - 500,
@@ -271,9 +273,9 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
       timer,
     };
 
-    (view as unknown as { handleObservedSession: (sessionId: string) => void }).handleObservedSession(
-      "restored-session",
-    );
+    (
+      view as unknown as { handleObservedSession: (sessionId: string) => void }
+    ).handleObservedSession("restored-session");
     const diagnostics = await view.diagnostics();
     expect(diagnostics.lastSessionRestoreStatus).toBe("confirmed");
     expect(diagnostics.lastSessionRestoreMs).toBeGreaterThanOrEqual(450);
