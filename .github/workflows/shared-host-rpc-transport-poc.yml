@@ -1,0 +1,38 @@
+name: Shared Host RPC transport POC
+
+on:
+  pull_request:
+    branches:
+      - feat/shared-dsh-host-production-20261226
+    paths:
+      - "scripts/shared-host-rpc-transport-benchmark.mjs"
+      - ".github/workflows/shared-host-rpc-transport-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: RPC transport benchmark / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - name: Run HTTP versus Node local IPC benchmark
+        run: node scripts/shared-host-rpc-transport-benchmark.mjs | tee shared-host-rpc-benchmark.json
+        shell: bash
+      - name: Upload raw benchmark result
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-host-rpc-benchmark-${{ runner.os }}
+          path: shared-host-rpc-benchmark.json
+          if-no-files-found: error
+          retention-days: 14
