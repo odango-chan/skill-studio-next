@@ -131,6 +131,26 @@ describe("C3 WorkspaceSync", () => {
     expect(h.sync.diagnostics().lastAckElapsedMs).toBeGreaterThan(0);
   });
 
+  it("accepts Session observation independently of the Workspace read-back ACK", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const result = h.sync.acceptSessionObserved({
+      source: "ca-mode",
+      sessionId: "session-1",
+    });
+    expect(result).toEqual({ status: 204, body: null });
+    expect(h.sync.lastObservedSessionId()).toBe("session-1");
+    expect(h.sync.diagnostics().lastAck).toBeNull();
+  });
+
+  it("rejects invalid or untrusted Session observations", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    expect(h.sync.acceptSessionObserved({ source: "other", sessionId: "session-1" }).status).toBe(400);
+    expect(h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "../secret" }).status).toBe(400);
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+  });
+
   it("invalidates the old revision when the VS Code root switches A -> B", () => {
     const h = harness([root("/work/a")]);
     connected(h);
