@@ -749,13 +749,32 @@ function registrationWork(directory, leaseId) {
   if (!leaseId) return null;
   try {
     const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
+    let leaseEntry = null;
+    let rpcEntry = null;
     for (const line of log.split("\n").reverse()) {
-      if (!line.includes(" sharedHost.lease.registered ") || !line.includes(leaseId)) continue;
-      const entry = JSON.parse(line.slice(line.indexOf("{")));
-      if (entry.leaseId === leaseId) {
-        return { persistMs: entry.persistMs, elapsedMs: entry.elapsedMs };
+      if (!line.includes(leaseId)) continue;
+      if (leaseEntry === null && line.includes(" sharedHost.lease.registered ")) {
+        const entry = JSON.parse(line.slice(line.indexOf("{")));
+        if (entry.leaseId === leaseId) leaseEntry = entry;
+      } else if (rpcEntry === null && line.includes(" sharedHost.rpc.register-timing ")) {
+        const entry = JSON.parse(line.slice(line.indexOf("{")));
+        if (entry.leaseId === leaseId) rpcEntry = entry;
       }
+      if (leaseEntry !== null && rpcEntry !== null) break;
     }
+    if (leaseEntry === null) return null;
+    return {
+      persistMs: leaseEntry.persistMs,
+      elapsedMs: leaseEntry.elapsedMs,
+      eventLoopDelay: leaseEntry.eventLoopDelay ?? null,
+      rpcServerTiming: rpcEntry
+        ? {
+            bodyReadMs: rpcEntry.bodyReadMs,
+            dispatchMs: rpcEntry.dispatchMs,
+            serverUntilResponseMs: rpcEntry.serverUntilResponseMs,
+          }
+        : null,
+    };
   } catch {
     // Diagnostics must not interfere with lifecycle assertions.
   }
