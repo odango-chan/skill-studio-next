@@ -132,10 +132,28 @@ export class SharedHostClient {
   private hostRequested = false;
   private closed = false;
   private registerInFlight: Promise<void> | null = null;
+  private lastRegistrationTransportTiming: {
+    socketAssignedMs: number | null;
+    socketConnectMs: number | null;
+    requestFlushedMs: number | null;
+    responseHeadersMs: number | null;
+    responseCompleteMs: number | null;
+    responseParseMs: number | null;
+    reusedSocket: boolean | null;
+  } | null = null;
   private lastRegistrationTiming: {
     upgradeWaitMs: number;
     registerRpcMs: number | null;
     requestToLeaseMs?: number | null;
+    rpcTransportTiming?: {
+      socketAssignedMs: number | null;
+      socketConnectMs: number | null;
+      requestFlushedMs: number | null;
+      responseHeadersMs: number | null;
+      responseCompleteMs: number | null;
+      responseParseMs: number | null;
+      reusedSocket: boolean | null;
+    } | null;
     totalMs: number;
     path: "existing" | "spawned";
   } | null = null;
@@ -371,6 +389,7 @@ export class SharedHostClient {
             upgradeWaitMs,
             registerRpcMs,
             requestToLeaseMs: createdAt === null ? null : createdAt - registerStartedAt,
+            rpcTransportTiming: this.lastRegistrationTransportTiming,
             totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
             path: "existing",
           };
@@ -410,6 +429,7 @@ export class SharedHostClient {
             this.lastRegistrationTiming = {
               upgradeWaitMs: Math.max(0, this.now() - upgradeWaitStartedAt),
               registerRpcMs: Math.max(0, this.now() - registerStartedAt),
+              rpcTransportTiming: this.lastRegistrationTransportTiming,
               totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
               path: "spawned",
             };
@@ -714,8 +734,17 @@ export class SharedHostClient {
     if (Buffer.byteLength(body) > SHARED_HOST_MAX_BODY_BYTES) {
       throw new RpcError("BODY_TOO_LARGE", "shared-host RPC body is too large", 413, method);
     }
+    const rpcStartedAt = process.hrtime.bigint();
     return await new Promise<unknown>((resolve, reject) => {
-      // This endpoint is always local. Avoid the Extension Host's global HTTP request hooks.
+      let socketAssignedMs: number | null = null;
+      let socketConnectMs: number | null = null;
+      let requestFlushedMs: number | null = null;
+      let responseHeadersMs: number | null = null;
+      let responseCompleteMs: number | null = null;
+      let responseParseMs: number | null = null;
+      let reusedSocket: boolean | null = null;
+      const elapsedMs = (): number =>
+        Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10;
       const request = new http.ClientRequest(
         {
           agent: this.rpcAgent,
@@ -730,14 +759,29 @@ export class SharedHostClient {
           },
         },
         (response) => {
+          responseHeadersMs = elapsedMs();
           const chunks: Buffer[] = [];
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
           response.on("end", () => {
+            responseCompleteMs = elapsedMs();
+            const parseStartedAt = process.hrtime.bigint();
             let parsed: SharedHostRpcResult | null = null;
             try {
               parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as SharedHostRpcResult;
             } catch {
               parsed = null;
+            }
+            responseParseMs = Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
+            if (method === "register") {
+              this.lastRegistrationTransportTiming = {
+                socketAssignedMs,
+                socketConnectMs,
+                requestFlushedMs,
+                responseHeadersMs,
+                responseCompleteMs,
+                responseParseMs,
+                reusedSocket,
+              };
             }
             if (response.statusCode === 200 && parsed?.ok === true) {
               resolve(parsed.value);
@@ -758,6 +802,20 @@ export class SharedHostClient {
           });
         },
       );
+      request.on("socket", (socket) => {
+        socketAssignedMs = elapsedMs();
+        reusedSocket = Boolean((socket as typeof socket & { reusedSocket?: boolean }).reusedSocket);
+        if (socket.connecting) {
+          socket.once("connect", () => {
+            socketConnectMs = elapsedMs();
+          });
+        } else {
+          socketConnectMs = socketAssignedMs;
+        }
+      });
+      request.on("finish", () => {
+        requestFlushedMs = elapsedMs();
+      });
       request.setTimeout(timeoutMs, () => {
         request.destroy(new Error(`shared-host RPC ${method} timed out after ${timeoutMs} ms`));
       });
@@ -957,6 +1015,15 @@ export class SharedHostClient {
       upgradeWaitMs: number;
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
+      rpcTransportTiming?: {
+        socketAssignedMs: number | null;
+        socketConnectMs: number | null;
+        requestFlushedMs: number | null;
+        responseHeadersMs: number | null;
+        responseCompleteMs: number | null;
+        responseParseMs: number | null;
+        reusedSocket: boolean | null;
+      } | null;
       totalMs: number;
       path: "existing" | "spawned";
     } | null;
