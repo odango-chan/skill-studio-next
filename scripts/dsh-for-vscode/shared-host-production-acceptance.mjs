@@ -346,11 +346,16 @@ class InspectorClient {
     this.socket = socket;
     this.nextId = 0;
     this.pending = new Map();
+    this.eventHandler = null;
     socket.addEventListener("message", (event) => {
       let message;
       try {
         message = JSON.parse(String(event.data));
       } catch {
+        return;
+      }
+      if (typeof message.method === "string") {
+        this.eventHandler?.(message.method, message.params ?? {});
         return;
       }
       if (typeof message.id !== "number") return;
