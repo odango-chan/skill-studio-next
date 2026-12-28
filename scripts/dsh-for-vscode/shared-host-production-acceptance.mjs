@@ -442,6 +442,185 @@ class InspectorClient {
   }
 }
 
+
+function safeCdpResourceUrl(rawUrl, resourceType) {
+  let pathname = "";
+  let isLoopback = false;
+  try {
+    const parsed = new URL(rawUrl);
+    pathname = parsed.pathname;
+    isLoopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "::1";
+  } catch {}
+  let routePattern = "/other/*";
+  if (/\/assets(?:\/|$)/u.test(pathname)) routePattern = "/assets/*";
+  else if (/\/plugins(?:\/|$)/u.test(pathname)) routePattern = "/plugins/*";
+  else if (/\/api(?:\/|$)/u.test(pathname)) routePattern = "/api/*";
+  else if (resourceType === "Document") routePattern = "/";
+  return { routePattern, originClass: isLoopback ? "loopback" : "external" };
+}
+
+const CDP_RESPONSE_HEADERS = new Set([
+  "cache-control", "content-type", "content-length", "content-encoding",
+  "etag", "last-modified", "vary",
+]);
+
+class BrowserNetworkRecorder {
+  constructor(client) {
+    this.client = client;
+    this.startedAtEpochMs = Date.now();
+    this.requests = new Map();
+    this.rows = [];
+    this.lifecycle = [];
+    this.eventCounts = {};
+    this.droppedRequests = 0;
+    this.client.eventHandler = (method, params) => this.onEvent(method, params);
+  }
+
+  static async connect(port, timeoutMs = 10_000) {
+    const target = await waitFor(
+      async () => {
+        const response = await fetch("http://127.0.0.1:" + port + "/json/list");
+        if (!response.ok) return null;
+        const targets = await response.json();
+        const pages = targets.filter((item) => item.type === "page");
+        const workbench = pages.filter((item) =>
+          /workbench\.html|Visual Studio Code/iu.test((item.url ?? "") + " " + (item.title ?? "")),
+        );
+        if (workbench.length === 1) return workbench[0];
+        if (workbench.length > 1 || (workbench.length === 0 && pages.length !== 1)) {
+          throw new Error("ambiguous VS Code CDP page targets (" + pages.length + " pages)");
+        }
+        return pages[0] ?? null;
+      },
+      timeoutMs,
+      "VS Code page target on remote debugging port " + port,
+      150,
+    );
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener("error", () => reject(new Error("VS Code CDP WebSocket failed")), {
+        once: true,
+      });
+    });
+    const client = new InspectorClient(socket);
+    const recorder = new BrowserNetworkRecorder(client);
+    await client.send("Network.enable", {
+      maxTotalBufferSize: 1_048_576,
+      maxResourceBufferSize: 65_536,
+    });
+    await client.send("Page.enable");
+    await client.send("Page.setLifecycleEventsEnabled", { enabled: true });
+    await client.send("Performance.enable");
+    return recorder;
+  }
+
+  onEvent(method, params) {
+    this.eventCounts[method] = (this.eventCounts[method] ?? 0) + 1;
+    if (method === "Network.requestWillBeSent") {
+      const resourceType = params.type ?? "Other";
+      const safeUrl = safeCdpResourceUrl(params.request?.url ?? "", resourceType);
+      const row = {
+        requestId: randomUUID(),
+        resourceType,
+        initiatorType: params.initiator?.type ?? "other",
+        routePattern: safeUrl.routePattern,
+        originClass: safeUrl.originClass,
+        startedAtEpochMs: Date.now(),
+        status: null,
+        fromDiskCache: false,
+        fromServiceWorker: false,
+        fromPrefetchCache: false,
+        encodedDataLength: null,
+        transferSize: null,
+        responseHeaders: {},
+        failure: null,
+      };
+      this.requests.set(params.requestId, row);
+      if (this.rows.length < 2_000) this.rows.push(row);
+      else this.droppedRequests += 1;
+      return;
+    }
+    if (method === "Network.responseReceived") {
+      const row = this.requests.get(params.requestId);
+      if (!row) return;
+      const response = params.response ?? {};
+      row.status = Number.isFinite(response.status) ? response.status : null;
+      row.fromDiskCache = response.fromDiskCache === true;
+      row.fromServiceWorker = response.fromServiceWorker === true;
+      row.fromPrefetchCache = response.fromPrefetchCache === true;
+      row.transferSize = Number.isFinite(response.encodedDataLength) ? response.encodedDataLength : null;
+      const headers = response.headers ?? {};
+      for (const [name, value] of Object.entries(headers)) {
+        const key = name.toLowerCase();
+        if (!CDP_RESPONSE_HEADERS.has(key)) continue;
+        const textValue = Array.isArray(value) ? value[0] : value;
+        if (typeof textValue === "string") row.responseHeaders[key] = textValue.slice(0, 256);
+      }
+      return;
+    }
+    if (method === "Network.loadingFinished") {
+      const row = this.requests.get(params.requestId);
+      if (row) {
+        row.encodedDataLength = Number.isFinite(params.encodedDataLength) ? params.encodedDataLength : null;
+        row.finishedAtEpochMs = Date.now();
+      }
+      this.requests.delete(params.requestId);
+      return;
+    }
+    if (method === "Network.loadingFailed") {
+      const row = this.requests.get(params.requestId);
+      if (row) {
+        row.failure = params.errorText === "net::ERR_ABORTED" ? "aborted" : "network-error";
+        row.finishedAtEpochMs = Date.now();
+      }
+      this.requests.delete(params.requestId);
+      return;
+    }
+    if (method === "Page.lifecycleEvent" && this.lifecycle.length < 256) {
+      this.lifecycle.push({ name: String(params.name ?? "unknown"), observedAtEpochMs: Date.now() });
+    }
+  }
+
+  async stop() {
+    let metrics = {};
+    try {
+      const result = await this.client.send("Performance.getMetrics");
+      const allowed = new Set([
+        "Documents", "Frames", "JSEventListeners", "Nodes", "LayoutCount",
+        "RecalcStyleCount", "LayoutDuration", "ScriptDuration", "TaskDuration",
+        "FirstMeaningfulPaint", "FirstContentfulPaint",
+      ]);
+      for (const item of result.metrics ?? []) {
+        if (allowed.has(item.name) && Number.isFinite(item.value)) metrics[item.name] = item.value;
+      }
+    } catch {}
+    for (const row of this.requests.values()) {
+      if (row.finishedAtEpochMs === undefined) row.failure = "capture-ended";
+    }
+    this.requests.clear();
+    this.client.close();
+    const stoppedAtEpochMs = Date.now();
+    return {
+      available: true,
+      startedAtEpochMs: this.startedAtEpochMs,
+      stoppedAtEpochMs,
+      durationMs: stoppedAtEpochMs - this.startedAtEpochMs,
+      requestCount: this.rows.length,
+      droppedRequests: this.droppedRequests,
+      eventCounts: this.eventCounts,
+      cache: {
+        disk: this.rows.filter((row) => row.fromDiskCache).length,
+        serviceWorker: this.rows.filter((row) => row.fromServiceWorker).length,
+        prefetch: this.rows.filter((row) => row.fromPrefetchCache).length,
+      },
+      lifecycle: this.lifecycle,
+      performanceMetrics: metrics,
+      requests: this.rows,
+    };
+  }
+}
+
 async function evaluateHost(port, body, timeoutMs = 30_000) {
   const client = await InspectorClient.connect(port, 5_000);
   try {
@@ -1663,6 +1842,15 @@ async function main() {
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
       const reloadStartedAt = Date.now();
       await reloadWindow(portA);
+      let browserRecorder = null;
+      let browserCaptureUnavailable = null;
+      try {
+        browserRecorder = await BrowserNetworkRecorder.connect(remoteDebugPort, 12_000);
+      } catch (error) {
+        browserCaptureUnavailable = String(error).slice(0, 500);
+        browserRecorder?.client.close();
+        browserRecorder = null;
+      }
       warmWindows = await waitFor(
         async () => {
           const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
@@ -1679,6 +1867,9 @@ async function main() {
 
       await waitForShellReady(portA, 120_000);
       const frameFacts = await waitForFrameVisible(portA, 120_000);
+      const browserNetwork = browserRecorder
+        ? await browserRecorder.stop()
+        : { available: false, reason: browserCaptureUnavailable ?? "CDP recorder unavailable" };
       const shellReadyTotalMs =
         typeof frameFacts.view.lastShellReadyAt === "number"
           ? frameFacts.view.lastShellReadyAt - reloadStartedAt
@@ -1790,6 +1981,7 @@ async function main() {
         frameVisibleMs,
         adapterTraffic: frameFacts.view.adapterTraffic ?? null,
         adapterRequestTraces: frameFacts.view.adapterRequestTraces ?? [],
+        browserNetwork,
         sessionRestoreMs: sessionFacts.view.lastSessionRestoreMs ?? null,
         sessionRestoreTotalMs: sessionFacts.view.lastSessionRestoreTotalMs ?? null,
         sessionObservationAt: sessionFacts.workspaceSync?.sessionObservation?.receivedAt ?? null,
