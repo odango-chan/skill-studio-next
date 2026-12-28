@@ -836,8 +836,9 @@ export async function verifyInstance(
   }
 
   // The one-shot DSH-native token is bound to the exact loopback authority printed
-  // by this launch. A successful redemption proves the live DSH service; process
-  // table and listener enumeration add no useful adoption proof and are skipped.
+  // by this launch. A complete schema-v2 record plus successful redemption is
+  // sufficient proof for adoption; no process-table or listener enumeration is
+  // needed on that normal path.
   let host: RedeemedHost | null = null;
   let redeemError: unknown = null;
   try {
@@ -849,7 +850,39 @@ export async function verifyInstance(
     if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
       return { ok: false, state: "unverified", reason: "authority-mismatch" };
     }
-    return { ok: true, state: "alive", reason: "token-verified", host };
+    if (missingServiceIdentity(record) === null) {
+      return { ok: true, state: "alive", reason: "token-verified", host };
+    }
+  }
+
+  // An incomplete legacy record still needs service identity repaired for a later
+  // safe Stop. Only that exceptional token-success path performs a listener lookup.
+  const canInspectAuthority =
+    typeof options.probeListener === "function" &&
+    (options.platform ?? process.platform) === "win32";
+  if (host) {
+    if (canInspectAuthority) {
+      const authority = await inspectAuthority(record, options);
+      if (authority.status === "match" && authority.process) {
+        return {
+          ok: true,
+          state: "alive",
+          reason: "service-reidentified",
+          process: authority.process,
+          host,
+          recordPatch: serviceRecordFields(authority.process, {
+            port: record.port,
+            authority: record.authority,
+            instanceDirectory: record.instanceDirectory ?? "",
+          }),
+        };
+      }
+    }
+    return {
+      ok: false,
+      state: "unverified",
+      reason: "service-identity-incomplete",
+    };
   }
 
   // A failed token proof is not proof that the service is dead. Only this fallback
@@ -868,9 +901,6 @@ export async function verifyInstance(
   if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
     return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
   }
-  const canInspectAuthority =
-    typeof options.probeListener === "function" &&
-    (options.platform ?? process.platform) === "win32";
   const authority = canInspectAuthority ? await inspectAuthority(record, options) : null;
   const authorityDead =
     authority !== null && (authority.status === "none" || authority.status === "foreign");
