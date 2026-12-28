@@ -707,8 +707,8 @@ describe("SharedHostSupervisor production ownership", () => {
       const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
       return {
         samples: values.length,
-        p50Ms: Number(pct(0.5).toFixed(3)),
-        p95Ms: Number(pct(0.95).toFixed(3)),
+        p50Ms: Number((pct(0.5) ?? 0).toFixed(3)),
+        p95Ms: Number((pct(0.95) ?? 0).toFixed(3)),
         maxMs: Number(Math.max(...values).toFixed(3)),
       };
     };
