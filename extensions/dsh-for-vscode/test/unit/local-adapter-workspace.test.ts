@@ -70,7 +70,13 @@ async function upstream(): Promise<{ origin: string; hits: string[]; close(): Pr
   const hits: string[] = [];
   const server: Server = http.createServer((req, res) => {
     hits.push(req.url ?? "");
-    res.writeHead(200, { "content-type": "text/html" });
+    res.writeHead(200, {
+      "content-type": "text/html",
+      "cache-control": "public, max-age=60",
+      etag: '"test-etag"',
+      "last-modified": "Mon, 01 Jan 2024 00:00:00 GMT",
+      vary: "accept-encoding",
+    });
     res.end("<html>__DSH_BOOT__</html>");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -254,6 +260,10 @@ describe("LocalAdapter workspace bridge", () => {
       expect(trace.upstreamCompleteMs).toBeGreaterThanOrEqual(trace.firstByteMs ?? 0);
       expect(trace.downstreamCompleteMs).toBeGreaterThanOrEqual(trace.upstreamCompleteMs ?? 0);
       expect(trace.contentType).toBe("text/html");
+      expect(trace.cacheControl).toBe("public, max-age=60");
+      expect(trace.etag).toBe('"test-etag"');
+      expect(trace.lastModified).toBe("Mon, 01 Jan 2024 00:00:00 GMT");
+      expect(trace.vary).toBe("accept-encoding");
       expect(trace.cacheObservation).toBe("unknown-at-adapter");
       expect(JSON.stringify(trace)).not.toMatch(
         /secret-value|private-session-id|private-revision|__adapter/iu,
