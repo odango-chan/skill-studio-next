@@ -584,9 +584,10 @@ describe("SharedHostSupervisor production ownership", () => {
       }
     ).dispatchRpc.bind(supervisor);
 
-    const socketPath = process.platform === "win32"
-      ? String.raw\`\\.\pipe\ssn-shared-host-ab-\${process.pid}-\${randomUUID()}\`
-      : path.join(root, "rpc.sock");
+    const socketPath =
+      process.platform === "win32"
+        ? "\\\\.\\pipe\\ssn-shared-host-ab-" + process.pid + "-" + randomUUID()
+        : path.join(root, "rpc.sock");
     const ipcServer = net.createServer((socket) => {
       socket.setEncoding("utf8");
       let buffered = "";
