@@ -1006,8 +1006,10 @@ export class SharedHostSupervisor {
     if (this.leases.size === 0) {
       throw new RpcError("LEASE_REQUIRED", "cannot start the shared Host without an owning window");
     }
+    const intentChanged = this.manualStop || !this.hostExpected;
     this.manualStop = false;
     this.hostExpected = true;
+    if (intentChanged) this.persistState();
     // A recently health-checked Host is already owned by this Supervisor. Do
     // not re-enter the full DSH manager/identity path for every window attach.
     // A stale result can only affect a connection attempt; the broker health
@@ -1506,6 +1508,9 @@ export class SharedHostSupervisor {
     lease: LeaseRecord,
     params: Record<string, unknown>,
   ): Promise<SharedHostWindowContext> {
+    if (!this.howHostShouldBeStarted()) {
+      throw new RpcError("HOST_NOT_READY", "the shared DSH Host is manually stopped", 409);
+    }
     const host = await this.ensureHostNow("ensure-window");
     const session = await this.ensureWindowSession(lease, params);
     return { host, session, status: this.status() };
