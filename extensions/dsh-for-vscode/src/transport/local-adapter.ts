@@ -760,7 +760,6 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
               : "other";
     bump(`${timingBucket}Requests`);
     if (timingBucket === "asset" || timingBucket === "plugin") bump("assets");
-    if (timingBucket === "api") bump("apiRequests");
     const requestStartedAt = performance.now();
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
