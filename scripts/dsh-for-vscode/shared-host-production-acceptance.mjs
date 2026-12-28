@@ -1728,20 +1728,56 @@ async function main() {
         frameFacts.lease?.registrationTiming?.rpcTransportTiming ?? null;
       const windowContextTransportTiming =
         frameFacts.lease?.windowContextTransportTiming ?? null;
+      const supervisorRegistration = registrationWork(
+        sharedHostRoot,
+        frameFacts.lease?.leaseId,
+        registrationTransportTiming?.requestId ?? null,
+      );
+      const supervisorWindowContext = windowContextWork(
+        sharedHostRoot,
+        frameFacts.lease?.leaseId,
+        windowContextTransportTiming?.requestId ?? null,
+      );
+      const correlateRpc = (client, server) => {
+        const rpc = server?.rpcServerTiming ?? server;
+        return client && rpc
+          ? {
+              requestToServerArrivalMs:
+                typeof rpc.requestArrivalEpochMs === "number" &&
+                typeof client.requestStartedAtEpochMs === "number"
+                  ? rpc.requestArrivalEpochMs - client.requestStartedAtEpochMs
+                  : null,
+              serverFinishToClientHeadersMs:
+                typeof rpc.responseFinishEpochMs === "number" &&
+                typeof client.responseHeadersAtEpochMs === "number"
+                  ? client.responseHeadersAtEpochMs - rpc.responseFinishEpochMs
+                  : null,
+              serverFinishToClientCompleteMs:
+                typeof rpc.responseFinishEpochMs === "number" &&
+                typeof client.responseCompleteAtEpochMs === "number"
+                  ? client.responseCompleteAtEpochMs - rpc.responseFinishEpochMs
+                  : null,
+              clientEventLoopDelay: client.clientEventLoopDelay ?? null,
+              serverEventLoopDelay: rpc.serverEventLoopDelay ?? null,
+            }
+          : null;
+      };
+      const registrationRpcCorrelation = correlateRpc(
+        registrationTransportTiming,
+        supervisorRegistration,
+      );
+      const windowContextRpcCorrelation = correlateRpc(
+        windowContextTransportTiming,
+        supervisorWindowContext,
+      );
       const sample = {
         cycle,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
-        supervisorRegistration: registrationWork(
-          sharedHostRoot,
-          frameFacts.lease?.leaseId,
-          registrationTransportTiming?.requestId ?? null,
-        ),
+        supervisorRegistration,
+        registrationRpcCorrelation,
         windowContextTransportTiming,
-        supervisorWindowContext: windowContextWork(
-          sharedHostRoot,
-          frameFacts.lease?.leaseId,
-          windowContextTransportTiming?.requestId ?? null,
-        ),
+        supervisorWindowContext,
+        windowContextRpcCorrelation,
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
@@ -1821,6 +1857,18 @@ async function main() {
       frameLoadMs: summarize(warmReloadSamples.map((sample) => sample.frameLoadMs)),
       frameVisibleMs: summarize(warmReloadSamples.map((sample) => sample.frameVisibleMs)),
       connectMs: summarize(warmReloadSamples.map((sample) => sample.connectMs)),
+      registrationRequestToServerMs: summarize(
+        warmReloadSamples.map((sample) => sample.registrationRpcCorrelation?.requestToServerArrivalMs),
+      ),
+      registrationServerFinishToClientHeadersMs: summarize(
+        warmReloadSamples.map((sample) => sample.registrationRpcCorrelation?.serverFinishToClientHeadersMs),
+      ),
+      windowContextRequestToServerMs: summarize(
+        warmReloadSamples.map((sample) => sample.windowContextRpcCorrelation?.requestToServerArrivalMs),
+      ),
+      windowContextServerFinishToClientHeadersMs: summarize(
+        warmReloadSamples.map((sample) => sample.windowContextRpcCorrelation?.serverFinishToClientHeadersMs),
+      ),
       sessionRestoreMs: summarize(warmReloadSamples.map((sample) => sample.sessionRestoreMs)),
       sessionRestoreTotalMs: summarize(
         warmReloadSamples.map((sample) => sample.sessionRestoreTotalMs),
