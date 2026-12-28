@@ -729,7 +729,7 @@ describe("SharedHostSupervisor production ownership", () => {
           const target = metrics[transport];
           const started = process.hrtime.bigint();
           const registration = await timed(target.register, () => call("register", undefined, {
-            windowId: \`ab-\${transport}-\${round}\`,
+            windowId: `ab-${transport}-${round}`,
             windowProcessId: process.pid,
             extensionVersion: "0.1.0",
           })) as SharedHostRegistration;
@@ -742,7 +742,7 @@ describe("SharedHostSupervisor production ownership", () => {
       }
 
       const report = {
-        platform: \`\${process.platform}-\${process.arch}\`,
+        platform: `${process.platform}-${process.arch}`,
         node: process.version,
         roundsPerTransport: 10,
         sameSupervisorInstance: true,
@@ -751,7 +751,7 @@ describe("SharedHostSupervisor production ownership", () => {
         http: Object.fromEntries(Object.entries(metrics.http).map(([key, values]) => [key, summarize(values)])),
         ipc: Object.fromEntries(Object.entries(metrics.ipc).map(([key, values]) => [key, summarize(values)])),
       };
-      console.log(\`SHARED_HOST_HTTP_IPC_AB \${JSON.stringify(report)}\`);
+      console.log(`SHARED_HOST_HTTP_IPC_AB ${JSON.stringify(report)}`);
       expect(metrics.http.total).toHaveLength(10);
       expect(metrics.ipc.total).toHaveLength(10);
     } finally {
