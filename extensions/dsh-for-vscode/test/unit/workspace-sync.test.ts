@@ -28,6 +28,7 @@ function harness(folders: readonly WorkspaceRoot[]) {
   const binding = new WorkspaceBinding({ folders, log: () => {} });
   const invalidRoots = new Set<string>();
   let now = 10_000;
+  const logs: Array<{ event: string; data?: Record<string, unknown> }> = [];
   const sync = new Sync({
     binding,
     inspectRoot: (value): WorkspaceRootInspection => {
@@ -39,11 +40,12 @@ function harness(folders: readonly WorkspaceRoot[]) {
       };
     },
     now: () => now,
-    log: () => {},
+    log: (event, data) => logs.push({ event, data }),
   });
   return {
     binding,
     sync,
+    logs,
     invalidRoots,
     advance(ms: number) {
       now += ms;
@@ -111,6 +113,20 @@ describe("C3 WorkspaceSync", () => {
       verified: true,
     });
     expect(diagnostics.session.preserved).toBe(true);
+  });
+
+  it("records the time from revision issuance to the real Workspace read-back ACK", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const state = body(h.sync);
+    h.advance(275);
+    accepted(h.sync, state);
+    const event = h.logs.find((entry) => entry.event === "workspaceSync.ack");
+    expect(event?.data).toMatchObject({
+      status: "applied",
+      revisionElapsedMs: 275,
+      pendingElapsedMs: 275,
+    });
   });
 
   it("invalidates the old revision when the VS Code root switches A -> B", () => {
