@@ -141,6 +141,15 @@ export class SharedHostClient {
     responseParseMs: number | null;
     reusedSocket: boolean | null;
   } | null = null;
+  private lastWindowContextTransportTiming: {
+    socketAssignedMs: number | null;
+    socketConnectMs: number | null;
+    requestFlushedMs: number | null;
+    responseHeadersMs: number | null;
+    responseCompleteMs: number | null;
+    responseParseMs: number | null;
+    reusedSocket: boolean | null;
+  } | null = null;
   private lastRegistrationTiming: {
     upgradeWaitMs: number;
     registerRpcMs: number | null;
@@ -773,16 +782,19 @@ export class SharedHostClient {
             }
             responseParseMs =
               Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
+            const transportTiming = {
+              socketAssignedMs,
+              socketConnectMs,
+              requestFlushedMs,
+              responseHeadersMs,
+              responseCompleteMs,
+              responseParseMs,
+              reusedSocket,
+            };
             if (method === "register") {
-              this.lastRegistrationTransportTiming = {
-                socketAssignedMs,
-                socketConnectMs,
-                requestFlushedMs,
-                responseHeadersMs,
-                responseCompleteMs,
-                responseParseMs,
-                reusedSocket,
-              };
+              this.lastRegistrationTransportTiming = transportTiming;
+            } else if (method === "ensure-window") {
+              this.lastWindowContextTransportTiming = transportTiming;
             }
             if (response.statusCode === 200 && parsed?.ok === true) {
               resolve(parsed.value);
@@ -1017,17 +1029,26 @@ export class SharedHostClient {
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
       rpcTransportTiming?: {
-        socketAssignedMs: number | null;
-        socketConnectMs: number | null;
-        requestFlushedMs: number | null;
-        responseHeadersMs: number | null;
-        responseCompleteMs: number | null;
-        responseParseMs: number | null;
-        reusedSocket: boolean | null;
-      } | null;
+    socketAssignedMs: number | null;
+    socketConnectMs: number | null;
+    requestFlushedMs: number | null;
+    responseHeadersMs: number | null;
+    responseCompleteMs: number | null;
+    responseParseMs: number | null;
+    reusedSocket: boolean | null;
+  } | null;
       totalMs: number;
       path: "existing" | "spawned";
     } | null;
+    windowContextTransportTiming: {
+    socketAssignedMs: number | null;
+    socketConnectMs: number | null;
+    requestFlushedMs: number | null;
+    responseHeadersMs: number | null;
+    responseCompleteMs: number | null;
+    responseParseMs: number | null;
+    reusedSocket: boolean | null;
+  } | null;
   } | null {
     return this.lease === null
       ? null
@@ -1036,6 +1057,7 @@ export class SharedHostClient {
           brokerPort: this.lease.broker.port,
           supervisorId: this.lease.supervisorId,
           registrationTiming: this.lastRegistrationTiming,
+          windowContextTransportTiming: this.lastWindowContextTransportTiming,
         };
   }
 }
