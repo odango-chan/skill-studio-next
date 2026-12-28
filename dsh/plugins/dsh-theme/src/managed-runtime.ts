@@ -190,7 +190,6 @@ export class ManagedRuntime {
   private writingPreference = false;
   private clamped: readonly FontClamp[] = [];
   private tokensApplied = 0;
-  private lastState: ManagedState | null = null;
   private appliedEvidence: AppliedEvidence | null = null;
   private lastAckPayload: ManagedAck | null = null;
   private ackDelivered = false;
