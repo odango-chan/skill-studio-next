@@ -12,7 +12,11 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceBridge } from "../../src/transport/local-adapter.js";
 import { type LocalAdapter, startLocalAdapter } from "../../src/transport/local-adapter.js";
-import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../../src/workspace/protocol.js";
+import {
+  WORKSPACE_ACK_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
+  WORKSPACE_STATE_PATH,
+} from "../../src/workspace/protocol.js";
 
 const BROWSER_FETCH_METADATA = {
   "sec-fetch-site": "same-origin",
@@ -133,6 +137,29 @@ describe("LocalAdapter workspace bridge", () => {
     expect(hits).toEqual([]);
   });
 
+  it("accepts the independent Session observation on the same authenticated listener", async () => {
+    const sessionObserved = vi.fn(() => ({ status: 204, body: null }));
+    const { adapter, hits } = await adapterWithBridge({
+      state: () => ({ status: 200, body: {} }),
+      ack: () => ({ status: 204, body: null }),
+      sessionObserved,
+    });
+    const response = await request(
+      `${adapter.origin}${adapter.prefix}/${WORKSPACE_SESSION_OBSERVED_PATH}`,
+      {
+        method: "POST",
+        headers: { ...BROWSER_FETCH_METADATA, "content-type": "application/json" },
+        body: JSON.stringify({ source: "ca-mode", sessionId: "session-1" }),
+      },
+    );
+    expect(response.status).toBe(204);
+    expect(sessionObserved).toHaveBeenCalledWith({
+      source: "ca-mode",
+      sessionId: "session-1",
+    });
+    expect(hits).toEqual([]);
+  });
+
   it("refuses wrong methods and malformed ack bodies", async () => {
     const { adapter } = await adapterWithBridge({
       state: () => ({ status: 200, body: {} }),
@@ -160,6 +187,38 @@ describe("LocalAdapter workspace bridge", () => {
       body: `"${"x".repeat(40_000)}"`,
     });
     expect(tooLarge.status).toBe(413);
+  });
+
+  it("records bounded upstream timing by document and resource class", async () => {
+    const { adapter } = await adapterWithBridge({
+      state: () => ({ status: 200, body: {} }),
+      ack: () => ({ status: 204, body: null }),
+    });
+    const document = await request(adapter.baseUrl);
+    const asset = await request(`${adapter.origin}${adapter.prefix}/assets/app.js`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+    const plugin = await request(`${adapter.origin}${adapter.prefix}/plugins/client.js`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+
+    expect(document.status).toBe(200);
+    expect(asset.status).toBe(200);
+    expect(plugin.status).toBe(200);
+    const stats = adapter.stats();
+    expect(stats.documentRequests).toBe(1);
+    expect(stats.documentHeadersMsTotal ?? 0).toBeGreaterThanOrEqual(0);
+    expect(stats.documentCompleteMsTotal ?? 0).toBeGreaterThanOrEqual(
+      stats.documentHeadersMsTotal ?? 0,
+    );
+    expect(stats.documentBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.assetRequests ?? 0).toBe(1);
+    expect(stats.assetBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.pluginRequests ?? 0).toBe(1);
+    expect(stats.pluginBytes ?? 0).toBeGreaterThan(0);
+    expect(stats.upstreamCompleteMsTotal ?? 0).toBeGreaterThanOrEqual(
+      stats.upstreamHeadersMsTotal ?? 0,
+    );
   });
 
   it("maps a throwing ack handler to 500 instead of crashing the proxy", async () => {

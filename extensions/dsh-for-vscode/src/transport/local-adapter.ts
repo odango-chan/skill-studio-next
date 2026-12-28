@@ -51,10 +51,15 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
+import { performance } from "node:perf_hooks";
 import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { LOCALE_ACK_PATH, LOCALE_STATE_PATH } from "../locale/protocol.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
-import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
+import {
+  WORKSPACE_ACK_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
+  WORKSPACE_STATE_PATH,
+} from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -168,6 +173,8 @@ export interface ThemeBridge {
 export interface WorkspaceBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
+  /** Early Session selection signal; independent of the Workspace read-back ACK. */
+  sessionObserved?(raw: unknown): { status: number; body: unknown };
 }
 
 /** The locale bridge surface the adapter serves (kept `vscode`-free). */
@@ -389,9 +396,48 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     webSocketOpens: 0,
     refused: 0,
     failures: 0,
+    upstreamHeadersMsTotal: 0,
+    upstreamHeadersMsMax: 0,
+    upstreamCompleteMsTotal: 0,
+    upstreamCompleteMsMax: 0,
+    documentRequests: 0,
+    documentHeadersMsTotal: 0,
+    documentHeadersMsMax: 0,
+    documentCompleteMsTotal: 0,
+    documentCompleteMsMax: 0,
+    documentBytes: 0,
+    assetRequests: 0,
+    assetHeadersMsTotal: 0,
+    assetHeadersMsMax: 0,
+    assetCompleteMsTotal: 0,
+    assetCompleteMsMax: 0,
+    assetBytes: 0,
+    pluginRequests: 0,
+    pluginHeadersMsTotal: 0,
+    pluginHeadersMsMax: 0,
+    pluginCompleteMsTotal: 0,
+    pluginCompleteMsMax: 0,
+    pluginBytes: 0,
+    apiHeadersMsTotal: 0,
+    apiHeadersMsMax: 0,
+    apiCompleteMsTotal: 0,
+    apiCompleteMsMax: 0,
+    apiBytes: 0,
+    otherRequests: 0,
+    otherHeadersMsTotal: 0,
+    otherHeadersMsMax: 0,
+    otherCompleteMsTotal: 0,
+    otherCompleteMsMax: 0,
+    otherBytes: 0,
   };
   const bump = (name: string): void => {
     counters[name] = (counters[name] ?? 0) + 1;
+  };
+  const addTiming = (name: string, value: number): void => {
+    counters[name] = (counters[name] ?? 0) + value;
+  };
+  const maxTiming = (name: string, value: number): void => {
+    counters[name] = Math.max(counters[name] ?? 0, value);
   };
 
   async function health(): Promise<AdapterHealth> {
@@ -625,6 +671,39 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       return;
     }
 
+    if (
+      workspaceBridge?.sessionObserved !== undefined &&
+      suffix === `/${WORKSPACE_SESSION_OBSERVED_PATH}`
+    ) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      const sessionObservedStartedAt = Date.now();
+      void handleBridgeAck(
+        incoming,
+        response,
+        (raw) => {
+          const answer = workspaceBridge.sessionObserved?.(raw) ?? {
+            status: 503,
+            body: { error: "session-observer-unavailable" },
+          };
+          log("adapter.session-observed", {
+            status: answer.status,
+            elapsedMs: Math.max(0, Date.now() - sessionObservedStartedAt),
+          });
+          return answer;
+        },
+        log,
+      );
+      return;
+    }
+
     // The C↔B display-language channel. It uses the same admitted loopback
     // listener and same-origin metadata policy as theme and workspace.
     if (localeBridge !== undefined && suffix === `/${LOCALE_STATE_PATH}`) {
@@ -669,8 +748,19 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     }
 
     bump("requests");
-    if (suffix.startsWith("/assets/") || suffix.startsWith("/plugins/")) bump("assets");
-    if (suffix.startsWith("/api/")) bump("apiRequests");
+    const timingBucket =
+      suffix === "/" || suffix === "/index.html"
+        ? "document"
+        : suffix.startsWith("/assets/")
+          ? "asset"
+          : suffix.startsWith("/plugins/")
+            ? "plugin"
+            : suffix.startsWith("/api/")
+              ? "api"
+              : "other";
+    bump(`${timingBucket}Requests`);
+    if (timingBucket === "asset" || timingBucket === "plugin") bump("assets");
+    const requestStartedAt = performance.now();
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
     headers.cookie = host.cookie;
@@ -686,6 +776,23 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         headers,
       },
       (upstreamResponse) => {
+        const headersMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+        addTiming("upstreamHeadersMsTotal", headersMs);
+        maxTiming("upstreamHeadersMsMax", headersMs);
+        addTiming(`${timingBucket}HeadersMsTotal`, headersMs);
+        maxTiming(`${timingBucket}HeadersMsMax`, headersMs);
+        let responseBytes = 0;
+        upstreamResponse.on("data", (chunk: Buffer) => {
+          responseBytes += chunk.length;
+        });
+        upstreamResponse.on("end", () => {
+          const completeMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+          addTiming("upstreamCompleteMsTotal", completeMs);
+          maxTiming("upstreamCompleteMsMax", completeMs);
+          addTiming(`${timingBucket}CompleteMsTotal`, completeMs);
+          maxTiming(`${timingBucket}CompleteMsMax`, completeMs);
+          addTiming(`${timingBucket}Bytes`, responseBytes);
+        });
         // The document is proxied byte-for-byte: no injection, no rewrite.
         response.writeHead(
           upstreamResponse.statusCode ?? 502,

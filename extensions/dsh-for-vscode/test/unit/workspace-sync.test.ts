@@ -28,6 +28,7 @@ function harness(folders: readonly WorkspaceRoot[]) {
   const binding = new WorkspaceBinding({ folders, log: () => {} });
   const invalidRoots = new Set<string>();
   let now = 10_000;
+  const logs: Array<{ event: string; data?: Record<string, unknown> }> = [];
   const sync = new Sync({
     binding,
     inspectRoot: (value): WorkspaceRootInspection => {
@@ -39,11 +40,12 @@ function harness(folders: readonly WorkspaceRoot[]) {
       };
     },
     now: () => now,
-    log: () => {},
+    log: (event, data) => logs.push({ event, data }),
   });
   return {
     binding,
     sync,
+    logs,
     invalidRoots,
     advance(ms: number) {
       now += ms;
@@ -113,6 +115,59 @@ describe("C3 WorkspaceSync", () => {
     expect(diagnostics.session.preserved).toBe(true);
   });
 
+  it("records the time from revision issuance to the real Workspace read-back ACK", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const state = body(h.sync);
+    h.advance(275);
+    accepted(h.sync, state);
+    const event = h.logs.find((entry) => entry.event === "workspaceSync.ack");
+    expect(event?.data).toMatchObject({
+      status: "applied",
+      pendingElapsedMs: 275,
+      revisionElapsedMs: expect.any(Number),
+    });
+    expect(event?.data?.revisionElapsedMs).toBeGreaterThan(0);
+    expect(h.sync.diagnostics().lastAckElapsedMs).toBeGreaterThan(0);
+  });
+
+  it("accepts Session observation independently of the Workspace read-back ACK", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const result = h.sync.acceptSessionObserved({
+      source: "ca-mode",
+      sessionId: "session-1",
+    });
+    expect(result).toEqual({ status: 204, body: null });
+    expect(h.sync.lastObservedSessionId()).toBe("session-1");
+    expect(h.sync.diagnostics().sessionObservation?.sessionId).toBe("session-1");
+    expect(h.sync.diagnostics().lastAck).toBeNull();
+  });
+
+  it("rejects invalid or untrusted Session observations", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    expect(h.sync.acceptSessionObserved({ source: "other", sessionId: "session-1" }).status).toBe(
+      400,
+    );
+    expect(h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "../secret" }).status).toBe(
+      400,
+    );
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+  });
+
+  it("clears a Session observation when the LocalAdapter generation changes", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "session-1" });
+    expect(h.sync.lastObservedSessionId()).toBe("session-1");
+
+    h.sync.setBridge(false, null);
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+    h.sync.setBridge(true, "instance-2");
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+  });
+
   it("invalidates the old revision when the VS Code root switches A -> B", () => {
     const h = harness([root("/work/a")]);
     connected(h);
@@ -125,6 +180,7 @@ describe("C3 WorkspaceSync", () => {
     expect(second.revision).toBeGreaterThan(first.revision);
     expect(second.targetPath).toBe("/work/b");
     expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+    expect(h.sync.diagnostics().lastAckElapsedMs).toBeNull();
 
     const stale = h.sync.acceptAck(ack(first));
     expect(stale.status).toBe(409);
@@ -409,6 +465,31 @@ describe("C3 WorkspaceSync", () => {
     expect(h.sync.acceptAck({ ...ack(state), status: "applied", cwd: null }).status).toBe(400);
     expect(h.sync.acceptAck({ ...ack(state), extra: true }).status).toBe(400);
     expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+  });
+
+  it("invalidates the revision and retries after a Host revision-conflict ack", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    const first = body(h.sync);
+    const failed = h.sync.acceptAck(
+      ack(first, {
+        status: "failed",
+        verified: false,
+        reason: "revision-conflict",
+        error: "revision-conflict",
+      }),
+    );
+    expect(failed.status).toBe(204);
+    expect(h.sync.diagnostics().state).toBe(WORKSPACE_SYNC_STATE.SYNCING);
+
+    const retry = body(h.sync);
+    expect(retry.revision).toBeGreaterThan(first.revision);
+    expect(retry.ackToken).not.toBe(first.ackToken);
+    accepted(h.sync, retry);
+    expect(h.sync.diagnostics()).toMatchObject({
+      state: WORKSPACE_SYNC_STATE.SYNCED,
+      dshWorkspace: { path: "/work/a", sessionId: "session-1", verified: true },
+    });
   });
 
   it("tracks a changed Session id without hiding it", () => {

@@ -33,6 +33,7 @@ import { request as dshRequest } from "../transport/dsh-auth.js";
 import type { InstanceClaim } from "./claim.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
 import type {
+  InstanceLayout,
   WorkspaceCwdSource,
   WorkspaceRootFileSystem,
   WorkspaceRootState,
@@ -106,6 +107,8 @@ import {
   commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
+  probeDarwinListener,
+  probeDarwinProcess,
   probeProcessAlive,
   probeProcessesMentioningPath,
   probeWindowsListener,
@@ -320,6 +323,13 @@ export interface InstanceManagerOptions {
    */
   getActiveWorkspaceRoot?: () => string | null;
   extensionVersion: string;
+  /**
+   * Optional replacement for the default per-instance directory layout.
+   * The shared-host supervisor keeps a stable DSH_HOME across host generations
+   * so DSH's own persisted Sessions survive a crash restore, while the
+   * launcher/ownership directory still stays unique per host instance.
+   */
+  resolveInstanceLayout?: (instanceId: string) => InstanceLayout;
   secretStore: SecretStore;
   log?: LogSink;
   env?: NodeJS.ProcessEnv;
@@ -471,6 +481,7 @@ export class DshInstanceManager {
   private readonly findProcessesByDirectory: (
     directory: string,
   ) => Promise<ProcessFacts[] | ProbeFailed>;
+  private readonly resolveInstanceLayout: (instanceId: string) => InstanceLayout;
 
   record: InstanceRecord | null = null;
   hostInfo: ManagerHostInfo | null = null;
@@ -521,13 +532,20 @@ export class DshInstanceManager {
         : null;
     this.legacyWindowId =
       legacyWindowId !== null && legacyWindowId !== options.windowId ? legacyWindowId : null;
-    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
-    this.probeListener = options.probeListener ?? probeWindowsListener;
+    this.probeProcess =
+      options.probeProcess ??
+      (this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess);
+    this.probeListener =
+      options.probeListener ??
+      (this.platform === "darwin" ? probeDarwinListener : probeWindowsListener);
     this.probeAlive =
       options.probeAlive ?? ((pid) => probeProcessAlive(pid, { platform: this.platform }));
     this.findProcessesByDirectory =
       options.findProcessesByDirectory ??
       ((directory) => probeProcessesMentioningPath(directory, { platform: this.platform }));
+    this.resolveInstanceLayout =
+      options.resolveInstanceLayout ??
+      ((instanceId) => instanceLayout(options.globalStoragePath, instanceId));
     this.registry = new InstanceRegistry({
       directory: path.join(options.globalStoragePath, "dsh-instances"),
       log: this.logSink,
@@ -605,7 +623,7 @@ export class DshInstanceManager {
 
   /** Per-instance directory layout for one instance id. */
   instanceLayout(instanceId: string): { directory: string; home: string } {
-    return instanceLayout(this.options.globalStoragePath, instanceId);
+    return this.resolveInstanceLayout(instanceId);
   }
 
   /** Absolute path of one instance's isolated `DSH_HOME`. */
@@ -1270,7 +1288,7 @@ export class DshInstanceManager {
                     executablePath: string;
                     commandLine?: string;
                   } | null = null;
-                  if (this.platform === "win32") {
+                  if (this.platform === "win32" || this.platform === "darwin") {
                     const authorityFacts = await inspectAuthority(
                       { port: launched.port, instanceDirectory: layout.directory },
                       { probeListener: this.probeListener, platform: this.platform },
@@ -2235,7 +2253,10 @@ export class DshInstanceManager {
       );
     }
     let target = record;
-    if (missingServiceIdentity(record) && this.platform === "win32") {
+    if (
+      missingServiceIdentity(record) &&
+      (this.platform === "win32" || this.platform === "darwin")
+    ) {
       const authority = await inspectAuthority(record, {
         probeListener: this.probeListener,
         platform: this.platform,
@@ -2912,7 +2933,7 @@ export class DshInstanceManager {
    * record is always re-verified: a proven service is killed, a proven-gone one is
    * cleaned up, and an unverifiable one is left running with its identity intact.
    */
-  async stop(reason = "stop-command"): Promise<StopResult> {
+  async stop(reason = "stop-command", options: { gracefulMs?: number } = {}): Promise<StopResult> {
     // Signal cancellation BEFORE waiting for the per-window lifecycle claim. A
     // pre-spawn Start is cancelled through its short launch guard + durable
     // marker so this Stop can return without waiting for a 180 s plugin command;
@@ -2951,7 +2972,7 @@ export class DshInstanceManager {
       return this.stopLeaveResult(this.record, this.record?.instanceId ?? null, detail);
     }
     try {
-      return await this.stopHeld(reason, lifecycle.fence);
+      return await this.stopHeld(reason, lifecycle.fence, options);
     } catch (error) {
       if (error instanceof LifecycleClaimLostError) {
         this.log("instance.stop.lifecycle-claim-lost", { reason: error.message });
@@ -2969,7 +2990,11 @@ export class DshInstanceManager {
     }
   }
 
-  private async stopHeld(reason: string, fence: LifecycleFence): Promise<StopResult> {
+  private async stopHeld(
+    reason: string,
+    fence: LifecycleFence,
+    options: { gracefulMs?: number } = {},
+  ): Promise<StopResult> {
     this.assertLifecycleFence(fence, "stop:begin");
     this.stopping = true;
     try {
@@ -3012,6 +3037,31 @@ export class DshInstanceManager {
         }
       }
       if (startedRecord) this.record = startedRecord;
+      if (
+        typeof options.gracefulMs === "number" &&
+        options.gracefulMs > 0 &&
+        startedRecord !== null &&
+        this.launchedHost.child !== null &&
+        this.launchedHost.instanceId === startedRecord.instanceId
+      ) {
+        // A normal Stop/last-window shutdown asks DSH's own CLI to quiesce first
+        // by closing its stdin. Only after that bounded grace does the existing
+        // identity-verified force path below run.
+        this.log("instance.stop.graceful-requested", {
+          instanceId: startedRecord.instanceId,
+          gracefulMs: options.gracefulMs,
+        });
+        const graceful = await this.launchedHost.stop({
+          gracefulMs: options.gracefulMs,
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
+        this.log("instance.stop.graceful-result", {
+          instanceId: startedRecord.instanceId,
+          stopped: graceful.stopped,
+          reason: graceful.reason,
+          killRequested: graceful.killRequested,
+        });
+      }
       // 1) The identity-verified record stop runs FIRST. The launcher's raw child
       //    handle is not an ownership proof for the DSH service: stopping it first
       //    (the previous order) killed the process tree before any identity check

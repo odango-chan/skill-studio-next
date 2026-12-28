@@ -22,6 +22,7 @@
 import { randomBytes } from "node:crypto";
 import type { WorkspaceRootInspection } from "../instance/config-overlay.js";
 import { inspectActiveWorkspaceRoot } from "../instance/config-overlay.js";
+import { isSafeSessionId } from "../instance/contracts.js";
 import type {
   WorkspaceAck,
   WorkspaceAckStatus,
@@ -97,6 +98,8 @@ export interface WorkspaceSyncDiagnostics {
     readonly preserved: boolean | null;
   };
   readonly lastSyncAt: number | null;
+  readonly lastAckElapsedMs: number | null;
+  readonly sessionObservation: { readonly sessionId: string; readonly receivedAt: number } | null;
   readonly lastResult: string | null;
   readonly lastError: string | null;
   readonly lastAck: {
@@ -160,6 +163,9 @@ export class WorkspaceSync {
   private ackToken = newAckToken();
   private resumeEpoch = 0;
   private lastAck: ObservedAck | null = null;
+  private lastAckElapsedMs: number | null = null;
+  private observedSessionId: string | null = null;
+  private observedSessionAt: number | null = null;
   private pendingSince: number | null = null;
   private lastSyncAt: number | null = null;
   private lastResult: string | null = null;
@@ -191,6 +197,8 @@ export class WorkspaceSync {
       const changed = this.bridgeConnected || this.instanceId !== null;
       this.bridgeConnected = false;
       this.lastAck = null;
+      this.observedSessionId = null;
+      this.observedSessionAt = null;
       this.pendingSince = null;
       if (changed)
         this.log("workspaceSync.bridge", { connected: false, instanceId: this.instanceId });
@@ -202,6 +210,8 @@ export class WorkspaceSync {
     this.bridgeConnected = true;
     this.instanceId = instanceId;
     if (previousConnected && !instanceChanged) return;
+    this.observedSessionId = null;
+    this.observedSessionAt = null;
     if (instanceChanged) {
       // A new controlled DSH instance is a new Session world: a manual choice
       // made in the old instance must not leak into the new one.
@@ -323,10 +333,15 @@ export class WorkspaceSync {
       return { status: stale ? 409 : 400, body: { error: parsed.reason } };
     }
     const ack = parsed.ack;
+    const ackReceivedAt = this.now();
+    const revisionElapsedMs = Math.max(0, ackReceivedAt - this.revisionIssuedAt);
+    const pendingElapsedMs =
+      this.pendingSince === null ? null : Math.max(0, ackReceivedAt - this.pendingSince);
     if (ack.source !== WORKSPACE_ACK_SOURCE) {
       return { status: 400, body: { error: "source" } };
     }
-    this.lastAck = { ack, receivedAt: this.now() };
+    this.lastAck = { ack, receivedAt: ackReceivedAt };
+    this.lastAckElapsedMs = revisionElapsedMs;
     this.observeAck(ack);
     switch (ack.status) {
       case "applied":
@@ -339,6 +354,8 @@ export class WorkspaceSync {
           status: ack.status,
           revision: ack.revision,
           sessionId: ack.sessionId,
+          revisionElapsedMs,
+          pendingElapsedMs,
         });
         break;
       }
@@ -372,6 +389,14 @@ export class WorkspaceSync {
         this.lastError = ack.error ?? ack.reason ?? "sync-failed";
         this.pendingSince = null;
         this.log("workspaceSync.failed", { reason: this.lastError });
+        if (this.lastError === "revision-conflict" || this.lastError === "stale-revision") {
+          // A Host restart can race an in-flight old-Session/state fence with
+          // the first restored-window ack. The Host rejected the stale stamp;
+          // invalidate our revision so the next bridge poll gets a fresh
+          // ackToken and retries instead of remaining SYNC_FAILED forever.
+          this.invalidateRevision("ack-conflict-retry");
+          this.log("workspaceSync.conflict-retry", { reason: this.lastError });
+        }
         break;
       }
       case "no-session": {
@@ -388,6 +413,33 @@ export class WorkspaceSync {
       }
     }
     return { status: 204, body: null };
+  }
+
+  /** Accept an early DSH Session observation without waiting for Workspace ACK. */
+  acceptSessionObserved(raw: unknown): WorkspaceAckAnswer {
+    if (this.disposed || !this.bridgeConnected || this.instanceId === null) {
+      return { status: 503, body: { error: "workspace-bridge-not-ready" } };
+    }
+    const value =
+      typeof raw === "object" && raw !== null && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
+    if (
+      value === null ||
+      value.source !== WORKSPACE_ACK_SOURCE ||
+      typeof value.sessionId !== "string" ||
+      !isSafeSessionId(value.sessionId)
+    ) {
+      return { status: 400, body: { error: "invalid-session-observation" } };
+    }
+    this.observedSessionId = value.sessionId;
+    this.observedSessionAt = this.now();
+    this.log("workspaceSync.session-observed", { accepted: true });
+    return { status: 204, body: null };
+  }
+
+  lastObservedSessionId(): string | null {
+    return this.observedSessionId;
   }
 
   /** Full diagnostics for `workspaceBindingStatus`, diagnostics and tests. */
@@ -430,6 +482,11 @@ export class WorkspaceSync {
         preserved: originalId === null ? null : !this.sessionChanged,
       },
       lastSyncAt: this.lastSyncAt,
+      lastAckElapsedMs: this.lastAckElapsedMs,
+      sessionObservation:
+        this.observedSessionId === null || this.observedSessionAt === null
+          ? null
+          : { sessionId: this.observedSessionId, receivedAt: this.observedSessionAt },
       lastResult: this.lastResult,
       lastError: this.lastError,
       lastAck:
@@ -463,15 +520,14 @@ export class WorkspaceSync {
    * Session through a `no-session` ack, so the restore confirmation can rely on
    * it; it is side-effect free.
    */
-  lastAcceptedSessionId(): string | null {
-    return this.lastAck?.ack.sessionId ?? null;
-  }
-
   /** Stop accepting bridge requests and drop the ack conversation. */
   dispose(): void {
     this.disposed = true;
     this.bridgeConnected = false;
     this.lastAck = null;
+    this.lastAckElapsedMs = null;
+    this.observedSessionId = null;
+    this.observedSessionAt = null;
     this.pendingSince = null;
   }
 
@@ -632,6 +688,7 @@ export class WorkspaceSync {
     this.revisionIssuedAt = Math.max(this.now(), this.revisionIssuedAt + 1);
     this.ackToken = newAckToken();
     this.lastAck = null;
+    this.lastAckElapsedMs = null;
     if (this.pendingSince === null) this.pendingSince = this.now();
     this.lastServedFingerprint = this.desiredFingerprint();
     this.log("workspaceSync.revision", { reason, revision: this.revision });

@@ -74,6 +74,8 @@ export interface ShellOptions {
   nonce: string;
   /** `webview.cspSource` of the hosting Webview; may be empty. */
   cspSource: string;
+  /** Per-document id echoed by shell-ready to reject stale Webview messages. */
+  renderId?: string;
   /** Extension version reported with `shell-ready` (for diagnostics only). */
   version: string;
   /**
@@ -244,6 +246,10 @@ export function renderShell(options: ShellOptions): string {
     throw new TypeError("renderShell() received an unsafe webview cspSource");
   }
   const version = typeof options.version === "string" ? options.version : "";
+  const renderId = typeof options.renderId === "string" ? options.renderId : nonce;
+  if (!NONCE_PATTERN.test(renderId)) {
+    throw new TypeError("renderShell() requires a safe per-render id");
+  }
   const frameUrl = normalizeFrameUrl(options.frameUrl);
   const title =
     typeof options.title === "string" && options.title !== "" ? options.title : DEFAULT_TITLE;
@@ -459,7 +465,7 @@ export function renderShell(options: ShellOptions): string {
   }
 
   function frameError(message) {
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_ERROR)}, message: String(message) });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_ERROR)}, message: String(message), renderId: ${scriptLiteral(renderId)} });
   }
 
   function load(url, label, detail) {
@@ -486,12 +492,12 @@ export function renderShell(options: ShellOptions): string {
     frameLoaded = true;
     hideOverlay();
     scheduleThemeMetrics();
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_LOADED)} });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_LOADED)}, renderId: ${scriptLiteral(renderId)} });
   });
 
   overlayRetry.addEventListener("click", function () {
     showOverlay("正在重新连接…", "重新连接这个窗口的 DSH 实例。", "", false);
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.RETRY)} });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.RETRY)}, renderId: ${scriptLiteral(renderId)} });
   });
 
   window.addEventListener("message", function (event) {
@@ -563,10 +569,11 @@ export function renderShell(options: ShellOptions): string {
     vscode.postMessage({
       type: ${scriptLiteral(MESSAGE.FRAME_ERROR)},
       message: String(event.message || "Webview 脚本错误"),
+      renderId: ${scriptLiteral(renderId)},
     });
   });
 
-  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)} });
+  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)}, renderId: ${scriptLiteral(renderId)} });
 </script>
 </body>
 </html>`;

@@ -403,6 +403,14 @@ try {
   });
 
   await step("S5.03 installing the pack does not start a managed DSH instance", async () => {
+    // This scenario measures installation without opening Chat. Auto-reveal
+    // deliberately opens Chat and is exercised by the lifecycle workflow.
+    await mkdir(path.join(userData, "User"), { recursive: true });
+    await writeFile(
+      path.join(userData, "User", "settings.json"),
+      JSON.stringify({ "skillStudio.dshChat.autoReveal": false }),
+      "utf8",
+    );
     const before = await managedDshProcesses(userData, extensionsDir);
     launched = await launchVsCode(vscodeExecutablePath, userData, extensionsDir, workspace, 20_000);
     const after = await managedDshProcesses(userData, extensionsDir);

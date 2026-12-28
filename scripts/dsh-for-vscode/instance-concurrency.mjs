@@ -1075,7 +1075,7 @@ async function scenarioRealPreSpawnStop() {
           throw new Error(
             `Manager B stop finished before STOPPING was persisted (${String(
               result.result?.reason ?? result.errorMessage ?? "unknown",
-            )})`,
+            )}); lifecycleLogs=${JSON.stringify(result.logEvents ?? [])}`,
           );
         },
         (error) => {
