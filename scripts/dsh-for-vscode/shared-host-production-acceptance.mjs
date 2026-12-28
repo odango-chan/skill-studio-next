@@ -1626,6 +1626,7 @@ async function main() {
       const shellReadyAt = frameFacts.view.lastShellReadyAt ?? null;
       const sample = {
         cycle,
+        leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
