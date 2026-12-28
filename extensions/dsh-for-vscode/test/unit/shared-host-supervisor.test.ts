@@ -714,13 +714,26 @@ describe("SharedHostSupervisor production ownership", () => {
     };
 
     try {
+      // Seed a real existing Session so ensure-window exercises the warm attach
+      // path. Without this, the fake backend's HTML fallback is mistaken for a
+      // DSH workspace/create response and the test measures an unrelated path.
+      const preferredSessionId = "session-http-ipc-ab";
+      const sessionDirectory = path.join(
+        fake.record?.dshHome ?? path.join(root, "host-home"),
+        "sessions",
+        "project",
+        preferredSessionId,
+      );
+      fs.mkdirSync(sessionDirectory, { recursive: true });
+      fs.writeFileSync(
+        path.join(sessionDirectory, "session.jsonl"),
+        '{"type":"session"}\\n',
+        "utf8",
+      );
       const anchor = await httpRpc("register", undefined, {
         windowId: "ab-anchor", windowProcessId: process.pid, extensionVersion: "0.1.0",
       }) as SharedHostRegistration;
-      const anchorContext = await httpRpc("ensure-window", anchor.leaseId, {}) as {
-        session: { sessionId: string };
-      };
-      const preferredSessionId = anchorContext.session.sessionId;
+      await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
       for (let round = 0; round < 10; round += 1) {
         const order = round % 2 === 0 ? ["http", "ipc"] as const : ["ipc", "http"] as const;
