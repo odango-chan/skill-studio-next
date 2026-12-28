@@ -195,6 +195,7 @@ export class WorkspaceSync {
       const changed = this.bridgeConnected || this.instanceId !== null;
       this.bridgeConnected = false;
       this.lastAck = null;
+      this.observedSessionId = null;
       this.pendingSince = null;
       if (changed)
         this.log("workspaceSync.bridge", { connected: false, instanceId: this.instanceId });
@@ -206,6 +207,7 @@ export class WorkspaceSync {
     this.bridgeConnected = true;
     this.instanceId = instanceId;
     if (previousConnected && !instanceChanged) return;
+    this.observedSessionId = null;
     if (instanceChanged) {
       // A new controlled DSH instance is a new Session world: a manual choice
       // made in the old instance must not leak into the new one.
