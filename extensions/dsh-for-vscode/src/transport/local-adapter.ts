@@ -644,12 +644,20 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         response.end(JSON.stringify({ error: "method-not-allowed" }));
         return;
       }
+      const sessionObservedStartedAt = Date.now();
       void handleBridgeAck(
         incoming,
         response,
-        (raw) => workspaceBridge.sessionObserved?.(raw) ?? {
-          status: 503,
-          body: { error: "session-observer-unavailable" },
+        (raw) => {
+          const answer = workspaceBridge.sessionObserved?.(raw) ?? {
+            status: 503,
+            body: { error: "session-observer-unavailable" },
+          };
+          log("adapter.session-observed", {
+            status: answer.status,
+            elapsedMs: Math.max(0, Date.now() - sessionObservedStartedAt),
+          });
+          return answer;
         },
         log,
       );
