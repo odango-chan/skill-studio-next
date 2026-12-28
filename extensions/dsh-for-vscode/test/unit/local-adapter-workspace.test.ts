@@ -12,7 +12,11 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceBridge } from "../../src/transport/local-adapter.js";
 import { type LocalAdapter, startLocalAdapter } from "../../src/transport/local-adapter.js";
-import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../../src/workspace/protocol.js";
+import {
+  WORKSPACE_ACK_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
+  WORKSPACE_STATE_PATH,
+} from "../../src/workspace/protocol.js";
 
 const BROWSER_FETCH_METADATA = {
   "sec-fetch-site": "same-origin",
@@ -130,6 +134,26 @@ describe("LocalAdapter workspace bridge", () => {
     });
     expect(response.status).toBe(204);
     expect(ack).toHaveBeenCalledWith({ status: "applied" });
+    expect(hits).toEqual([]);
+  });
+
+  it("accepts the independent Session observation on the same authenticated listener", async () => {
+    const sessionObserved = vi.fn(() => ({ status: 204, body: null }));
+    const { adapter, hits } = await adapterWithBridge({
+      state: () => ({ status: 200, body: {} }),
+      ack: () => ({ status: 204, body: null }),
+      sessionObserved,
+    });
+    const response = await request(
+      `${adapter.origin}${adapter.prefix}/${WORKSPACE_SESSION_OBSERVED_PATH}`,
+      {
+        method: "POST",
+        headers: { ...BROWSER_FETCH_METADATA, "content-type": "application/json" },
+        body: JSON.stringify({ source: "ca-mode", sessionId: "session-1" }),
+      },
+    );
+    expect(response.status).toBe(204);
+    expect(sessionObserved).toHaveBeenCalledWith({ source: "ca-mode", sessionId: "session-1" });
     expect(hits).toEqual([]);
   });
 
