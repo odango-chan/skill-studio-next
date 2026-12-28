@@ -21,7 +21,7 @@ Six summary files are committed under `replay/<descriptor>/<old|new>/summary.jso
 | 858133E342 | 339 | 339 | 47 | 3 |
 | 9CD48E67CC | 358 | 358 | 47 | 3 |
 
-The 24 full JSONL result sets (six runs × four populations: raw-408, unique-299, candidate-unique-283, contexts-848) are present in the recovered source directory but are **not yet committed**. Their exact row counts, byte sizes, and SHA-256 hashes are recorded in `replay/JSONL_SHA256SUMS.txt` to make the pending transfer verifiable. This PR therefore archives the original inputs, provenance, licenses, six summary reports, and a checksum inventory; it does not claim the detailed per-row JSONL evidence is already in Git.
+The 24 full JSONL result sets (six runs × four populations: raw-408, unique-299, candidate-unique-283, contexts-848; 8,196,868 bytes uncompressed) are present in the recovered source archive but are **not yet committed**. The recovered ZIP SHA-256 is `594a6d029689fccfe940cd3ad4757be1b544990249e965f4ebaba351d1a84753`. Their exact row counts, byte sizes, and SHA-256 hashes are recorded in `replay/JSONL_SHA256SUMS.txt` to make the pending transfer verifiable. This PR therefore archives the original inputs, provenance, licenses, six summary reports, and a checksum inventory; it does not claim the detailed per-row JSONL evidence is already in Git.
 
 ## Interpretation limits
 
