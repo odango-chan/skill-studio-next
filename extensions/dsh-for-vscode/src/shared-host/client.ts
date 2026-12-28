@@ -130,6 +130,7 @@ export class SharedHostClient {
   private hostRequested = false;
   private closed = false;
   private registerInFlight: Promise<void> | null = null;
+  private lastRegistrationTiming: { upgradeWaitMs: number; registerRpcMs: number | null; totalMs: number; path: "existing" | "spawned" } | null = null;
   private spawnInFlight: Promise<void> | null = null;
   private renewInFlight: Promise<void> | null = null;
   private recoverInFlight: Promise<void> | null = null;
@@ -355,11 +356,13 @@ export class SharedHostClient {
           const registration = await this.callRegister(existing);
           const registerRpcMs = Math.max(0, this.now() - registerStartedAt);
           this.adoptRegistration(registration, existing);
-          this.log("register-timing", {
+          this.lastRegistrationTiming = {
             upgradeWaitMs,
             registerRpcMs,
             totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
-          });
+            path: "existing",
+          };
+          this.log("register-timing", this.lastRegistrationTiming);
           return;
         } catch (error) {
           lastError = error;
@@ -389,8 +392,16 @@ export class SharedHostClient {
           state.value.rpcToken !== ""
         ) {
           try {
+            const registerStartedAt = this.now();
             const registration = await this.callRegister(state.value);
             this.adoptRegistration(registration, state.value);
+            this.lastRegistrationTiming = {
+              upgradeWaitMs: Math.max(0, this.now() - upgradeWaitStartedAt),
+              registerRpcMs: Math.max(0, this.now() - registerStartedAt),
+              totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
+              path: "spawned",
+            };
+            this.log("register-timing", this.lastRegistrationTiming);
             return;
           } catch (error) {
             lastError = error;
@@ -922,13 +933,14 @@ export class SharedHostClient {
   }
 
   /** For diagnostics/tests only; never persisted or logged. */
-  debugLease(): { leaseId: string; brokerPort: number; supervisorId: string } | null {
+  debugLease(): { leaseId: string; brokerPort: number; supervisorId: string; registrationTiming: typeof this.lastRegistrationTiming } | null {
     return this.lease === null
       ? null
       : {
           leaseId: this.lease.leaseId,
           brokerPort: this.lease.broker.port,
           supervisorId: this.lease.supervisorId,
+          registrationTiming: this.lastRegistrationTiming,
         };
   }
 }
