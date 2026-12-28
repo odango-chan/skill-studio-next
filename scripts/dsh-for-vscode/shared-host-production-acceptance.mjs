@@ -495,14 +495,19 @@ class BrowserNetworkRecorder {
         if (!response.ok) return null;
         const targets = await response.json();
         const pages = targets.filter((item) => item.type === "page");
-        const workbench = pages.filter((item) =>
-          /workbench\.html|Visual Studio Code/iu.test((item.url ?? "") + " " + (item.title ?? "")),
-        );
+        const workbench = pages.filter((item) => {
+          try {
+            return new URL(item.url).pathname.endsWith("/workbench.html");
+          } catch {
+            return false;
+          }
+        });
         if (workbench.length === 1) return workbench[0];
-        if (workbench.length > 1 || (workbench.length === 0 && pages.length !== 1)) {
-          throw new Error(`ambiguous VS Code CDP page targets (${pages.length} pages)`);
+        if (workbench.length > 1) {
+          throw new Error(`ambiguous VS Code workbench targets (${workbench.length})`);
         }
-        return pages[0] ?? null;
+        if (pages.length === 1) return pages[0];
+        throw new Error(`no unique VS Code workbench target (pages=${pages.length})`);
       },
       timeoutMs,
       `VS Code page target on remote debugging port ${port}`,
@@ -1869,15 +1874,10 @@ async function main() {
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
       const reloadStartedAt = Date.now();
       await reloadWindow(portA);
-      let browserRecorder = null;
-      let browserCaptureUnavailable = null;
-      try {
-        browserRecorder = await BrowserNetworkRecorder.connect(remoteDebugPort, 12_000);
-      } catch (error) {
-        browserCaptureUnavailable = String(error).slice(0, 500);
-        browserRecorder?.client.close();
-        browserRecorder = null;
-      }
+      const browserCapturePromise = BrowserNetworkRecorder.connect(remoteDebugPort, 5_000).then(
+        (recorder) => ({ recorder, error: null }),
+        (error) => ({ recorder: null, error: String(error).slice(0, 500) }),
+      );
       warmWindows = await waitFor(
         async () => {
           const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
@@ -1894,14 +1894,15 @@ async function main() {
 
       await waitForShellReady(portA, 120_000);
       const frameFacts = await waitForFrameVisible(portA, 120_000);
-      const browserNetwork = browserRecorder
-        ? await browserRecorder.stop()
-        : { available: false, reason: browserCaptureUnavailable ?? "CDP recorder unavailable" };
+      const frameVisibleMs = Date.now() - reloadStartedAt;
+      const browserCapture = await browserCapturePromise;
+      const browserNetwork = browserCapture.recorder
+        ? await browserCapture.recorder.stop()
+        : { available: false, reason: browserCapture.error ?? "CDP recorder unavailable" };
       const shellReadyTotalMs =
         typeof frameFacts.view.lastShellReadyAt === "number"
           ? frameFacts.view.lastShellReadyAt - reloadStartedAt
           : null;
-      const frameVisibleMs = Date.now() - reloadStartedAt;
       let lastSessionFacts = null;
       let sessionFacts;
       try {
