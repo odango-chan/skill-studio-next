@@ -154,6 +154,21 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private frameAdapter: LocalAdapter | null = null;
   /** Wall-clock start of the current iframe navigation, for first-visible timing. */
   private frameLoadStartedAt: number | null = null;
+  private lastFrameLoadMs: number | null = null;
+  private lastFrameLoadedAt: number | null = null;
+  private lastSessionRestoreMs: number | null = null;
+  private lastSessionRestoreAt: number | null = null;
+  private lastSessionRestoreStatus: "pending" | "confirmed" | "failed" | null = null;
+  private lastConnectTiming: {
+    reason: string;
+    totalMs: number;
+    activationAdoptionWaitMs: number;
+    instanceEnsureMs: number;
+    authenticationMs: number;
+    adapterStartMs: number;
+    adapterHealthMs: number;
+    reused: boolean;
+  } | null = null;
   /** A restore requested for a newly (re)loaded frame, pending a B ack. */
   private sessionRestore: {
     sessionId: string;
@@ -351,14 +366,20 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.clearSessionRestore();
     const timer = setTimeout(() => {
       if (this.sessionRestore?.sessionId !== sessionId) return;
+      const elapsedMs = Math.max(0, Date.now() - this.sessionRestore.startedAt);
       this.sessionRestore = null;
+      this.lastSessionRestoreMs = elapsedMs;
+      this.lastSessionRestoreAt = Date.now();
+      this.lastSessionRestoreStatus = "failed";
       this.log("dshChat.session.restore-failed", {
         expectedSessionId: sessionId,
         reason: "no-session-observed",
+        elapsedMs,
       });
       this.notifySessionRestoreFailure("no-session-observed", sessionId, null);
     }, SESSION_RESTORE_TIMEOUT_MS);
     timer.unref?.();
+    this.lastSessionRestoreStatus = "pending";
     this.sessionRestore = { sessionId, startedAt: Date.now(), timer };
   }
 
@@ -374,6 +395,11 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.clearSessionRestore();
     this.frameLoaded = false;
     this.frameLoadStartedAt = Date.now();
+    this.lastFrameLoadMs = null;
+    this.lastFrameLoadedAt = null;
+    this.lastSessionRestoreMs = null;
+    this.lastSessionRestoreAt = null;
+    this.lastSessionRestoreStatus = null;
     const restorable = this.manager.restorableSession();
     if (restorable.sessionId !== null) {
       const resumeUrl = adapter.resumeUrl(restorable.sessionId);
@@ -409,19 +435,27 @@ export class DshChatView implements vscode.WebviewViewProvider {
     const pending = this.sessionRestore;
     if (pending !== null) {
       if (pending.sessionId === sessionId) {
+        const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
+        this.lastSessionRestoreMs = elapsedMs;
+        this.lastSessionRestoreAt = Date.now();
+        this.lastSessionRestoreStatus = "confirmed";
         this.clearSessionRestore();
         this.log("dshChat.session.restore-confirmed", {
           sessionId,
-          elapsedMs: Math.max(0, Date.now() - pending.startedAt),
+          elapsedMs,
           frameLoaded: this.frameLoaded,
         });
       } else {
+        const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
+        this.lastSessionRestoreMs = elapsedMs;
+        this.lastSessionRestoreAt = Date.now();
+        this.lastSessionRestoreStatus = "failed";
         this.clearSessionRestore();
         this.log("dshChat.session.restore-failed", {
           expectedSessionId: pending.sessionId,
           observedSessionId: sessionId,
           reason: "session-mismatch",
-          elapsedMs: Math.max(0, Date.now() - pending.startedAt),
+          elapsedMs,
           frameLoaded: this.frameLoaded,
         });
         this.notifySessionRestoreFailure("session-mismatch", pending.sessionId, sessionId);
@@ -561,6 +595,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.log("dshChat.connect.superseded", { reason, epoch });
       return { error: "connection-superseded" };
     };
+    this.lastConnectTiming = null;
     this.log("dshChat.connect.started", { reason, force, epoch });
     if (this.activationAdoption) {
       const adoptionStartedAt = Date.now();
@@ -584,9 +619,20 @@ export class DshChatView implements vscode.WebviewViewProvider {
       const health = await this.adapter.health();
       if (superseded()) return supersededResult();
       if (health.ok) {
+        const totalMs = Date.now() - connectStartedAt;
+        this.lastConnectTiming = {
+          reason,
+          totalMs,
+          activationAdoptionWaitMs,
+          instanceEnsureMs: 0,
+          authenticationMs: 0,
+          adapterStartMs: 0,
+          adapterHealthMs: 0,
+          reused: true,
+        };
         this.log("dshChat.connect.reused", {
           upstream: this.hostInfo.authority,
-          elapsedMs: Date.now() - connectStartedAt,
+          elapsedMs: totalMs,
         });
         const frameUrl = this.chooseFrameUrl(this.adapter);
         this.postState({
@@ -794,12 +840,23 @@ export class DshChatView implements vscode.WebviewViewProvider {
     // block. Earlier awaits always check the epoch before mutating connection
     // state.
     this.hostInfo = authenticated;
+    const totalMs = Date.now() - connectStartedAt;
+    this.lastConnectTiming = {
+      reason,
+      totalMs,
+      activationAdoptionWaitMs,
+      instanceEnsureMs,
+      authenticationMs,
+      adapterStartMs,
+      adapterHealthMs,
+      reused: false,
+    };
 
     this.log("dshChat.connect.connected", {
       upstream: authenticated.authority,
       instanceId: instance.instanceId,
       adapterPort: adapter.port,
-      elapsedMs: Date.now() - connectStartedAt,
+      elapsedMs: totalMs,
       phases: {
         activationAdoptionWaitMs,
         instanceEnsureMs,
@@ -1081,6 +1138,21 @@ export class DshChatView implements vscode.WebviewViewProvider {
       cspSource: this.lastCspSource,
       rendered: this.rendered,
       frameLoaded: this.frameLoaded,
+      frameLoadElapsedMs:
+        this.frameLoadStartedAt === null
+          ? null
+          : Math.max(0, Date.now() - this.frameLoadStartedAt),
+      lastFrameLoadMs: this.lastFrameLoadMs,
+      frameLoadedAt: this.lastFrameLoadedAt,
+      sessionRestorePending: this.sessionRestore !== null,
+      sessionRestoreElapsedMs:
+        this.sessionRestore === null
+          ? null
+          : Math.max(0, Date.now() - this.sessionRestore.startedAt),
+      lastSessionRestoreMs: this.lastSessionRestoreMs,
+      lastSessionRestoreAt: this.lastSessionRestoreAt,
+      lastSessionRestoreStatus: this.lastSessionRestoreStatus,
+      connectTiming: this.lastConnectTiming,
       connected: Boolean(this.adapter) && health.ok,
       upstream: this.hostInfo?.authority ?? null,
       adapterOrigin: this.adapter?.origin ?? null,
