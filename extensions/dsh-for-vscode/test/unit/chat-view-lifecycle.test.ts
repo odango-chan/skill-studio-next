@@ -185,4 +185,101 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     persist.resolve(null);
     await Promise.resolve();
   });
+
+  it("measures each shell document once and ignores stale or duplicate ready messages", async () => {
+    const manager = {
+      record: null,
+      ownsHost: false,
+      plugins: [],
+      diagnostics: vi.fn(async () => ({})),
+    };
+    const view = new DshChatView({
+      context: { extension: { packageJSON: { version: "0.1.0" } } } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: () => {},
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => null,
+    });
+    const renderedHtml: string[] = [];
+    view.webview = {
+      cspSource: "",
+      postMessage: vi.fn(async () => true),
+      set html(value: string) {
+        renderedHtml.push(value);
+      },
+    } as never;
+
+    const rerender = (view as unknown as { rerenderShell: () => void }).rerenderShell.bind(view);
+    const currentRenderId = () =>
+      (view as unknown as { shellRenderId: string | null }).shellRenderId;
+    rerender();
+    const firstRenderId = currentRenderId();
+    expect(firstRenderId).toBeTruthy();
+    await view.handleMessage({ type: "shell-ready", renderId: firstRenderId });
+    const firstReady = await view.diagnostics();
+    expect(typeof firstReady.lastShellReadyMs).toBe("number");
+    expect(typeof firstReady.lastShellReadyAt).toBe("number");
+
+    await view.handleMessage({ type: "shell-ready", renderId: firstRenderId });
+    expect((await view.diagnostics()).lastShellReadyMs).toBe(firstReady.lastShellReadyMs);
+
+    rerender();
+    const secondRenderId = currentRenderId();
+    expect(secondRenderId).not.toBe(firstRenderId);
+    await view.handleMessage({ type: "shell-ready", renderId: firstRenderId });
+    expect((await view.diagnostics()).lastShellReadyAt).toBeNull();
+
+    await view.handleMessage({ type: "shell-ready", renderId: secondRenderId });
+    expect(typeof (await view.diagnostics()).lastShellReadyMs).toBe("number");
+    expect(renderedHtml).toHaveLength(2);
+    view.dispose();
+  });
+
+  it("measures Session restore after iframe load while retaining total resume latency", async () => {
+    const manager = {
+      record: null,
+      ownsHost: false,
+      plugins: [],
+      diagnostics: vi.fn(async () => ({})),
+      rememberSession: vi.fn(async () => {}),
+    };
+    const view = new DshChatView({
+      context: { extension: { packageJSON: { version: "0.1.0" } } } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: () => {},
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => null,
+    });
+    const timer = setTimeout(() => {}, 60_000);
+    timer.unref?.();
+    const requestedAt = Date.now() - 3_500;
+    (view as unknown as {
+      sessionRestore: {
+        sessionId: string;
+        requestedAt: number;
+        frameLoadedAt: number | null;
+        observedAt: number | null;
+        timer: NodeJS.Timeout;
+      } | null;
+    }).sessionRestore = {
+      sessionId: "restored-session",
+      requestedAt,
+      frameLoadedAt: Date.now() - 500,
+      observedAt: null,
+      timer,
+    };
+
+    (view as unknown as { handleObservedSession: (sessionId: string) => void }).handleObservedSession(
+      "restored-session",
+    );
+    const diagnostics = await view.diagnostics();
+    expect(diagnostics.lastSessionRestoreStatus).toBe("confirmed");
+    expect(diagnostics.lastSessionRestoreMs).toBeGreaterThanOrEqual(450);
+    expect(diagnostics.lastSessionRestoreMs).toBeLessThan(1_000);
+    expect(diagnostics.lastSessionRestoreTotalMs).toBeGreaterThanOrEqual(3_000);
+    view.dispose();
+  });
+
 });
