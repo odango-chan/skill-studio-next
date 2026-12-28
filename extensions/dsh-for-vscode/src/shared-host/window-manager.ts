@@ -118,11 +118,6 @@ export class SharedHostWindowManager implements DshHostManager {
     return () => this.listeners.delete(listener);
   }
 
-  async initialize(): Promise<void> {
-    // Registration is done during activation adoption and re-checked in
-    // ensureInstance so a failed activation attempt never wedges Chat.
-  }
-
   async adopt(): Promise<AdoptResult> {
     try {
       await this.client.ensureRegistered();
@@ -135,17 +130,19 @@ export class SharedHostWindowManager implements DshHostManager {
     }
   }
 
-  getRecentlyAuthenticatedInstance(): ManagerHostInfo | null {
-    // Always let the supervisor's single-flight ensure see the current host
-    // generation; a short-lived cache here would hide crash recovery.
-    return null;
-  }
-
   async ensureInstance(): Promise<ManagerHostInfo> {
     this.lastError = null;
     try {
-      await this.client.ensureRegistered();
-      const host = await this.client.ensureHost();
+      const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
+      const inspection = inspectActiveWorkspaceRoot(activeRoot, {
+        fs: this.options.workspaceRootFs,
+      });
+      const usableRoot = inspection.state === "ACTIVE_ROOT_VALID" ? inspection.activeRoot : null;
+      const context = await this.client.ensureWindowContext({
+        preferredSessionId: this.windowState.activeSessionId,
+        workspacePath: usableRoot,
+      });
+      const { host, session } = context;
       if (this.hostGeneration !== null && this.hostGeneration !== host.generation) {
         // A Host generation change means the previous in-memory Session
         // allocation must be proven durable before it can be resumed again.
@@ -156,15 +153,6 @@ export class SharedHostWindowManager implements DshHostManager {
       if (broker === null) {
         throw new Error("shared-host lease did not provide a broker endpoint");
       }
-      const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
-      const inspection = inspectActiveWorkspaceRoot(activeRoot, {
-        fs: this.options.workspaceRootFs,
-      });
-      const usableRoot = inspection.state === "ACTIVE_ROOT_VALID" ? inspection.activeRoot : null;
-      const session = await this.client.ensureWindowSession({
-        preferredSessionId: this.windowState.activeSessionId,
-        workspacePath: usableRoot,
-      });
       if (session.created) {
         this.newlyCreatedSessionId = session.sessionId;
       } else if (session.sessionId !== this.newlyCreatedSessionId) {
@@ -241,7 +229,6 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async restart(): Promise<ManagerHostInfo> {
-    await this.client.ensureRegistered();
     const host = await this.client.restartHost();
     const broker = this.client.broker();
     if (broker === null) throw new Error("shared-host broker disappeared during restart");
