@@ -1508,9 +1508,6 @@ export class SharedHostSupervisor {
     lease: LeaseRecord,
     params: Record<string, unknown>,
   ): Promise<SharedHostWindowContext> {
-    if (!this.howHostShouldBeStarted()) {
-      throw new RpcError("HOST_NOT_READY", "the shared DSH Host is manually stopped", 409);
-    }
     const host = await this.ensureHostNow("ensure-window");
     const session = await this.ensureWindowSession(lease, params);
     return { host, session, status: this.status() };
