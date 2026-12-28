@@ -421,6 +421,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.lastFrameLoadMs = null;
     this.lastFrameLoadedAt = null;
     this.lastSessionRestoreMs = null;
+    this.lastSessionRestoreTotalMs = null;
     this.lastSessionRestoreAt = null;
     this.lastSessionRestoreStatus = null;
     const restorable = this.manager.restorableSession();
