@@ -437,7 +437,7 @@ describe("SharedHostSupervisor production ownership", () => {
     fs.mkdirSync(sessionDirectory, { recursive: true });
     fs.writeFileSync(path.join(sessionDirectory, "session.jsonl"), '{"type":"session"}\\n', "utf8");
     const fake = await makeFakeBackend(dshHome);
-    await startSupervisor(root, fake, { leaseTtlMs: 120_000, healthIntervalMs: 60_000 }, () => nowMs);
+    await startSupervisor(root, fake, { leaseTtlMs: 120_000, healthIntervalMs: 20 }, () => nowMs);
     const registration = await register(root, "window-a");
     const first = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
       host: { instanceId: string; generation: number };
@@ -446,7 +446,7 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(fake.backend.ensureCalls).toBe(1);
 
     const healthRequestsBefore = fake.backend.requests.length;
-    nowMs += 60_001;
+    nowMs += 21;
     const attached = (await rpc(root, "ensure-window", {
       leaseId: registration.leaseId,
       params: { preferredSessionId: sessionId },
