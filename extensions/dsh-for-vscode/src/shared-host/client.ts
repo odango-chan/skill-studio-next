@@ -933,7 +933,7 @@ export class SharedHostClient {
   }
 
   /** For diagnostics/tests only; never persisted or logged. */
-  debugLease(): { leaseId: string; brokerPort: number; supervisorId: string; registrationTiming: typeof this.lastRegistrationTiming } | null {
+  debugLease(): { leaseId: string; brokerPort: number; supervisorId: string; registrationTiming: { upgradeWaitMs: number; registerRpcMs: number | null; totalMs: number; path: "existing" | "spawned" } | null } | null {
     return this.lease === null
       ? null
       : {
