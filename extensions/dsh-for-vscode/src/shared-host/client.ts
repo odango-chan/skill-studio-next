@@ -7,7 +7,8 @@
  */
 
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -133,6 +134,9 @@ export class SharedHostClient {
   private closed = false;
   private registerInFlight: Promise<void> | null = null;
   private lastRegistrationTransportTiming: {
+    requestId: string;
+    requestStartedAtEpochMs: number;
+    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
     socketConnectMs: number | null;
     requestFlushedMs: number | null;
@@ -142,6 +146,9 @@ export class SharedHostClient {
     reusedSocket: boolean | null;
   } | null = null;
   private lastWindowContextTransportTiming: {
+    requestId: string;
+    requestStartedAtEpochMs: number;
+    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
     socketConnectMs: number | null;
     requestFlushedMs: number | null;
@@ -155,7 +162,10 @@ export class SharedHostClient {
     registerRpcMs: number | null;
     requestToLeaseMs?: number | null;
     rpcTransportTiming?: {
-      socketAssignedMs: number | null;
+      requestId: string;
+    requestStartedAtEpochMs: number;
+    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
+    socketAssignedMs: number | null;
       socketConnectMs: number | null;
       requestFlushedMs: number | null;
       responseHeadersMs: number | null;
@@ -744,6 +754,10 @@ export class SharedHostClient {
       throw new RpcError("BODY_TOO_LARGE", "shared-host RPC body is too large", 413, method);
     }
     const rpcStartedAt = process.hrtime.bigint();
+    const requestStartedAtEpochMs = Date.now();
+    const requestId = randomUUID();
+    const clientEventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
+    clientEventLoopDelay.enable();
     return await new Promise<unknown>((resolve, reject) => {
       let socketAssignedMs: number | null = null;
       let socketConnectMs: number | null = null;
@@ -765,6 +779,7 @@ export class SharedHostClient {
             "content-type": "application/json",
             "content-length": Buffer.byteLength(body),
             [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
+            "x-ssn-rpc-id": requestId,
           },
         },
         (response) => {
@@ -782,7 +797,17 @@ export class SharedHostClient {
             }
             responseParseMs =
               Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
+            clientEventLoopDelay.disable();
+            const toMs = (value: number): number | null =>
+              Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
             const transportTiming = {
+              requestId,
+              requestStartedAtEpochMs,
+              clientEventLoopDelay: {
+                meanMs: toMs(clientEventLoopDelay.mean),
+                p99Ms: toMs(clientEventLoopDelay.percentile(99)),
+                maxMs: toMs(clientEventLoopDelay.max),
+              },
               socketAssignedMs,
               socketConnectMs,
               requestFlushedMs,
@@ -791,6 +816,9 @@ export class SharedHostClient {
               responseParseMs,
               reusedSocket,
             };
+            if (method === "register" || method === "ensure-window") {
+              this.log("rpc-transport-timing", { method, ...transportTiming });
+            }
             if (method === "register") {
               this.lastRegistrationTransportTiming = transportTiming;
             } else if (method === "ensure-window") {
@@ -833,6 +861,7 @@ export class SharedHostClient {
         request.destroy(new Error(`shared-host RPC ${method} timed out after ${timeoutMs} ms`));
       });
       request.on("error", (error) => {
+        clientEventLoopDelay.disable();
         reject(new RpcError("TRANSPORT", String(error), 0, method));
       });
       request.end(body);
@@ -1029,7 +1058,10 @@ export class SharedHostClient {
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
       rpcTransportTiming?: {
-        socketAssignedMs: number | null;
+        requestId: string;
+    requestStartedAtEpochMs: number;
+    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
+    socketAssignedMs: number | null;
         socketConnectMs: number | null;
         requestFlushedMs: number | null;
         responseHeadersMs: number | null;
@@ -1041,7 +1073,10 @@ export class SharedHostClient {
       path: "existing" | "spawned";
     } | null;
     windowContextTransportTiming: {
-      socketAssignedMs: number | null;
+      requestId: string;
+    requestStartedAtEpochMs: number;
+    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
+    socketAssignedMs: number | null;
       socketConnectMs: number | null;
       requestFlushedMs: number | null;
       responseHeadersMs: number | null;
