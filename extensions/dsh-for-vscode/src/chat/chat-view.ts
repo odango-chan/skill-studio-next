@@ -1154,17 +1154,11 @@ export class DshChatView implements vscode.WebviewViewProvider {
       renderError: this.renderError,
       cspSource: this.lastCspSource,
       rendered: this.rendered,
-      shellReadyElapsedMs:
-        this.shellLoadStartedAt === null
-          ? null
-          : Math.max(0, Date.now() - this.shellLoadStartedAt),
+      shellReadyElapsedMs: this.shellLoadStartedAt === null ? null : Math.max(0, Date.now() - this.shellLoadStartedAt),
       lastShellReadyMs: this.lastShellReadyMs,
       lastShellReadyAt: this.lastShellReadyAt,
       frameLoaded: this.frameLoaded,
-      frameLoadElapsedMs:
-        this.frameLoadStartedAt === null
-          ? null
-          : Math.max(0, Date.now() - this.frameLoadStartedAt),
+      frameLoadElapsedMs: this.frameLoadStartedAt === null ? null : Math.max(0, Date.now() - this.frameLoadStartedAt),
       lastFrameLoadMs: this.lastFrameLoadMs,
       frameLoadedAt: this.lastFrameLoadedAt,
       sessionRestorePending: this.sessionRestore !== null,
