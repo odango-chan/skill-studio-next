@@ -1,38 +1,41 @@
 # NAS Codec R4 corpus archive
 
-This directory preserves the original NAS replay inputs recovered on 2026-12-28.
+This directory preserves the original NAS replay inputs and replay evidence recovered on 2026-12-28.
 
-## Files
+## Original inputs
 
-- `samples.csv`: 408 data rows (391 candidate + 17 check rows); 299 unique plaintext samples.
-- `contexts.csv`: 848 historical replay-context rows. These are Boolean/experimental hypotheses from an earlier replay experiment, **not observed or authoritative UE state**. Do not use them to claim protocol correctness or select a context by MATCH.
-- `manifest.json`: original byte lengths and SHA-256 values, source revisions, and recovery metadata.
-- `licenses/hzane-GPL-3.0.txt`: GPL-3.0 license text for the hzane-derived portion.
+- `samples.csv`: 408 data rows (391 candidate + 17 CHECK rows); 299 unique plaintext inputs, including 283 candidate-unique and 16 CHECK-unique inputs.
+- `contexts.csv`: 848 historical replay-context rows. The 440 non-empty rows are Boolean/experimental hypotheses from an earlier replay experiment, **not observed or authoritative UE state**. Do not use them to claim protocol correctness or select a context by MATCH.
+- `manifest.json` and `sources.json`: integrity, provenance, pinned upstream revisions, and license mapping.
+- `licenses/`: upstream license texts. Third-party material is not relicensed under 0BSD.
 
-## Provenance and licensing
+The CSVs are preserved without filtering or regeneration. Expected original byte sizes and SHA-256 values are recorded in `manifest.json`.
 
-The corpus is assembled from pinned upstream revisions:
+## Replay evidence
 
-- OxiRush: `linouxis9/oxirush-nas`, commit `6736583957cdc9d2f3feb3bc2d59eb74e58d620d`, Apache-2.0.
-- free5GC: `free5gc/nas`, commit `ff5ea67383b7b5841247aab712889890b4c67d55`, Apache-2.0.
-- hzane: `hzane/nas-5gs`, commit `2b84467b3954a2abdee802984e4f788162b16ca2`, GPL-3.0. The 19 hzane-derived rows remain subject to GPL-3.0 terms; this archive does not relicense third-party material under 0BSD.
+Six summary files are committed under `replay/<descriptor>/<old|new>/summary.json`, representing three descriptor snapshots and their before/after runs:
 
-The original CSVs are preserved as recovered; do not regenerate, filter, or rewrite them. The source manifest and license texts should accompany redistribution.
+| Descriptor snapshot | Old raw 408 MATCH | New raw 408 MATCH | Old/New decode | DIFF |
+|---|---:|---:|---:|---:|
+| 358028E283 | 345 | 345 | 41 | 3 |
+| 858133E342 | 339 | 339 | 47 | 3 |
+| 9CD48E67CC | 358 | 358 | 47 | 3 |
 
-## Replay notes
+The six full JSONL result sets (raw-408, unique-299, candidate-unique-283, contexts-848) are present in the recovered source ZIP but are **not yet committed**. This PR therefore archives the original inputs, provenance, licenses, and six replay summaries; it does not claim the detailed per-row JSONL evidence is already in Git.
 
-The recovered ZIP also contains six before/after replay sets (three descriptor snapshots, each with old and new results), including raw-408, unique-299, candidate-unique-283, contexts-848 JSONL outputs and summaries. Those bulky replay outputs are **not included in this commit**; they must be added as a follow-up archive artifact without changing the two CSV inputs.
+## Interpretation limits
 
-The 440 historical hypothesis contexts are not ground truth. Only empty-context rows count toward the 408/299 sample populations.
+- Only empty-context rows count toward the 408/299 sample populations.
+- The 440 historical candidate contexts are diagnostic hypotheses, not ground truth or known procedure state.
+- DECODE/ENCODE errors and byte differences require per-sample attribution before being called defects.
+- CHECK rows are negative/boundary inputs and are reported separately from candidate acceptance.
+- The three byte-different but semantically-equal rows are not byte-identical matches.
 
-## Integrity
+## Reproduction
 
-Expected original SHA-256:
+The historical runner instructions and pinned descriptor/schema references are documented in the original archive README. Reproduction requires the corresponding NAS Codec PR revisions and the specified `ca-schemas` descriptor.
 
-- `samples.csv`: `4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb` (125,674 bytes; 408 data rows)
-- `contexts.csv`: `0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95` (177,987 bytes; 848 data rows)
-
-Verify after checkout:
+For integrity verification:
 
 ```bash
 sha256sum samples.csv contexts.csv
