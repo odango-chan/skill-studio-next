@@ -45,7 +45,8 @@ function legacyState(expiresAt: string): SharedHostState {
       extensionId: "odango-chan.skill-studio-dsh",
       pid: 1543,
       processCreationTime: "darwin-start:Sun Dec 27 21:28:53 2026",
-      executablePath: "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
+      executablePath:
+        "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)",
       generation: 1,
       startedAt: "2026-12-27T21:28:53.000Z",
       heartbeatAt,
@@ -55,14 +56,16 @@ function legacyState(expiresAt: string): SharedHostState {
     hostGeneration: 1,
     supervisorWindowId: "shared-host-supervisor",
     host: null,
-    leases: [{
-      leaseId: "expired-lease",
-      windowId: "old-window",
-      windowProcessId: 1000,
-      registeredAt: "2026-12-27T21:00:00.000Z",
-      renewedAt: "2026-12-27T21:00:00.000Z",
-      expiresAt,
-    }],
+    leases: [
+      {
+        leaseId: "expired-lease",
+        windowId: "old-window",
+        windowProcessId: 1000,
+        registeredAt: "2026-12-27T21:00:00.000Z",
+        renewedAt: "2026-12-27T21:00:00.000Z",
+        expiresAt,
+      },
+    ],
     startedAt: "2026-12-27T21:28:53.000Z",
     updatedAt: heartbeatAt,
     stoppedAt: null,
@@ -76,20 +79,22 @@ const ownerFacts = {
 };
 
 async function retire(client: SharedHostClient, state: SharedHostState): Promise<boolean> {
-  return await (client as unknown as {
-    retireExpiredLegacySupervisor(value: SharedHostState): Promise<boolean>;
-  }).retireExpiredLegacySupervisor(state);
+  return await (
+    client as unknown as {
+      retireExpiredLegacySupervisor(value: SharedHostState): Promise<boolean>;
+    }
+  ).retireExpiredLegacySupervisor(state);
 }
 
 describe("legacy Shared Host upgrade retirement", () => {
   it("sends SIGTERM only after all leases expire and the exact owner identity matches", async () => {
-    const probe = vi.fn()
-      .mockResolvedValueOnce(ownerFacts)
-      .mockResolvedValueOnce(null);
+    const probe = vi.fn().mockResolvedValueOnce(ownerFacts).mockResolvedValueOnce(null);
     const signal = vi.fn();
     const client = makeClient(probe, signal);
 
-    await expect(retire(client, legacyState(new Date(Date.now() - 1_000).toISOString()))).resolves.toBe(true);
+    await expect(
+      retire(client, legacyState(new Date(Date.now() - 1_000).toISOString())),
+    ).resolves.toBe(true);
 
     expect(probe).toHaveBeenCalledTimes(2);
     expect(signal).toHaveBeenCalledTimes(1);
@@ -101,7 +106,9 @@ describe("legacy Shared Host upgrade retirement", () => {
     const signal = vi.fn();
     const client = makeClient(probe, signal);
 
-    await expect(retire(client, legacyState(new Date(Date.now() + 30_000).toISOString()))).resolves.toBe(false);
+    await expect(
+      retire(client, legacyState(new Date(Date.now() + 30_000).toISOString())),
+    ).resolves.toBe(false);
 
     expect(probe).not.toHaveBeenCalled();
     expect(signal).not.toHaveBeenCalled();
