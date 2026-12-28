@@ -758,7 +758,12 @@ function registrationWork(directory, leaseId, requestId = null) {
         if (entry.leaseId === leaseId) leaseEntry = entry;
       } else if (rpcEntry === null && line.includes(" sharedHost.rpc.register-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) rpcEntry = entry;
+        if (
+          entry.leaseId === leaseId &&
+          (requestId === null || entry.requestId === requestId)
+        ) {
+          rpcEntry = entry;
+        }
       }
       if (leaseEntry !== null && rpcEntry !== null) break;
     }
@@ -806,7 +811,12 @@ function windowContextWork(directory, leaseId, requestId = null) {
         if (entry.leaseId === leaseId) lookup = entry;
       } else if (rpc === null && line.includes(" sharedHost.rpc.window-context-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) rpc = entry;
+        if (
+          entry.leaseId === leaseId &&
+          (requestId === null || entry.requestId === requestId)
+        ) {
+          rpc = entry;
+        }
       }
       if (context !== null && lookup !== null && rpc !== null) break;
     }
@@ -1858,16 +1868,24 @@ async function main() {
       frameVisibleMs: summarize(warmReloadSamples.map((sample) => sample.frameVisibleMs)),
       connectMs: summarize(warmReloadSamples.map((sample) => sample.connectMs)),
       registrationRequestToServerMs: summarize(
-        warmReloadSamples.map((sample) => sample.registrationRpcCorrelation?.requestToServerArrivalMs),
+        warmReloadSamples.map(
+          (sample) => sample.registrationRpcCorrelation?.requestToServerArrivalMs,
+        ),
       ),
       registrationServerFinishToClientHeadersMs: summarize(
-        warmReloadSamples.map((sample) => sample.registrationRpcCorrelation?.serverFinishToClientHeadersMs),
+        warmReloadSamples.map(
+          (sample) => sample.registrationRpcCorrelation?.serverFinishToClientHeadersMs,
+        ),
       ),
       windowContextRequestToServerMs: summarize(
-        warmReloadSamples.map((sample) => sample.windowContextRpcCorrelation?.requestToServerArrivalMs),
+        warmReloadSamples.map(
+          (sample) => sample.windowContextRpcCorrelation?.requestToServerArrivalMs,
+        ),
       ),
       windowContextServerFinishToClientHeadersMs: summarize(
-        warmReloadSamples.map((sample) => sample.windowContextRpcCorrelation?.serverFinishToClientHeadersMs),
+        warmReloadSamples.map(
+          (sample) => sample.windowContextRpcCorrelation?.serverFinishToClientHeadersMs,
+        ),
       ),
       sessionRestoreMs: summarize(warmReloadSamples.map((sample) => sample.sessionRestoreMs)),
       sessionRestoreTotalMs: summarize(
