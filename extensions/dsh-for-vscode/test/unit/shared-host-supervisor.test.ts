@@ -791,7 +791,7 @@ describe("SharedHostSupervisor production ownership", () => {
       })) as SharedHostRegistration;
       await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
-      for (let round = 0; round < 10; round += 1) {
+      for (let round = 0; round < 100; round += 1) {
         const order = round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
         for (const transport of order) {
           const call = transport === "http" ? httpRpc : ipcRpc;
@@ -817,7 +817,7 @@ describe("SharedHostSupervisor production ownership", () => {
       const report = {
         platform: `${process.platform}-${process.arch}`,
         node: process.version,
-        roundsPerTransport: 10,
+        roundsPerTransport: 100,
         sameSupervisorInstance: true,
         sameDispatch: "SharedHostSupervisor.dispatchRpc",
         hostBackend: "existing integration-test FakeBackend",
@@ -829,8 +829,8 @@ describe("SharedHostSupervisor production ownership", () => {
         ),
       };
       console.log(`SHARED_HOST_HTTP_IPC_AB ${JSON.stringify(report)}`);
-      expect(metrics.http.total).toHaveLength(10);
-      expect(metrics.ipc.total).toHaveLength(10);
+      expect(metrics.http.total).toHaveLength(100);
+      expect(metrics.ipc.total).toHaveLength(100);
     } finally {
       agent.destroy();
       socket.destroy();
