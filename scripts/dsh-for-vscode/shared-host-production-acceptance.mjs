@@ -562,6 +562,10 @@ class BrowserNetworkRecorder {
         try {
           await this.client.send("Network.enable", {}, 5_000, child);
           target.enabled = true;
+          if (target.type === "iframe" || target.type === "page") {
+            await this.client.send("Performance.enable", {}, 5_000, child);
+            target.performanceEnabled = true;
+          }
           await this.client.send(
             "Target.setAutoAttach",
             { autoAttach: true, waitForDebuggerOnStart: false, flatten: true },
@@ -670,6 +674,21 @@ class BrowserNetworkRecorder {
         if (allowed.has(item.name) && Number.isFinite(item.value)) metrics[item.name] = item.value;
       }
     } catch {}
+    await Promise.all(
+      [...this.childTargets.entries()].map(async ([sessionId, target]) => {
+        if (!target.performanceEnabled) return;
+        try {
+          const result = await this.client.send("Performance.getMetrics", {}, 1_000, sessionId);
+          target.performanceMetrics = Object.fromEntries(
+            (result.metrics ?? [])
+              .filter((item) => Number.isFinite(item.value))
+              .map((item) => [item.name, item.value]),
+          );
+        } catch {
+          target.metricsUnavailable = true;
+        }
+      }),
+    );
     for (const row of this.requests.values()) {
       if (row.finishedAtEpochMs === undefined) row.failure = "capture-ended";
     }
@@ -685,6 +704,10 @@ class BrowserNetworkRecorder {
       droppedRequests: this.droppedRequests,
       eventCounts: this.eventCounts,
       childTargets: [...this.childTargets.values()],
+      resourceCoverage: {
+        plugins: this.rows.filter((row) => row.routePattern === "/plugins/*").length,
+        assets: this.rows.filter((row) => row.routePattern === "/assets/*").length,
+      },
       cache: {
         disk: this.rows.filter((row) => row.fromDiskCache).length,
         serviceWorker: this.rows.filter((row) => row.fromServiceWorker).length,
