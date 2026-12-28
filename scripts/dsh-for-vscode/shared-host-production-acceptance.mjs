@@ -505,7 +505,9 @@ class BrowserNetworkRecorder {
         if (expectedWorkspaceName) {
           const expected = expectedWorkspaceName.toLowerCase();
           const matching = workbench.filter((item) =>
-            String(item.title ?? "").toLowerCase().includes(expected),
+            String(item.title ?? "")
+              .toLowerCase()
+              .includes(expected),
           );
           if (matching.length === 1) return matching[0];
           if (matching.length > 1) {
