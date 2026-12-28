@@ -792,8 +792,7 @@ describe("SharedHostSupervisor production ownership", () => {
       await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
       for (let round = 0; round < 10; round += 1) {
-        const order =
-          round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
+        const order = round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
         for (const transport of order) {
           const call = transport === "http" ? httpRpc : ipcRpc;
           const target = metrics[transport];
