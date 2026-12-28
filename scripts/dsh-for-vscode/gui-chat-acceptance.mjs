@@ -67,6 +67,10 @@ const explicitExtensionsDir = process.env.SSN_GUI_EXTENSIONS_DIR?.trim() || "";
 const caProbe = process.env.SSN_GUI_CA_PROBE === "1";
 /** Stop after the CA probe, keeping the rest of the matrix NOT_RUN. */
 const caOnly = process.env.SSN_GUI_CA_ONLY === "1";
+/** Optional deep CA-Hero probes against the real VS Code Webview (preset/draft/Session/Settings). */
+const caHeroDeep = process.env.SSN_GUI_CA_HERO_DEEP === "1";
+/** Stop after the new-Session/Session-switch probe so its extra live Session does not alter later steps. */
+const caHeroDeepOnly = process.env.SSN_GUI_CA_HERO_DEEP_ONLY === "1";
 /**
  * The managed instance record normally carries the probed DSH version. Some
  * launcher shapes cannot answer `--version`, so an acceptance runner that
@@ -114,6 +118,21 @@ const STEP_DEFINITIONS = [
   {
     id: "GUI.16",
     name: "CA Mode entry contribution and managed locale follow are visible in the real VS Code host",
+    required: false,
+  },
+  {
+    id: "GUI.17",
+    name: "the official headline layer preserves the native shell and composer state across CA/Standard preset switches",
+    required: false,
+  },
+  {
+    id: "GUI.18",
+    name: "a new Session and Session switching keep the official CA headline scoped to the CA blank home",
+    required: false,
+  },
+  {
+    id: "GUI.19",
+    name: "the CA Hero follows the DSH Chinese locale and the real narrow VS Code Webview viewport without layout loss",
     required: false,
   },
   {
@@ -741,7 +760,7 @@ async function attachWorkbench(client) {
   return { pageSession, targetUrl: target.url, title };
 }
 
-async function runCommandFromPalette(client, pageSession, commandTitle) {
+async function runCommandFromPalette(client, pageSession, commandTitle, options = {}) {
   let paletteOpen = false;
   for (let attempt = 0; attempt < 3 && !paletteOpen; attempt += 1) {
     // The window can briefly lose focus while VS Code reloads the Extension
@@ -777,6 +796,15 @@ async function runCommandFromPalette(client, pageSession, commandTitle) {
     300,
   );
   assertCondition(rows, `the Command Palette showed no result for "${commandTitle}"`);
+  if (
+    typeof options.requiredText === "string" &&
+    !rows.some((row) => row.includes(options.requiredText))
+  ) {
+    // The extension's static command contributions may still be loading on a
+    // slow machine. Close the palette without executing an unrelated fuzzy match.
+    await pressKey(client, pageSession, { key: "Escape", code: "Escape", virtualKeyCode: 27 });
+    return rows;
+  }
   await pressKey(client, pageSession, {
     key: "Enter",
     code: "Enter",
@@ -1548,6 +1576,7 @@ async function runCleanupStep() {
 // ---------------------------------------------------------------------------
 
 async function runAcceptance() {
+  let heroDeepSessionStep = null;
   const builtStep = await runStep("GUI.00", async () => {
     assertCondition(
       fs.existsSync(extensionEntry),
@@ -1662,15 +1691,29 @@ async function runAcceptance() {
   if (!launchStep.ok) return;
 
   const chatStep = await runStep("GUI.03", async () => {
-    const rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand);
+    let rows = [];
+    let attempts = 0;
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      attempts += 1;
+      try {
+        rows = await runCommandFromPalette(state.client, state.pageSession, openChatCommand, {
+          requiredText: "Open DSH Chat",
+        });
+      } catch {
+        rows = [];
+      }
+      if (rows.some((row) => row.includes("Open DSH Chat"))) break;
+      await delay(1500);
+    }
     assertCondition(
       rows.some((row) => row.includes("Open DSH Chat")),
-      `the Command Palette did not offer "${openChatCommand}"`,
+      `the Command Palette did not offer "${openChatCommand}" after ${attempts} attempts`,
     );
     const shellTarget = await waitForShellTarget(state.client, 90_000);
     assertCondition(shellTarget, "the DSH Chat webview did not load after opening it");
     state.shellTargetUrl = shellTarget.url;
-    return { paletteRows: rows, webviewTargetLoaded: true };
+    return { paletteRows: rows, attempts, webviewTargetLoaded: true };
   });
   if (!chatStep.ok) return;
 
@@ -1759,18 +1802,34 @@ async function runAcceptance() {
           const state = await fetch(prefix + "/__skill-studio/locale-state", {
             headers: { accept: "application/json" },
           }).then((response) => response.json()).catch(() => null);
-          const dock = document.querySelector('[data-skill-studio="ca-mode-home"]');
+          const headlineSlot = document.querySelector('[data-slot="conversation.hero.headline"]');
+          const caHeadline = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+          const previewBadge = [...document.querySelectorAll("span")].find((element) =>
+            /^(Preview|预览)$/u.test((element.textContent || "").trim()),
+          );
           const bodyText = document.body?.innerText || "";
           return {
             documentLang: document.documentElement.lang,
             bridgeLocale: state?.locale ?? null,
             bridgeVscodeLanguage: state?.vscodeLanguage ?? null,
             bridgeRevision: state?.revision ?? null,
-            preset: document.querySelector(".cubgiG_seatLabel")?.textContent ?? null,
-            hasCaHome: Boolean(dock),
-            homeText: dock?.innerText ?? "",
+            preset:
+              document.querySelector(".cubgiG_seatLabel")?.textContent ??
+              document.querySelector('button[class*="_seat"]')?.textContent?.trim() ??
+              null,
+            hasCaHome: Boolean(caHeadline),
+            homeText: caHeadline?.innerText ?? "",
+            headlineSlotCount: document.querySelectorAll('[data-slot="conversation.hero.headline"]').length,
+            headlineSlotOwnedByCaMode:
+              headlineSlot?.getAttribute("data-plugin") === "@skill-studio-next/ca-mode",
+            previewBadgeText: previewBadge ? previewBadge.textContent.trim() : null,
+            themeSource: document.documentElement.dataset.dsThemeSource ?? null,
+            bodyBackground: getComputedStyle(document.body).backgroundColor,
+            headlineColor: caHeadline ? getComputedStyle(caHeadline).color : null,
+            nativeHeadlineStillVisible: /探索未至之境|Into the Unknown/u.test(bodyText),
+            conversationHeaderPresent: Boolean(document.querySelector('[data-slot="conversation.header"]')),
             guideText: document.querySelector('[data-composer-placeholder="true"]')?.textContent ?? "",
-            headlineStillNative: /探索未至之境|Into the Unknown/.test(bodyText),
+            composerPresent: Boolean(document.querySelector('[data-composer-input="true"]')),
           };
         })()`);
         lastObserved = value;
@@ -1778,11 +1837,31 @@ async function runAcceptance() {
         if (expectedLocale !== null && value.bridgeLocale !== expectedLocale) return null;
         if (value.bridgeLocale === "zh" && value.documentLang !== "zh-CN") return null;
         if (value.bridgeLocale === "en" && value.documentLang !== "en") return null;
+        if (value.headlineSlotCount !== 1 || value.previewBadgeText === null) return null;
         return value;
       }, 30_000);
       assertCondition(
         observed,
         `the CA Mode home or managed locale bridge did not become observable: ${JSON.stringify(lastObserved)}`,
+      );
+      const expectedZh =
+        observed.documentLang.toLowerCase().startsWith("zh") || observed.bridgeLocale === "zh";
+      assertCondition(
+        observed.headlineSlotOwnedByCaMode &&
+          observed.homeText.includes(expectedZh ? "CA 模式" : "CA Mode"),
+        `the official conversation.hero.headline layer did not render the CA title: ${JSON.stringify(observed)}`,
+      );
+      assertCondition(
+        observed.homeText.includes(expectedZh ? "从意图到执行" : "From Intent to Execution"),
+        `the official headline layer did not render the CA subtitle: ${JSON.stringify(observed)}`,
+      );
+      assertCondition(
+        observed.previewBadgeText !== null && observed.nativeHeadlineStillVisible === false,
+        `the native Preview badge or headline semantics regressed: ${JSON.stringify(observed)}`,
+      );
+      assertCondition(
+        observed.conversationHeaderPresent && observed.composerPresent,
+        `the native conversation header or composer is missing: ${JSON.stringify(observed)}`,
       );
       const dshScreenshot = await captureDshScreenshot("ca-home-dsh.png");
       const workbenchScreenshot = await captureScreenshot(
@@ -1793,13 +1872,510 @@ async function runAcceptance() {
       return {
         ...observed,
         expectedLocale,
+        expectedTitle: expectedZh ? "CA 模式" : "CA Mode",
+        expectedSubtitle: expectedZh ? "从意图到执行" : "From Intent to Execution",
         screenshots: { dsh: dshScreenshot, workbench: workbenchScreenshot },
-        note:
-          observed.headlineStillNative === true
-            ? "Native new-session headline is still present (pinned DSH has no official main-home headline slot)."
-            : "Native new-session headline was not detected by this probe.",
+        note: "DSH official conversation.hero.headline HOC wraps only the standalone blank-home headline; the native preview badge, conversation header, Workspace controls and composer remain.",
       };
     });
+  }
+  if (caProbe && caHeroDeep) {
+    const heroPreset = await runStep("GUI.17", async () => {
+      const facts = async () =>
+        await state.dsh.eval(`(() => {
+          const slot = document.querySelector('[data-slot="conversation.hero.headline"]');
+          const own = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+          const badge = [...document.querySelectorAll("span")].find((element) =>
+            /^(Preview|预览|预览版)$/u.test((element.textContent || "").trim()),
+          );
+          const composer = document.querySelector('[data-composer-input="true"]');
+          return {
+            slotText: slot ? slot.innerText : null,
+            caHeadlinePresent: Boolean(own),
+            previewBadge: badge ? badge.textContent.trim() : null,
+            headerPresent: Boolean(document.querySelector('[data-slot="conversation.header"]')),
+            composerPresent: Boolean(composer),
+            composerText: composer ? composer.innerText : null,
+            sameComposerNode:
+              Boolean(window.__ssnHeroDeepComposer) && window.__ssnHeroDeepComposer === composer,
+            sameHeaderNode:
+              Boolean(window.__ssnHeroDeepHeader) &&
+              window.__ssnHeroDeepHeader === document.querySelector('[data-slot="conversation.header"]'),
+          };
+        })()`);
+      const preset = async (label, expectedCa) => {
+        const opened = await state.dsh.eval(`(() => {
+          const seat = [...document.querySelectorAll("button")].find((button) =>
+            button.getAttribute("aria-haspopup") === "menu" && button.className.includes("seat"));
+          if (!seat) return null;
+          const current = (seat.textContent || "").trim();
+          seat.click();
+          return current;
+        })()`);
+        assertCondition(opened !== null, "the agent preset trigger was not found");
+        const picked = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const item = [...document.querySelectorAll('[role="menuitem"]')].find((entry) =>
+                (entry.textContent || "").trim().startsWith(${JSON.stringify(label)}));
+              if (!item) return false;
+              item.click();
+              return true;
+            })()`),
+          10_000,
+          200,
+        );
+        assertCondition(picked === true, `the ${label} agent preset was not offered`);
+        await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const slot = document.querySelector('[data-slot="conversation.hero.headline"]');
+              if (!slot) return false;
+              const caLayer = Boolean(document.querySelector('[data-skill-studio="ca-mode-headline"]'));
+              return ${expectedCa ? "caLayer && slot.innerText.includes('CA Mode')" : "!caLayer && slot.innerText.trim() !== ''"};
+            })()`),
+          15_000,
+          250,
+        );
+      };
+      const before = await facts();
+      const identity = async () =>
+        await state.dsh.eval(`(() => {
+          let current = null;
+          try {
+            current = JSON.parse(localStorage.getItem("dsh.sessions.current") || "null")?.sessionId ?? null;
+          } catch {
+            current = "parse-error";
+          }
+          return {
+            current,
+            rows: [...document.querySelectorAll('[data-row-key^="session:"]')].map((element) =>
+              element.getAttribute("data-row-key")),
+          };
+        })()`);
+      const identityBefore = await identity();
+      assertCondition(
+        before.caHeadlinePresent &&
+          before.slotText.includes("CA Mode") &&
+          before.previewBadge === "Preview",
+        `the CA headline was not visible before the preset switch: ${JSON.stringify(before)}`,
+      );
+      await state.dsh.eval(`(() => {
+        window.__ssnHeroDeepComposer = document.querySelector('[data-composer-input="true"]');
+        window.__ssnHeroDeepHeader = document.querySelector('[data-slot="conversation.header"]');
+        return Boolean(window.__ssnHeroDeepComposer && window.__ssnHeroDeepHeader);
+      })()`);
+      await typeIntoComposer(state.dsh, "CA hero draft probe (not sent)");
+      await preset("Standard mode", false);
+      const standard = await facts();
+      assertCondition(
+        standard.caHeadlinePresent === false &&
+          standard.slotText.trim() !== "" &&
+          standard.previewBadge === "Preview",
+        `the ordinary DSH blank home did not return: ${JSON.stringify(standard)}`,
+      );
+      assertCondition(
+        standard.headerPresent && standard.composerPresent && standard.sameComposerNode === true,
+        `the native header or composer identity was lost across the preset switch: ${JSON.stringify(standard)}`,
+      );
+      assertCondition(
+        standard.composerText.includes("CA hero draft probe"),
+        `the composer draft was lost across the preset switch: ${JSON.stringify(standard)}`,
+      );
+      await preset("CA Mode", true);
+      const restored = await facts();
+      assertCondition(
+        restored.caHeadlinePresent &&
+          restored.slotText.includes("From Intent to Execution") &&
+          restored.previewBadge === "Preview" &&
+          restored.headerPresent &&
+          restored.sameComposerNode === true &&
+          restored.sameHeaderNode === true,
+        `the CA headline or native shell did not survive switching back: ${JSON.stringify(restored)}`,
+      );
+      assertCondition(
+        restored.composerText.includes("CA hero draft probe"),
+        `the composer draft was lost after switching back: ${JSON.stringify(restored)}`,
+      );
+      await clickSelector(state.client, state.dsh.sessionId, composerSelector);
+      await pressKey(state.client, state.dsh.sessionId, {
+        key: "a",
+        code: "KeyA",
+        virtualKeyCode: 65,
+        modifiers: 2,
+      });
+      await pressKey(state.client, state.dsh.sessionId, {
+        key: "Backspace",
+        code: "Backspace",
+        virtualKeyCode: 8,
+      });
+      const cleared = await waitFor(
+        async () => {
+          const text = await state.dsh.eval(composerTextExpression);
+          return typeof text === "string" && text.trim() === "" ? true : null;
+        },
+        5_000,
+        200,
+      );
+      assertCondition(cleared === true, "the preset-switch draft probe could not be cleared");
+      const identityAfter = await identity();
+      return { before, standard, restored, cleared: true, identityBefore, identityAfter };
+    });
+    if (!heroPreset.ok) return;
+    heroDeepSessionStep = async () => {
+      const rows = async () =>
+        await state.dsh.eval(`(() =>
+          [...document.querySelectorAll('[data-row-key^="session:"]')].map((element) =>
+            element.getAttribute("data-row-key")))()`);
+      const headline = async () =>
+        await state.dsh.eval(`(() => {
+          const slot = document.querySelector('[data-slot="conversation.hero.headline"]');
+          const own = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+          const badge = [...document.querySelectorAll("span")].find((element) =>
+            /^(Preview|预览|预览版)$/u.test((element.textContent || "").trim()),
+          );
+          return {
+            text: slot ? slot.innerText : null,
+            caHeadlinePresent: Boolean(own),
+            previewBadge: badge ? badge.textContent.trim() : null,
+            headerPresent: Boolean(document.querySelector('[data-slot="conversation.header"]')),
+            composerPresent: Boolean(document.querySelector('[data-composer-input="true"]')),
+          };
+        })()`);
+      const switchTo = async (sessionId, expectCa) => {
+        const selector = `[data-row-key="session:${sessionId}"]`;
+        const clicked = await state.dsh.eval(`(() => {
+          const row = document.querySelector(${JSON.stringify(selector)});
+          if (!row) return false;
+          row.click();
+          return true;
+        })()`);
+        if (clicked !== true) {
+          const rowKeys = await rows();
+          assertCondition(
+            false,
+            `the Session row for ${sessionId} was not found; rows=${JSON.stringify(rowKeys)}; beforeRows=${JSON.stringify(beforeRows)}`,
+          );
+        }
+        const settled = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const caLayer = Boolean(document.querySelector('[data-skill-studio="ca-mode-headline"]'));
+              return ${expectCa ? "caLayer" : "!caLayer"};
+            })()`),
+          15_000,
+          200,
+        );
+        assertCondition(settled === true, `the Session did not switch to ${sessionId}`);
+      };
+      const beforeRows = await rows();
+      assertCondition(
+        beforeRows.length === 1 && beforeRows[0].startsWith("session:"),
+        `expected exactly one sidebar Session before New Session: ${JSON.stringify(beforeRows)}`,
+      );
+      const beforeId = beforeRows[0].slice("session:".length);
+      const clicked = await state.dsh.eval(`(() => {
+        const button = document.querySelector('button[class*="_newSession"]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assertCondition(clicked === true, "no New Session control was found");
+      const afterRows = await waitFor(
+        async () => {
+          const current = await rows();
+          return current.length > beforeRows.length ? current : null;
+        },
+        20_000,
+        250,
+      ).catch(() => null);
+      if (afterRows === null) {
+        const diagnostic = await state.dsh.eval(`(() => ({
+          rawCurrent: localStorage.getItem("dsh.sessions.current"),
+          rowKeys: [...document.querySelectorAll('[data-row-key^="session:"]')].map((element) =>
+            element.getAttribute("data-row-key")),
+          bodyHead: (document.body?.innerText ?? "").slice(0, 500),
+          newSessionButtons: [...document.querySelectorAll('button[class*="_newSession"]')].map((button) => {
+            const box = button.getBoundingClientRect();
+            return {
+              text: (button.textContent || "").trim().slice(0, 80),
+              disabled: button.disabled,
+              width: box.width,
+              height: box.height,
+              x: box.x,
+              y: box.y,
+            };
+          }),
+          dialogs: [...document.querySelectorAll('[role="dialog"]')].map((dialog) =>
+            (dialog.textContent || "").slice(0, 200)),
+          url: location.href,
+        }))()`);
+        assertCondition(
+          false,
+          `New Session did not select a new Session: ${JSON.stringify({ beforeId, beforeRows, diagnostic })}`,
+        );
+      }
+      const afterKey = afterRows.find((key) => !beforeRows.includes(key));
+      assertCondition(
+        typeof afterKey === "string" && afterKey.startsWith("session:"),
+        `New Session did not add a sidebar Session row: ${JSON.stringify({ beforeRows, afterRows })}`,
+      );
+      const afterId = afterKey.slice("session:".length);
+      const created = await headline();
+      assertCondition(
+        created.caHeadlinePresent &&
+          created.text.includes("CA Mode") &&
+          created.previewBadge === "Preview" &&
+          created.headerPresent &&
+          created.composerPresent,
+        `the new CA Session did not show the official hero: ${JSON.stringify(created)}`,
+      );
+      await switchTo(beforeId, false);
+      const restoredOld = await headline();
+      const restoredOldHasReply = await state.dsh.eval(
+        `document.body.innerText.includes(${JSON.stringify(replyToken)})`,
+      );
+      assertCondition(
+        restoredOld.caHeadlinePresent === false &&
+          restoredOld.headerPresent &&
+          restoredOld.composerPresent &&
+          restoredOldHasReply === true,
+        `switching back to the original conversation lost its native shell/history: ${JSON.stringify({ restoredOld, restoredOldHasReply })}`,
+      );
+      return {
+        beforeId,
+        createdSessionId: afterId,
+        beforeRowCount: beforeRows.length,
+        afterRowCount: afterRows.length,
+        created,
+        restoredOld,
+        restoredOldHasReply,
+      };
+    };
+    if (caOnly) {
+      await runStep("GUI.19", async () => {
+        const measure = async () =>
+          await state.dsh.eval(`(() => {
+            const root = document.documentElement;
+            const headline = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+            const badge = [...document.querySelectorAll("span")].find((el) =>
+              /^(Preview|预览|预览版)$/u.test((el.textContent ?? "").trim()),
+            );
+            const composer = document.querySelector('[data-composer-input="true"]');
+            const box = (element) => {
+              if (!element) return null;
+              const rect = element.getBoundingClientRect();
+              return {
+                x: rect.x,
+                y: rect.y,
+                width: rect.width,
+                height: rect.height,
+                right: rect.right,
+                bottom: rect.bottom,
+              };
+            };
+            return {
+              lang: root.lang,
+              themeSource: root.dataset.dsThemeSource ?? null,
+              bodyBackground: getComputedStyle(document.body).backgroundColor,
+              titleColor: headline ? getComputedStyle(headline).color : null,
+              headlineText: headline ? headline.innerText : null,
+              badgeText: badge ? badge.textContent.trim() : null,
+              headlineBox: box(headline),
+              badgeBox: box(badge),
+              composerBox: box(composer),
+              innerWidth: window.innerWidth,
+              scrollWidth: root.scrollWidth,
+              headerPresent: Boolean(document.querySelector('[data-slot="conversation.header"]')),
+              composerPresent: Boolean(composer),
+            };
+          })()`);
+        const clickText = async (text) =>
+          await state.dsh.eval(`(() => {
+            const button = [...document.querySelectorAll("button")].find((element) =>
+              (element.textContent || "").trim() === ${JSON.stringify(text)});
+            if (!button) return false;
+            button.click();
+            return true;
+          })()`);
+        const initial = await measure();
+        const workbenchWidthBefore = await evaluate(
+          state.client,
+          state.pageSession,
+          "window.innerWidth",
+        );
+        assertCondition(
+          initial.lang === "en" && initial.headlineText === "CA Mode\nFrom Intent to Execution",
+          `the initial English CA hero was not observable: ${JSON.stringify(initial)}`,
+        );
+        assertCondition(
+          initial.innerWidth <= 400 &&
+            initial.scrollWidth <= initial.innerWidth &&
+            initial.headlineBox !== null &&
+            initial.headlineBox.right <= initial.innerWidth &&
+            initial.badgeBox !== null &&
+            initial.badgeBox.right <= initial.innerWidth &&
+            initial.composerBox !== null &&
+            initial.composerBox.right <= initial.innerWidth,
+          `the narrow real VS Code Webview clipped the hero or overflowed: ${JSON.stringify(initial)}`,
+        );
+        const opened = await clickSelector(
+          state.client,
+          state.dsh.sessionId,
+          'button[aria-label="Account menu"]',
+        );
+        let settingsVia = null;
+        const settingsVisible = async () =>
+          await state.dsh.eval(`(() => [...document.querySelectorAll("button")].some((button) =>
+            (button.textContent || "").trim() === "Close"))()`);
+        if (opened !== null) {
+          const pickedSettings = await waitFor(
+            async () =>
+              await state.dsh.eval(`(() => {
+                const item = [...document.querySelectorAll('[role="menuitem"]')].find((element) =>
+                  (element.textContent || "").trim().startsWith("Settings"));
+                if (!item) return false;
+                item.click();
+                return true;
+              })()`),
+            3_000,
+            150,
+          ).catch(() => null);
+          if (pickedSettings === true) {
+            const visible = await waitFor(settingsVisible, 3_000, 150).catch(() => null);
+            if (visible === true) settingsVia = "account-menu";
+          }
+        }
+        if (settingsVia === null) {
+          await pressKey(state.client, state.dsh.sessionId, {
+            key: ",",
+            code: "Comma",
+            virtualKeyCode: 188,
+            modifiers: 3,
+          });
+          const visible = await waitFor(settingsVisible, 10_000, 200).catch(() => null);
+          if (visible === true) settingsVia = "shortcut";
+        }
+        if (settingsVia === null) {
+          const diagnostic = await state.dsh.eval(`(() => ({
+            menuItems: [...document.querySelectorAll('[role="menuitem"]')].map((element) =>
+              (element.textContent || "").trim().slice(0, 120)),
+            accountButtons: document.querySelectorAll('button[aria-label="Account menu"]').length,
+          }))()`);
+          assertCondition(
+            false,
+            `the DSH Settings surface did not open: ${JSON.stringify(diagnostic)}`,
+          );
+        }
+        const generalReady = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const button = [...document.querySelectorAll("button")].find((element) =>
+                (element.textContent || "").trim() === "General");
+              if (!button) return false;
+              button.click();
+              return true;
+            })()`),
+          10_000,
+          200,
+        ).catch(() => null);
+        assertCondition(generalReady === true, "the DSH Settings General section was not found");
+        const englishButton = await state.dsh.eval(`(() => {
+          const button = [...document.querySelectorAll("button")].find((element) =>
+            (element.textContent || "").trim() === "English");
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        assertCondition(englishButton === true, "the DSH Language control was not found");
+        const pickedChinese = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const item = [...document.querySelectorAll('[role="menuitem"]')].find((element) =>
+                (element.textContent || "").trim() === "中文");
+              if (!item) return false;
+              item.click();
+              return true;
+            })()`),
+          8_000,
+          200,
+        );
+        assertCondition(pickedChinese === true, "the DSH Chinese language option was not found");
+        const chineseApplied = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const headline = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+              return (
+                document.documentElement.lang.toLowerCase().startsWith("zh") &&
+                Boolean(headline) &&
+                headline.innerText.includes("CA 模式") &&
+                headline.innerText.includes("从意图到执行")
+              );
+            })()`),
+          10_000,
+          200,
+        );
+        assertCondition(chineseApplied === true, "the DSH Chinese locale did not reach the hero");
+        const chinese = await measure();
+        assertCondition(
+          chinese.headlineText.includes("CA 模式\n从意图到执行") &&
+            chinese.badgeText !== null &&
+            chinese.headerPresent &&
+            chinese.composerPresent,
+          `the Chinese CA hero lost its badge or native shell: ${JSON.stringify(chinese)}`,
+        );
+        const chineseButton = await clickText("中文");
+        assertCondition(chineseButton === true, "the DSH Chinese language control was not found");
+        const pickedEnglish = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const item = [...document.querySelectorAll('[role="menuitem"]')].find((element) =>
+                (element.textContent || "").trim() === "English");
+              if (!item) return false;
+              item.click();
+              return true;
+            })()`),
+          8_000,
+          200,
+        );
+        assertCondition(pickedEnglish === true, "the DSH English language option was not found");
+        const englishApplied = await waitFor(
+          async () =>
+            await state.dsh.eval(`(() => {
+              const headline = document.querySelector('[data-skill-studio="ca-mode-headline"]');
+              return (
+                document.documentElement.lang === "en" &&
+                Boolean(headline) &&
+                headline.innerText.includes("CA Mode") &&
+                headline.innerText.includes("From Intent to Execution")
+              );
+            })()`),
+          10_000,
+          200,
+        );
+        assertCondition(
+          englishApplied === true,
+          "the DSH English locale did not return the hero copy",
+        );
+        const closed = await state.dsh.eval(`(() => {
+          const button = [...document.querySelectorAll("button")].find((element) =>
+            /^(Close|关闭)$/u.test((element.textContent || "").trim()));
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        assertCondition(closed === true, "the DSH Settings Close control was not found");
+        await delay(300);
+        const afterEnglish = await measure();
+        assertCondition(
+          afterEnglish.headlineText === "CA Mode\nFrom Intent to Execution" &&
+            afterEnglish.headerPresent &&
+            afterEnglish.composerPresent,
+          `the English CA hero was lost after closing Settings: ${JSON.stringify(afterEnglish)}`,
+        );
+        return { initial, chinese, afterEnglish, workbenchWidthBefore };
+      });
+    }
   }
   if (caProbe && caOnly) return;
 
@@ -1908,6 +2484,12 @@ async function runAcceptance() {
   }
 
   if (!replyStep.ok) return;
+
+  if (heroDeepSessionStep !== null) {
+    const deepSession = await runStep("GUI.18", heroDeepSessionStep);
+    if (!deepSession.ok) return;
+    if (caHeroDeepOnly) return;
+  }
 
   await runStep("GUI.11", async () => {
     const initial = await waitForBridgeState(
