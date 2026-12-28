@@ -48,7 +48,7 @@
  *     cookie, the launch token or the adapter secret.
  */
 
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import { performance } from "node:perf_hooks";
@@ -160,6 +160,11 @@ export interface LocalAdapterOptions {
    * here and records the B plugin's observed DSH locale acknowledgement.
    */
   localeBridge?: LocaleBridge;
+  /**
+   * Retain a bounded per-request trace for acceptance diagnostics only.
+   * Zero (the default) disables trace collection entirely.
+   */
+  requestTraceLimit?: number;
 }
 
 /** The theme bridge surface the adapter serves (kept `vscode`-free). */
@@ -203,6 +208,30 @@ export interface AdapterHealth {
 /** Traffic counters are diagnostics, not control flow. */
 export type AdapterStats = Record<string, number>;
 
+export interface AdapterRequestTrace {
+  requestId: string;
+  method: string;
+  resourceClass: "document" | "asset" | "plugin" | "api" | "other";
+  routePattern: string;
+  requestStartedAtEpochMs: number;
+  responseHeadersMs: number | null;
+  firstByteMs: number | null;
+  upstreamCompleteMs: number | null;
+  downstreamCompleteMs: number | null;
+  status: number | null;
+  contentType: string | null;
+  contentLength: string | null;
+  contentEncoding: string | null;
+  cacheControl: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  vary: string | null;
+  responseBytes: number;
+  concurrentRequestsAtStart: number;
+  outcome: "complete" | "upstream-error" | "downstream-aborted";
+  cacheObservation: "unknown-at-adapter";
+}
+
 /** The loopback bridge in front of one authenticated DSH host. */
 export interface LocalAdapter {
   origin: string;
@@ -221,6 +250,8 @@ export interface LocalAdapter {
   secret: string;
   health(): Promise<AdapterHealth>;
   stats(): AdapterStats;
+  /** Sanitized, bounded per-request traces. Empty when collection is disabled. */
+  requestTraces(): AdapterRequestTrace[];
   /** True when `url` belongs to this adapter instance. */
   owns(url: string): boolean;
   dispose(): void;
@@ -375,6 +406,9 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const themeBridge = options.themeBridge;
   const workspaceBridge = options.workspaceBridge;
   const localeBridge = options.localeBridge;
+  const requestTraceLimit = Math.max(0, Math.min(512, Math.floor(options.requestTraceLimit ?? 0)));
+  const requestTraces: AdapterRequestTrace[] = [];
+  let activeUpstreamRequests = 0;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -761,6 +795,63 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     bump(`${timingBucket}Requests`);
     if (timingBucket === "asset" || timingBucket === "plugin") bump("assets");
     const requestStartedAt = performance.now();
+    const trace: AdapterRequestTrace | null =
+      requestTraceLimit === 0
+        ? null
+        : {
+            requestId: randomUUID(),
+            method: incoming.method ?? "GET",
+            resourceClass: timingBucket,
+            routePattern:
+              timingBucket === "document"
+                ? "/"
+                : timingBucket === "asset"
+                  ? "/assets/*"
+                  : timingBucket === "plugin"
+                    ? "/plugins/*"
+                    : timingBucket === "api"
+                      ? "/api/*"
+                      : "/*",
+            requestStartedAtEpochMs: Date.now(),
+            responseHeadersMs: null,
+            firstByteMs: null,
+            upstreamCompleteMs: null,
+            downstreamCompleteMs: null,
+            status: null,
+            contentType: null,
+            contentLength: null,
+            contentEncoding: null,
+            cacheControl: null,
+            etag: null,
+            lastModified: null,
+            vary: null,
+            responseBytes: 0,
+            concurrentRequestsAtStart: activeUpstreamRequests + 1,
+            outcome: "complete",
+            cacheObservation: "unknown-at-adapter",
+          };
+    activeUpstreamRequests += 1;
+    let traceFinalized = false;
+    const finalizeTrace = (outcome: AdapterRequestTrace["outcome"]): void => {
+      if (traceFinalized) return;
+      traceFinalized = true;
+      activeUpstreamRequests = Math.max(0, activeUpstreamRequests - 1);
+      if (trace === null) return;
+      trace.outcome = outcome;
+      if (requestTraceLimit > 0) {
+        requestTraces.push(trace);
+        if (requestTraces.length > requestTraceLimit) requestTraces.splice(0, requestTraces.length - requestTraceLimit);
+      }
+    };
+    if (trace !== null) {
+      response.once("finish", () => {
+        trace.downstreamCompleteMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+        finalizeTrace("complete");
+      });
+      response.once("close", () => {
+        if (!response.writableFinished) finalizeTrace("downstream-aborted");
+      });
+    }
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
     headers.cookie = host.cookie;
@@ -777,6 +868,22 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       },
       (upstreamResponse) => {
         const headersMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+        if (trace !== null) {
+          trace.responseHeadersMs = headersMs;
+          trace.status = upstreamResponse.statusCode ?? null;
+          const responseHeader = (name: string): string | null => {
+            const value = upstreamResponse.headers[name];
+            const text = Array.isArray(value) ? value[0] : value;
+            return typeof text === "string" ? text.slice(0, 256) : null;
+          };
+          trace.contentType = responseHeader("content-type");
+          trace.contentLength = responseHeader("content-length");
+          trace.contentEncoding = responseHeader("content-encoding");
+          trace.cacheControl = responseHeader("cache-control");
+          trace.etag = responseHeader("etag");
+          trace.lastModified = responseHeader("last-modified");
+          trace.vary = responseHeader("vary");
+        }
         addTiming("upstreamHeadersMsTotal", headersMs);
         maxTiming("upstreamHeadersMsMax", headersMs);
         addTiming(`${timingBucket}HeadersMsTotal`, headersMs);
@@ -784,6 +891,12 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         let responseBytes = 0;
         upstreamResponse.on("data", (chunk: Buffer) => {
           responseBytes += chunk.length;
+          if (trace !== null) {
+            if (trace.firstByteMs === null) {
+              trace.firstByteMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+            }
+            trace.responseBytes = responseBytes;
+          }
         });
         upstreamResponse.on("end", () => {
           const completeMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
@@ -792,6 +905,10 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
           addTiming(`${timingBucket}CompleteMsTotal`, completeMs);
           maxTiming(`${timingBucket}CompleteMsMax`, completeMs);
           addTiming(`${timingBucket}Bytes`, responseBytes);
+          if (trace !== null) {
+            trace.upstreamCompleteMs = completeMs;
+            trace.responseBytes = responseBytes;
+          }
         });
         // The document is proxied byte-for-byte: no injection, no rewrite.
         response.writeHead(
@@ -807,6 +924,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       upstream.destroy(new Error("the DSH host did not answer within 120 s")),
     );
     upstream.on("error", (error) => {
+      finalizeTrace("upstream-error");
       const message = error instanceof Error ? error.message : String(error);
       bump("failures");
       log("adapter.upstream-error", { message });
@@ -954,6 +1072,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     secret,
     health,
     stats: () => ({ ...counters }),
+    requestTraces: () => requestTraces.map((trace) => ({ ...trace })),
     /** True when `url` belongs to this adapter instance (for diagnostics/tests). */
     owns(url: string): boolean {
       try {
