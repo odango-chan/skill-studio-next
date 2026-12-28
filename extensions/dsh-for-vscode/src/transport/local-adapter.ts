@@ -406,7 +406,10 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const themeBridge = options.themeBridge;
   const workspaceBridge = options.workspaceBridge;
   const localeBridge = options.localeBridge;
-  const requestTraceLimit = Math.max(0, Math.min(512, Math.floor(options.requestTraceLimit ?? 0)));
+  const configuredTraceLimit = options.requestTraceLimit ?? 0;
+  const requestTraceLimit = Number.isFinite(configuredTraceLimit)
+    ? Math.max(0, Math.min(512, Math.floor(configuredTraceLimit)))
+    : 0;
   const requestTraces: AdapterRequestTrace[] = [];
   let activeUpstreamRequests = 0;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
@@ -840,7 +843,9 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       trace.outcome = outcome;
       if (requestTraceLimit > 0) {
         requestTraces.push(trace);
-        if (requestTraces.length > requestTraceLimit) requestTraces.splice(0, requestTraces.length - requestTraceLimit);
+        if (requestTraces.length > requestTraceLimit) {
+          requestTraces.splice(0, requestTraces.length - requestTraceLimit);
+        }
       }
     };
     response.once("finish", () => {
