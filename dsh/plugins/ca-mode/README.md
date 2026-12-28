@@ -17,7 +17,7 @@ It is intentionally small:
   with `zh` and `en` dictionaries and follows the active DSH locale through the
   official `ctx.locale` service. In a blank Session using the `ca` preset it
   contributes the composer guide through `conversation.input.placeholder`. Only
-  on a stable DSH release `0.4.0` or newer whose runtime also declares the
+  on DSH `0.4.0.RC1` or newer whose runtime also declares the
   official root-scoped `conversation.hero.headline` HOC Slot does it register a
   layer in that Slot. That layer replaces only the standalone blank-home headline with the
   localized CA Mode title and subtitle. The native Preview badge,
@@ -86,8 +86,10 @@ compatibility series remains `0.2.2`.
 
 The client gate is intentionally stricter than "the Slot exists":
 
-- `window.__DSH_BOOT__.release.version` must be a stable release at or above
-  `0.4.0` (prereleases such as `0.4.0-alpha.1` and `0.4.0-rc.1` are not eligible);
+- `window.__DSH_BOOT__.release.version` must be at or above `0.4.0.RC1`.
+  Both DSH's display spelling (`0.4.0.RC1`) and SemVer spelling
+  (`0.4.0-rc.1`) are accepted; RC1 itself and later prerelease/stable versions
+  qualify, while earlier alpha/beta/RC builds do not.
 - `slots.inject("conversation.hero.headline", ...)` must actually observe the
   official declaration at runtime. A future `0.4.x` build without the Slot
   stays native because registration never runs.
@@ -95,10 +97,10 @@ The client gate is intentionally stricter than "the Slot exists":
 On every ineligible build only the native headline is rendered. The bundle does
 not fall back to shadowing `main.conversation`, calling `conversation.content`
 itself, DOM/CSS injection or a private interface. `SUPPORTED_DSH_SERIES` is not
-changed by this gate; a real stable-0.4.0 VS Code Webview activation,
-disable/enable/uninstall and a separate DSH-series support upgrade remain
-required. The previously recorded `0.4.0-alpha.1` evidence is historical
-pre-gate compatibility evidence, not the behavior of this gated build.
+changed by this gate. Runtime capability is still checked independently: the
+official Slot must actually be declared before the Hero layer is registered.
+The previously recorded `0.4.0-alpha.1` evidence remains historical evidence
+for the earlier API shape, not acceptance of the new RC1 minimum.
 
 DSH currently stores user-declared Agent Preset metadata as plain strings and
 localizes only shipped preset ids. The `ca` preset uses the English fallback
