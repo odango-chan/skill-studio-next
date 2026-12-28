@@ -91,6 +91,21 @@ export interface SharedHostClientOptions {
   maxBackoffMs?: number;
 }
 
+interface RpcTransportTiming {
+  requestId: string;
+  requestStartedAtEpochMs: number;
+  responseHeadersAtEpochMs: number;
+  responseCompleteAtEpochMs: number;
+  clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
+  socketAssignedMs: number | null;
+  socketConnectMs: number | null;
+  requestFlushedMs: number | null;
+  responseHeadersMs: number | null;
+  responseCompleteMs: number | null;
+  responseParseMs: number | null;
+  reusedSocket: boolean | null;
+}
+
 class RpcError extends Error {
   readonly code: string;
   readonly status: number;
@@ -133,52 +148,13 @@ export class SharedHostClient {
   private hostRequested = false;
   private closed = false;
   private registerInFlight: Promise<void> | null = null;
-  private lastRegistrationTransportTiming: {
-    requestId: string;
-    requestStartedAtEpochMs: number;
-    responseHeadersAtEpochMs: number;
-    responseCompleteAtEpochMs: number;
-    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
-    socketAssignedMs: number | null;
-    socketConnectMs: number | null;
-    requestFlushedMs: number | null;
-    responseHeadersMs: number | null;
-    responseCompleteMs: number | null;
-    responseParseMs: number | null;
-    reusedSocket: boolean | null;
-  } | null = null;
-  private lastWindowContextTransportTiming: {
-    requestId: string;
-    requestStartedAtEpochMs: number;
-    responseHeadersAtEpochMs: number;
-    responseCompleteAtEpochMs: number;
-    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
-    socketAssignedMs: number | null;
-    socketConnectMs: number | null;
-    requestFlushedMs: number | null;
-    responseHeadersMs: number | null;
-    responseCompleteMs: number | null;
-    responseParseMs: number | null;
-    reusedSocket: boolean | null;
-  } | null = null;
+  private lastRegistrationTransportTiming: RpcTransportTiming | null = null;
+  private lastWindowContextTransportTiming: RpcTransportTiming | null = null;
   private lastRegistrationTiming: {
     upgradeWaitMs: number;
     registerRpcMs: number | null;
     requestToLeaseMs?: number | null;
-    rpcTransportTiming?: {
-      requestId: string;
-    requestStartedAtEpochMs: number;
-    responseHeadersAtEpochMs: number;
-    responseCompleteAtEpochMs: number;
-    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
-    socketAssignedMs: number | null;
-      socketConnectMs: number | null;
-      requestFlushedMs: number | null;
-      responseHeadersMs: number | null;
-      responseCompleteMs: number | null;
-      responseParseMs: number | null;
-      reusedSocket: boolean | null;
-    } | null;
+    rpcTransportTiming?: RpcTransportTiming | null;
     totalMs: number;
     path: "existing" | "spawned";
   } | null = null;
@@ -1091,20 +1067,7 @@ export class SharedHostClient {
       totalMs: number;
       path: "existing" | "spawned";
     } | null;
-    windowContextTransportTiming: {
-      requestId: string;
-    requestStartedAtEpochMs: number;
-    responseHeadersAtEpochMs: number;
-    responseCompleteAtEpochMs: number;
-    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
-    socketAssignedMs: number | null;
-      socketConnectMs: number | null;
-      requestFlushedMs: number | null;
-      responseHeadersMs: number | null;
-      responseCompleteMs: number | null;
-      responseParseMs: number | null;
-      reusedSocket: boolean | null;
-    } | null;
+    windowContextTransportTiming: RpcTransportTiming | null;
   } | null {
     return this.lease === null
       ? null
