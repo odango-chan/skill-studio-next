@@ -721,6 +721,7 @@ export class DshInstanceManager {
       }
       this.log("instance.ensure.stale-host", { instanceId: this.record.instanceId, pid });
       this.hostInfo = null;
+
       this.authenticatedHostCache = null;
       this.ownsHost = false;
     }
@@ -783,7 +784,8 @@ export class DshInstanceManager {
     // registry remains the durable source while unresolved records are checked.
     this.record = null;
     this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+    this.authenticatedHostCache = null;
     this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
     // instance) may the janitor touch stale records.
@@ -1539,6 +1541,7 @@ export class DshInstanceManager {
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
+
       this.authenticatedHostCache = null;
       this.ownsHost = false;
       const reason = recordStop?.reason ?? hostStop?.reason ?? "unknown";
@@ -1563,6 +1566,7 @@ export class DshInstanceManager {
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
+
       this.authenticatedHostCache = null;
       this.ownsHost = false;
       this.log("instance.start-failure.metadata-pending", {
@@ -1577,7 +1581,8 @@ export class DshInstanceManager {
     }
     this.record = null;
     this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+    this.authenticatedHostCache = null;
     this.ownsHost = false;
     this.log("instance.start-failure.cleaned", { instanceId, error: launchError.message });
     throw launchError;
@@ -3084,7 +3089,8 @@ export class DshInstanceManager {
           if (exitConfirmed) {
             this.record = null;
             this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+            this.authenticatedHostCache = null;
             this.ownsHost = false;
           }
           return { ...stop, exitConfirmed };
@@ -3126,13 +3132,15 @@ export class DshInstanceManager {
         if (cleaned) {
           this.record = null;
           this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+          this.authenticatedHostCache = null;
           this.ownsHost = false;
         } else {
           // Process exit is proven, but metadata cleanup is pending: it is no
           // longer a running host, yet the record/token stay for retry.
           this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+          this.authenticatedHostCache = null;
           this.ownsHost = false;
           this.record = this.registry.get(currentRecord.instanceId) ?? currentRecord;
           await this.markCleanupPendingBestEffort(
@@ -3155,7 +3163,8 @@ export class DshInstanceManager {
       if (exitConfirmed) {
         this.record = null;
         this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+        this.authenticatedHostCache = null;
         this.ownsHost = false;
       } else {
         this.log("instance.stop.unproven-no-record", {
@@ -3229,6 +3238,7 @@ export class DshInstanceManager {
       }
       this.record = null;
       this.hostInfo = null;
+
       this.authenticatedHostCache = null;
       this.ownsHost = false;
       const host = await this.ensureInstanceHeld(lifecycle.fence);
@@ -3834,7 +3844,8 @@ export class DshInstanceManager {
     }
     this.record = null;
     this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+    this.authenticatedHostCache = null;
     this.ownsHost = false;
   }
 
@@ -4047,7 +4058,8 @@ export class DshInstanceManager {
     }
     this.log("instance.exited", { code, signal });
     this.hostInfo = null;
-      this.authenticatedHostCache = null;
+
+    this.authenticatedHostCache = null;
     this.ownsHost = false;
     this.lastError = `DSH instance exited (${signal ?? code})`;
     if (recordAtExit) {
