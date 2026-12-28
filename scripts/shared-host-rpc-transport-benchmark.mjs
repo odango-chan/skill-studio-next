@@ -213,7 +213,8 @@ async function measureCold(protocol, endpoint) {
   for (let i = 0; i < COLD_SAMPLES; i++) {
     const start = performance.now();
     if (protocol === "http") {
-      await httpRequest(endpoint, makeMessage(), new http.Agent({ keepAlive: false }));
+      const agent = new http.Agent({ keepAlive: false });
+      try { await httpRequest(endpoint, makeMessage(), agent); } finally { agent.destroy(); }
     } else {
       const client = await connectIpc(endpoint);
       await client.request(makeMessage());
@@ -306,7 +307,7 @@ function httpRequestWithToken(port, message, agent, token) {
 
 async function main() {
   if (process.argv[2] === "--worker") {
-    await worker(process.argv[3], process.argv[4].includes(":") && process.platform === "win32" ? process.argv[4] : Number(process.argv[4]), Number(process.argv[5]));
+    await worker(process.argv[3], process.platform === "win32" ? process.argv[4] : Number(process.argv[4]), Number(process.argv[5]));
     return;
   }
 
