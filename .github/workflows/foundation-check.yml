@@ -191,7 +191,7 @@ jobs:
           const args = ["--user-data-dir", resolve(process.env.RUNNER_TEMP, "ssn-user"), "--extensions-dir", resolve(process.env.RUNNER_TEMP, "ssn-extensions")];
           execFileSync(code, [...args, "--install-extension", resolve(dir, vsix), "--force"], { stdio: "inherit" });
           const installed = execFileSync(code, [...args, "--list-extensions"], { encoding: "utf8" });
-          if (!installed.trim().split(/\\s+/).includes("odango-chan.skill-studio-dsh")) throw new Error("DSH extension not installed");
+          if (!installed.trim().split(/\s+/).includes("odango-chan.skill-studio-dsh")) throw new Error("DSH extension not installed");
           console.log(process.platform, process.arch, installed);
           NODE
 
