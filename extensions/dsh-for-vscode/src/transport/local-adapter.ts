@@ -51,6 +51,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
+import { performance } from "node:perf_hooks";
 import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { LOCALE_ACK_PATH, LOCALE_STATE_PATH } from "../locale/protocol.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
@@ -395,6 +396,39 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     webSocketOpens: 0,
     refused: 0,
     failures: 0,
+    upstreamHeadersMsTotal: 0,
+    upstreamHeadersMsMax: 0,
+    upstreamCompleteMsTotal: 0,
+    upstreamCompleteMsMax: 0,
+    documentRequests: 0,
+    documentHeadersMsTotal: 0,
+    documentHeadersMsMax: 0,
+    documentCompleteMsTotal: 0,
+    documentCompleteMsMax: 0,
+    documentBytes: 0,
+    assetRequests: 0,
+    assetHeadersMsTotal: 0,
+    assetHeadersMsMax: 0,
+    assetCompleteMsTotal: 0,
+    assetCompleteMsMax: 0,
+    assetBytes: 0,
+    pluginRequests: 0,
+    pluginHeadersMsTotal: 0,
+    pluginHeadersMsMax: 0,
+    pluginCompleteMsTotal: 0,
+    pluginCompleteMsMax: 0,
+    pluginBytes: 0,
+    apiHeadersMsTotal: 0,
+    apiHeadersMsMax: 0,
+    apiCompleteMsTotal: 0,
+    apiCompleteMsMax: 0,
+    apiBytes: 0,
+    otherRequests: 0,
+    otherHeadersMsTotal: 0,
+    otherHeadersMsMax: 0,
+    otherCompleteMsTotal: 0,
+    otherCompleteMsMax: 0,
+    otherBytes: 0,
   };
   const bump = (name: string): void => {
     counters[name] = (counters[name] ?? 0) + 1;
@@ -708,8 +742,20 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     }
 
     bump("requests");
-    if (suffix.startsWith("/assets/") || suffix.startsWith("/plugins/")) bump("assets");
-    if (suffix.startsWith("/api/")) bump("apiRequests");
+    const timingBucket =
+      suffix === "/" || suffix === "/index.html"
+        ? "document"
+        : suffix.startsWith("/assets/")
+          ? "asset"
+          : suffix.startsWith("/plugins/")
+            ? "plugin"
+            : suffix.startsWith("/api/")
+              ? "api"
+              : "other";
+    bump(`${timingBucket}Requests`);
+    if (timingBucket === "asset" || timingBucket === "plugin") bump("assets");
+    if (timingBucket === "api") bump("apiRequests");
+    const requestStartedAt = performance.now();
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
     headers.cookie = host.cookie;
@@ -725,6 +771,29 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         headers,
       },
       (upstreamResponse) => {
+        const headersMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+        counters.upstreamHeadersMsTotal += headersMs;
+        counters.upstreamHeadersMsMax = Math.max(counters.upstreamHeadersMsMax, headersMs);
+        counters[`${timingBucket}HeadersMsTotal`] += headersMs;
+        counters[`${timingBucket}HeadersMsMax`] = Math.max(
+          counters[`${timingBucket}HeadersMsMax`],
+          headersMs,
+        );
+        let responseBytes = 0;
+        upstreamResponse.on("data", (chunk: Buffer) => {
+          responseBytes += chunk.length;
+        });
+        upstreamResponse.on("end", () => {
+          const completeMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+          counters.upstreamCompleteMsTotal += completeMs;
+          counters.upstreamCompleteMsMax = Math.max(counters.upstreamCompleteMsMax, completeMs);
+          counters[`${timingBucket}CompleteMsTotal`] += completeMs;
+          counters[`${timingBucket}CompleteMsMax`] = Math.max(
+            counters[`${timingBucket}CompleteMsMax`],
+            completeMs,
+          );
+          counters[`${timingBucket}Bytes`] += responseBytes;
+        });
         // The document is proxied byte-for-byte: no injection, no rewrite.
         response.writeHead(
           upstreamResponse.statusCode ?? 502,
