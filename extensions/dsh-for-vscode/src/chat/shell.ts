@@ -74,6 +74,8 @@ export interface ShellOptions {
   nonce: string;
   /** `webview.cspSource` of the hosting Webview; may be empty. */
   cspSource: string;
+  /** Per-document id echoed by shell-ready to reject stale Webview messages. */
+  renderId?: string;
   /** Extension version reported with `shell-ready` (for diagnostics only). */
   version: string;
   /**
@@ -244,6 +246,10 @@ export function renderShell(options: ShellOptions): string {
     throw new TypeError("renderShell() received an unsafe webview cspSource");
   }
   const version = typeof options.version === "string" ? options.version : "";
+  const renderId = typeof options.renderId === "string" ? options.renderId : nonce;
+  if (!/^[A-Za-z0-9_-]{8,128}$/u.test(renderId)) {
+    throw new TypeError("renderShell() requires a safe per-render id");
+  }
   const frameUrl = normalizeFrameUrl(options.frameUrl);
   const title =
     typeof options.title === "string" && options.title !== "" ? options.title : DEFAULT_TITLE;
@@ -566,7 +572,7 @@ export function renderShell(options: ShellOptions): string {
     });
   });
 
-  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)} });
+  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)}, renderId: ${scriptLiteral(renderId)} });
 </script>
 </body>
 </html>`;
