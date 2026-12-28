@@ -355,7 +355,7 @@ class InspectorClient {
         return;
       }
       if (typeof message.method === "string") {
-        this.eventHandler?.(message.method, message.params ?? {});
+        this.eventHandler?.(message.method, message.params ?? {}, message.sessionId);
         return;
       }
       if (typeof message.id !== "number") return;
@@ -399,7 +399,7 @@ class InspectorClient {
     return client;
   }
 
-  send(method, params = {}, timeoutMs = 30_000) {
+  send(method, params = {}, timeoutMs = 30_000, sessionId = undefined) {
     return new Promise((resolve, reject) => {
       const id = ++this.nextId;
       const timer = setTimeout(() => {
@@ -417,7 +417,7 @@ class InspectorClient {
         },
       });
       try {
-        this.socket.send(JSON.stringify({ id, method, params }));
+        this.socket.send(JSON.stringify({ id, method, params, sessionId }));
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -485,7 +485,9 @@ class BrowserNetworkRecorder {
     this.lifecycle = [];
     this.eventCounts = {};
     this.droppedRequests = 0;
-    this.client.eventHandler = (method, params) => this.onEvent(method, params);
+    this.childTargets = new Map();
+    this.client.eventHandler = (method, params, sessionId) =>
+      this.onEvent(method, params, sessionId);
   }
 
   static async connect(port, timeoutMs = 10_000, expectedWorkspaceName = null) {
@@ -543,16 +545,43 @@ class BrowserNetworkRecorder {
     await client.send("Page.enable");
     await client.send("Page.setLifecycleEventsEnabled", { enabled: true });
     await client.send("Performance.enable");
+    await client.send("Target.setAutoAttach", {
+      autoAttach: true,
+      waitForDebuggerOnStart: false,
+      flatten: true,
+    });
     return recorder;
   }
 
-  onEvent(method, params) {
+  onEvent(method, params, sessionId) {
+    if (method === "Target.attachedToTarget") {
+      const child = params.sessionId;
+      const target = { type: params.targetInfo?.type ?? "unknown", enabled: false };
+      this.childTargets.set(child, target);
+      void (async () => {
+        try {
+          await this.client.send("Network.enable", {}, 5_000, child);
+          target.enabled = true;
+          await this.client.send(
+            "Target.setAutoAttach",
+            { autoAttach: true, waitForDebuggerOnStart: false, flatten: true },
+            5_000,
+            child,
+          );
+        } catch {
+          target.attachError = true;
+        }
+      })();
+      return;
+    }
+    const requestKey = `${sessionId ?? "root"}:${params.requestId}`;
     this.eventCounts[method] = (this.eventCounts[method] ?? 0) + 1;
     if (method === "Network.requestWillBeSent") {
       const resourceType = params.type ?? "Other";
       const safeUrl = safeCdpResourceUrl(params.request?.url ?? "", resourceType);
       const row = {
         requestId: randomUUID(),
+        targetType: this.childTargets.get(sessionId)?.type ?? "workbench",
         resourceType,
         initiatorType: params.initiator?.type ?? "other",
         routePattern: safeUrl.routePattern,
@@ -567,13 +596,13 @@ class BrowserNetworkRecorder {
         responseHeaders: {},
         failure: null,
       };
-      this.requests.set(params.requestId, row);
+      this.requests.set(requestKey, row);
       if (this.rows.length < 2_000) this.rows.push(row);
       else this.droppedRequests += 1;
       return;
     }
     if (method === "Network.responseReceived") {
-      const row = this.requests.get(params.requestId);
+      const row = this.requests.get(requestKey);
       if (!row) return;
       const response = params.response ?? {};
       row.status = Number.isFinite(response.status) ? response.status : null;
@@ -593,23 +622,23 @@ class BrowserNetworkRecorder {
       return;
     }
     if (method === "Network.loadingFinished") {
-      const row = this.requests.get(params.requestId);
+      const row = this.requests.get(requestKey);
       if (row) {
         row.encodedDataLength = Number.isFinite(params.encodedDataLength)
           ? params.encodedDataLength
           : null;
         row.finishedAtEpochMs = Date.now();
       }
-      this.requests.delete(params.requestId);
+      this.requests.delete(requestKey);
       return;
     }
     if (method === "Network.loadingFailed") {
-      const row = this.requests.get(params.requestId);
+      const row = this.requests.get(requestKey);
       if (row) {
         row.failure = params.errorText === "net::ERR_ABORTED" ? "aborted" : "network-error";
         row.finishedAtEpochMs = Date.now();
       }
-      this.requests.delete(params.requestId);
+      this.requests.delete(requestKey);
       return;
     }
     if (method === "Page.lifecycleEvent" && this.lifecycle.length < 256) {
@@ -655,6 +684,7 @@ class BrowserNetworkRecorder {
       requestCount: this.rows.length,
       droppedRequests: this.droppedRequests,
       eventCounts: this.eventCounts,
+      childTargets: [...this.childTargets.values()],
       cache: {
         disk: this.rows.filter((row) => row.fromDiskCache).length,
         serviceWorker: this.rows.filter((row) => row.fromServiceWorker).length,
