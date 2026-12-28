@@ -808,10 +808,7 @@ function windowContextWork(directory, leaseId, requestId = null) {
         if (entry.leaseId === leaseId) lookup = entry;
       } else if (rpc === null && line.includes(" sharedHost.rpc.window-context-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (
-          entry.leaseId === leaseId &&
-          (requestId === null || entry.requestId === requestId)
-        ) {
+        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) {
           rpc = entry;
         }
       }
@@ -1744,9 +1741,8 @@ async function main() {
         frameFacts.lease?.leaseId,
         windowContextTransportTiming?.requestId ?? null,
       );
-      const correlateRpc = (client, server) => {
-        const rpc = server?.rpcServerTiming ?? server;
-        return client && rpc
+      const correlateRpc = (client, rpc) => {
+        return client?.requestId && client.requestId === rpc?.requestId
           ? {
               requestToServerArrivalMs:
                 typeof rpc.requestArrivalEpochMs === "number" &&
@@ -1770,11 +1766,11 @@ async function main() {
       };
       const registrationRpcCorrelation = correlateRpc(
         registrationTransportTiming,
-        supervisorRegistration,
+        supervisorRegistration?.rpcServerTiming,
       );
       const windowContextRpcCorrelation = correlateRpc(
         windowContextTransportTiming,
-        supervisorWindowContext,
+        supervisorWindowContext?.rpcServer,
       );
       const sample = {
         cycle,
@@ -1816,6 +1812,38 @@ async function main() {
         workspaceSynced: readyFacts.workspaceSync?.state === "SYNCED",
       };
       warmReloadSamples.push(sample);
+      // Keep the timing evidence visible even when the lifecycle record is truncated.
+      const phases = (client, rpc, gaps) => ({
+        connect: client?.socketConnectMs,
+        flush: client?.requestFlushedMs,
+        complete: client?.responseCompleteMs,
+        arrival: gaps?.requestToServerArrivalMs,
+        dispatch: rpc?.dispatchMs,
+        write: rpc?.responseWriteToFinishMs,
+        headersGap: gaps?.serverFinishToClientHeadersMs,
+        completeGap: gaps?.serverFinishToClientCompleteMs,
+        clientLoopMax: gaps?.clientEventLoopDelay?.maxMs,
+        serverLoopMax: gaps?.serverEventLoopDelay?.maxMs,
+      });
+      const timing = {
+        cycle,
+        leaseAdoptionMs,
+        windowContextMs,
+        warmAttachMs,
+        shellReadyMs: sample.shellReadyMs,
+        shellReadyTotalMs,
+        register: phases(
+          registrationTransportTiming,
+          supervisorRegistration?.rpcServerTiming,
+          registrationRpcCorrelation,
+        ),
+        window: phases(
+          windowContextTransportTiming,
+          supervisorWindowContext?.rpcServer,
+          windowContextRpcCorrelation,
+        ),
+      };
+      console.log("WARM_RPC_MS", JSON.stringify(timing));
       const samplePassed =
         sameHost &&
         sameSession &&
