@@ -155,6 +155,18 @@ describe("C3 WorkspaceSync", () => {
     expect(h.sync.lastObservedSessionId()).toBeNull();
   });
 
+  it("clears a Session observation when the LocalAdapter generation changes", () => {
+    const h = harness([root("/work/a")]);
+    connected(h);
+    h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "session-1" });
+    expect(h.sync.lastObservedSessionId()).toBe("session-1");
+
+    h.sync.setBridge(false, null);
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+    h.sync.setBridge(true, "instance-2");
+    expect(h.sync.lastObservedSessionId()).toBeNull();
+  });
+
   it("invalidates the old revision when the VS Code root switches A -> B", () => {
     const h = harness([root("/work/a")]);
     connected(h);
