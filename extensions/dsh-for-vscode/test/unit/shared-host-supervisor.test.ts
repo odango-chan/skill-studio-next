@@ -794,8 +794,7 @@ describe("SharedHostSupervisor production ownership", () => {
       // Warm both transports before collecting samples. This excludes the
       // one-time TCP/named-pipe connection setup and first-use runtime costs.
       for (let warmup = 0; warmup < 5; warmup += 1) {
-        const order =
-          warmup % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
+        const order = warmup % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
         for (const transport of order) {
           const call = transport === "http" ? httpRpc : ipcRpc;
           const registration = (await call("register", undefined, {
