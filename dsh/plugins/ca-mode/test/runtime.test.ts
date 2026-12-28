@@ -6,6 +6,7 @@ import {
   WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
   WORKSPACE_STATE_PATH,
 } from "../src/contract.js";
 import { WorkspaceRuntime, type WorkspaceRuntimeEnvironment } from "../src/runtime.js";
@@ -102,6 +103,7 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
     hostSetUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_SET_PATH}`,
     hostStatusUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_STATUS_PATH}`,
     hostFenceUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_FENCE_PATH}`,
+    sessionObservedUrl: `/dsh-abcdefgh1234/${WORKSPACE_SESSION_OBSERVED_PATH}`,
   };
   return {
     ...urls,
@@ -122,6 +124,7 @@ function environment(world: FakeWorld): WorkspaceRuntimeEnvironment {
         const reply = world.ackReplies.shift() ?? 204;
         return json(null, reply, reply >= 200 && reply < 300);
       }
+      if (url === urls.sessionObservedUrl) return json(null, 204);
       if (url.startsWith(urls.hostStatusUrl)) {
         const sessionId =
           new URL(url, "http://ca-mode.invalid").searchParams.get("sessionId") ?? "";
@@ -320,6 +323,22 @@ describe("ca-mode WorkspaceRuntime", () => {
       cwd: "/work/b",
       targetPath: "/work/b",
       verified: true,
+    });
+  });
+
+  it("reports the active Session independently before the Workspace read-back ACK", async () => {
+    const w = world();
+    const runtime = new WorkspaceRuntime(environment(w));
+    await runtime.poll();
+    const observedIndex = w.requests.findIndex((request) =>
+      request.url.endsWith(WORKSPACE_SESSION_OBSERVED_PATH),
+    );
+    const ackIndex = w.requests.findIndex((request) => request.url.endsWith(WORKSPACE_ACK_PATH));
+    expect(observedIndex).toBeGreaterThanOrEqual(0);
+    expect(observedIndex).toBeLessThan(ackIndex);
+    expect(w.requests[observedIndex]).toMatchObject({
+      method: "POST",
+      body: { source: "ca-mode", sessionId: "session-1" },
     });
   });
 
