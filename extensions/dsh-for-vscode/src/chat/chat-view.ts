@@ -1114,6 +1114,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         return;
       }
       case MESSAGE.FRAME_LOADED: {
+        if (payload.renderId !== this.shellRenderId) return;
         this.frameLoaded = true;
         const elapsedMs =
           this.frameLoadStartedAt === null
@@ -1135,11 +1136,13 @@ export class DshChatView implements vscode.WebviewViewProvider {
         return;
       }
       case MESSAGE.FRAME_ERROR:
+        if (payload.renderId !== this.shellRenderId) return;
         this.log("dshChat.frame.error", { message: payload.message ?? null });
         this.lastError =
           typeof payload.message === "string" ? payload.message : "Unknown webview error";
         return;
       case MESSAGE.RETRY:
+        if (payload.renderId !== this.shellRenderId) return;
         await vscode.commands.executeCommand("skillStudio.reconnectDshChat");
         return;
       case EDITOR_OPEN_MESSAGE: {
