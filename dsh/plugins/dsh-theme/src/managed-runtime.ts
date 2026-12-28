@@ -525,7 +525,6 @@ export class ManagedRuntime {
     this.enabled = state.enabled;
     this.instanceId = state.instanceId;
     this.revision = state.revision;
-    this.lastState = state;
 
     if (!state.enabled) {
       this.clearManagedWrites();
