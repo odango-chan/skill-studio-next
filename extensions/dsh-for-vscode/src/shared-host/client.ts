@@ -195,19 +195,15 @@ export class SharedHostClient {
     return await run;
   }
 
-  private async waitForUpgrade(): Promise<void> {
+  private async waitForUpgrade(): Promise<SharedHostState | null> {
     const deadline = Date.now() + REGISTRATION_WAIT_MS;
     let logged = false;
     let retirementAttempted = false;
     for (;;) {
       if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
       const state = readSharedHostState(this.options.globalStoragePath).value;
-      if (
-        !state ||
-        state.lifecycle === "stopped" ||
-        state.extensionVersion === this.config.extensionVersion
-      )
-        return;
+      if (!state || state.lifecycle === "stopped") return null;
+      if (state.extensionVersion === this.config.extensionVersion) return state;
 
       const leasesExpired =
         Array.isArray(state.leases) &&
@@ -344,25 +340,34 @@ export class SharedHostClient {
   private async registerWithRecovery(): Promise<void> {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < MAX_RECOVERY_ATTEMPTS; attempt += 1) {
-      await this.waitForUpgrade();
-      const existing = readSharedHostState(this.options.globalStoragePath);
+      const upgradeWaitStartedAt = this.now();
+      const existing = await this.waitForUpgrade();
+      const upgradeWaitMs = Math.max(0, this.now() - upgradeWaitStartedAt);
       if (
-        existing.status === "ok" &&
-        existing.value !== undefined &&
-        existing.value.extensionVersion === this.config.extensionVersion &&
-        existing.value.lifecycle === "running" &&
-        existing.value.rpcPort > 0 &&
-        existing.value.rpcToken !== ""
+        existing !== null &&
+        existing.extensionVersion === this.config.extensionVersion &&
+        existing.lifecycle === "running" &&
+        existing.rpcPort > 0 &&
+        existing.rpcToken !== ""
       ) {
+        const registerStartedAt = this.now();
         try {
-          const registration = await this.callRegister(existing.value);
-          this.adoptRegistration(registration, existing.value);
+          const registration = await this.callRegister(existing);
+          const registerRpcMs = Math.max(0, this.now() - registerStartedAt);
+          this.adoptRegistration(registration, existing);
+          this.log("register-timing", {
+            upgradeWaitMs,
+            registerRpcMs,
+            totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
+          });
           return;
         } catch (error) {
           lastError = error;
           this.log("register-existing-failed", {
-            supervisorGeneration: existing.value.supervisorGeneration,
+            supervisorGeneration: existing.supervisorGeneration,
             code: error instanceof RpcError ? error.code : "TRANSPORT",
+            upgradeWaitMs,
+            registerRpcMs: Math.max(0, this.now() - registerStartedAt),
           });
         }
       }
