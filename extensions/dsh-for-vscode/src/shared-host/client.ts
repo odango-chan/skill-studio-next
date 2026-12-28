@@ -1050,20 +1050,7 @@ export class SharedHostClient {
       upgradeWaitMs: number;
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
-      rpcTransportTiming?: {
-        requestId: string;
-    requestStartedAtEpochMs: number;
-    responseHeadersAtEpochMs: number;
-    responseCompleteAtEpochMs: number;
-    clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
-    socketAssignedMs: number | null;
-        socketConnectMs: number | null;
-        requestFlushedMs: number | null;
-        responseHeadersMs: number | null;
-        responseCompleteMs: number | null;
-        responseParseMs: number | null;
-        reusedSocket: boolean | null;
-      } | null;
+      rpcTransportTiming?: RpcTransportTiming | null;
       totalMs: number;
       path: "existing" | "spawned";
     } | null;
