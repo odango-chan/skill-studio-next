@@ -541,7 +541,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
     const force = options.force === true;
     const connectStartedAt = Date.now();
     let activationAdoptionWaitMs = 0;
-    let initializationMs = 0;
     let instanceEnsureMs = 0;
     let authenticationMs = 0;
     let adapterStartMs = 0;
@@ -590,21 +589,15 @@ export class DshChatView implements vscode.WebviewViewProvider {
     }
 
     this.disposeAdapter();
-    const initializationStartedAt = Date.now();
-    await this.manager.initialize();
-    initializationMs = Date.now() - initializationStartedAt;
-    if (superseded()) return supersededResult();
-
     let instance: ManagerHostInfo;
     const instanceEnsureStartedAt = Date.now();
     try {
-      const adopted = this.manager.getRecentlyAuthenticatedInstance?.() ?? null;
-      instance = adopted ?? (await this.manager.ensureInstance());
+      instance = await this.manager.ensureInstance();
       instanceEnsureMs = Date.now() - instanceEnsureStartedAt;
       this.log("dshChat.connect.instance-ready", {
         instanceId: instance.instanceId,
         started: instance.started,
-        source: adopted ? "activation-adoption" : "ensure-instance",
+        source: "shared-host-window-context",
         elapsedMs: instanceEnsureMs,
       });
     } catch (error) {
@@ -798,7 +791,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
       elapsedMs: Date.now() - connectStartedAt,
       phases: {
         activationAdoptionWaitMs,
-        initializationMs,
         instanceEnsureMs,
         authenticationMs,
         adapterStartMs,
