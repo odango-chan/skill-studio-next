@@ -11,6 +11,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import {
@@ -174,6 +175,7 @@ export class SharedHostSupervisor {
     log: LogSink,
   ) => SharedHostHostBackend;
   private readonly onStopped?: () => void;
+  private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
 
   private readonly leases = new Map<string, LeaseRecord>();
   private readonly sessionOperations = new Map<string, Promise<SharedHostWindowSession>>();
@@ -240,6 +242,7 @@ export class SharedHostSupervisor {
     this.env = options.env ?? process.env;
     this.brokerDebug = this.env.SSN_SHARED_HOST_BROKER_DEBUG === "1";
     this.onStopped = options.onStopped;
+    this.eventLoopDelay.enable();
     this.createBackend =
       options.createBackend ?? ((config, log) => this.buildDefaultBackend(config, log));
     const logFile = path.join(sharedHostDirectory(this.config.globalStoragePath), "supervisor.log");
@@ -254,6 +257,23 @@ export class SharedHostSupervisor {
           // A log failure never changes lifecycle decisions.
         }
       });
+  }
+
+  private takeEventLoopDelaySnapshot(): {
+    meanMs: number | null;
+    p99Ms: number | null;
+    maxMs: number | null;
+  } {
+    const histogram = this.eventLoopDelay;
+    const toMs = (value: number): number | null =>
+      Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
+    const snapshot = {
+      meanMs: toMs(histogram.mean),
+      p99Ms: toMs(histogram.percentile(99)),
+      maxMs: toMs(histogram.max),
+    };
+    histogram.reset();
+    return snapshot;
   }
 
   private log(event: string, data?: Record<string, unknown>): void {
@@ -883,6 +903,7 @@ export class SharedHostSupervisor {
         leaseCount: this.leases.size,
         persistMs,
         elapsedMs: Math.max(0, this.now() - registerStartedAt),
+        eventLoopDelay: this.takeEventLoopDelaySnapshot(),
       });
       return registration;
     }
@@ -1359,6 +1380,7 @@ export class SharedHostSupervisor {
   }
 
   private clearTimers(): void {
+    this.eventLoopDelay.disable();
     if (this.leaseTimer) clearInterval(this.leaseTimer);
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.leaseTimer = null;
