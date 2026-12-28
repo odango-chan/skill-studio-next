@@ -745,7 +745,7 @@ function readState(stateFile) {
 }
 
 // Correlate the existing supervisor timings without publishing the log or lease IDs.
-function registrationWork(directory, leaseId) {
+function registrationWork(directory, leaseId, requestId = null) {
   if (!leaseId) return null;
   try {
     const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
@@ -758,7 +758,7 @@ function registrationWork(directory, leaseId) {
         if (entry.leaseId === leaseId) leaseEntry = entry;
       } else if (rpcEntry === null && line.includes(" sharedHost.rpc.register-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (entry.leaseId === leaseId) rpcEntry = entry;
+        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) rpcEntry = entry;
       }
       if (leaseEntry !== null && rpcEntry !== null) break;
     }
@@ -769,10 +769,15 @@ function registrationWork(directory, leaseId) {
       eventLoopDelay: leaseEntry.eventLoopDelay ?? null,
       rpcServerTiming: rpcEntry
         ? {
+            requestId: rpcEntry.requestId ?? null,
+            requestArrivalEpochMs: rpcEntry.requestArrivalEpochMs ?? null,
             bodyReadMs: rpcEntry.bodyReadMs,
             preDispatchMs: rpcEntry.preDispatchMs ?? null,
             dispatchMs: rpcEntry.dispatchMs,
+            responseWriteToFinishMs: rpcEntry.responseWriteToFinishMs ?? null,
             serverUntilResponseMs: rpcEntry.serverUntilResponseMs,
+            responseFinishEpochMs: rpcEntry.responseFinishEpochMs ?? null,
+            serverEventLoopDelay: rpcEntry.serverEventLoopDelay ?? null,
           }
         : null,
     };
@@ -784,7 +789,7 @@ function registrationWork(directory, leaseId) {
 
 // Correlate ensure-window server phases and the synchronous Session-store lookup
 // with the client-side transport milestones. Only timings and coarse outcomes are emitted.
-function windowContextWork(directory, leaseId) {
+function windowContextWork(directory, leaseId, requestId = null) {
   if (!leaseId) return null;
   try {
     const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
@@ -801,7 +806,7 @@ function windowContextWork(directory, leaseId) {
         if (entry.leaseId === leaseId) lookup = entry;
       } else if (rpc === null && line.includes(" sharedHost.rpc.window-context-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (entry.leaseId === leaseId) rpc = entry;
+        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) rpc = entry;
       }
       if (context !== null && lookup !== null && rpc !== null) break;
     }
@@ -821,10 +826,15 @@ function windowContextWork(directory, leaseId) {
             : null,
           rpcServer: rpc
             ? {
+                requestId: rpc.requestId ?? null,
+                requestArrivalEpochMs: rpc.requestArrivalEpochMs ?? null,
                 bodyReadMs: rpc.bodyReadMs,
                 preDispatchMs: rpc.preDispatchMs,
                 dispatchMs: rpc.dispatchMs,
+                responseWriteToFinishMs: rpc.responseWriteToFinishMs ?? null,
                 serverUntilResponseMs: rpc.serverUntilResponseMs,
+                responseFinishEpochMs: rpc.responseFinishEpochMs ?? null,
+                serverEventLoopDelay: rpc.serverEventLoopDelay ?? null,
               }
             : null,
         };
@@ -1637,7 +1647,7 @@ async function main() {
 
     const warmReloadCycles = Math.max(
       1,
-      Math.min(10, Number(process.env.SSN_ACCEPTANCE_WARM_RELOAD_CYCLES || 10)),
+      Math.min(30, Number(process.env.SSN_ACCEPTANCE_WARM_RELOAD_CYCLES || 30)),
     );
     const warmReloadSamples = [];
     let warmWindows = reloadedWindows;
@@ -1714,12 +1724,24 @@ async function main() {
       const workspaceAckAt = readyFacts.workspaceSync?.lastAck?.receivedAt ?? null;
       const frameLoadedAt = frameFacts.view.frameLoadedAt ?? null;
       const shellReadyAt = frameFacts.view.lastShellReadyAt ?? null;
+      const registrationTransportTiming =
+        frameFacts.lease?.registrationTiming?.rpcTransportTiming ?? null;
+      const windowContextTransportTiming =
+        frameFacts.lease?.windowContextTransportTiming ?? null;
       const sample = {
         cycle,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
-        supervisorRegistration: registrationWork(sharedHostRoot, frameFacts.lease?.leaseId),
-        windowContextTransportTiming: frameFacts.lease?.windowContextTransportTiming ?? null,
-        supervisorWindowContext: windowContextWork(sharedHostRoot, frameFacts.lease?.leaseId),
+        supervisorRegistration: registrationWork(
+          sharedHostRoot,
+          frameFacts.lease?.leaseId,
+          registrationTransportTiming?.requestId ?? null,
+        ),
+        windowContextTransportTiming,
+        supervisorWindowContext: windowContextWork(
+          sharedHostRoot,
+          frameFacts.lease?.leaseId,
+          windowContextTransportTiming?.requestId ?? null,
+        ),
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
