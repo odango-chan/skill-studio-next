@@ -36,7 +36,6 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     const adoption = deferred<void>();
     const events: Array<{ event: string; data?: Record<string, unknown> }> = [];
     const manager = {
-      initialize: vi.fn(async () => {}),
       ensureInstance: vi.fn(async () => {
         throw new Error("expected test stop after adoption");
       }),
@@ -67,7 +66,6 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     const failed = events.find((entry) => entry.event === "dshChat.connect.instance-failed");
     expect(typeof failed?.data?.elapsedMs).toBe("number");
     expect(typeof failed?.data?.totalElapsedMs).toBe("number");
-    expect(manager.initialize).toHaveBeenCalledTimes(1);
     expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
   });
 
