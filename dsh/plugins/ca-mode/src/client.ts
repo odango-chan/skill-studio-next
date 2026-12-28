@@ -116,19 +116,20 @@ interface ParsedDshVersion {
 }
 
 function parseDshVersion(value: string): ParsedDshVersion | null {
-  const normalized = value.trim().replace(
-    /^(v?\d+\.\d+\.\d+)\.(alpha|beta|rc)(\d+)$/iu,
-    "$1-$2.$3",
-  );
+  const normalized = value
+    .trim()
+    .replace(/^(v?\d+\.\d+\.\d+)\.(alpha|beta|rc)(\d+)$/iu, "$1-$2.$3");
   const match =
     /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u.exec(
       normalized,
     );
   if (match === null) return null;
   const prerelease = match[4]
-    ? match[4].split(".").map((identifier) =>
-        /^\d+$/u.test(identifier) ? Number(identifier) : identifier.toLowerCase(),
-      )
+    ? match[4]
+        .split(".")
+        .map((identifier) =>
+          /^\d+$/u.test(identifier) ? Number(identifier) : identifier.toLowerCase(),
+        )
     : [];
   if (
     prerelease.some(
