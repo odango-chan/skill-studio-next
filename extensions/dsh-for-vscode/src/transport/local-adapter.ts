@@ -648,9 +648,8 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       void handleBridgeAck(
         incoming,
         response,
-        (raw) =>
-          {
-            const answer = workspaceBridge.sessionObserved?.(raw) ?? {
+        (raw) => {
+          const answer = workspaceBridge.sessionObserved?.(raw) ?? {
               status: 503,
               body: { error: "session-observer-unavailable" },
             };
