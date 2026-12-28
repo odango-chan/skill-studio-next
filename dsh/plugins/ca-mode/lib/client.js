@@ -1585,31 +1585,81 @@ window.__ModuleLoader__.load({
       /** The preset id this bundle declares in `cordis.patch.yml`. */
       exports.CA_MODE_AGENT_PRESET_ID = "ca";
       /**
-       * CA Mode's custom Hero is part of the DSH 0.4+ skin. A prerelease such as
-       * 0.4.0-alpha.1 is intentionally not enough: the supported release boundary is
-       * a formal 0.4.0 or newer, and the Slot itself must also be declared.
+       * The official Hero Slot is supported from DSH 0.4.0.RC1 onward.
        *
-       * `SUPPORTED_DSH_SERIES` remains 0.2.2 in this build. Do not bump it in the
-       * same change as this gate; the extension's DSH-series upgrade remains a
-       * separate, evidenced acceptance step.
+       * DSH publishes RC versions using both its display spelling (0.4.0.RC1) and
+       * SemVer spelling (0.4.0-rc.1). Normalize both forms and compare SemVer
+       * precedence so RC1 itself and every later prerelease/stable release qualify.
        */
-      const HERO_MIN_STABLE_VERSION = [0, 4, 0];
-      /** True only for a stable DSH release at or above the official Hero boundary. */
+      const HERO_MIN_VERSION = {
+          major: 0,
+          minor: 4,
+          patch: 0,
+          prerelease: ["rc", 1],
+      };
+      function parseDshVersion(value) {
+          const normalized = value
+              .trim()
+              .replace(/^(v?\d+\.\d+\.\d+)\.(alpha|beta|rc)(\d+)$/iu, "$1-$2.$3");
+          const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u.exec(normalized);
+          if (match === null)
+              return null;
+          const prerelease = match[4]
+              ? match[4]
+                  .split(".")
+                  .map((identifier) => /^\d+$/u.test(identifier) ? Number(identifier) : identifier.toLowerCase())
+              : [];
+          if (prerelease.some((identifier) => typeof identifier === "number" && !Number.isSafeInteger(identifier))) {
+              return null;
+          }
+          return {
+              major: Number(match[1]),
+              minor: Number(match[2]),
+              patch: Number(match[3]),
+              prerelease,
+          };
+      }
+      function comparePrerelease(left, right) {
+          if (left.length === 0)
+              return right.length === 0 ? 0 : 1;
+          if (right.length === 0)
+              return -1;
+          const length = Math.min(left.length, right.length);
+          for (let index = 0; index < length; index += 1) {
+              const a = left[index];
+              const b = right[index];
+              if (a === b)
+                  continue;
+              if (a === undefined)
+                  return -1;
+              if (b === undefined)
+                  return 1;
+              if (typeof a === "number" && typeof b === "number")
+                  return a < b ? -1 : 1;
+              if (typeof a === "number")
+                  return -1;
+              if (typeof b === "number")
+                  return 1;
+              return a < b ? -1 : 1;
+          }
+          return left.length === right.length ? 0 : left.length < right.length ? -1 : 1;
+      }
+      /** True when the reported DSH version is at least 0.4.0.RC1. */
       function heroVersionEligible(version) {
           if (typeof version !== "string")
               return false;
-          const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/u.exec(version.trim());
-          if (match === null)
+          const parsed = parseDshVersion(version);
+          if (parsed === null)
               return false;
-          const major = Number(match[1]);
-          const minor = Number(match[2]);
-          const patch = Number(match[3]);
-          const [requiredMajor, requiredMinor, requiredPatch] = HERO_MIN_STABLE_VERSION;
-          if (major !== requiredMajor)
-              return major > requiredMajor;
-          if (minor !== requiredMinor)
-              return minor > requiredMinor;
-          return patch >= requiredPatch;
+          for (const [actual, required] of [
+              [parsed.major, HERO_MIN_VERSION.major],
+              [parsed.minor, HERO_MIN_VERSION.minor],
+              [parsed.patch, HERO_MIN_VERSION.patch],
+          ]) {
+              if (actual !== required)
+                  return actual > required;
+          }
+          return comparePrerelease(parsed.prerelease, HERO_MIN_VERSION.prerelease) >= 0;
       }
       /**
        * Capability is checked twice: the version must be eligible and
