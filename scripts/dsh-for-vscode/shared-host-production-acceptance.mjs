@@ -1624,9 +1624,11 @@ async function main() {
         otherWindowPreserved &&
         sample.workspaceSynced &&
         typeof sample.warmAttachMs === "number" &&
+        typeof sample.connectMs === "number" &&
         typeof sample.frameLoadMs === "number" &&
         typeof sample.sessionRestoreMs === "number" &&
-        typeof sample.workspaceAckMs === "number";
+        typeof sample.workspaceAckMs === "number" &&
+        typeof sample.workspaceAckAfterFrameMs === "number";
       warmReloadPassed = warmReloadPassed && samplePassed;
       record(
         `WARM_RELOAD.${cycle}`,
