@@ -2370,3 +2370,13 @@ async function cleanup() {
 }
 
 await main();
+
+// This is a standalone CI acceptance process. All owned VS Code/DSH processes,
+// inspector clients and temporary files have been handled by main()/cleanup().
+// Report any leftover Node handles, flush the final log, and exit instead of
+// letting an unrelated keep-alive socket hold the GitHub Actions step open.
+console.log(
+  `Remaining Node active resources: ${JSON.stringify(process.getActiveResourcesInfo())}`,
+);
+await new Promise((resolve) => process.stdout.write("", resolve));
+process.exit(process.exitCode ?? 0);
