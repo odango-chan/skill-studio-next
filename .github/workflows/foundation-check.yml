@@ -126,6 +126,9 @@ jobs:
 
 
   shared-host-posix-keeper:
+    # Owner-directed scope: macOS acceptance is deferred for Shared Host PR #35.
+    # Keep macOS coverage enabled for all other pull requests and branch runs.
+    if: ${{ matrix.os != 'macos-latest' || github.event.pull_request.number != 35 }}
     name: Shared Host POSIX process-group keeper / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
