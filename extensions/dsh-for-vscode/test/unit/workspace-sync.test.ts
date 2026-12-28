@@ -140,18 +140,15 @@ describe("C3 WorkspaceSync", () => {
     });
     expect(result).toEqual({ status: 204, body: null });
     expect(h.sync.lastObservedSessionId()).toBe("session-1");
+    expect(h.sync.diagnostics().sessionObservation?.sessionId).toBe("session-1");
     expect(h.sync.diagnostics().lastAck).toBeNull();
   });
 
   it("rejects invalid or untrusted Session observations", () => {
     const h = harness([root("/work/a")]);
     connected(h);
-    expect(h.sync.acceptSessionObserved({ source: "other", sessionId: "session-1" }).status).toBe(
-      400,
-    );
-    expect(h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "../secret" }).status).toBe(
-      400,
-    );
+    expect(h.sync.acceptSessionObserved({ source: "other", sessionId: "session-1" }).status).toBe(400);
+    expect(h.sync.acceptSessionObserved({ source: "ca-mode", sessionId: "../secret" }).status).toBe(400);
     expect(h.sync.lastObservedSessionId()).toBeNull();
   });
 
