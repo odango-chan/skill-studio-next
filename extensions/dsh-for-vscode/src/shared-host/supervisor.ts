@@ -1509,8 +1509,14 @@ export class SharedHostSupervisor {
     lease: LeaseRecord,
     params: Record<string, unknown>,
   ): Promise<SharedHostWindowContext> {
-    const host = await this.ensureHostNow("ensure-window");
+    await this.ensureHostNow("ensure-window");
     const session = await this.ensureWindowSession(lease, params);
+    // A health recovery may have replaced the Host while the Session check was
+    // in flight. Return the current generation, never a stale pre-check handle.
+    const host = this.hostPublic;
+    if (host === null || this.hostAuth === null) {
+      throw new RpcError("HOST_NOT_READY", "shared DSH Host changed during window attachment", 503);
+    }
     return { host, session, status: this.status() };
   }
 
