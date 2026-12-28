@@ -136,6 +136,8 @@ export class SharedHostClient {
   private lastRegistrationTransportTiming: {
     requestId: string;
     requestStartedAtEpochMs: number;
+    responseHeadersAtEpochMs: number;
+    responseCompleteAtEpochMs: number;
     clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
     socketConnectMs: number | null;
@@ -148,6 +150,8 @@ export class SharedHostClient {
   private lastWindowContextTransportTiming: {
     requestId: string;
     requestStartedAtEpochMs: number;
+    responseHeadersAtEpochMs: number;
+    responseCompleteAtEpochMs: number;
     clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
     socketConnectMs: number | null;
@@ -164,6 +168,8 @@ export class SharedHostClient {
     rpcTransportTiming?: {
       requestId: string;
     requestStartedAtEpochMs: number;
+    responseHeadersAtEpochMs: number;
+    responseCompleteAtEpochMs: number;
     clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
       socketConnectMs: number | null;
@@ -764,6 +770,8 @@ export class SharedHostClient {
       let requestFlushedMs: number | null = null;
       let responseHeadersMs: number | null = null;
       let responseCompleteMs: number | null = null;
+      let responseHeadersAtEpochMs = 0;
+      let responseCompleteAtEpochMs = 0;
       let responseParseMs: number | null = null;
       let reusedSocket: boolean | null = null;
       const elapsedMs = (): number =>
@@ -784,10 +792,12 @@ export class SharedHostClient {
         },
         (response) => {
           responseHeadersMs = elapsedMs();
+          responseHeadersAtEpochMs = Date.now();
           const chunks: Buffer[] = [];
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
           response.on("end", () => {
             responseCompleteMs = elapsedMs();
+            responseCompleteAtEpochMs = Date.now();
             const parseStartedAt = process.hrtime.bigint();
             let parsed: SharedHostRpcResult | null = null;
             try {
@@ -803,6 +813,8 @@ export class SharedHostClient {
             const transportTiming = {
               requestId,
               requestStartedAtEpochMs,
+              responseHeadersAtEpochMs,
+              responseCompleteAtEpochMs,
               clientEventLoopDelay: {
                 meanMs: toMs(clientEventLoopDelay.mean),
                 p99Ms: toMs(clientEventLoopDelay.percentile(99)),
@@ -1060,6 +1072,8 @@ export class SharedHostClient {
       rpcTransportTiming?: {
         requestId: string;
     requestStartedAtEpochMs: number;
+    responseHeadersAtEpochMs: number;
+    responseCompleteAtEpochMs: number;
     clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
         socketConnectMs: number | null;
@@ -1075,6 +1089,8 @@ export class SharedHostClient {
     windowContextTransportTiming: {
       requestId: string;
     requestStartedAtEpochMs: number;
+    responseHeadersAtEpochMs: number;
+    responseCompleteAtEpochMs: number;
     clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
     socketAssignedMs: number | null;
       socketConnectMs: number | null;
