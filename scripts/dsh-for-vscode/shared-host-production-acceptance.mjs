@@ -371,7 +371,7 @@ class InspectorClient {
     });
   }
 
-  static async connect(port, timeoutMs = 10_000) {
+  static async connect(port, timeoutMs = 10_000, expectedWorkspaceName = null) {
     const list = await waitFor(
       async () => {
         const response = await fetch(`http://127.0.0.1:${port}/json/list`);
@@ -502,6 +502,16 @@ class BrowserNetworkRecorder {
             return false;
           }
         });
+        if (expectedWorkspaceName) {
+          const expected = expectedWorkspaceName.toLowerCase();
+          const matching = workbench.filter((item) =>
+            String(item.title ?? "").toLowerCase().includes(expected),
+          );
+          if (matching.length === 1) return matching[0];
+          if (matching.length > 1) {
+            throw new Error(`ambiguous VS Code target for expected workspace (matches=${matching.length})`);
+          }
+        }
         if (workbench.length === 1) return workbench[0];
         if (workbench.length > 1) {
           throw new Error(`ambiguous VS Code workbench targets (${workbench.length})`);
@@ -1872,12 +1882,16 @@ async function main() {
       const cycleBeforeB = await windowFacts(portB);
       const cycleHostBefore = readState(stateFile)?.host;
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
-      const reloadStartedAt = Date.now();
-      await reloadWindow(portA);
-      const browserCapturePromise = BrowserNetworkRecorder.connect(remoteDebugPort, 5_000).then(
+      const browserCapture = await BrowserNetworkRecorder.connect(
+        remoteDebugPort,
+        5_000,
+        path.basename(projectA2),
+      ).then(
         (recorder) => ({ recorder, error: null }),
         (error) => ({ recorder: null, error: String(error).slice(0, 500) }),
       );
+      const reloadStartedAt = Date.now();
+      await reloadWindow(portA);
       warmWindows = await waitFor(
         async () => {
           const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
@@ -1895,7 +1909,6 @@ async function main() {
       await waitForShellReady(portA, 120_000);
       const frameFacts = await waitForFrameVisible(portA, 120_000);
       const frameVisibleMs = Date.now() - reloadStartedAt;
-      const browserCapture = await browserCapturePromise;
       const browserNetwork = browserCapture.recorder
         ? await browserCapture.recorder.stop()
         : { available: false, reason: browserCapture.error ?? "CDP recorder unavailable" };
