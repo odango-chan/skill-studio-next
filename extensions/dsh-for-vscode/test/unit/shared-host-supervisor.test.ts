@@ -731,8 +731,22 @@ describe("SharedHostSupervisor production ownership", () => {
     };
 
     const metrics = {
-      http: { register: [] as number[], ensureWindow: [] as number[], renew: [] as number[], status: [] as number[], release: [] as number[], total: [] as number[] },
-      ipc: { register: [] as number[], ensureWindow: [] as number[], renew: [] as number[], status: [] as number[], release: [] as number[], total: [] as number[] },
+      http: {
+        register: [] as number[],
+        ensureWindow: [] as number[],
+        renew: [] as number[],
+        status: [] as number[],
+        release: [] as number[],
+        total: [] as number[],
+      },
+      ipc: {
+        register: [] as number[],
+        ensureWindow: [] as number[],
+        renew: [] as number[],
+        status: [] as number[],
+        release: [] as number[],
+        total: [] as number[],
+      },
     };
     const timed = async <T>(list: number[], fn: () => Promise<T>): Promise<T> => {
       const start = process.hrtime.bigint();
@@ -742,7 +756,8 @@ describe("SharedHostSupervisor production ownership", () => {
     };
     const summarize = (values: number[]) => {
       const sorted = [...values].sort((a, b) => a - b);
-      const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
+      const pct = (p: number) =>
+        sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
       return {
         samples: values.length,
         p50Ms: Number((pct(0.5) ?? 0).toFixed(3)),
@@ -765,11 +780,13 @@ describe("SharedHostSupervisor production ownership", () => {
       fs.mkdirSync(sessionDirectory, { recursive: true });
       fs.writeFileSync(
         path.join(sessionDirectory, "session.jsonl"),
-        '{"type":"session"}\\n',
+        '{"type":"session"}\n',
         "utf8",
       );
       const anchor = await httpRpc("register", undefined, {
-        windowId: "ab-anchor", windowProcessId: process.pid, extensionVersion: "0.1.0",
+        windowId: "ab-anchor",
+        windowProcessId: process.pid,
+        extensionVersion: "0.1.0",
       }) as SharedHostRegistration;
       await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
@@ -779,12 +796,16 @@ describe("SharedHostSupervisor production ownership", () => {
           const call = transport === "http" ? httpRpc : ipcRpc;
           const target = metrics[transport];
           const started = process.hrtime.bigint();
-          const registration = await timed(target.register, () => call("register", undefined, {
-            windowId: `ab-${transport}-${round}`,
-            windowProcessId: process.pid,
-            extensionVersion: "0.1.0",
-          })) as SharedHostRegistration;
-          await timed(target.ensureWindow, () => call("ensure-window", registration.leaseId, { preferredSessionId }));
+          const registration = (await timed(target.register, () =>
+            call("register", undefined, {
+              windowId: `ab-${transport}-${round}`,
+              windowProcessId: process.pid,
+              extensionVersion: "0.1.0",
+            }),
+          )) as SharedHostRegistration;
+          await timed(target.ensureWindow, () =>
+            call("ensure-window", registration.leaseId, { preferredSessionId }),
+          );
           await timed(target.renew, () => call("renew", registration.leaseId));
           await timed(target.status, () => call("status", registration.leaseId));
           await timed(target.release, () => call("release", registration.leaseId));
@@ -799,8 +820,12 @@ describe("SharedHostSupervisor production ownership", () => {
         sameSupervisorInstance: true,
         sameDispatch: "SharedHostSupervisor.dispatchRpc",
         hostBackend: "existing integration-test FakeBackend",
-        http: Object.fromEntries(Object.entries(metrics.http).map(([key, values]) => [key, summarize(values)])),
-        ipc: Object.fromEntries(Object.entries(metrics.ipc).map(([key, values]) => [key, summarize(values)])),
+        http: Object.fromEntries(
+          Object.entries(metrics.http).map(([key, values]) => [key, summarize(values)]),
+        ),
+        ipc: Object.fromEntries(
+          Object.entries(metrics.ipc).map(([key, values]) => [key, summarize(values)]),
+        ),
       };
       console.log(`SHARED_HOST_HTTP_IPC_AB ${JSON.stringify(report)}`);
       expect(metrics.http.total).toHaveLength(10);
