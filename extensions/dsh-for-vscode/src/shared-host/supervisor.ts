@@ -813,6 +813,12 @@ export class SharedHostSupervisor {
     response: http.ServerResponse,
   ): Promise<void> {
     const rpcStartedAt = process.hrtime.bigint();
+    const requestArrivalEpochMs = Date.now();
+    const rawRequestId = request.headers["x-ssn-rpc-id"];
+    const requestId =
+      typeof rawRequestId === "string" && /^[0-9a-f-]{36}$/iu.test(rawRequestId)
+        ? rawRequestId
+        : null;
     if (request.method !== "POST") {
       this.sendJson(response, 405, { ok: false, code: "METHOD", message: "POST required" });
       return;
@@ -850,6 +856,8 @@ export class SharedHostSupervisor {
         : {};
     const bodyReadMs = Number(process.hrtime.bigint() - bodyReadStartedAt) / 1_000_000;
     const preDispatchMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
+    const rpcEventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
+    rpcEventLoopDelay.enable();
     try {
       const dispatchStartedAt = process.hrtime.bigint();
       const value = await this.dispatchRpc(
@@ -866,19 +874,36 @@ export class SharedHostSupervisor {
         const leaseId =
           body.method === "register" ? (value as { leaseId?: unknown }).leaseId : body.leaseId;
         if (typeof leaseId === "string") {
+          const responseWriteStartedAt = process.hrtime.bigint();
+          if (requestId !== null) response.setHeader("x-ssn-rpc-id", requestId);
           response.once("finish", () => {
+            rpcEventLoopDelay.disable();
+            const toMs = (value: number): number | null =>
+              Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
             this.log(
               body.method === "register"
                 ? "sharedHost.rpc.register-timing"
                 : "sharedHost.rpc.window-context-timing",
               {
+                requestId,
+                requestArrivalEpochMs,
                 leaseId,
                 bodyReadMs: Math.round(bodyReadMs * 10) / 10,
                 preDispatchMs: Math.round(preDispatchMs * 10) / 10,
                 dispatchMs: Math.round(dispatchMs * 10) / 10,
+                responseWriteToFinishMs:
+                  Math.round(
+                    (Number(process.hrtime.bigint() - responseWriteStartedAt) / 1_000_000) * 10,
+                  ) / 10,
                 serverUntilResponseMs:
                   Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) /
                   10,
+                responseFinishEpochMs: Date.now(),
+                serverEventLoopDelay: {
+                  meanMs: toMs(rpcEventLoopDelay.mean),
+                  p99Ms: toMs(rpcEventLoopDelay.percentile(99)),
+                  maxMs: toMs(rpcEventLoopDelay.max),
+                },
               },
             );
           });
@@ -886,6 +911,7 @@ export class SharedHostSupervisor {
       }
       this.sendJson(response, 200, { ok: true, value } satisfies SharedHostRpcResult);
     } catch (error) {
+      rpcEventLoopDelay.disable();
       const status = error instanceof RpcError ? error.httpStatus : 500;
       const code = error instanceof RpcError ? error.code : "INTERNAL";
       this.log("sharedHost.rpc.failed", { method: body.method, code, error: errorMessage(error) });
