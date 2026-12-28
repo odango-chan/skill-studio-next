@@ -1585,6 +1585,8 @@ async function main() {
       const otherWindowPreserved =
         otherFacts?.view?.connected === true &&
         otherFacts.view.rendered === true &&
+        otherFacts.view.frameLoaded === true &&
+        otherFacts.workspaceSync?.state === "SYNCED" &&
         otherFacts.record?.activeSessionId === cycleBeforeB?.record?.activeSessionId;
       const leaseAdoptionMs = frameFacts.view.leaseAdoptionMs;
       const windowContextMs = frameFacts.view.windowContextMs;
@@ -1621,7 +1623,8 @@ async function main() {
         sample.workspaceSynced &&
         typeof sample.warmAttachMs === "number" &&
         typeof sample.frameLoadMs === "number" &&
-        typeof sample.sessionRestoreMs === "number";
+        typeof sample.sessionRestoreMs === "number" &&
+        typeof sample.workspaceAckMs === "number";
       warmReloadPassed = warmReloadPassed && samplePassed;
       record(
         `WARM_RELOAD.${cycle}`,
@@ -1649,6 +1652,7 @@ async function main() {
       warmAttachMs: summarize(warmReloadSamples.map((sample) => sample.warmAttachMs)),
       frameLoadMs: summarize(warmReloadSamples.map((sample) => sample.frameLoadMs)),
       frameVisibleMs: summarize(warmReloadSamples.map((sample) => sample.frameVisibleMs)),
+      connectMs: summarize(warmReloadSamples.map((sample) => sample.connectMs)),
       sessionRestoreMs: summarize(warmReloadSamples.map((sample) => sample.sessionRestoreMs)),
       workspaceAckMs: summarize(warmReloadSamples.map((sample) => sample.workspaceAckMs)),
       workspaceAckAfterFrameMs: summarize(
