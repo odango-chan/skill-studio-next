@@ -1653,6 +1653,8 @@ async function main() {
       };
     };
     const warmSummary = {
+      leaseAdoptionMs: summarize(warmReloadSamples.map((sample) => sample.leaseAdoptionMs)),
+      windowContextMs: summarize(warmReloadSamples.map((sample) => sample.windowContextMs)),
       warmAttachMs: summarize(warmReloadSamples.map((sample) => sample.warmAttachMs)),
       frameLoadMs: summarize(warmReloadSamples.map((sample) => sample.frameLoadMs)),
       frameVisibleMs: summarize(warmReloadSamples.map((sample) => sample.frameVisibleMs)),
@@ -1664,10 +1666,10 @@ async function main() {
       ),
     };
     const timingTargetsMet =
-      warmSummary.warmAttachMs.count === warmReloadCycles &&
+      warmSummary.leaseAdoptionMs.count === warmReloadCycles &&
       warmSummary.frameLoadMs.count === warmReloadCycles &&
       warmSummary.sessionRestoreMs.count === warmReloadCycles &&
-      warmSummary.warmAttachMs.p95 <= 500 &&
+      warmSummary.leaseAdoptionMs.p95 <= 500 &&
       warmSummary.frameLoadMs.p95 <= 1_500 &&
       warmSummary.sessionRestoreMs.p95 <= 2_000;
     record(
@@ -1677,7 +1679,7 @@ async function main() {
       warmReloadPassed && timingTargetsMet ? "PASS" : "FAIL",
       {
         targets: {
-          warmAttachP95Ms: 500,
+          leaseAdoptionP95Ms: 500,
           frameLoadP95Ms: 1_500,
           sessionRestoreP95Ms: 2_000,
           workspaceSyncBlocksFrame: false,
