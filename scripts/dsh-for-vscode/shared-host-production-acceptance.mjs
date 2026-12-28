@@ -1637,7 +1637,7 @@ async function main() {
         sessionObservationAfterFrameMs:
           typeof sessionFacts.workspaceSync?.sessionObservation?.receivedAt === "number" &&
           typeof frameLoadedAt === "number"
-            ? sessionFacts.workspaceSync.sessionObservation.receivedAt - frameLoadedAt
+            ? Math.max(0, sessionFacts.workspaceSync.sessionObservation.receivedAt - frameLoadedAt)
             : null,
         workspaceAckMs: readyFacts.workspaceSync?.lastAckElapsedMs ?? null,
         workspaceAckAfterFrameMs:
@@ -1735,7 +1735,6 @@ async function main() {
           iframeLoadIsDiagnosticOnly: true,
           sessionRestoreAfterFrameP95Ms: 2_000,
           sessionRestoreTotalIsDiagnosticOnly: true,
-          iframeLoadIsDiagnosticOnly: true,
           workspaceSyncBlocksFrame: false,
         },
         summary: warmSummary,
