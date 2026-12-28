@@ -189,6 +189,38 @@ describe("LocalAdapter workspace bridge", () => {
     expect(tooLarge.status).toBe(413);
   });
 
+  it("records bounded upstream timing by document and resource class", async () => {
+    const { adapter } = await adapterWithBridge({
+      state: () => ({ status: 200, body: {} }),
+      ack: () => ({ status: 204, body: null }),
+    });
+    const document = await request(adapter.baseUrl);
+    const asset = await request(`${adapter.origin}${adapter.prefix}/assets/app.js`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+    const plugin = await request(`${adapter.origin}${adapter.prefix}/plugins/client.js`, {
+      headers: { ...BROWSER_FETCH_METADATA },
+    });
+
+    expect(document.status).toBe(200);
+    expect(asset.status).toBe(200);
+    expect(plugin.status).toBe(200);
+    const stats = adapter.stats();
+    expect(stats.documentRequests).toBe(1);
+    expect(stats.documentHeadersMsTotal).toBeGreaterThanOrEqual(0);
+    expect(stats.documentCompleteMsTotal).toBeGreaterThanOrEqual(
+      stats.documentHeadersMsTotal,
+    );
+    expect(stats.documentBytes).toBeGreaterThan(0);
+    expect(stats.assetRequests).toBe(1);
+    expect(stats.assetBytes).toBeGreaterThan(0);
+    expect(stats.pluginRequests).toBe(1);
+    expect(stats.pluginBytes).toBeGreaterThan(0);
+    expect(stats.upstreamCompleteMsTotal).toBeGreaterThanOrEqual(
+      stats.upstreamHeadersMsTotal,
+    );
+  });
+
   it("maps a throwing ack handler to 500 instead of crashing the proxy", async () => {
     const { adapter } = await adapterWithBridge({
       state: () => ({ status: 200, body: {} }),
