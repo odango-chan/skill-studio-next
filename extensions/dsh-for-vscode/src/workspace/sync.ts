@@ -20,6 +20,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { isSafeSessionId } from "../instance/contracts.js";
 import type { WorkspaceRootInspection } from "../instance/config-overlay.js";
 import { inspectActiveWorkspaceRoot } from "../instance/config-overlay.js";
 import type {
@@ -162,6 +163,7 @@ export class WorkspaceSync {
   private resumeEpoch = 0;
   private lastAck: ObservedAck | null = null;
   private lastAckElapsedMs: number | null = null;
+  private observedSessionId: string | null = null;
   private pendingSince: number | null = null;
   private lastSyncAt: number | null = null;
   private lastResult: string | null = null;
@@ -407,6 +409,30 @@ export class WorkspaceSync {
     return { status: 204, body: null };
   }
 
+  /** Accept an early DSH Session observation without waiting for Workspace ACK. */
+  acceptSessionObserved(raw: unknown): WorkspaceAckAnswer {
+    if (this.disposed || !this.bridgeConnected || this.instanceId === null) {
+      return { status: 503, body: { error: "workspace-bridge-not-ready" } };
+    }
+    if (
+      typeof raw !== "object" ||
+      raw === null ||
+      Array.isArray(raw) ||
+      (raw as Record<string, unknown>).source !== WORKSPACE_ACK_SOURCE ||
+      typeof (raw as Record<string, unknown>).sessionId !== "string" ||
+      !isSafeSessionId((raw as Record<string, unknown>).sessionId as string)
+    ) {
+      return { status: 400, body: { error: "invalid-session-observation" } };
+    }
+    this.observedSessionId = (raw as Record<string, unknown>).sessionId as string;
+    this.log("workspaceSync.session-observed", { accepted: true });
+    return { status: 204, body: null };
+  }
+
+  lastObservedSessionId(): string | null {
+    return this.observedSessionId;
+  }
+
   /** Full diagnostics for `workspaceBindingStatus`, diagnostics and tests. */
   diagnostics(): WorkspaceSyncDiagnostics {
     this.syncRevision();
@@ -481,15 +507,13 @@ export class WorkspaceSync {
    * Session through a `no-session` ack, so the restore confirmation can rely on
    * it; it is side-effect free.
    */
-  lastAcceptedSessionId(): string | null {
-    return this.lastAck?.ack.sessionId ?? null;
-  }
-
   /** Stop accepting bridge requests and drop the ack conversation. */
   dispose(): void {
     this.disposed = true;
     this.bridgeConnected = false;
     this.lastAck = null;
+    this.lastAckElapsedMs = null;
+    this.observedSessionId = null;
     this.pendingSince = null;
   }
 
