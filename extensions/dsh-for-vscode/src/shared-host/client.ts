@@ -8,10 +8,10 @@
 
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { LogSink, Platform, ProcessProbeAnswer, StopResult } from "../instance/contracts.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
 import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
