@@ -791,7 +791,7 @@ function windowContextWork(directory, leaseId) {
     let context = null;
     let lookup = null;
     let rpc = null;
-    for (const line of log.split("\\n").reverse()) {
+    for (const line of log.split("\n").reverse()) {
       if (!line.includes(leaseId)) continue;
       if (context === null && line.includes(" sharedHost.window-context.timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
