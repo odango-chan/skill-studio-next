@@ -1535,6 +1535,150 @@ async function main() {
       },
     );
 
+    const warmReloadCycles = Math.max(
+      1,
+      Math.min(10, Number(process.env.SSN_ACCEPTANCE_WARM_RELOAD_CYCLES || 10)),
+    );
+    const warmReloadSamples = [];
+    let warmWindows = reloadedWindows;
+    let warmReloadPassed = true;
+    for (let cycle = 1; cycle <= warmReloadCycles; cycle += 1) {
+      const cycleBeforeA = await windowFacts(portA);
+      const cycleBeforeB = await windowFacts(portB);
+      const cycleHostBefore = readState(stateFile)?.host;
+      const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
+      const reloadStartedAt = Date.now();
+      await reloadWindow(portA);
+      warmWindows = await waitFor(
+        async () => {
+          const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
+          const entry = windowEntry(found, projectA2);
+          return entry && entry.pid !== oldWindowPid ? found : null;
+        },
+        120_000,
+        `warm reload ${cycle}: new Extension Host`,
+        500,
+      );
+      portA = windowEntry(warmWindows, projectA2).port;
+      portB = windowEntry(warmWindows, projectB).port;
+      await openChat(portA);
+
+      const frameFacts = await waitForFrameVisible(portA, 120_000);
+      const frameVisibleMs = Date.now() - reloadStartedAt;
+      const sessionFacts = await waitFor(
+        async () => {
+          const facts = await windowFacts(portA);
+          return facts?.view?.lastSessionRestoreStatus === "confirmed" ? facts : null;
+        },
+        60_000,
+        `warm reload ${cycle}: Session restore confirmed`,
+        150,
+      );
+      const readyFacts = await waitForChatReady(portA, projectA2, 120_000);
+      const otherFacts = await windowFacts(portB);
+      const currentState = readState(stateFile);
+      const sameHost =
+        currentState?.host?.instanceId === cycleHostBefore?.instanceId &&
+        currentState?.host?.generation === cycleHostBefore?.generation;
+      const sameSession =
+        sessionFacts.record?.activeSessionId === cycleBeforeA?.record?.activeSessionId;
+      const otherWindowPreserved =
+        otherFacts?.view?.connected === true &&
+        otherFacts.view.rendered === true &&
+        otherFacts.record?.activeSessionId === cycleBeforeB?.record?.activeSessionId;
+      const leaseAdoptionMs = frameFacts.view.leaseAdoptionMs;
+      const windowContextMs = frameFacts.view.windowContextMs;
+      const warmAttachMs =
+        typeof leaseAdoptionMs === "number" && typeof windowContextMs === "number"
+          ? leaseAdoptionMs + windowContextMs
+          : null;
+      const workspaceAckAt = readyFacts.workspaceSync?.lastAck?.receivedAt ?? null;
+      const frameLoadedAt = frameFacts.view.frameLoadedAt ?? null;
+      const sample = {
+        cycle,
+        leaseAdoptionMs,
+        windowContextMs,
+        warmAttachMs,
+        connectMs: frameFacts.view.connectTiming?.totalMs ?? null,
+        frameLoadMs: frameFacts.view.lastFrameLoadMs ?? null,
+        frameVisibleMs,
+        sessionRestoreMs: sessionFacts.view.lastSessionRestoreMs ?? null,
+        workspaceAckMs: readyFacts.workspaceSync?.lastAckElapsedMs ?? null,
+        workspaceAckAfterFrameMs:
+          typeof workspaceAckAt === "number" && typeof frameLoadedAt === "number"
+            ? workspaceAckAt - frameLoadedAt
+            : null,
+        sameHost,
+        sameSession,
+        otherWindowPreserved,
+        workspaceSynced: readyFacts.workspaceSync?.state === "SYNCED",
+      };
+      warmReloadSamples.push(sample);
+      const samplePassed =
+        sameHost &&
+        sameSession &&
+        otherWindowPreserved &&
+        sample.workspaceSynced &&
+        typeof sample.warmAttachMs === "number" &&
+        typeof sample.frameLoadMs === "number" &&
+        typeof sample.sessionRestoreMs === "number";
+      warmReloadPassed = warmReloadPassed && samplePassed;
+      record(
+        `WARM_RELOAD.${cycle}`,
+        `Warm reload ${cycle} preserves the shared Host and both window Sessions`,
+        true,
+        samplePassed ? "PASS" : "FAIL",
+        sample,
+      );
+    }
+
+    const summarize = (values) => {
+      const sorted = values.filter((value) => typeof value === "number" && Number.isFinite(value))
+        .sort((a, b) => a - b);
+      if (sorted.length === 0) return { count: 0, min: null, median: null, p95: null, max: null };
+      const percentile = (p) => sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+      return {
+        count: sorted.length,
+        min: sorted[0],
+        median: percentile(0.5),
+        p95: percentile(0.95),
+        max: sorted[sorted.length - 1],
+      };
+    };
+    const warmSummary = {
+      warmAttachMs: summarize(warmReloadSamples.map((sample) => sample.warmAttachMs)),
+      frameLoadMs: summarize(warmReloadSamples.map((sample) => sample.frameLoadMs)),
+      frameVisibleMs: summarize(warmReloadSamples.map((sample) => sample.frameVisibleMs)),
+      sessionRestoreMs: summarize(warmReloadSamples.map((sample) => sample.sessionRestoreMs)),
+      workspaceAckMs: summarize(warmReloadSamples.map((sample) => sample.workspaceAckMs)),
+      workspaceAckAfterFrameMs: summarize(
+        warmReloadSamples.map((sample) => sample.workspaceAckAfterFrameMs),
+      ),
+    };
+    const timingTargetsMet =
+      warmSummary.warmAttachMs.count === warmReloadCycles &&
+      warmSummary.frameLoadMs.count === warmReloadCycles &&
+      warmSummary.sessionRestoreMs.count === warmReloadCycles &&
+      warmSummary.warmAttachMs.p95 <= 500 &&
+      warmSummary.frameLoadMs.p95 <= 1_500 &&
+      warmSummary.sessionRestoreMs.p95 <= 2_000;
+    record(
+      "WARM_RELOAD.PERFORMANCE",
+      `${warmReloadCycles} warm reloads: lease/Host attach, first frame, Session restore and Workspace ACK timings`,
+      true,
+      warmReloadPassed && timingTargetsMet ? "PASS" : "FAIL",
+      {
+        targets: {
+          warmAttachP95Ms: 500,
+          frameLoadP95Ms: 1_500,
+          sessionRestoreP95Ms: 2_000,
+          workspaceSyncBlocksFrame: false,
+        },
+        summary: warmSummary,
+        samples: warmReloadSamples,
+      },
+    );
+
     // Host crash during active work in full mode; an idle crash in lifecycle mode.
     const infoBeforeCrashA = await adapterInfo(portA);
     const beforeCrashState = readState(stateFile);
