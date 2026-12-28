@@ -70,6 +70,7 @@ import {
   type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
+import { startRpcProbe } from "./rpc-probe.js";
 import {
   readSharedHostState,
   sharedHostClaimInstanceId,
@@ -857,10 +858,7 @@ export class SharedHostSupervisor {
     const bodyReadMs = Number(process.hrtime.bigint() - bodyReadStartedAt) / 1_000_000;
     const preDispatchMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
     const rpcEventLoopDelay =
-      body.method === "register" || body.method === "ensure-window"
-        ? monitorEventLoopDelay({ resolution: 10 })
-        : null;
-    rpcEventLoopDelay?.enable();
+      body.method === "register" || body.method === "ensure-window" ? startRpcProbe() : null;
     try {
       const dispatchStartedAt = process.hrtime.bigint();
       const value = await this.dispatchRpc(
@@ -881,8 +879,6 @@ export class SharedHostSupervisor {
           if (requestId !== null) response.setHeader("x-ssn-rpc-id", requestId);
           response.once("finish", () => {
             rpcEventLoopDelay?.disable();
-            const toMs = (value: number): number | null =>
-              Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
             this.log(
               body.method === "register"
                 ? "sharedHost.rpc.register-timing"
@@ -902,13 +898,7 @@ export class SharedHostSupervisor {
                   Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) /
                   10,
                 responseFinishEpochMs: Date.now(),
-                serverEventLoopDelay: rpcEventLoopDelay
-                  ? {
-                      meanMs: toMs(rpcEventLoopDelay.mean),
-                      p99Ms: toMs(rpcEventLoopDelay.percentile(99)),
-                      maxMs: toMs(rpcEventLoopDelay.max),
-                    }
-                  : null,
+                serverEventLoopDelay: rpcEventLoopDelay?.snapshot() ?? null,
               },
             );
           });

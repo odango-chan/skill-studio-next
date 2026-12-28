@@ -11,7 +11,6 @@ import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { LogSink, Platform, ProcessProbeAnswer, StopResult } from "../instance/contracts.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
 import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
@@ -38,6 +37,7 @@ import {
   type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
+import { type RpcLoopTiming, startRpcProbe } from "./rpc-probe.js";
 import { readSharedHostState, sharedHostDirectory, writeJsonAtomic } from "./storage.js";
 
 const CONFIG_SCHEMA = SHARED_HOST_SCHEMA;
@@ -96,7 +96,8 @@ interface RpcTransportTiming {
   requestStartedAtEpochMs: number;
   responseHeadersAtEpochMs: number;
   responseCompleteAtEpochMs: number;
-  clientEventLoopDelay: { meanMs: number | null; p99Ms: number | null; maxMs: number | null };
+  clientEventLoopDelay: RpcLoopTiming | null;
+  connectLoop: RpcLoopTiming | null;
   socketAssignedMs: number | null;
   socketConnectMs: number | null;
   requestFlushedMs: number | null;
@@ -739,11 +740,9 @@ export class SharedHostClient {
     const requestStartedAtEpochMs = Date.now();
     const requestId = randomUUID();
     const clientEventLoopDelay =
-      method === "register" || method === "ensure-window"
-        ? monitorEventLoopDelay({ resolution: 10 })
-        : null;
-    clientEventLoopDelay?.enable();
+      method === "register" || method === "ensure-window" ? startRpcProbe() : null;
     return await new Promise<unknown>((resolve, reject) => {
+      let connectLoop: RpcLoopTiming | null = null;
       let socketAssignedMs: number | null = null;
       let socketConnectMs: number | null = null;
       let requestFlushedMs: number | null = null;
@@ -787,20 +786,13 @@ export class SharedHostClient {
             responseParseMs =
               Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
             clientEventLoopDelay?.disable();
-            const toMs = (value: number): number | null =>
-              Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
             const transportTiming = {
               requestId,
               requestStartedAtEpochMs,
               responseHeadersAtEpochMs,
               responseCompleteAtEpochMs,
-              clientEventLoopDelay: clientEventLoopDelay
-                ? {
-                    meanMs: toMs(clientEventLoopDelay.mean),
-                    p99Ms: toMs(clientEventLoopDelay.percentile(99)),
-                    maxMs: toMs(clientEventLoopDelay.max),
-                  }
-                : { meanMs: null, p99Ms: null, maxMs: null },
+              clientEventLoopDelay: clientEventLoopDelay?.snapshot() ?? null,
+              connectLoop,
               socketAssignedMs,
               socketConnectMs,
               requestFlushedMs,
@@ -842,6 +834,7 @@ export class SharedHostClient {
         if (socket.connecting) {
           socket.once("connect", () => {
             socketConnectMs = elapsedMs();
+            connectLoop = clientEventLoopDelay?.snapshot() ?? null;
           });
         } else {
           socketConnectMs = socketAssignedMs;

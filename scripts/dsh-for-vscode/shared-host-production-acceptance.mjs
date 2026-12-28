@@ -1822,8 +1822,10 @@ async function main() {
         write: rpc?.responseWriteToFinishMs,
         headersGap: gaps?.serverFinishToClientHeadersMs,
         completeGap: gaps?.serverFinishToClientCompleteMs,
-        clientLoopMax: gaps?.clientEventLoopDelay?.maxMs,
-        serverLoopMax: gaps?.serverEventLoopDelay?.maxMs,
+        assigned: client?.socketAssignedMs,
+        connectLoop: client?.connectLoop,
+        clientLoop: gaps?.clientEventLoopDelay,
+        serverLoop: gaps?.serverEventLoopDelay,
       });
       const timing = {
         cycle,
