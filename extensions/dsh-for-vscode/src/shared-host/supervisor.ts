@@ -1080,10 +1080,12 @@ export class SharedHostSupervisor {
       this.hostLifecycle === "running" &&
       !this.drainStarted &&
       this.consecutiveHealthFailures === 0 &&
-      this.now() < this.nextHealthAt
+      (trigger === "ensure-window" || this.now() < this.nextHealthAt)
     ) {
+      const healthFresh = this.now() < this.nextHealthAt;
       this.log("sharedHost.host.reused", {
         trigger,
+        reuseReason: healthFresh ? "health-fresh" : "window-attach-does-not-force-health-check",
         hostGeneration: this.hostGeneration,
         healthFreshUntil: iso(this.nextHealthAt),
       });
