@@ -307,7 +307,7 @@ function httpRequestWithToken(port, message, agent, token) {
 
 async function main() {
   if (process.argv[2] === "--worker") {
-    await worker(process.argv[3], process.platform === "win32" ? process.argv[4] : Number(process.argv[4]), Number(process.argv[5]));
+    await worker(process.argv[3], process.argv[3] === "http" ? Number(process.argv[4]) : process.argv[4], Number(process.argv[5]));
     return;
   }
 
