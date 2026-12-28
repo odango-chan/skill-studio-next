@@ -762,8 +762,11 @@ export class SharedHostClient {
     const rpcStartedAt = process.hrtime.bigint();
     const requestStartedAtEpochMs = Date.now();
     const requestId = randomUUID();
-    const clientEventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
-    clientEventLoopDelay.enable();
+    const clientEventLoopDelay =
+      method === "register" || method === "ensure-window"
+        ? monitorEventLoopDelay({ resolution: 10 })
+        : null;
+    clientEventLoopDelay?.enable();
     return await new Promise<unknown>((resolve, reject) => {
       let socketAssignedMs: number | null = null;
       let socketConnectMs: number | null = null;
@@ -807,7 +810,7 @@ export class SharedHostClient {
             }
             responseParseMs =
               Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
-            clientEventLoopDelay.disable();
+            clientEventLoopDelay?.disable();
             const toMs = (value: number): number | null =>
               Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
             const transportTiming = {
@@ -815,11 +818,13 @@ export class SharedHostClient {
               requestStartedAtEpochMs,
               responseHeadersAtEpochMs,
               responseCompleteAtEpochMs,
-              clientEventLoopDelay: {
-                meanMs: toMs(clientEventLoopDelay.mean),
-                p99Ms: toMs(clientEventLoopDelay.percentile(99)),
-                maxMs: toMs(clientEventLoopDelay.max),
-              },
+              clientEventLoopDelay: clientEventLoopDelay
+                ? {
+                    meanMs: toMs(clientEventLoopDelay.mean),
+                    p99Ms: toMs(clientEventLoopDelay.percentile(99)),
+                    maxMs: toMs(clientEventLoopDelay.max),
+                  }
+                : { meanMs: null, p99Ms: null, maxMs: null },
               socketAssignedMs,
               socketConnectMs,
               requestFlushedMs,
@@ -873,7 +878,7 @@ export class SharedHostClient {
         request.destroy(new Error(`shared-host RPC ${method} timed out after ${timeoutMs} ms`));
       });
       request.on("error", (error) => {
-        clientEventLoopDelay.disable();
+        clientEventLoopDelay?.disable();
         reject(new RpcError("TRANSPORT", String(error), 0, method));
       });
       request.end(body);
