@@ -782,6 +782,58 @@ function registrationWork(directory, leaseId) {
   return null;
 }
 
+// Correlate ensure-window server phases and the synchronous Session-store lookup
+// with the client-side transport milestones. Only timings and coarse outcomes are emitted.
+function windowContextWork(directory, leaseId) {
+  if (!leaseId) return null;
+  try {
+    const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
+    let context = null;
+    let lookup = null;
+    let rpc = null;
+    for (const line of log.split("\\n").reverse()) {
+      if (!line.includes(leaseId)) continue;
+      if (context === null && line.includes(" sharedHost.window-context.timing ")) {
+        const entry = JSON.parse(line.slice(line.indexOf("{")));
+        if (entry.leaseId === leaseId) context = entry;
+      } else if (lookup === null && line.includes(" sharedHost.window-session.lookup ")) {
+        const entry = JSON.parse(line.slice(line.indexOf("{")));
+        if (entry.leaseId === leaseId) lookup = entry;
+      } else if (rpc === null && line.includes(" sharedHost.rpc.window-context-timing ")) {
+        const entry = JSON.parse(line.slice(line.indexOf("{")));
+        if (entry.leaseId === leaseId) rpc = entry;
+      }
+      if (context !== null && lookup !== null && rpc !== null) break;
+    }
+    return context === null && lookup === null && rpc === null
+      ? null
+      : {
+          context: context
+            ? {
+                ensureHostMs: context.ensureHostMs,
+                ensureSessionMs: context.ensureSessionMs,
+                statusMs: context.statusMs,
+                totalMs: context.totalMs,
+              }
+            : null,
+          sessionLookup: lookup
+            ? { elapsedMs: lookup.elapsedMs, exists: lookup.exists, reason: lookup.reason }
+            : null,
+          rpcServer: rpc
+            ? {
+                bodyReadMs: rpc.bodyReadMs,
+                preDispatchMs: rpc.preDispatchMs,
+                dispatchMs: rpc.dispatchMs,
+                serverUntilResponseMs: rpc.serverUntilResponseMs,
+              }
+            : null,
+        };
+  } catch {
+    // Diagnostics must not interfere with lifecycle assertions.
+  }
+  return null;
+}
+
 async function startExternalDsh(launcher, externalHome) {
   fs.mkdirSync(externalHome, { recursive: true });
   const external = new DshHostProcess({ log: () => {} });
@@ -1666,6 +1718,8 @@ async function main() {
         cycle,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
         supervisorRegistration: registrationWork(sharedHostRoot, frameFacts.lease?.leaseId),
+        windowContextTransportTiming: frameFacts.lease?.windowContextTransportTiming ?? null,
+        supervisorWindowContext: windowContextWork(sharedHostRoot, frameFacts.lease?.leaseId),
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
