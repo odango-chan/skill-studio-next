@@ -858,18 +858,30 @@ export class SharedHostSupervisor {
         params,
       );
       const dispatchMs = Number(process.hrtime.bigint() - dispatchStartedAt) / 1_000_000;
-      if (body.method === "register" && typeof value === "object" && value !== null) {
-        const leaseId = (value as { leaseId?: unknown }).leaseId;
+      if (
+        (body.method === "register" || body.method === "ensure-window") &&
+        typeof value === "object" &&
+        value !== null
+      ) {
+        const leaseId =
+          body.method === "register"
+            ? (value as { leaseId?: unknown }).leaseId
+            : body.leaseId;
         if (typeof leaseId === "string") {
           response.once("finish", () => {
-            this.log("sharedHost.rpc.register-timing", {
-              leaseId,
-              bodyReadMs: Math.round(bodyReadMs * 10) / 10,
-              preDispatchMs: Math.round(preDispatchMs * 10) / 10,
-              dispatchMs: Math.round(dispatchMs * 10) / 10,
-              serverUntilResponseMs:
-                Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
-            });
+            this.log(
+              body.method === "register"
+                ? "sharedHost.rpc.register-timing"
+                : "sharedHost.rpc.window-context-timing",
+              {
+                leaseId,
+                bodyReadMs: Math.round(bodyReadMs * 10) / 10,
+                preDispatchMs: Math.round(preDispatchMs * 10) / 10,
+                dispatchMs: Math.round(dispatchMs * 10) / 10,
+                serverUntilResponseMs:
+                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
+              },
+            );
           });
         }
       }
@@ -1557,15 +1569,39 @@ export class SharedHostSupervisor {
     lease: LeaseRecord,
     params: Record<string, unknown>,
   ): Promise<SharedHostWindowContext> {
-    await this.ensureHostNow("ensure-window");
-    const session = await this.ensureWindowSession(lease, params);
-    // A health recovery may have replaced the Host while the Session check was
-    // in flight. Return the current generation, never a stale pre-check handle.
-    const host = this.hostPublic;
-    if (host === null || this.hostAuth === null) {
-      throw new RpcError("HOST_NOT_READY", "shared DSH Host changed during window attachment", 503);
+    const startedAt = process.hrtime.bigint();
+    let ensureHostMs = 0;
+    let ensureSessionMs = 0;
+    let statusMs = 0;
+    try {
+      let phaseStartedAt = process.hrtime.bigint();
+      await this.ensureHostNow("ensure-window");
+      ensureHostMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
+
+      phaseStartedAt = process.hrtime.bigint();
+      const session = await this.ensureWindowSession(lease, params);
+      ensureSessionMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
+
+      // A health recovery may have replaced the Host while the Session check was
+      // in flight. Return the current generation, never a stale pre-check handle.
+      const host = this.hostPublic;
+      if (host === null || this.hostAuth === null) {
+        throw new RpcError("HOST_NOT_READY", "shared DSH Host changed during window attachment", 503);
+      }
+      phaseStartedAt = process.hrtime.bigint();
+      const status = this.status();
+      statusMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
+      return { host, session, status };
+    } finally {
+      this.log("sharedHost.window-context.timing", {
+        leaseId: lease.leaseId,
+        windowId: lease.windowId,
+        ensureHostMs: Math.round(ensureHostMs * 10) / 10,
+        ensureSessionMs: Math.round(ensureSessionMs * 10) / 10,
+        statusMs: Math.round(statusMs * 10) / 10,
+        totalMs: Math.round((Number(process.hrtime.bigint() - startedAt) / 1_000_000) * 10) / 10,
+      });
     }
-    return { host, session, status: this.status() };
   }
 
   private async ensureWindowSession(
@@ -1600,7 +1636,17 @@ export class SharedHostSupervisor {
     }
     const preferred = params.preferredSessionId;
     if (typeof preferred === "string" && isSafeSessionId(preferred)) {
-      if (sessionStoreContains(record.dshHome, preferred).exists) {
+      const lookupStartedAt = process.hrtime.bigint();
+      const lookup = sessionStoreContains(record.dshHome, preferred);
+      this.log("sharedHost.window-session.lookup", {
+        leaseId: lease.leaseId,
+        windowId: lease.windowId,
+        elapsedMs:
+          Math.round((Number(process.hrtime.bigint() - lookupStartedAt) / 1_000_000) * 10) / 10,
+        exists: lookup.exists,
+        reason: lookup.reason,
+      });
+      if (lookup.exists) {
         return { sessionId: preferred, workspaceId: null, created: false };
       }
     }
