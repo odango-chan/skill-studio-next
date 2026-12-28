@@ -232,12 +232,14 @@ describe("LocalAdapter workspace bridge", () => {
       { requestTraceLimit: 2 },
     );
     await request(adapter.baseUrl);
-    await request(`${adapter.origin}${adapter.prefix}/assets/app.js?__adapter=secret-value&sessionId=private-session-id`, {
-      headers: { ...BROWSER_FETCH_METADATA },
-    });
-    await request(`${adapter.origin}${adapter.prefix}/plugins/client.js?revision=private-revision`, {
-      headers: { ...BROWSER_FETCH_METADATA },
-    });
+    await request(
+      `${adapter.origin}${adapter.prefix}/assets/app.js?__adapter=secret-value&sessionId=private-session-id`,
+      { headers: { ...BROWSER_FETCH_METADATA } },
+    );
+    await request(
+      `${adapter.origin}${adapter.prefix}/plugins/client.js?revision=private-revision`,
+      { headers: { ...BROWSER_FETCH_METADATA } },
+    );
 
     const traces = adapter.requestTraces();
     expect(traces).toHaveLength(2);
@@ -253,7 +255,9 @@ describe("LocalAdapter workspace bridge", () => {
       expect(trace.downstreamCompleteMs).toBeGreaterThanOrEqual(trace.upstreamCompleteMs ?? 0);
       expect(trace.contentType).toBe("text/html");
       expect(trace.cacheObservation).toBe("unknown-at-adapter");
-      expect(JSON.stringify(trace)).not.toMatch(/secret-value|private-session-id|private-revision|__adapter/iu);
+      expect(JSON.stringify(trace)).not.toMatch(
+        /secret-value|private-session-id|private-revision|__adapter/iu,
+      );
     }
   });
 
