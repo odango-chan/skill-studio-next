@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { InstanceRecord, StopResult } from "../../src/instance/contracts.js";
 import type { ManagerHostInfo } from "../../src/instance/manager.js";
+import { SharedHostClient } from "../../src/shared-host/client.js";
 import {
   SHARED_HOST_AUTH_HEADER,
   SHARED_HOST_RPC_PATH,
@@ -312,6 +313,29 @@ async function register(root: string, windowId = "test-window"): Promise<SharedH
 }
 
 describe("SharedHostSupervisor production ownership", () => {
+  it("shares one registration and releases only the calling window's lease", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-local-rpc-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake);
+    const other = await register(root, "window-b");
+    const client = new SharedHostClient({ ...configFor(root), windowId: "window-a" });
+    try {
+      await Promise.all([client.ensureRegistered(), client.ensureRegistered()]);
+      const status = await client.getStatus();
+      expect(status.counts.leaseRegistrations).toBe(2);
+      expect(status.leases).toHaveLength(2);
+      expect(client.debugLease()?.registrationTiming).toMatchObject({
+        path: "existing",
+        requestToLeaseMs: expect.any(Number),
+      });
+    } finally {
+      await client.dispose();
+    }
+    expect(stateFor(root).leases.map((lease) => lease.leaseId)).toEqual([other.leaseId]);
+    expect(fake.backend.ensureCalls).toBe(0);
+  });
+
   it("rejects unversioned and incompatible windows before creating a lease", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-upgrade-"));
     tempRoots.push(root);

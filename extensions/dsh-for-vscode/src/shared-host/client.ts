@@ -123,6 +123,8 @@ export class SharedHostClient {
   private readonly listeners = new Set<SharedHostChangeListener>();
   private readonly config: Omit<SharedHostSupervisorConfig, "schema" | "windowId">;
 
+  // Keep authenticated loopback RPCs on a window-local connection pool.
+  private readonly rpcAgent = new http.Agent({ keepAlive: true });
   private lease: LeaseState | null = null;
   private lastStatus: SharedHostSupervisorStatus | null = null;
   private lastHostGeneration: number | null = null;
@@ -133,6 +135,7 @@ export class SharedHostClient {
   private lastRegistrationTiming: {
     upgradeWaitMs: number;
     registerRpcMs: number | null;
+    requestToLeaseMs?: number | null;
     totalMs: number;
     path: "existing" | "spawned";
   } | null = null;
@@ -360,10 +363,14 @@ export class SharedHostClient {
         try {
           const registration = await this.callRegister(existing);
           const registerRpcMs = Math.max(0, this.now() - registerStartedAt);
+          const { leaseId } = registration;
+          const created = registration.status.leases.find((lease) => lease.leaseId === leaseId);
+          const createdAt = created ? Date.parse(created.registeredAt) : null;
           this.adoptRegistration(registration, existing);
           this.lastRegistrationTiming = {
             upgradeWaitMs,
             registerRpcMs,
+            requestToLeaseMs: createdAt === null ? null : createdAt - registerStartedAt,
             totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
             path: "existing",
           };
@@ -708,8 +715,10 @@ export class SharedHostClient {
       throw new RpcError("BODY_TOO_LARGE", "shared-host RPC body is too large", 413, method);
     }
     return await new Promise<unknown>((resolve, reject) => {
-      const request = http.request(
+      // This endpoint is always local. Avoid the Extension Host's global HTTP request hooks.
+      const request = new http.ClientRequest(
         {
+          agent: this.rpcAgent,
           hostname: "127.0.0.1",
           port: state.rpcPort,
           path: SHARED_HOST_RPC_PATH,
@@ -921,8 +930,8 @@ export class SharedHostClient {
     const lease = this.lease;
     this.lease = null;
     this.hostRequested = false;
-    if (lease === null) return;
     try {
+      if (lease === null) return;
       const state = readSharedHostState(this.options.globalStoragePath);
       if (state.status === "ok" && state.value !== undefined) {
         await this.callRpc(state.value, "release", lease.leaseId, {}, 5_000);
@@ -930,6 +939,8 @@ export class SharedHostClient {
     } catch (error) {
       this.log("release-failed", { error: String(error) });
       // The lease expires in bounded time; never restart a Host after release.
+    } finally {
+      this.rpcAgent.destroy();
     }
   }
 
@@ -945,6 +956,7 @@ export class SharedHostClient {
     registrationTiming: {
       upgradeWaitMs: number;
       registerRpcMs: number | null;
+      requestToLeaseMs?: number | null;
       totalMs: number;
       path: "existing" | "spawned";
     } | null;

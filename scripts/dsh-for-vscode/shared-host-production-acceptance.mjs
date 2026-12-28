@@ -744,6 +744,24 @@ function readState(stateFile) {
   }
 }
 
+// Correlate the existing supervisor timings without publishing the log or lease IDs.
+function registrationWork(directory, leaseId) {
+  if (!leaseId) return null;
+  try {
+    const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
+    for (const line of log.split("\n").reverse()) {
+      if (!line.includes(" sharedHost.lease.registered ") || !line.includes(leaseId)) continue;
+      const entry = JSON.parse(line.slice(line.indexOf("{")));
+      if (entry.leaseId === leaseId) {
+        return { persistMs: entry.persistMs, elapsedMs: entry.elapsedMs };
+      }
+    }
+  } catch {
+    // Diagnostics must not interfere with lifecycle assertions.
+  }
+  return null;
+}
+
 async function startExternalDsh(launcher, externalHome) {
   fs.mkdirSync(externalHome, { recursive: true });
   const external = new DshHostProcess({ log: () => {} });
@@ -1627,6 +1645,7 @@ async function main() {
       const sample = {
         cycle,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
+        supervisorRegistration: registrationWork(sharedHostRoot, frameFacts.lease?.leaseId),
         leaseAdoptionMs,
         windowContextMs,
         warmAttachMs,
@@ -2375,8 +2394,6 @@ await main();
 // inspector clients and temporary files have been handled by main()/cleanup().
 // Report any leftover Node handles, flush the final log, and exit instead of
 // letting an unrelated keep-alive socket hold the GitHub Actions step open.
-console.log(
-  `Remaining Node active resources: ${JSON.stringify(process.getActiveResourcesInfo())}`,
-);
+console.log(`Remaining Node active resources: ${JSON.stringify(process.getActiveResourcesInfo())}`);
 await new Promise((resolve) => process.stdout.write("", resolve));
 process.exit(process.exitCode ?? 0);
