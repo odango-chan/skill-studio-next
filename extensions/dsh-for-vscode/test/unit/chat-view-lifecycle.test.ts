@@ -32,6 +32,56 @@ function deferred<T>(): Deferred<T> {
 }
 
 describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
+  it("reuses the recently authenticated activation adoption without calling ensureInstance again", async () => {
+    const host: ManagerHostInfo = {
+      instanceId: "warm-adoption",
+      authority: "127.0.0.1:12345",
+      port: 12345,
+      started: false,
+    };
+    const manager = {
+      initialize: vi.fn(async () => {}),
+      getRecentlyAuthenticatedInstance: vi.fn(() => host),
+      ensureInstance: vi.fn(async () => {
+        throw new Error("warm adoption should not call ensureInstance");
+      }),
+      restorableSession: vi.fn(() => ({ sessionId: null, reason: "no-observed-session" })),
+      touchRecord: vi.fn(async () => null),
+      record: { instanceId: host.instanceId },
+      ownsHost: true,
+    };
+    const adapter = {
+      baseUrl: "http://127.0.0.1:42000",
+      frameUrl: "http://127.0.0.1:42000/chat",
+      port: 42000,
+      health: vi.fn(async () => ({ ok: true, status: 200 })),
+      dispose: vi.fn(),
+    };
+    vi.mocked(startLocalAdapter).mockResolvedValue(adapter as never);
+    const view = new DshChatView({
+      context: {
+        extension: { packageJSON: { version: "0.1.0" } },
+      } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: () => {},
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => ({
+        port: host.port,
+        authority: host.authority,
+        cookie: "dsh-auth=1",
+        source: "dsh-native",
+      }),
+    });
+
+    const result = await view.connect({ reason: "warm-adoption" });
+    expect(result.error).toBeUndefined();
+    expect(manager.getRecentlyAuthenticatedInstance).toHaveBeenCalledTimes(1);
+    expect(manager.ensureInstance).not.toHaveBeenCalled();
+    expect(view.isConnected()).toBe(true);
+  });
+
+
   it("does not let an in-flight Connect or Reconnect install an adapter after Stop", async () => {
     const ensureCalled = deferred<void>();
     const ensureResult = deferred<ManagerHostInfo>();
