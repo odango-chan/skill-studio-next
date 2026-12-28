@@ -201,13 +201,15 @@ afterAll(() => {
 });
 
 describe("CA Mode client slot lifecycle", () => {
-  it("keeps the custom Hero off on the current series and prereleases", () => {
+  it("keeps the custom Hero off below DSH 0.4.0.RC1", () => {
     for (const version of [
       "0.2.2-rc.5",
       "0.3.0-rc.4",
       "0.3.0-rc.5",
       "0.4.0-alpha.1",
-      "0.4.0-rc.1",
+      "0.4.0-beta.3",
+      "0.4.0-rc.0",
+      "0.4.0.RC0",
     ]) {
       globalScope.window = {
         location: { pathname: "/" },
@@ -224,12 +226,22 @@ describe("CA Mode client slot lifecycle", () => {
       ctx.dispose();
     }
     expect(heroVersionEligible("0.4.0-alpha.1")).toBe(false);
-    expect(heroVersionEligible("0.4.0-rc.1")).toBe(false);
+    expect(heroVersionEligible("0.4.0-rc.1")).toBe(true);
+    expect(heroVersionEligible("0.4.0.RC1")).toBe(true);
     expect(heroVersionEligible(undefined)).toBe(false);
   });
 
-  it("requires both a stable 0.4.0+ release and the declared official Hero Slot", () => {
-    for (const version of ["0.4.0", "0.5.0", "1.0.0", "0.4.0+build.7"]) {
+  it("accepts DSH 0.4.0.RC1 and every later version when the official Hero Slot is declared", () => {
+    for (const version of [
+      "0.4.0.RC1",
+      "0.4.0.RC2",
+      "0.4.0-rc.1",
+      "0.4.0",
+      "0.4.1-alpha.1",
+      "0.5.0",
+      "1.0.0",
+      "0.4.0+build.7",
+    ]) {
       globalScope.window = {
         location: { pathname: "/" },
         __DSH_BOOT__: { release: { version } },
