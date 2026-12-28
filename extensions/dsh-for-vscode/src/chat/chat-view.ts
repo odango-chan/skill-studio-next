@@ -153,6 +153,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
   /** Adapter that owns `frameUrl`; a new adapter must produce a new URL. */
   private frameAdapter: LocalAdapter | null = null;
   /** Wall-clock start of the current iframe navigation, for first-visible timing. */
+  private shellLoadStartedAt: number | null = null;
+  private lastShellReadyMs: number | null = null;
+  private lastShellReadyAt: number | null = null;
   private frameLoadStartedAt: number | null = null;
   private lastFrameLoadMs: number | null = null;
   private lastFrameLoadedAt: number | null = null;
@@ -338,6 +341,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.frameUrl = null;
     this.frameAdapter = null;
     this.frameLoadStartedAt = null;
+    this.shellLoadStartedAt = Date.now();
+    this.lastShellReadyMs = null;
+    this.lastShellReadyAt = null;
     this.clearSessionRestore();
     try {
       this.webview.html = this.renderShellHtml();
@@ -434,33 +440,28 @@ export class DshChatView implements vscode.WebviewViewProvider {
    */
   private handleObservedSession(sessionId: string): void {
     const pending = this.sessionRestore;
+    if (pending !== null && pending.sessionId !== sessionId) {
+      // A stale observation can arrive while DSH is switching to the Session
+      // encoded in the resume URL. Keep waiting for the expected id; only the
+      // bounded restore timeout can turn a missing confirmation into failure.
+      this.log("dshChat.session.restore-observation-ignored", {
+        expectedSessionId: pending.sessionId,
+        observedSessionId: sessionId,
+        elapsedMs: Math.max(0, Date.now() - pending.startedAt),
+      });
+      return;
+    }
     if (pending !== null) {
-      if (pending.sessionId === sessionId) {
-        const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
-        this.lastSessionRestoreMs = elapsedMs;
-        this.lastSessionRestoreAt = Date.now();
-        this.lastSessionRestoreStatus = "confirmed";
-        this.clearSessionRestore();
-        this.log("dshChat.session.restore-confirmed", {
-          sessionId,
-          elapsedMs,
-          frameLoaded: this.frameLoaded,
-        });
-      } else {
-        const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
-        this.lastSessionRestoreMs = elapsedMs;
-        this.lastSessionRestoreAt = Date.now();
-        this.lastSessionRestoreStatus = "failed";
-        this.clearSessionRestore();
-        this.log("dshChat.session.restore-failed", {
-          expectedSessionId: pending.sessionId,
-          observedSessionId: sessionId,
-          reason: "session-mismatch",
-          elapsedMs,
-          frameLoaded: this.frameLoaded,
-        });
-        this.notifySessionRestoreFailure("session-mismatch", pending.sessionId, sessionId);
-      }
+      const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
+      this.lastSessionRestoreMs = elapsedMs;
+      this.lastSessionRestoreAt = Date.now();
+      this.lastSessionRestoreStatus = "confirmed";
+      this.clearSessionRestore();
+      this.log("dshChat.session.restore-confirmed", {
+        sessionId,
+        elapsedMs,
+        frameLoaded: this.frameLoaded,
+      });
     }
     void this.manager.rememberSession(sessionId).catch((error: unknown) => {
       this.log("dshChat.session.remember-failed", { error: String(error) });
@@ -748,13 +749,18 @@ export class DshChatView implements vscode.WebviewViewProvider {
             : {
                 state: () =>
                   this.workspaceSync?.state() ?? { status: 503, body: { status: "no-instance" } },
-                ack: (raw) => {
-                  const answer = this.workspaceSync?.acceptAck(raw) ?? {
+                ack: (raw) =>
+                  this.workspaceSync?.acceptAck(raw) ?? {
+                    status: 409,
+                    body: { error: "no-instance" },
+                  },
+                sessionObserved: (raw) => {
+                  const answer = this.workspaceSync?.acceptSessionObserved(raw) ?? {
                     status: 409,
                     body: { error: "no-instance" },
                   };
                   if (answer.status === 204) {
-                    const observed = this.workspaceSync?.lastAcceptedSessionId() ?? null;
+                    const observed = this.workspaceSync?.lastObservedSessionId() ?? null;
                     if (observed !== null) this.handleObservedSession(observed);
                   }
                   return answer;
@@ -1019,10 +1025,17 @@ export class DshChatView implements vscode.WebviewViewProvider {
     const payload = message as { type?: unknown; [key: string]: unknown };
     if (typeof payload.type !== "string") return;
     switch (payload.type) {
-      case MESSAGE.SHELL_READY:
+      case MESSAGE.SHELL_READY: {
         this.rendered = true;
+        const shellReadyAt = Date.now();
+        this.lastShellReadyMs =
+          this.shellLoadStartedAt === null
+            ? null
+            : Math.max(0, shellReadyAt - this.shellLoadStartedAt);
+        this.lastShellReadyAt = shellReadyAt;
+        this.shellLoadStartedAt = null;
         this.clearWatchdog();
-        this.log("dshChat.shell.ready", {});
+        this.log("dshChat.shell.ready", { elapsedMs: this.lastShellReadyMs });
         if (this.adapter) {
           this.postState({
             status: "connected",
@@ -1032,6 +1045,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
           this.postMessage({ type: THEME_METRICS_REQUEST });
         }
         return;
+      }
       case THEME_METRICS_MESSAGE: {
         const parsed = parseThemeMetrics(payload.metrics);
         if (!parsed.ok) {
@@ -1140,6 +1154,12 @@ export class DshChatView implements vscode.WebviewViewProvider {
       renderError: this.renderError,
       cspSource: this.lastCspSource,
       rendered: this.rendered,
+      shellReadyElapsedMs:
+        this.shellLoadStartedAt === null
+          ? null
+          : Math.max(0, Date.now() - this.shellLoadStartedAt),
+      lastShellReadyMs: this.lastShellReadyMs,
+      lastShellReadyAt: this.lastShellReadyAt,
       frameLoaded: this.frameLoaded,
       frameLoadElapsedMs:
         this.frameLoadStartedAt === null
