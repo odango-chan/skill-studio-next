@@ -1791,7 +1791,6 @@ window.__ModuleLoader__.load({
           writingPreference = false;
           clamped = [];
           tokensApplied = 0;
-          lastState = null;
           appliedEvidence = null;
           lastAckPayload = null;
           ackDelivered = false;
@@ -2125,7 +2124,6 @@ window.__ModuleLoader__.load({
               this.enabled = state.enabled;
               this.instanceId = state.instanceId;
               this.revision = state.revision;
-              this.lastState = state;
               if (!state.enabled) {
                   this.clearManagedWrites();
                   this.applyStandaloneLayer();
