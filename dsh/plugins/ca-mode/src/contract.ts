@@ -23,6 +23,8 @@ export const CLIENT_PLUGIN_VERSION = "0.1.0";
 /** Paths relative to the adapter prefix. */
 export const WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
 export const WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+/** Session observation is separate from the Workspace read-back acknowledgement. */
+export const WORKSPACE_SESSION_OBSERVED_PATH = "__skill-studio/workspace-session-observed";
 /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
 export const WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
 export const WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
@@ -434,6 +436,7 @@ export function bridgeUrls(pathname: string): {
   hostSetUrl: string;
   hostStatusUrl: string;
   hostFenceUrl: string;
+  sessionObservedUrl: string;
 } | null {
   const match = /^\/(dsh-[A-Za-z0-9-]{8,64})(?:\/|$)/u.exec(pathname);
   if (match === null) return null;
@@ -444,5 +447,6 @@ export function bridgeUrls(pathname: string): {
     hostSetUrl: `${prefix}${WORKSPACE_HOST_SET_PATH}`,
     hostStatusUrl: `${prefix}${WORKSPACE_HOST_STATUS_PATH}`,
     hostFenceUrl: `${prefix}${WORKSPACE_HOST_FENCE_PATH}`,
+    sessionObservedUrl: `${prefix}/${WORKSPACE_SESSION_OBSERVED_PATH}`,
   };
 }
