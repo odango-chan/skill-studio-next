@@ -1,0 +1,119 @@
+{
+  "descriptor_role": "caller-supplied formal NAS descriptor; no descriptor digest identity binding",
+  "context_mode": "empty-context baseline",
+  "denominators": {
+    "raw_samples": 408,
+    "candidate_samples": 391,
+    "CHECK_samples": 17,
+    "unique_plain_inputs": 299,
+    "candidate_unique_inputs": 283,
+    "CHECK_unique_inputs": 16
+  },
+  "status_counts": {
+    "raw_408": {
+      "DECODE": 47,
+      "DIFF": 3,
+      "ENCODE": 19,
+      "MATCH": 339
+    },
+    "candidate_raw_391": {
+      "DECODE": 30,
+      "DIFF": 3,
+      "ENCODE": 19,
+      "MATCH": 339
+    },
+    "CHECK_raw_17": {
+      "DECODE": 17
+    },
+    "unique_299": {
+      "DECODE": 43,
+      "DIFF": 3,
+      "ENCODE": 13,
+      "MATCH": 240
+    },
+    "candidate_unique_283": {
+      "DECODE": 27,
+      "DIFF": 3,
+      "ENCODE": 13,
+      "MATCH": 240
+    },
+    "CHECK_unique_16": {
+      "DECODE": 16
+    }
+  },
+  "attribution_counts": {
+    "raw_408": {
+      "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+      "BYTE_EQUAL": 339,
+      "UNCLASSIFIED_NEEDS_REVIEW": 66
+    },
+    "candidate_raw_391": {
+      "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+      "BYTE_EQUAL": 339,
+      "UNCLASSIFIED_NEEDS_REVIEW": 49
+    },
+    "CHECK_raw_17": {
+      "UNCLASSIFIED_NEEDS_REVIEW": 17
+    },
+    "unique_299": {
+      "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+      "BYTE_EQUAL": 240,
+      "UNCLASSIFIED_NEEDS_REVIEW": 56
+    },
+    "candidate_unique_283": {
+      "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+      "BYTE_EQUAL": 240,
+      "UNCLASSIFIED_NEEDS_REVIEW": 40
+    },
+    "CHECK_unique_16": {
+      "UNCLASSIFIED_NEEDS_REVIEW": 16
+    }
+  },
+  "context_trials": {
+    "status": "EXECUTED",
+    "rows": 848,
+    "empty_rows": 408,
+    "candidate_rows": 440,
+    "status_counts": {
+      "all_848": {
+        "DECODE": 67,
+        "DIFF": 3,
+        "ENCODE": 19,
+        "MATCH": 759
+      },
+      "empty_408": {
+        "DECODE": 47,
+        "DIFF": 3,
+        "ENCODE": 19,
+        "MATCH": 339
+      },
+      "candidate_440": {
+        "DECODE": 20,
+        "MATCH": 420
+      }
+    },
+    "attribution_counts": {
+      "all_848": {
+        "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+        "BYTE_EQUAL": 759,
+        "UNCLASSIFIED_NEEDS_REVIEW": 86
+      },
+      "empty_408": {
+        "BYTE_DIFFERENT_SEMANTIC_EQUAL": 3,
+        "BYTE_EQUAL": 339,
+        "UNCLASSIFIED_NEEDS_REVIEW": 66
+      },
+      "candidate_440": {
+        "BYTE_EQUAL": 420,
+        "UNCLASSIFIED_NEEDS_REVIEW": 20
+      }
+    },
+    "interpretation": "historical context candidates are diagnostic only, not real procedure-state evidence"
+  },
+  "limitations": [
+    "Empty-context results are not the 848-row historical context-trial results.",
+    "Historical candidate contexts are diagnostic hypotheses, not evidence of real procedure state.",
+    "DECODE/ENCODE errors and byte differences require per-sample attribution before being called defects.",
+    "CHECK rows are negative/boundary inputs and are reported separately from candidate acceptance."
+  ]
+}
