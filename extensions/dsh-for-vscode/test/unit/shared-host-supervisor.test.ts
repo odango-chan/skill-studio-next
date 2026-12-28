@@ -838,5 +838,4 @@ describe("SharedHostSupervisor production ownership", () => {
       if (process.platform !== "win32" && fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
     }
   }, 60_000);
-
 });
