@@ -20,9 +20,9 @@
  */
 
 import { randomBytes } from "node:crypto";
-import { isSafeSessionId } from "../instance/contracts.js";
 import type { WorkspaceRootInspection } from "../instance/config-overlay.js";
 import { inspectActiveWorkspaceRoot } from "../instance/config-overlay.js";
+import { isSafeSessionId } from "../instance/contracts.js";
 import type {
   WorkspaceAck,
   WorkspaceAckStatus,
