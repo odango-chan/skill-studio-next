@@ -581,20 +581,26 @@ describe("SharedHostSupervisor production ownership", () => {
     const state = stateFor(root);
     const dispatch = (
       supervisor as unknown as {
-        dispatchRpc(method: string, leaseId: string | undefined, params: Record<string, unknown>): Promise<unknown>;
+        dispatchRpc(
+          method: string,
+          leaseId: string | undefined,
+          params: Record<string, unknown>,
+        ): Promise<unknown>;
       }
     ).dispatchRpc.bind(supervisor);
 
     const socketPath =
       process.platform === "win32"
-        ? "\\\\.\\pipe\\ssn-shared-host-ab-" + process.pid + "-" + randomUUID()
+        ? `\\\\.\\pipe\\ssn-shared-host-ab-${process.pid}-${randomUUID()}`
         : path.join(root, "rpc.sock");
     const ipcServer = net.createServer((socket) => {
       socket.setEncoding("utf8");
       let buffered = "";
       socket.on("data", (chunk) => {
         buffered += chunk;
-        if (Buffer.byteLength(buffered) > 64 * 1024 && !buffered.includes("\n")) return socket.destroy();
+        if (Buffer.byteLength(buffered) > 64 * 1024 && !buffered.includes("\n")) {
+          return socket.destroy();
+        }
         for (;;) {
           const index = buffered.indexOf("\n");
           if (index < 0) break;
@@ -605,22 +611,35 @@ describe("SharedHostSupervisor production ownership", () => {
             let id = "";
             try {
               const message = JSON.parse(line) as {
-                id?: string; protocolVersion?: number; capability?: string;
-                method?: string; leaseId?: string; params?: Record<string, unknown>;
+                id?: string;
+                protocolVersion?: number;
+                capability?: string;
+                method?: string;
+                leaseId?: string;
+                params?: Record<string, unknown>;
               };
               id = message.id ?? "";
               if (
                 message.protocolVersion !== SHARED_HOST_PROTOCOL_VERSION ||
                 message.capability !== state.rpcToken ||
-                !id || typeof message.method !== "string"
-              ) throw Object.assign(new Error("unauthorized IPC request"), { code: "UNAUTHORIZED" });
+                !id ||
+                typeof message.method !== "string"
+              ) {
+                throw Object.assign(new Error("unauthorized IPC request"), {
+                  code: "UNAUTHORIZED",
+                });
+              }
               const value = await dispatch(message.method, message.leaseId, message.params ?? {});
               socket.write(`${JSON.stringify({ id, ok: true, value })}\n`);
             } catch (error) {
-              socket.write(`${JSON.stringify({
-                id, ok: false, code: (error as { code?: string }).code ?? "INTERNAL",
-                message: error instanceof Error ? error.message : String(error),
-              })}\n`);
+              socket.write(
+                `${JSON.stringify({
+                  id,
+                  ok: false,
+                  code: (error as { code?: string }).code ?? "INTERNAL",
+                  message: error instanceof Error ? error.message : String(error),
+                })}\n`,
+              );
             }
           })();
         }
@@ -639,7 +658,10 @@ describe("SharedHostSupervisor production ownership", () => {
     });
     socket.setEncoding("utf8");
     let ipcBuffer = "";
-    const pending = new Map<string, { resolve(value: unknown): void; reject(error: Error): void }>();
+    const pending = new Map<
+      string,
+      { resolve(value: unknown): void; reject(error: Error): void }
+    >();
     socket.on("data", (chunk) => {
       ipcBuffer += chunk;
       for (;;) {
@@ -659,25 +681,34 @@ describe("SharedHostSupervisor production ownership", () => {
     const httpRpc = (method: string, leaseId?: string, params: Record<string, unknown> = {}) =>
       new Promise<unknown>((resolve, reject) => {
         const body = JSON.stringify({ method, leaseId, params });
-        const request = http.request({
-          host: "127.0.0.1", port: state.rpcPort, path: SHARED_HOST_RPC_PATH, method: "POST", agent,
-          headers: {
-            "content-type": "application/json",
-            "content-length": Buffer.byteLength(body),
-            [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
+        const request = http.request(
+          {
+            host: "127.0.0.1",
+            port: state.rpcPort,
+            path: SHARED_HOST_RPC_PATH,
+            method: "POST",
+            agent,
+            headers: {
+              "content-type": "application/json",
+              "content-length": Buffer.byteLength(body),
+              [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
+            },
           },
-        }, (response) => {
-          let data = "";
-          response.setEncoding("utf8");
-          response.on("data", (chunk) => data += chunk);
-          response.on("end", () => {
-            try {
-              const parsed = JSON.parse(data) as SharedHostRpcResult;
-              if (parsed.ok) resolve(parsed.value);
-              else reject(Object.assign(new Error(parsed.message), { code: parsed.code }));
-            } catch (error) { reject(error); }
-          });
-        });
+          (response) => {
+            let data = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk) => (data += chunk));
+            response.on("end", () => {
+              try {
+                const parsed = JSON.parse(data) as SharedHostRpcResult;
+                if (parsed.ok) resolve(parsed.value);
+                else reject(Object.assign(new Error(parsed.message), { code: parsed.code }));
+              } catch (error) {
+                reject(error);
+              }
+            });
+          },
+        );
         request.once("error", reject);
         request.end(body);
       });
@@ -686,10 +717,16 @@ describe("SharedHostSupervisor production ownership", () => {
       const id = randomUUID();
       return new Promise<unknown>((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        socket.write(`${JSON.stringify({
-          id, protocolVersion: SHARED_HOST_PROTOCOL_VERSION, capability: state.rpcToken,
-          method, leaseId, params,
-        })}\n`);
+        socket.write(
+          `${JSON.stringify({
+            id,
+            protocolVersion: SHARED_HOST_PROTOCOL_VERSION,
+            capability: state.rpcToken,
+            method,
+            leaseId,
+            params,
+          })}\n`,
+        );
       });
     };
 
