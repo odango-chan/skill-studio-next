@@ -372,7 +372,7 @@ describe("SharedHostSupervisor production ownership", () => {
     fs.writeFileSync(path.join(sessionDirectory, "session.jsonl"), '{"type":"session"}\n', "utf8");
 
     const fake = await makeFakeBackend(dshHome);
-    await startSupervisor(root, fake);
+    await startSupervisor(root, fake, { healthIntervalMs: 60_000 });
     const registration = await register(root, "window-a");
 
     const first = (await rpc(root, "ensure-window", {
