@@ -433,6 +433,12 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const bump = (name: string): void => {
     counters[name] = (counters[name] ?? 0) + 1;
   };
+  const addTiming = (name: string, value: number): void => {
+    counters[name] = (counters[name] ?? 0) + value;
+  };
+  const maxTiming = (name: string, value: number): void => {
+    counters[name] = Math.max(counters[name] ?? 0, value);
+  };
 
   async function health(): Promise<AdapterHealth> {
     if (healthCache !== null && Date.now() - healthCache.at < STATUS_CACHE_MS) {
@@ -772,27 +778,21 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       },
       (upstreamResponse) => {
         const headersMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
-        counters.upstreamHeadersMsTotal += headersMs;
-        counters.upstreamHeadersMsMax = Math.max(counters.upstreamHeadersMsMax, headersMs);
-        counters[`${timingBucket}HeadersMsTotal`] += headersMs;
-        counters[`${timingBucket}HeadersMsMax`] = Math.max(
-          counters[`${timingBucket}HeadersMsMax`],
-          headersMs,
-        );
+        addTiming("upstreamHeadersMsTotal", headersMs);
+        maxTiming("upstreamHeadersMsMax", headersMs);
+        addTiming(`${timingBucket}HeadersMsTotal`, headersMs);
+        maxTiming(`${timingBucket}HeadersMsMax`, headersMs);
         let responseBytes = 0;
         upstreamResponse.on("data", (chunk: Buffer) => {
           responseBytes += chunk.length;
         });
         upstreamResponse.on("end", () => {
           const completeMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
-          counters.upstreamCompleteMsTotal += completeMs;
-          counters.upstreamCompleteMsMax = Math.max(counters.upstreamCompleteMsMax, completeMs);
-          counters[`${timingBucket}CompleteMsTotal`] += completeMs;
-          counters[`${timingBucket}CompleteMsMax`] = Math.max(
-            counters[`${timingBucket}CompleteMsMax`],
-            completeMs,
-          );
-          counters[`${timingBucket}Bytes`] += responseBytes;
+          addTiming("upstreamCompleteMsTotal", completeMs);
+          maxTiming("upstreamCompleteMsMax", completeMs);
+          addTiming(`${timingBucket}CompleteMsTotal`, completeMs);
+          maxTiming(`${timingBucket}CompleteMsMax`, completeMs);
+          addTiming(`${timingBucket}Bytes`, responseBytes);
         });
         // The document is proxied byte-for-byte: no injection, no rewrite.
         response.writeHead(
