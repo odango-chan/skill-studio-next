@@ -71,6 +71,8 @@ export class SharedHostWindowManager implements DshHostManager {
   lastError: string | null = null;
   dshVersion: string | null = null;
   compatibility = dshCompatibility(null, { source: "shared-host-not-started" });
+  private lastAdoptionElapsedMs: number | null = null;
+  private lastEnsureElapsedMs: number | null = null;
 
   private readonly options: SharedHostWindowManagerOptions;
   private readonly logSink: LogSink;
@@ -119,14 +121,23 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async adopt(): Promise<AdoptResult> {
+    const startedAt = Date.now();
     try {
       await this.client.ensureRegistered();
       return { status: "adopted", reason: "shared-host-lease-registered" };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       this.lastError = reason;
-      this.log("lease-registration-failed", { error: reason });
+      this.log("lease-registration-failed", {
+        error: reason,
+        elapsedMs: Math.max(0, Date.now() - startedAt),
+      });
       return { status: "error", reason };
+    } finally {
+      this.lastAdoptionElapsedMs = Math.max(0, Date.now() - startedAt);
+      this.log("lease-registration-settled", {
+        elapsedMs: this.lastAdoptionElapsedMs,
+      });
     }
   }
 
@@ -165,6 +176,7 @@ export class SharedHostWindowManager implements DshHostManager {
       this.ownsHost = true;
       this.dshVersion = host.dshVersion;
       this.compatibility = dshCompatibility(host.dshVersion, { source: "shared-host" });
+      this.lastEnsureElapsedMs = Math.max(0, Date.now() - startedAt);
       this.log("instance-ready", {
         instanceId: host.instanceId,
         hostGeneration: host.generation,
@@ -173,7 +185,7 @@ export class SharedHostWindowManager implements DshHostManager {
         sessionCreated: session.created,
         workspacePath: usableRoot,
         started: previousInstanceId !== host.instanceId,
-        elapsedMs: Math.max(0, Date.now() - startedAt),
+        elapsedMs: this.lastEnsureElapsedMs,
       });
       void this.refreshPluginsInBackground();
       return {
@@ -185,9 +197,10 @@ export class SharedHostWindowManager implements DshHostManager {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.lastError = message;
+      this.lastEnsureElapsedMs = Math.max(0, Date.now() - startedAt);
       this.log("instance-ensure-failed", {
         error: message,
-        elapsedMs: Math.max(0, Date.now() - startedAt),
+        elapsedMs: this.lastEnsureElapsedMs,
       });
       throw error;
     }
@@ -316,6 +329,8 @@ export class SharedHostWindowManager implements DshHostManager {
       ...this.status(),
       platform: `${process.platform}-${process.arch}`,
       extensionVersion: this.options.extensionVersion,
+      lastAdoptionElapsedMs: this.lastAdoptionElapsedMs,
+      lastEnsureElapsedMs: this.lastEnsureElapsedMs,
       workspaceKey: workspaceKey(this.options.workspaceFolders),
       windowId: this.options.windowId,
       windowSessionId: this.options.windowSessionId ?? null,
