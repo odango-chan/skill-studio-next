@@ -829,7 +829,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         // Keep request-level traces available to the real acceptance harness and
         // development diagnostics. Installed production builds collect none.
         requestTraceLimit:
-          this.context.extensionMode === vscode.ExtensionMode.Production ? 0 : 256,
+          this.context.extensionMode === vscode.ExtensionMode?.Production ? 0 : 256,
       });
       if (superseded()) {
         adapter.dispose();
