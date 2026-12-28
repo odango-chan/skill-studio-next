@@ -432,7 +432,7 @@ describe("SharedHostSupervisor production ownership", () => {
     tempRoots.push(root);
     let nowMs = Date.now();
     const fake = await makeFakeBackend(path.join(root, "host-home"));
-    await startSupervisor(root, fake, { healthIntervalMs: 60_000 }, () => nowMs);
+    await startSupervisor(root, fake, { leaseTtlMs: 120_000, healthIntervalMs: 60_000 }, () => nowMs);
     const registration = await register(root, "window-a");
     const first = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
       host: { instanceId: string; generation: number };
