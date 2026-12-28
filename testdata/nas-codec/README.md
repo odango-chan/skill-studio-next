@@ -13,7 +13,7 @@ The CSVs are preserved without filtering or regeneration. Expected original byte
 
 ## Replay evidence
 
-Six summary files are committed under `replay/<descriptor>/<old|new>/summary.json`, representing three descriptor snapshots and their before/after runs:
+Six summary files are committed under `replay/<descriptor>/<old|new>/summary.json`. Their count data were transcribed from the six original `summary.json` files in the recovered ZIP; these are faithful data reconstructions, not byte-for-byte copies. They represent three descriptor snapshots and their before/after runs:
 
 | Descriptor snapshot | Old raw 408 MATCH | New raw 408 MATCH | Old/New decode | DIFF |
 |---|---:|---:|---:|---:|
