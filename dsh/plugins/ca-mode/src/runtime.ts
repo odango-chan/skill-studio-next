@@ -181,6 +181,10 @@ export class WorkspaceRuntime {
   }
 
   private async pollInner(): Promise<void> {
+    // Session observation is independent of the Workspace state endpoint. Send
+    // it before the state read so a missing/slow Workspace route cannot delay
+    // confirmation of the DSH Session selected by the resume URL.
+    let currentSessionId = this.observeCurrentSession();
     const state = await this.readState();
     if (this.stopped || state === null) return;
     if (state === "absent") {
@@ -198,9 +202,7 @@ export class WorkspaceRuntime {
     this.lastError = null;
     if (!this.observeState(state)) return;
     this.lastState = state;
-    const currentSessionId = this.env.getCurrentSessionId();
-    if (currentSessionId === null) this.lastReportedSessionId = null;
-    else this.notifySessionObserved(currentSessionId);
+    currentSessionId = this.observeCurrentSession();
     this.resetForState(state, currentSessionId);
 
     // Leaving a Session must fence it before touching the new Session. The
@@ -929,6 +931,13 @@ export class WorkspaceRuntime {
    * deliberately fire-and-forget: Session restore confirmation must not wait
    * for workingDirectory.set or the Workspace read-back ACK.
    */
+  private observeCurrentSession(): string | null {
+    const sessionId = this.env.getCurrentSessionId();
+    if (sessionId === null) this.lastReportedSessionId = null;
+    else this.notifySessionObserved(sessionId);
+    return sessionId;
+  }
+
   private notifySessionObserved(sessionId: string): void {
     const url = this.env.sessionObservedUrl;
     if (
