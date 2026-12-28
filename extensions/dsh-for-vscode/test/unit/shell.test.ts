@@ -219,9 +219,9 @@ describe("renderShell page protocol", () => {
       expect(html).toContain(`"${type}"`);
     }
     expect(html).toContain(
-      'vscode.postMessage({ type: "shell-ready", version: "0.1.0", renderId: "' + NONCE + '" })',
+      `vscode.postMessage({ type: "shell-ready", version: "0.1.0", renderId: "${NONCE}" })`,
     );
-    expect(html).toContain('vscode.postMessage({ type: "retry", renderId: "' + NONCE + '" })');
+    expect(html).toContain(`vscode.postMessage({ type: "retry", renderId: "${NONCE}" })`);
   });
 
   it("drives the overlay and the frame from host state messages with textContent only", () => {
