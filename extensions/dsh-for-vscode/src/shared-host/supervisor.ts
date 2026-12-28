@@ -66,6 +66,7 @@ import {
   type SharedHostSupervisorConfig,
   type SharedHostSupervisorLifecycle,
   type SharedHostSupervisorStatus,
+  type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
 import {
@@ -1005,6 +1006,8 @@ export class SharedHostSupervisor {
     if (this.leases.size === 0) {
       throw new RpcError("LEASE_REQUIRED", "cannot start the shared Host without an owning window");
     }
+    this.manualStop = false;
+    this.hostExpected = true;
     // A recently health-checked Host is already owned by this Supervisor. Do
     // not re-enter the full DSH manager/identity path for every window attach.
     // A stale result can only affect a connection attempt; the broker health
@@ -1024,8 +1027,6 @@ export class SharedHostSupervisor {
       });
       return this.hostPublic;
     }
-    this.manualStop = false;
-    this.hostExpected = true;
     // A routine ensure-host from another window must not make a healthy Host
     // look as if its generation disappeared. That transient state would make
     // other windows observe a false "host-ready" transition and force-reconnect
