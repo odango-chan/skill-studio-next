@@ -496,19 +496,28 @@ describe("verifyInstance (adoption)", () => {
     expect(result).toMatchObject({ ok: false, reason: "no-redeemer" });
   });
 
-  it("adopts a live instance whose launch token still redeems at the recorded authority", async () => {
+  it("uses the DSH-native token proof without spawning process or listener probes", async () => {
+    const probeProcess = vi.fn(alive);
+    const probeListener = vi.fn(async () => ({
+      pid: 4242,
+      creationTime: record.processCreationTime ?? "",
+      executablePath: record.executablePath ?? "",
+      commandLine: record.serviceCommandLine ?? "",
+    }));
     const result = await verifyInstance(makeRecord(), {
-      probeProcess: alive,
-      probeListener: async () => ({
-        pid: 4242,
-        creationTime: record.processCreationTime ?? "",
-        executablePath: record.executablePath ?? "",
-        commandLine: record.serviceCommandLine ?? "",
-      }),
+      probeProcess,
+      probeListener,
       redeem,
       platform: "win32",
     });
-    expect(result).toMatchObject({ ok: true, state: "alive" });
+    expect(result).toMatchObject({
+      ok: true,
+      state: "alive",
+      reason: "token-verified",
+      host: { authority: record.authority, cookie: "dsh-auth=1" },
+    });
+    expect(probeProcess).not.toHaveBeenCalled();
+    expect(probeListener).not.toHaveBeenCalled();
   });
 
   it("refuses when the launch token does not redeem but does not report GONE", async () => {
