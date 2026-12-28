@@ -771,7 +771,8 @@ export class SharedHostClient {
             } catch {
               parsed = null;
             }
-            responseParseMs = Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
+            responseParseMs =
+              Math.round((Number(process.hrtime.bigint() - parseStartedAt) / 1_000_000) * 10) / 10;
             if (method === "register") {
               this.lastRegistrationTransportTiming = {
                 socketAssignedMs,
