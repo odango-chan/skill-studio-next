@@ -99,6 +99,7 @@ export interface WorkspaceSyncDiagnostics {
   };
   readonly lastSyncAt: number | null;
   readonly lastAckElapsedMs: number | null;
+  readonly sessionObservation: { readonly sessionId: string; readonly receivedAt: number } | null;
   readonly lastResult: string | null;
   readonly lastError: string | null;
   readonly lastAck: {
@@ -164,6 +165,7 @@ export class WorkspaceSync {
   private lastAck: ObservedAck | null = null;
   private lastAckElapsedMs: number | null = null;
   private observedSessionId: string | null = null;
+  private observedSessionAt: number | null = null;
   private pendingSince: number | null = null;
   private lastSyncAt: number | null = null;
   private lastResult: string | null = null;
@@ -196,6 +198,7 @@ export class WorkspaceSync {
       this.bridgeConnected = false;
       this.lastAck = null;
       this.observedSessionId = null;
+      this.observedSessionAt = null;
       this.pendingSince = null;
       if (changed)
         this.log("workspaceSync.bridge", { connected: false, instanceId: this.instanceId });
@@ -208,6 +211,7 @@ export class WorkspaceSync {
     this.instanceId = instanceId;
     if (previousConnected && !instanceChanged) return;
     this.observedSessionId = null;
+    this.observedSessionAt = null;
     if (instanceChanged) {
       // A new controlled DSH instance is a new Session world: a manual choice
       // made in the old instance must not leak into the new one.
@@ -429,6 +433,7 @@ export class WorkspaceSync {
       return { status: 400, body: { error: "invalid-session-observation" } };
     }
     this.observedSessionId = value.sessionId;
+    this.observedSessionAt = this.now();
     this.log("workspaceSync.session-observed", { accepted: true });
     return { status: 204, body: null };
   }
@@ -478,6 +483,10 @@ export class WorkspaceSync {
       },
       lastSyncAt: this.lastSyncAt,
       lastAckElapsedMs: this.lastAckElapsedMs,
+      sessionObservation:
+        this.observedSessionId === null || this.observedSessionAt === null
+          ? null
+          : { sessionId: this.observedSessionId, receivedAt: this.observedSessionAt },
       lastResult: this.lastResult,
       lastError: this.lastError,
       lastAck:
@@ -518,6 +527,7 @@ export class WorkspaceSync {
     this.lastAck = null;
     this.lastAckElapsedMs = null;
     this.observedSessionId = null;
+    this.observedSessionAt = null;
     this.pendingSince = null;
   }
 
