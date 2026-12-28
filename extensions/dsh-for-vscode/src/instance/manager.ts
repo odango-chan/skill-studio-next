@@ -450,9 +450,10 @@ export interface ManagerDiagnostics extends ManagerStatus {
 /**
  * Owns one managed DSH instance for one VS Code window.
  *
- * Call order for the extension activation: `initialize()` (tombstone cleanup) then
- * `adopt()` (reload adoption, never starts anything). The Chat view later calls
- * `ensureInstance()`, which attempts adoption and only then starts a new host.
+ * Activation calls `adopt()` once; its fenced tombstone cleanup is also the
+ * manager's one-time initialization. The Chat view reuses that verified result
+ * instead of running the same adoption path a second time. A cold start reaches
+ * `ensureInstance()` only when activation found no reusable host.
  */
 export class DshInstanceManager {
   readonly registry: InstanceRegistry;
@@ -487,6 +488,13 @@ export class DshInstanceManager {
   private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
+  /** A just-redeemed DSH Session Cookie, held only for the immediate Chat hand-off. */
+  private authenticatedHostCache: {
+    instanceId: string;
+    host: RedeemedHost;
+    verifiedAt: number;
+  } | null = null;
+  private static readonly AUTHENTICATED_HOST_CACHE_MS = 10_000;
   private readonly childExitedHandler: (code: number | null, signal: string | null) => void;
   private childWatched = false;
 
@@ -614,8 +622,8 @@ export class DshInstanceManager {
    */
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    this.initialized = true;
     await this.cleanupStoppedInstances();
+    this.initialized = true;
   }
 
   /**
@@ -638,6 +646,9 @@ export class DshInstanceManager {
     try {
       this.assertLifecycleFence(lifecycle.fence, "adopt:begin");
       await this.cleanupStoppedInstances(lifecycle.fence);
+      // This fenced cleanup is the one-time initialization. Mark it complete only
+      // after it succeeds; the subsequent Chat connect must not scan the registry again.
+      this.initialized = true;
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
@@ -710,6 +721,7 @@ export class DshInstanceManager {
       }
       this.log("instance.ensure.stale-host", { instanceId: this.record.instanceId, pid });
       this.hostInfo = null;
+      this.authenticatedHostCache = null;
       this.ownsHost = false;
     }
     const registryState = this.inspectRegistryForLifecycle();
@@ -771,6 +783,7 @@ export class DshInstanceManager {
     // registry remains the durable source while unresolved records are checked.
     this.record = null;
     this.hostInfo = null;
+      this.authenticatedHostCache = null;
     this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
     // instance) may the janitor touch stale records.
@@ -1526,6 +1539,7 @@ export class DshInstanceManager {
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
+      this.authenticatedHostCache = null;
       this.ownsHost = false;
       const reason = recordStop?.reason ?? hostStop?.reason ?? "unknown";
       this.log("instance.start-failure.unconfirmed", {
@@ -1549,6 +1563,7 @@ export class DshInstanceManager {
       );
       this.record = pending ?? attemptRecord;
       this.hostInfo = null;
+      this.authenticatedHostCache = null;
       this.ownsHost = false;
       this.log("instance.start-failure.metadata-pending", {
         instanceId,
@@ -1562,6 +1577,7 @@ export class DshInstanceManager {
     }
     this.record = null;
     this.hostInfo = null;
+      this.authenticatedHostCache = null;
     this.ownsHost = false;
     this.log("instance.start-failure.cleaned", { instanceId, error: launchError.message });
     throw launchError;
@@ -2604,6 +2620,13 @@ export class DshInstanceManager {
       this.assertLifecycleFence(fence, "restore:adopted");
       this.record = persisted;
       this.ownsHost = true;
+      if (verified.host) {
+        this.authenticatedHostCache = {
+          instanceId: fresh.instanceId,
+          host: verified.host,
+          verifiedAt: this.now(),
+        };
+      }
       this.dshVersion =
         typeof persisted.dshVersion === "string" && persisted.dshVersion !== ""
           ? persisted.dshVersion
@@ -3061,6 +3084,7 @@ export class DshInstanceManager {
           if (exitConfirmed) {
             this.record = null;
             this.hostInfo = null;
+      this.authenticatedHostCache = null;
             this.ownsHost = false;
           }
           return { ...stop, exitConfirmed };
@@ -3102,11 +3126,13 @@ export class DshInstanceManager {
         if (cleaned) {
           this.record = null;
           this.hostInfo = null;
+      this.authenticatedHostCache = null;
           this.ownsHost = false;
         } else {
           // Process exit is proven, but metadata cleanup is pending: it is no
           // longer a running host, yet the record/token stay for retry.
           this.hostInfo = null;
+      this.authenticatedHostCache = null;
           this.ownsHost = false;
           this.record = this.registry.get(currentRecord.instanceId) ?? currentRecord;
           await this.markCleanupPendingBestEffort(
@@ -3129,6 +3155,7 @@ export class DshInstanceManager {
       if (exitConfirmed) {
         this.record = null;
         this.hostInfo = null;
+      this.authenticatedHostCache = null;
         this.ownsHost = false;
       } else {
         this.log("instance.stop.unproven-no-record", {
@@ -3202,6 +3229,7 @@ export class DshInstanceManager {
       }
       this.record = null;
       this.hostInfo = null;
+      this.authenticatedHostCache = null;
       this.ownsHost = false;
       const host = await this.ensureInstanceHeld(lifecycle.fence);
       this.writeRestartGeneration(observedGeneration + 1);
@@ -3806,6 +3834,7 @@ export class DshInstanceManager {
     }
     this.record = null;
     this.hostInfo = null;
+      this.authenticatedHostCache = null;
     this.ownsHost = false;
   }
 
@@ -4018,6 +4047,7 @@ export class DshInstanceManager {
     }
     this.log("instance.exited", { code, signal });
     this.hostInfo = null;
+      this.authenticatedHostCache = null;
     this.ownsHost = false;
     this.lastError = `DSH instance exited (${signal ?? code})`;
     if (recordAtExit) {
@@ -4122,13 +4152,49 @@ export class DshInstanceManager {
    * `dsh-auth.ts` both satisfy this contract. Without a redeemer the instance is
    * still identity-verified through its listener ownership, but Chat cannot attach.
    */
+  /** Return the just-adopted Host without reacquiring lifecycle claims or probing it again. */
+  getRecentlyAuthenticatedInstance(): ManagerHostInfo | null {
+    const record = this.record;
+    const host = this.hostInfo;
+    const cached = this.authenticatedHostCache;
+    if (
+      !record ||
+      !host ||
+      !this.ownsHost ||
+      !cached ||
+      cached.instanceId !== record.instanceId ||
+      cached.host.authority !== host.authority ||
+      this.now() - cached.verifiedAt > DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return null;
+    }
+    return { ...host, started: false };
+  }
+
   async authenticate(): Promise<RedeemedHost | null> {
     const record = this.record;
     if (!record) return null;
+    const authority = record.authority ?? `127.0.0.1:${record.port}`;
+    const cached = this.authenticatedHostCache;
+    if (
+      this.ownsHost &&
+      cached?.instanceId === record.instanceId &&
+      cached.host.authority === authority &&
+      this.now() - cached.verifiedAt <= DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return cached.host;
+    }
     const launchUrl = await this.readLaunchUrl(record.instanceId);
     if (!launchUrl) return null;
-    const authority = record.authority ?? `127.0.0.1:${record.port}`;
-    return this.redeemAndValidate(launchUrl, authority);
+    const host = await this.redeemAndValidate(launchUrl, authority);
+    if (host) {
+      this.authenticatedHostCache = {
+        instanceId: record.instanceId,
+        host,
+        verifiedAt: this.now(),
+      };
+    }
+    return host;
   }
 
   private async redeemAndValidate(
