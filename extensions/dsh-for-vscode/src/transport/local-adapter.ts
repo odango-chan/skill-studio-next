@@ -843,15 +843,15 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         if (requestTraces.length > requestTraceLimit) requestTraces.splice(0, requestTraces.length - requestTraceLimit);
       }
     };
-    if (trace !== null) {
-      response.once("finish", () => {
+    response.once("finish", () => {
+      if (trace !== null) {
         trace.downstreamCompleteMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
-        finalizeTrace("complete");
-      });
-      response.once("close", () => {
-        if (!response.writableFinished) finalizeTrace("downstream-aborted");
-      });
-    }
+      }
+      finalizeTrace("complete");
+    });
+    response.once("close", () => {
+      if (!response.writableFinished) finalizeTrace("downstream-aborted");
+    });
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
     headers.cookie = host.cookie;
