@@ -54,7 +54,11 @@ import net from "node:net";
 import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { LOCALE_ACK_PATH, LOCALE_STATE_PATH } from "../locale/protocol.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
-import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
+import {
+  WORKSPACE_ACK_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
+  WORKSPACE_STATE_PATH,
+} from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -168,6 +172,8 @@ export interface ThemeBridge {
 export interface WorkspaceBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
+  /** Early Session selection signal; independent of the Workspace read-back ACK. */
+  sessionObserved?(raw: unknown): { status: number; body: unknown };
 }
 
 /** The locale bridge surface the adapter serves (kept `vscode`-free). */
@@ -622,6 +628,31 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         return;
       }
       void handleBridgeAck(incoming, response, (raw) => workspaceBridge.ack(raw), log);
+      return;
+    }
+
+    if (
+      workspaceBridge?.sessionObserved !== undefined &&
+      suffix === `/${WORKSPACE_SESSION_OBSERVED_PATH}`
+    ) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      void handleBridgeAck(
+        incoming,
+        response,
+        (raw) => workspaceBridge.sessionObserved?.(raw) ?? {
+          status: 503,
+          body: { error: "session-observer-unavailable" },
+        },
+        log,
+      );
       return;
     }
 
