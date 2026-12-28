@@ -152,7 +152,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private frameUrl: string | null = null;
   /** Adapter that owns `frameUrl`; a new adapter must produce a new URL. */
   private frameAdapter: LocalAdapter | null = null;
-  /** Wall-clock start of the current iframe navigation, for first-visible timing. */
+  /** Wall-clock start of the current Webview shell document, before its ready message. */
   private shellLoadStartedAt: number | null = null;
   private lastShellReadyMs: number | null = null;
   private lastShellReadyAt: number | null = null;
