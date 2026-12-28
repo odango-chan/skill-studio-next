@@ -669,7 +669,13 @@ describe("SharedHostSupervisor production ownership", () => {
         if (index < 0) break;
         const line = ipcBuffer.slice(0, index);
         ipcBuffer = ipcBuffer.slice(index + 1);
-        const response = JSON.parse(line) as { id: string; ok: boolean; value?: unknown; code?: string; message?: string };
+        const response = JSON.parse(line) as {
+          id: string;
+          ok: boolean;
+          value?: unknown;
+          code?: string;
+          message?: string;
+        };
         const waiter = pending.get(response.id);
         if (!waiter) continue;
         pending.delete(response.id);
@@ -771,27 +777,23 @@ describe("SharedHostSupervisor production ownership", () => {
       // path. Without this, the fake backend's HTML fallback is mistaken for a
       // DSH workspace/create response and the test measures an unrelated path.
       const preferredSessionId = "session-http-ipc-ab";
-      const sessionDirectory = path.join(
-        hostHome,
-        "sessions",
-        "project",
-        preferredSessionId,
-      );
+      const sessionDirectory = path.join(hostHome, "sessions", "project", preferredSessionId);
       fs.mkdirSync(sessionDirectory, { recursive: true });
       fs.writeFileSync(
         path.join(sessionDirectory, "session.jsonl"),
         '{"type":"session"}\n',
         "utf8",
       );
-      const anchor = await httpRpc("register", undefined, {
+      const anchor = (await httpRpc("register", undefined, {
         windowId: "ab-anchor",
         windowProcessId: process.pid,
         extensionVersion: "0.1.0",
-      }) as SharedHostRegistration;
+      })) as SharedHostRegistration;
       await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
 
       for (let round = 0; round < 10; round += 1) {
-        const order = round % 2 === 0 ? ["http", "ipc"] as const : ["ipc", "http"] as const;
+        const order =
+          round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
         for (const transport of order) {
           const call = transport === "http" ? httpRpc : ipcRpc;
           const target = metrics[transport];
