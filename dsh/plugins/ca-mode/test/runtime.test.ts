@@ -344,6 +344,15 @@ describe("ca-mode WorkspaceRuntime", () => {
     });
   });
 
+  it("reports the active Session even when Workspace state is unavailable", async () => {
+    const w = world({ stateStatus: 404 });
+    const runtime = new WorkspaceRuntime(environment(w));
+    await runtime.poll();
+    expect(
+      w.requests.some((request) => request.url.endsWith(WORKSPACE_SESSION_OBSERVED_PATH)),
+    ).toBe(true);
+  });
+
   it("reports already-matched without claiming a change", async () => {
     const w = world({ hostSet: hostSet({ changed: false, cwd: "/work/b" }) });
     const runtime = new WorkspaceRuntime(environment(w));
