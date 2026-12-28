@@ -556,6 +556,21 @@ async function realStopRole() {
     recordFiles: manager.registry
       .scan()
       .records.map((entry) => ({ instanceId: entry.instanceId, state: entry.state })),
+    logEvents: fs.existsSync(path.join(config.gatesDir, `${config.role}.log`))
+      ? fs
+          .readFileSync(path.join(config.gatesDir, `${config.role}.log`), "utf8")
+          .split(/\\r?\\n/u)
+          .filter(Boolean)
+          .map((line) => {
+            try {
+              const parsed = JSON.parse(line);
+              return { event: parsed.event, data: parsed.data ?? null };
+            } catch {
+              return { event: "unparsed-log", data: null };
+            }
+          })
+          .slice(-80)
+      : [],
   });
 }
 
