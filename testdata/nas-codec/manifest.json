@@ -59,7 +59,7 @@
   "replay_evidence": {
     "descriptor_snapshots": 3,
     "old_new_summaries_committed": 6,
-    "full_jsonl_sets": "not_yet_committed",
+    "full_jsonl_sets": "committed",
     "source_archive_contains_full_jsonl": true,
     "summary_files_committed": 6,
     "summary_files_are_transcribed_reconstructions": true,
@@ -67,7 +67,8 @@
     "jsonl_files": 24,
     "jsonl_total_uncompressed_bytes": 8196868,
     "jsonl_checksum_inventory": "replay/JSONL_SHA256SUMS.txt",
-    "jsonl_contents": "present in recovered source archive; not yet committed to Git"
+    "jsonl_contents": "committed_to_git_and_present_in_pr",
+    "jsonl_commit": "d1907d2d8a36607000d598035d8b0aae0d8d86e2"
   },
   "recovered_archive": {
     "file": "NAS_R4_Corpus_20261228.zip",
