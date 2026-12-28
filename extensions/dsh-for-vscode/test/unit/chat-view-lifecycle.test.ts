@@ -81,7 +81,6 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     expect(view.isConnected()).toBe(true);
   });
 
-
   it("does not let an in-flight Connect or Reconnect install an adapter after Stop", async () => {
     const ensureCalled = deferred<void>();
     const ensureResult = deferred<ManagerHostInfo>();
