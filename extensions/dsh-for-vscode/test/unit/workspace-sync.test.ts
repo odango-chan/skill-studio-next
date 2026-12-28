@@ -128,6 +128,7 @@ describe("C3 WorkspaceSync", () => {
       revisionElapsedMs: expect.any(Number),
     });
     expect(event?.data?.revisionElapsedMs).toBeGreaterThan(0);
+    expect(h.sync.diagnostics().lastAckElapsedMs).toBeGreaterThan(0);
   });
 
   it("invalidates the old revision when the VS Code root switches A -> B", () => {
