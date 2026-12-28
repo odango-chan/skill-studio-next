@@ -550,7 +550,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
     let instance: ManagerHostInfo;
     try {
-      instance = await this.manager.ensureInstance();
+      const adopted = this.manager.getRecentlyAuthenticatedInstance?.() ?? null;
+      instance = adopted ?? (await this.manager.ensureInstance());
     } catch (error) {
       if (superseded()) return supersededResult();
       const message = error instanceof Error ? error.message : String(error);
