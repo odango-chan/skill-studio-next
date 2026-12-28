@@ -827,6 +827,34 @@ export async function verifyInstance(
   if (!record || record.owner !== OWNER_ID) {
     return { ok: false, state: "unverified", reason: "not-ours" };
   }
+  if (!record.authority || !record.port) {
+    return { ok: false, state: "unverified", reason: "no-authority" };
+  }
+  const redeem = options.redeem;
+  if (typeof redeem !== "function") {
+    return { ok: false, state: "unverified", reason: "no-redeemer" };
+  }
+
+  // The one-shot DSH-native token is bound to the exact loopback authority printed
+  // by this launch. A successful redemption proves the live DSH service; process
+  // table and listener enumeration add no useful adoption proof and are skipped.
+  let host: RedeemedHost | null = null;
+  let redeemError: unknown = null;
+  try {
+    host = await redeem(record.authority);
+  } catch (error) {
+    redeemError = error;
+  }
+  if (host) {
+    if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
+      return { ok: false, state: "unverified", reason: "authority-mismatch" };
+    }
+    return { ok: true, state: "alive", reason: "token-verified", host };
+  }
+
+  // A failed token proof is not proof that the service is dead. Only this fallback
+  // path performs OS probes, and cleanup remains allowed only when both process
+  // identity and listener state prove that the old service is gone.
   const service = recordedService(record);
   const target: InstanceRecord = service
     ? {
@@ -836,24 +864,10 @@ export async function verifyInstance(
         executablePath: service.executablePath,
       }
     : record;
-
-  // Adoption's proof is the launch token bound to this authority, not the process
-  // table: the recorded PID may legitimately be the vanished `cmd.exe` wrapper, or
-  // have been recycled. The full schema-v2 process identity is therefore required
-  // by the STOP path only (a kill needs the strongest possible target proof), never
-  // silently imposed here.
   const identity = await probeRecordIdentity(target, { ...options, requireFullIdentity: false });
   if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
     return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
   }
-  if (!record.authority || !record.port) {
-    return { ok: false, state: "unverified", reason: "no-authority" };
-  }
-  const redeem = options.redeem;
-  if (typeof redeem !== "function") {
-    return { ok: false, state: "unverified", reason: "no-redeemer" };
-  }
-
   const canInspectAuthority =
     typeof options.probeListener === "function" &&
     (options.platform ?? process.platform) === "win32";
@@ -861,21 +875,10 @@ export async function verifyInstance(
   const authorityDead =
     authority !== null && (authority.status === "none" || authority.status === "foreign");
 
-  let host = null;
-  let redeemError: unknown = null;
-  try {
-    host = await redeem(record.authority);
-  } catch (error) {
-    redeemError = error;
+  if (identityProvesProcessGone(identity) && authorityDead) {
+    return { ok: false, state: "gone", reason: "process-gone", process: identity.process };
   }
   if (redeemError) {
-    // A transport failure on a provably gone process/listener is the ordinary "the
-    // service died" case: the caller may clean the record and start a new instance.
-    // If the listener is still ours (or its state is unknown), the failure says
-    // nothing and must stay fail-closed.
-    if (identityProvesProcessGone(identity) && authorityDead) {
-      return { ok: false, state: "gone", reason: "process-gone", process: identity.process };
-    }
     const message = redeemError instanceof Error ? redeemError.message : String(redeemError);
     return {
       ok: false,
@@ -884,83 +887,11 @@ export async function verifyInstance(
       process: identity.process,
     };
   }
-  if (!host) {
-    // An explicit token rejection. It is not, by itself, evidence that the instance
-    // is dead: a transient HTTP/protocol problem is the caller's to distinguish, and
-    // even a real rejection means "cannot authenticate", not "kill the live
-    // session". Only a proven-gone process with no live listener may be cleaned up.
-    if (identityProvesProcessGone(identity) && authorityDead) {
-      return { ok: false, state: "gone", reason: "process-gone", process: identity.process };
-    }
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "launch-token-rejected",
-      process: identity.process,
-    };
-  }
-  if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "authority-mismatch",
-      process: identity.process,
-    };
-  }
-
-  // The token proves the service at this authority. Resolve the process that
-  // actually owns the socket so the record can be repaired and so a later stop has
-  // a verified target. Tests that do not inject a listener probe keep the
-  // historical behaviour; a non-Windows host has no `cmd.exe` wrapper to resolve.
-  if (!canInspectAuthority || !authority) {
-    return { ok: true, state: "alive", reason: "verified", process: identity.process, host };
-  }
-  if (authority.status === "unknown") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "none") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-listener-missing",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "foreign") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-authority-foreign",
-      process: identity.process,
-    };
-  }
-  const listener = authority.process;
-  if (!listener) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  const recordPatch = serviceRecordFields(listener, {
-    port: record.port,
-    authority: record.authority,
-    instanceDirectory: record.instanceDirectory ?? "",
-  });
-  const sameProcess = identity.status === PROCESS_IDENTITY.VERIFIED && listener.pid === target.pid;
   return {
-    ok: true,
-    state: "alive",
-    reason: sameProcess ? "verified" : "service-reidentified",
-    process: listener,
-    host,
-    recordPatch,
+    ok: false,
+    state: "unverified",
+    reason: "launch-token-rejected",
+    process: identity.process,
   };
 }
 
