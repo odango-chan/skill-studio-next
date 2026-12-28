@@ -870,14 +870,19 @@ export class SharedHostSupervisor {
           "windowId and a positive windowProcessId are required",
         );
       }
+      const registerStartedAt = this.now();
       const { registration } = this.createLease(windowId, windowProcessId as number);
       this.everHadLease = true;
+      const persistStartedAt = this.now();
       this.persistState();
+      const persistMs = Math.max(0, this.now() - persistStartedAt);
       this.log("sharedHost.lease.registered", {
         leaseId: registration.leaseId,
         windowId,
         windowProcessId,
         leaseCount: this.leases.size,
+        persistMs,
+        elapsedMs: Math.max(0, this.now() - registerStartedAt),
       });
       return registration;
     }
