@@ -365,8 +365,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private beginSessionRestore(sessionId: string): void {
     this.clearSessionRestore();
     const timer = setTimeout(() => {
-      if (this.sessionRestore?.sessionId !== sessionId) return;
-      const elapsedMs = Math.max(0, Date.now() - this.sessionRestore.startedAt);
+      const pending = this.sessionRestore;
+      if (pending === null || pending.sessionId !== sessionId) return;
+      const elapsedMs = Math.max(0, Date.now() - pending.startedAt);
       this.sessionRestore = null;
       this.lastSessionRestoreMs = elapsedMs;
       this.lastSessionRestoreAt = Date.now();
@@ -1052,6 +1053,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
             ? null
             : Math.max(0, Date.now() - this.frameLoadStartedAt);
         this.frameLoadStartedAt = null;
+        this.lastFrameLoadMs = elapsedMs;
+        this.lastFrameLoadedAt = Date.now();
         this.log("dshChat.frame.loaded", {
           elapsedMs,
           sessionRestorePending: this.sessionRestore !== null,
