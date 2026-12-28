@@ -131,6 +131,7 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async ensureInstance(): Promise<ManagerHostInfo> {
+    const startedAt = Date.now();
     this.lastError = null;
     try {
       const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
@@ -172,6 +173,7 @@ export class SharedHostWindowManager implements DshHostManager {
         sessionCreated: session.created,
         workspacePath: usableRoot,
         started: previousInstanceId !== host.instanceId,
+        elapsedMs: Math.max(0, Date.now() - startedAt),
       });
       void this.refreshPluginsInBackground();
       return {
@@ -183,7 +185,10 @@ export class SharedHostWindowManager implements DshHostManager {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.lastError = message;
-      this.log("instance-ensure-failed", { error: message });
+      this.log("instance-ensure-failed", {
+        error: message,
+        elapsedMs: Math.max(0, Date.now() - startedAt),
+      });
       throw error;
     }
   }
