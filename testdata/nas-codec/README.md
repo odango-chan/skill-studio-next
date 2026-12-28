@@ -21,7 +21,7 @@ Six summary files are committed under `replay/<descriptor>/<old|new>/summary.jso
 | 858133E342 | 339 | 339 | 47 | 3 |
 | 9CD48E67CC | 358 | 358 | 47 | 3 |
 
-The 24 full JSONL result sets (six runs × four populations: raw-408, unique-299, candidate-unique-283, contexts-848; 8,196,868 bytes uncompressed) are present in the recovered source archive but are **not yet committed**. The recovered ZIP SHA-256 is `594a6d029689fccfe940cd3ad4757be1b544990249e965f4ebaba351d1a84753`. Their exact row counts, byte sizes, and SHA-256 hashes are recorded in `replay/JSONL_SHA256SUMS.txt` to make the pending transfer verifiable. This PR therefore archives the original inputs, provenance, licenses, six summary reports, and a checksum inventory; it does not claim the detailed per-row JSONL evidence is already in Git.
+The 24 full JSONL result sets (six runs × four populations: raw-408, unique-299, candidate-unique-283, contexts-848; 8,196,868 bytes uncompressed) are committed under `replay/<descriptor>/<old|new>/`. Commit `d3048d22d10bc7a1074a26a4e9c120ed7769f37e` writes the original file bytes as raw Git blobs using `git hash-object --no-filters` and direct index updates, avoiding Windows line-ending conversion. The nested `.gitattributes` disables text conversion for replay JSONL. Four representative files were independently fetched from GitHub as Base64 and their decoded byte lengths and SHA-256 values matched the inventory. The upload script separately verified all 24 source files against the inventory and checked all 24 staged Git blob sizes before pushing.
 
 ## Interpretation limits
 
