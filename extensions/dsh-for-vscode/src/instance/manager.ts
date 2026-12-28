@@ -2643,9 +2643,9 @@ export class DshInstanceManager {
     }
     if (!verifiedHost) return null;
     this.startHeartbeat();
-    // C4: an adopted instance was booted by a previous host; re-read the controlled
-    // profile and verify the B plugins against the live boot document.
-    await this.refreshPluginStatuses(true).catch((error: unknown) => {
+    // Plugin inventory is diagnostic, not a prerequisite for showing Chat. Refresh
+    // it after the verified Host has been handed to the view.
+    void this.refreshPluginStatuses(true).catch((error: unknown) => {
       this.log("plugins.verify.failed", { error: String(error) });
     });
     return { host: verifiedHost };
