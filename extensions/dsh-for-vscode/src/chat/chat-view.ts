@@ -178,6 +178,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
     startedAt: number;
     timer: NodeJS.Timeout;
   } | null = null;
+  /** Exact restore eligibility used for the most recent frame URL. */
+  private lastSessionRestoreTarget: { sessionId: string | null; reason: string | null } | null =
+    null;
 
   constructor(options: ChatViewOptions) {
     this.context = options.context;
@@ -408,6 +411,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.lastSessionRestoreAt = null;
     this.lastSessionRestoreStatus = null;
     const restorable = this.manager.restorableSession();
+    this.lastSessionRestoreTarget = restorable;
     if (restorable.sessionId !== null) {
       const resumeUrl = adapter.resumeUrl(restorable.sessionId);
       if (resumeUrl !== adapter.frameUrl) {
@@ -1154,14 +1158,18 @@ export class DshChatView implements vscode.WebviewViewProvider {
       renderError: this.renderError,
       cspSource: this.lastCspSource,
       rendered: this.rendered,
-      shellReadyElapsedMs: this.shellLoadStartedAt === null ? null : Math.max(0, Date.now() - this.shellLoadStartedAt),
+      shellReadyElapsedMs:
+        this.shellLoadStartedAt === null ? null : Math.max(0, Date.now() - this.shellLoadStartedAt),
       lastShellReadyMs: this.lastShellReadyMs,
       lastShellReadyAt: this.lastShellReadyAt,
       frameLoaded: this.frameLoaded,
-      frameLoadElapsedMs: this.frameLoadStartedAt === null ? null : Math.max(0, Date.now() - this.frameLoadStartedAt),
+      frameLoadElapsedMs:
+        this.frameLoadStartedAt === null ? null : Math.max(0, Date.now() - this.frameLoadStartedAt),
       lastFrameLoadMs: this.lastFrameLoadMs,
       frameLoadedAt: this.lastFrameLoadedAt,
       sessionRestorePending: this.sessionRestore !== null,
+      sessionRestoreExpectedSessionId: this.sessionRestore?.sessionId ?? null,
+      sessionRestoreTarget: this.lastSessionRestoreTarget,
       sessionRestoreElapsedMs:
         this.sessionRestore === null
           ? null
