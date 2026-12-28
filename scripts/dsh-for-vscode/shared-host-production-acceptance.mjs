@@ -770,6 +770,7 @@ function registrationWork(directory, leaseId) {
       rpcServerTiming: rpcEntry
         ? {
             bodyReadMs: rpcEntry.bodyReadMs,
+            preDispatchMs: rpcEntry.preDispatchMs ?? null,
             dispatchMs: rpcEntry.dispatchMs,
             serverUntilResponseMs: rpcEntry.serverUntilResponseMs,
           }
