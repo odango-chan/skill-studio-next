@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
-import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,8 +10,8 @@ import type { ManagerHostInfo } from "../../src/instance/manager.js";
 import { SharedHostClient } from "../../src/shared-host/client.js";
 import {
   SHARED_HOST_AUTH_HEADER,
-  SHARED_HOST_RPC_PATH,
   SHARED_HOST_PROTOCOL_VERSION,
+  SHARED_HOST_RPC_PATH,
   SHARED_HOST_SCHEMA,
   type SharedHostRegistration,
   type SharedHostRpcResult,
@@ -615,12 +615,12 @@ describe("SharedHostSupervisor production ownership", () => {
                 !id || typeof message.method !== "string"
               ) throw Object.assign(new Error("unauthorized IPC request"), { code: "UNAUTHORIZED" });
               const value = await dispatch(message.method, message.leaseId, message.params ?? {});
-              socket.write(JSON.stringify({ id, ok: true, value }) + "\n");
+              socket.write(`${JSON.stringify({ id, ok: true, value })}\n`);
             } catch (error) {
-              socket.write(JSON.stringify({
+              socket.write(`${JSON.stringify({
                 id, ok: false, code: (error as { code?: string }).code ?? "INTERNAL",
                 message: error instanceof Error ? error.message : String(error),
-              }) + "\n");
+              })}\n`);
             }
           })();
         }
@@ -686,10 +686,10 @@ describe("SharedHostSupervisor production ownership", () => {
       const id = randomUUID();
       return new Promise<unknown>((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        socket.write(JSON.stringify({
+        socket.write(`${JSON.stringify({
           id, protocolVersion: SHARED_HOST_PROTOCOL_VERSION, capability: state.rpcToken,
           method, leaseId, params,
-        }) + "\n");
+        })}\n`);
       });
     };
 
