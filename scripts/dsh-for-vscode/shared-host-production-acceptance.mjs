@@ -509,7 +509,7 @@ async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
 async function windowFacts(port) {
   return await evaluateHost(
     port,
-    `const d=await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
+    `const d=await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
     20_000,
   );
 }
@@ -1577,15 +1577,24 @@ async function main() {
       const shellReadyTotalMs = Date.now() - reloadStartedAt;
       const frameFacts = await waitForFrameVisible(portA, 120_000);
       const frameVisibleMs = Date.now() - reloadStartedAt;
-      const sessionFacts = await waitFor(
-        async () => {
-          const facts = await windowFacts(portA);
-          return facts?.view?.lastSessionRestoreStatus === "confirmed" ? facts : null;
-        },
-        60_000,
-        `warm reload ${cycle}: Session restore confirmed`,
-        150,
-      );
+      let lastSessionFacts = null;
+      let sessionFacts;
+      try {
+        sessionFacts = await waitFor(
+          async () => {
+            const facts = await windowFacts(portA);
+            lastSessionFacts = facts;
+            return facts?.view?.lastSessionRestoreStatus === "confirmed" ? facts : null;
+          },
+          60_000,
+          `warm reload ${cycle}: Session restore confirmed`,
+          150,
+        );
+      } catch (error) {
+        throw new Error(
+          `${String(error)}; lastSessionFacts=${JSON.stringify(safe(lastSessionFacts))}`,
+        );
+      }
       const readyFacts = await waitForChatReady(portA, projectA2, 120_000);
       const otherFacts = await windowFacts(portB);
       const currentState = readState(stateFile);
