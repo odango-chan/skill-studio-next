@@ -826,6 +826,10 @@ export class DshChatView implements vscode.WebviewViewProvider {
                     body: { error: "no-instance" },
                   },
               },
+        // Keep request-level traces available to the real acceptance harness and
+        // development diagnostics. Installed production builds collect none.
+        requestTraceLimit:
+          this.context.extensionMode === vscode.ExtensionMode.Production ? 0 : 256,
       });
       if (superseded()) {
         adapter.dispose();
@@ -1246,6 +1250,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       adapterPort: this.adapter?.port ?? null,
       adapterPrefix: this.adapter?.prefix ?? null,
       adapterTraffic: this.adapter?.stats() ?? null,
+      adapterRequestTraces: this.adapter?.requestTraces?.() ?? [],
       ownsHost: this.manager.ownsHost,
       plugins: this.manager.plugins,
       bridge: {
