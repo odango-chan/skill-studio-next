@@ -808,9 +808,7 @@ async function waitForFrameVisible(port, timeoutMs = 120_000) {
   return await waitFor(
     async () => {
       const facts = await windowFacts(port);
-      return facts?.view?.connected && facts.view.rendered && facts.view.frameLoaded
-        ? facts
-        : null;
+      return facts?.view?.connected && facts.view.rendered && facts.view.frameLoaded ? facts : null;
     },
     timeoutMs,
     "Chat Webview frame visible",
@@ -1640,10 +1638,12 @@ async function main() {
     }
 
     const summarize = (values) => {
-      const sorted = values.filter((value) => typeof value === "number" && Number.isFinite(value))
+      const sorted = values
+        .filter((value) => typeof value === "number" && Number.isFinite(value))
         .sort((a, b) => a - b);
       if (sorted.length === 0) return { count: 0, min: null, median: null, p95: null, max: null };
-      const percentile = (p) => sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+      const percentile = (p) =>
+        sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
       return {
         count: sorted.length,
         min: sorted[0],
