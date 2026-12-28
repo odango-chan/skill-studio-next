@@ -846,12 +846,30 @@ export class SharedHostSupervisor {
       typeof body.params === "object" && body.params !== null && !Array.isArray(body.params)
         ? (body.params as Record<string, unknown>)
         : {};
+    const rpcStartedAt = process.hrtime.bigint();
+    const bodyReadMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
     try {
+      const dispatchStartedAt = process.hrtime.bigint();
       const value = await this.dispatchRpc(
         body.method,
         typeof body.leaseId === "string" ? body.leaseId : undefined,
         params,
       );
+      const dispatchMs = Number(process.hrtime.bigint() - dispatchStartedAt) / 1_000_000;
+      if (body.method === "register" && typeof value === "object" && value !== null) {
+        const leaseId = (value as { leaseId?: unknown }).leaseId;
+        if (typeof leaseId === "string") {
+          response.once("finish", () => {
+            this.log("sharedHost.rpc.register-timing", {
+              leaseId,
+              bodyReadMs: Math.round(bodyReadMs * 10) / 10,
+              dispatchMs: Math.round(dispatchMs * 10) / 10,
+              serverUntilResponseMs:
+                Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
+            });
+          });
+        }
+      }
       this.sendJson(response, 200, { ok: true, value } satisfies SharedHostRpcResult);
     } catch (error) {
       const status = error instanceof RpcError ? error.httpStatus : 500;
