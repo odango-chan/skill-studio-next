@@ -447,7 +447,6 @@ class InspectorClient {
   }
 }
 
-
 function safeCdpResourceUrl(rawUrl, resourceType) {
   let pathname = "";
   let isLoopback = false;
@@ -455,7 +454,9 @@ function safeCdpResourceUrl(rawUrl, resourceType) {
     const parsed = new URL(rawUrl);
     pathname = parsed.pathname;
     isLoopback =
-      parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "::1";
+      parsed.hostname === "127.0.0.1" ||
+      parsed.hostname === "localhost" ||
+      parsed.hostname === "::1";
   } catch {}
   let routePattern = "/other/*";
   if (/\/assets(?:\/|$)/u.test(pathname)) routePattern = "/assets/*";
@@ -466,8 +467,13 @@ function safeCdpResourceUrl(rawUrl, resourceType) {
 }
 
 const CDP_RESPONSE_HEADERS = new Set([
-  "cache-control", "content-type", "content-length", "content-encoding",
-  "etag", "last-modified", "vary",
+  "cache-control",
+  "content-type",
+  "content-length",
+  "content-encoding",
+  "etag",
+  "last-modified",
+  "vary",
 ]);
 
 class BrowserNetworkRecorder {
@@ -485,7 +491,7 @@ class BrowserNetworkRecorder {
   static async connect(port, timeoutMs = 10_000) {
     const target = await waitFor(
       async () => {
-        const response = await fetch("http://127.0.0.1:" + port + "/json/list");
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`);
         if (!response.ok) return null;
         const targets = await response.json();
         const pages = targets.filter((item) => item.type === "page");
@@ -494,12 +500,12 @@ class BrowserNetworkRecorder {
         );
         if (workbench.length === 1) return workbench[0];
         if (workbench.length > 1 || (workbench.length === 0 && pages.length !== 1)) {
-          throw new Error("ambiguous VS Code CDP page targets (" + pages.length + " pages)");
+          throw new Error(`ambiguous VS Code CDP page targets (${pages.length} pages)`);
         }
         return pages[0] ?? null;
       },
       timeoutMs,
-      "VS Code page target on remote debugging port " + port,
+      `VS Code page target on remote debugging port ${port}`,
       150,
     );
     const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -555,7 +561,9 @@ class BrowserNetworkRecorder {
       row.fromDiskCache = response.fromDiskCache === true;
       row.fromServiceWorker = response.fromServiceWorker === true;
       row.fromPrefetchCache = response.fromPrefetchCache === true;
-      row.transferSize = Number.isFinite(response.encodedDataLength) ? response.encodedDataLength : null;
+      row.transferSize = Number.isFinite(response.encodedDataLength)
+        ? response.encodedDataLength
+        : null;
       const headers = response.headers ?? {};
       for (const [name, value] of Object.entries(headers)) {
         const key = name.toLowerCase();
@@ -568,7 +576,9 @@ class BrowserNetworkRecorder {
     if (method === "Network.loadingFinished") {
       const row = this.requests.get(params.requestId);
       if (row) {
-        row.encodedDataLength = Number.isFinite(params.encodedDataLength) ? params.encodedDataLength : null;
+        row.encodedDataLength = Number.isFinite(params.encodedDataLength)
+          ? params.encodedDataLength
+          : null;
         row.finishedAtEpochMs = Date.now();
       }
       this.requests.delete(params.requestId);
@@ -584,18 +594,29 @@ class BrowserNetworkRecorder {
       return;
     }
     if (method === "Page.lifecycleEvent" && this.lifecycle.length < 256) {
-      this.lifecycle.push({ name: String(params.name ?? "unknown"), observedAtEpochMs: Date.now() });
+      this.lifecycle.push({
+        name: String(params.name ?? "unknown"),
+        observedAtEpochMs: Date.now(),
+      });
     }
   }
 
   async stop() {
-    let metrics = {};
+    const metrics = {};
     try {
       const result = await this.client.send("Performance.getMetrics");
       const allowed = new Set([
-        "Documents", "Frames", "JSEventListeners", "Nodes", "LayoutCount",
-        "RecalcStyleCount", "LayoutDuration", "ScriptDuration", "TaskDuration",
-        "FirstMeaningfulPaint", "FirstContentfulPaint",
+        "Documents",
+        "Frames",
+        "JSEventListeners",
+        "Nodes",
+        "LayoutCount",
+        "RecalcStyleCount",
+        "LayoutDuration",
+        "ScriptDuration",
+        "TaskDuration",
+        "FirstMeaningfulPaint",
+        "FirstContentfulPaint",
       ]);
       for (const item of result.metrics ?? []) {
         if (allowed.has(item.name) && Number.isFinite(item.value)) metrics[item.name] = item.value;
