@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,6 +10,7 @@ import type { ManagerHostInfo } from "../../src/instance/manager.js";
 import { SharedHostClient } from "../../src/shared-host/client.js";
 import {
   SHARED_HOST_AUTH_HEADER,
+  SHARED_HOST_PROTOCOL_VERSION,
   SHARED_HOST_RPC_PATH,
   SHARED_HOST_SCHEMA,
   type SharedHostRegistration,
@@ -569,4 +572,288 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(restarted.host.instanceId).toBe("fake-host-2");
     expect(fake.backend.ensureCalls).toBe(2);
   });
+  it("compares real Supervisor lifecycle dispatch over HTTP and local IPC", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-shared-http-ipc-ab-"));
+    tempRoots.push(root);
+    const hostHome = path.join(root, "host-home");
+    const fake = await makeFakeBackend(hostHome);
+    const supervisor = await startSupervisor(root, fake);
+    const state = stateFor(root);
+    const dispatch = (
+      supervisor as unknown as {
+        dispatchRpc(
+          method: string,
+          leaseId: string | undefined,
+          params: Record<string, unknown>,
+        ): Promise<unknown>;
+      }
+    ).dispatchRpc.bind(supervisor);
+
+    const socketPath =
+      process.platform === "win32"
+        ? `\\\\.\\pipe\\ssn-shared-host-ab-${process.pid}-${randomUUID()}`
+        : path.join(root, "rpc.sock");
+    const ipcServer = net.createServer((socket) => {
+      socket.setEncoding("utf8");
+      let buffered = "";
+      socket.on("data", (chunk) => {
+        buffered += chunk;
+        if (Buffer.byteLength(buffered) > 64 * 1024 && !buffered.includes("\n")) {
+          return socket.destroy();
+        }
+        for (;;) {
+          const index = buffered.indexOf("\n");
+          if (index < 0) break;
+          const line = buffered.slice(0, index);
+          buffered = buffered.slice(index + 1);
+          if (Buffer.byteLength(line) > 64 * 1024) return socket.destroy();
+          void (async () => {
+            let id = "";
+            try {
+              const message = JSON.parse(line) as {
+                id?: string;
+                protocolVersion?: number;
+                capability?: string;
+                method?: string;
+                leaseId?: string;
+                params?: Record<string, unknown>;
+              };
+              id = message.id ?? "";
+              if (
+                message.protocolVersion !== SHARED_HOST_PROTOCOL_VERSION ||
+                message.capability !== state.rpcToken ||
+                !id ||
+                typeof message.method !== "string"
+              ) {
+                throw Object.assign(new Error("unauthorized IPC request"), {
+                  code: "UNAUTHORIZED",
+                });
+              }
+              const value = await dispatch(message.method, message.leaseId, message.params ?? {});
+              socket.write(`${JSON.stringify({ id, ok: true, value })}\n`);
+            } catch (error) {
+              socket.write(
+                `${JSON.stringify({
+                  id,
+                  ok: false,
+                  code: (error as { code?: string }).code ?? "INTERNAL",
+                  message: error instanceof Error ? error.message : String(error),
+                })}\n`,
+              );
+            }
+          })();
+        }
+      });
+    });
+    await new Promise<void>((resolve, reject) => {
+      ipcServer.once("error", reject);
+      ipcServer.listen(socketPath, resolve);
+    });
+
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+    const socket = await new Promise<net.Socket>((resolve, reject) => {
+      const client = net.createConnection(socketPath);
+      client.once("connect", () => resolve(client));
+      client.once("error", reject);
+    });
+    socket.setEncoding("utf8");
+    let ipcBuffer = "";
+    const pending = new Map<
+      string,
+      { resolve(value: unknown): void; reject(error: Error): void }
+    >();
+    socket.on("data", (chunk) => {
+      ipcBuffer += chunk;
+      for (;;) {
+        const index = ipcBuffer.indexOf("\n");
+        if (index < 0) break;
+        const line = ipcBuffer.slice(0, index);
+        ipcBuffer = ipcBuffer.slice(index + 1);
+        const response = JSON.parse(line) as {
+          id: string;
+          ok: boolean;
+          value?: unknown;
+          code?: string;
+          message?: string;
+        };
+        const waiter = pending.get(response.id);
+        if (!waiter) continue;
+        pending.delete(response.id);
+        if (response.ok) waiter.resolve(response.value);
+        else waiter.reject(Object.assign(new Error(response.message), { code: response.code }));
+      }
+    });
+
+    const httpRpc = (method: string, leaseId?: string, params: Record<string, unknown> = {}) =>
+      new Promise<unknown>((resolve, reject) => {
+        const body = JSON.stringify({ method, leaseId, params });
+        const request = http.request(
+          {
+            host: "127.0.0.1",
+            port: state.rpcPort,
+            path: SHARED_HOST_RPC_PATH,
+            method: "POST",
+            agent,
+            headers: {
+              "content-type": "application/json",
+              "content-length": Buffer.byteLength(body),
+              [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
+            },
+          },
+          (response) => {
+            let data = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk) => (data += chunk));
+            response.on("end", () => {
+              try {
+                const parsed = JSON.parse(data) as SharedHostRpcResult;
+                if (parsed.ok) resolve(parsed.value);
+                else reject(Object.assign(new Error(parsed.message), { code: parsed.code }));
+              } catch (error) {
+                reject(error);
+              }
+            });
+          },
+        );
+        request.once("error", reject);
+        request.end(body);
+      });
+
+    const ipcRpc = (method: string, leaseId?: string, params: Record<string, unknown> = {}) => {
+      const id = randomUUID();
+      return new Promise<unknown>((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        socket.write(
+          `${JSON.stringify({
+            id,
+            protocolVersion: SHARED_HOST_PROTOCOL_VERSION,
+            capability: state.rpcToken,
+            method,
+            leaseId,
+            params,
+          })}\n`,
+        );
+      });
+    };
+
+    const metrics = {
+      http: {
+        register: [] as number[],
+        ensureWindow: [] as number[],
+        renew: [] as number[],
+        status: [] as number[],
+        release: [] as number[],
+        total: [] as number[],
+      },
+      ipc: {
+        register: [] as number[],
+        ensureWindow: [] as number[],
+        renew: [] as number[],
+        status: [] as number[],
+        release: [] as number[],
+        total: [] as number[],
+      },
+    };
+    const timed = async <T>(list: number[], fn: () => Promise<T>): Promise<T> => {
+      const start = process.hrtime.bigint();
+      const result = await fn();
+      list.push(Number(process.hrtime.bigint() - start) / 1_000_000);
+      return result;
+    };
+    const summarize = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      const pct = (p: number) =>
+        sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
+      return {
+        samples: values.length,
+        p50Ms: Number((pct(0.5) ?? 0).toFixed(3)),
+        p95Ms: Number((pct(0.95) ?? 0).toFixed(3)),
+        maxMs: Number(Math.max(...values).toFixed(3)),
+      };
+    };
+
+    try {
+      // Seed a real existing Session so ensure-window exercises the warm attach
+      // path. Without this, the fake backend's HTML fallback is mistaken for a
+      // DSH workspace/create response and the test measures an unrelated path.
+      const preferredSessionId = "session-http-ipc-ab";
+      const sessionDirectory = path.join(hostHome, "sessions", "project", preferredSessionId);
+      fs.mkdirSync(sessionDirectory, { recursive: true });
+      fs.writeFileSync(
+        path.join(sessionDirectory, "session.jsonl"),
+        '{"type":"session"}\n',
+        "utf8",
+      );
+      const anchor = (await httpRpc("register", undefined, {
+        windowId: "ab-anchor",
+        windowProcessId: process.pid,
+        extensionVersion: "0.1.0",
+      })) as SharedHostRegistration;
+      await httpRpc("ensure-window", anchor.leaseId, { preferredSessionId });
+
+      // Warm both transports before collecting samples. This excludes the
+      // one-time TCP/named-pipe connection setup and first-use runtime costs.
+      for (let warmup = 0; warmup < 5; warmup += 1) {
+        const order = warmup % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
+        for (const transport of order) {
+          const call = transport === "http" ? httpRpc : ipcRpc;
+          const registration = (await call("register", undefined, {
+            windowId: `ab-warmup-${transport}-${warmup}`,
+            windowProcessId: process.pid,
+            extensionVersion: "0.1.0",
+          })) as SharedHostRegistration;
+          await call("ensure-window", registration.leaseId, { preferredSessionId });
+          await call("renew", registration.leaseId);
+          await call("status", registration.leaseId);
+          await call("release", registration.leaseId);
+        }
+      }
+
+      for (let round = 0; round < 100; round += 1) {
+        const order = round % 2 === 0 ? (["http", "ipc"] as const) : (["ipc", "http"] as const);
+        for (const transport of order) {
+          const call = transport === "http" ? httpRpc : ipcRpc;
+          const target = metrics[transport];
+          const started = process.hrtime.bigint();
+          const registration = (await timed(target.register, () =>
+            call("register", undefined, {
+              windowId: `ab-${transport}-${round}`,
+              windowProcessId: process.pid,
+              extensionVersion: "0.1.0",
+            }),
+          )) as SharedHostRegistration;
+          await timed(target.ensureWindow, () =>
+            call("ensure-window", registration.leaseId, { preferredSessionId }),
+          );
+          await timed(target.renew, () => call("renew", registration.leaseId));
+          await timed(target.status, () => call("status", registration.leaseId));
+          await timed(target.release, () => call("release", registration.leaseId));
+          target.total.push(Number(process.hrtime.bigint() - started) / 1_000_000);
+        }
+      }
+
+      const report = {
+        platform: `${process.platform}-${process.arch}`,
+        node: process.version,
+        roundsPerTransport: 100,
+        sameSupervisorInstance: true,
+        sameDispatch: "SharedHostSupervisor.dispatchRpc",
+        hostBackend: "existing integration-test FakeBackend",
+        http: Object.fromEntries(
+          Object.entries(metrics.http).map(([key, values]) => [key, summarize(values)]),
+        ),
+        ipc: Object.fromEntries(
+          Object.entries(metrics.ipc).map(([key, values]) => [key, summarize(values)]),
+        ),
+      };
+      console.log(`SHARED_HOST_HTTP_IPC_AB ${JSON.stringify(report)}`);
+      expect(metrics.http.total).toHaveLength(100);
+      expect(metrics.ipc.total).toHaveLength(100);
+    } finally {
+      agent.destroy();
+      socket.destroy();
+      await new Promise<void>((resolve) => ipcServer.close(() => resolve()));
+      if (process.platform !== "win32" && fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
+    }
+  }, 60_000);
 });
