@@ -864,9 +864,7 @@ export class SharedHostSupervisor {
         value !== null
       ) {
         const leaseId =
-          body.method === "register"
-            ? (value as { leaseId?: unknown }).leaseId
-            : body.leaseId;
+          body.method === "register" ? (value as { leaseId?: unknown }).leaseId : body.leaseId;
         if (typeof leaseId === "string") {
           response.once("finish", () => {
             this.log(
@@ -879,7 +877,8 @@ export class SharedHostSupervisor {
                 preDispatchMs: Math.round(preDispatchMs * 10) / 10,
                 dispatchMs: Math.round(dispatchMs * 10) / 10,
                 serverUntilResponseMs:
-                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10,
+                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) /
+                  10,
               },
             );
           });
@@ -1080,10 +1079,12 @@ export class SharedHostSupervisor {
       this.hostLifecycle === "running" &&
       !this.drainStarted &&
       this.consecutiveHealthFailures === 0 &&
-      this.now() < this.nextHealthAt
+      (trigger === "ensure-window" || this.now() < this.nextHealthAt)
     ) {
+      const healthFresh = this.now() < this.nextHealthAt;
       this.log("sharedHost.host.reused", {
         trigger,
+        reuseReason: healthFresh ? "health-fresh" : "window-attach-does-not-force-health-check",
         hostGeneration: this.hostGeneration,
         healthFreshUntil: iso(this.nextHealthAt),
       });
@@ -1586,7 +1587,11 @@ export class SharedHostSupervisor {
       // in flight. Return the current generation, never a stale pre-check handle.
       const host = this.hostPublic;
       if (host === null || this.hostAuth === null) {
-        throw new RpcError("HOST_NOT_READY", "shared DSH Host changed during window attachment", 503);
+        throw new RpcError(
+          "HOST_NOT_READY",
+          "shared DSH Host changed during window attachment",
+          503,
+        );
       }
       phaseStartedAt = process.hrtime.bigint();
       const status = this.status();

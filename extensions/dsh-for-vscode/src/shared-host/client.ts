@@ -1029,26 +1029,26 @@ export class SharedHostClient {
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
       rpcTransportTiming?: {
-    socketAssignedMs: number | null;
-    socketConnectMs: number | null;
-    requestFlushedMs: number | null;
-    responseHeadersMs: number | null;
-    responseCompleteMs: number | null;
-    responseParseMs: number | null;
-    reusedSocket: boolean | null;
-  } | null;
+        socketAssignedMs: number | null;
+        socketConnectMs: number | null;
+        requestFlushedMs: number | null;
+        responseHeadersMs: number | null;
+        responseCompleteMs: number | null;
+        responseParseMs: number | null;
+        reusedSocket: boolean | null;
+      } | null;
       totalMs: number;
       path: "existing" | "spawned";
     } | null;
     windowContextTransportTiming: {
-    socketAssignedMs: number | null;
-    socketConnectMs: number | null;
-    requestFlushedMs: number | null;
-    responseHeadersMs: number | null;
-    responseCompleteMs: number | null;
-    responseParseMs: number | null;
-    reusedSocket: boolean | null;
-  } | null;
+      socketAssignedMs: number | null;
+      socketConnectMs: number | null;
+      requestFlushedMs: number | null;
+      responseHeadersMs: number | null;
+      responseCompleteMs: number | null;
+      responseParseMs: number | null;
+      reusedSocket: boolean | null;
+    } | null;
   } | null {
     return this.lease === null
       ? null

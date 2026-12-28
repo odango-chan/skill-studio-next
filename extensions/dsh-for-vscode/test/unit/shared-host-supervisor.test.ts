@@ -266,11 +266,13 @@ async function startSupervisor(
   root: string,
   fake: FakeBackendState,
   overrides: Partial<SharedHostSupervisorConfig> = {},
+  now?: () => number,
 ): Promise<SharedHostSupervisor> {
   const supervisor = new SharedHostSupervisor({
     config: configFor(root, overrides),
     log: () => {},
     createBackend: () => fake.backend,
+    ...(now === undefined ? {} : { now }),
   });
   supervisors.push(supervisor);
   expect(await supervisor.start()).toBe(true);
@@ -423,6 +425,44 @@ describe("SharedHostSupervisor production ownership", () => {
     // ensure/identity path is not repeated for this warm window attach.
     expect(fake.backend.ensureCalls).toBe(1);
     expect(fake.backend.authCalls).toBe(1);
+  });
+
+  it("reuses a published Host for window attach after the health deadline and keeps probing independently", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-window-context-expired-health-"));
+    tempRoots.push(root);
+    let nowMs = Date.now();
+    const dshHome = path.join(root, "host-home");
+    const sessionId = "session-health-expired";
+    const sessionDirectory = path.join(dshHome, "sessions", "project", sessionId);
+    fs.mkdirSync(sessionDirectory, { recursive: true });
+    fs.writeFileSync(path.join(sessionDirectory, "session.jsonl"), '{"type":"session"}\\n', "utf8");
+    const fake = await makeFakeBackend(dshHome);
+    await startSupervisor(root, fake, { leaseTtlMs: 120_000, healthIntervalMs: 20 }, () => nowMs);
+    const registration = await register(root, "window-a");
+    const first = (await rpc(root, "ensure-host", { leaseId: registration.leaseId })) as {
+      host: { instanceId: string; generation: number };
+    };
+    expect(first.host).toMatchObject({ instanceId: "fake-host-1", generation: 1 });
+    expect(fake.backend.ensureCalls).toBe(1);
+
+    const healthRequestsBefore = fake.backend.requests.length;
+    nowMs += 21;
+    const attached = (await rpc(root, "ensure-window", {
+      leaseId: registration.leaseId,
+      params: { preferredSessionId: sessionId },
+    })) as {
+      host: { instanceId: string; generation: number };
+      session: { sessionId: string; created: boolean };
+    };
+
+    expect(attached.host).toMatchObject({ instanceId: "fake-host-1", generation: 1 });
+    expect(attached.session).toMatchObject({ sessionId, created: false });
+    expect(fake.backend.ensureCalls).toBe(1);
+    expect(fake.backend.authCalls).toBe(1);
+
+    await waitFor(() => fake.backend.requests.length > healthRequestsBefore);
+    expect(fake.backend.requests.at(-1)?.url).toBe("/");
+    expect(fake.backend.ensureCalls).toBe(1);
   });
 
   it("brokers only a per-lease capability and keeps the real DSH cookie inside the supervisor", async () => {
