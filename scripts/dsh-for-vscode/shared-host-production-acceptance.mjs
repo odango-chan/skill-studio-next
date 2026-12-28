@@ -758,10 +758,7 @@ function registrationWork(directory, leaseId, requestId = null) {
         if (entry.leaseId === leaseId) leaseEntry = entry;
       } else if (rpcEntry === null && line.includes(" sharedHost.rpc.register-timing ")) {
         const entry = JSON.parse(line.slice(line.indexOf("{")));
-        if (
-          entry.leaseId === leaseId &&
-          (requestId === null || entry.requestId === requestId)
-        ) {
+        if (entry.leaseId === leaseId && (requestId === null || entry.requestId === requestId)) {
           rpcEntry = entry;
         }
       }
@@ -1736,8 +1733,7 @@ async function main() {
       const shellReadyAt = frameFacts.view.lastShellReadyAt ?? null;
       const registrationTransportTiming =
         frameFacts.lease?.registrationTiming?.rpcTransportTiming ?? null;
-      const windowContextTransportTiming =
-        frameFacts.lease?.windowContextTransportTiming ?? null;
+      const windowContextTransportTiming = frameFacts.lease?.windowContextTransportTiming ?? null;
       const supervisorRegistration = registrationWork(
         sharedHostRoot,
         frameFacts.lease?.leaseId,
