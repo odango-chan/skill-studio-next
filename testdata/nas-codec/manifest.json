@@ -60,6 +60,8 @@
     "descriptor_snapshots": 3,
     "old_new_summaries_committed": 6,
     "full_jsonl_sets": "not_yet_committed",
-    "source_archive_contains_full_jsonl": true
+    "source_archive_contains_full_jsonl": true,
+    "summary_files_committed": 6,
+    "summary_files_are_transcribed_reconstructions": true
   }
 }
