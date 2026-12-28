@@ -876,9 +876,9 @@ export class SharedHostSupervisor {
                 bodyReadMs: Math.round(bodyReadMs * 10) / 10,
                 preDispatchMs: Math.round(preDispatchMs * 10) / 10,
                 dispatchMs: Math.round(dispatchMs * 10) / 10,
-                serverUntilResponseMs: Math.round(
-                  (Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10,
-                ) / 10,
+                serverUntilResponseMs:
+                  Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) /
+                  10,
               },
             );
           });
