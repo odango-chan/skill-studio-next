@@ -12,8 +12,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import type { LogSink, Platform, ProcessProbeAnswer, StopResult } from "../instance/contracts.js";
-import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
+import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
 import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
 import {
