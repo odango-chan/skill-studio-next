@@ -283,5 +283,4 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     expect(diagnostics.lastSessionRestoreTotalMs).toBeGreaterThanOrEqual(3_000);
     view.dispose();
   });
-
 });
