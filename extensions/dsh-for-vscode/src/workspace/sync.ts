@@ -416,17 +416,19 @@ export class WorkspaceSync {
     if (this.disposed || !this.bridgeConnected || this.instanceId === null) {
       return { status: 503, body: { error: "workspace-bridge-not-ready" } };
     }
+    const value =
+      typeof raw === "object" && raw !== null && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
     if (
-      typeof raw !== "object" ||
-      raw === null ||
-      Array.isArray(raw) ||
-      (raw as Record<string, unknown>).source !== WORKSPACE_ACK_SOURCE ||
-      typeof (raw as Record<string, unknown>).sessionId !== "string" ||
-      !isSafeSessionId((raw as Record<string, unknown>).sessionId as string)
+      value === null ||
+      value.source !== WORKSPACE_ACK_SOURCE ||
+      typeof value.sessionId !== "string" ||
+      !isSafeSessionId(value.sessionId)
     ) {
       return { status: 400, body: { error: "invalid-session-observation" } };
     }
-    this.observedSessionId = (raw as Record<string, unknown>).sessionId as string;
+    this.observedSessionId = value.sessionId;
     this.log("workspaceSync.session-observed", { accepted: true });
     return { status: 204, body: null };
   }
