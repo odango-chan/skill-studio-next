@@ -153,7 +153,10 @@ describe("LocalAdapter workspace bridge", () => {
       },
     );
     expect(response.status).toBe(204);
-    expect(sessionObserved).toHaveBeenCalledWith({ source: "ca-mode", sessionId: "session-1" });
+    expect(sessionObserved).toHaveBeenCalledWith({
+      source: "ca-mode",
+      sessionId: "session-1",
+    });
     expect(hits).toEqual([]);
   });
 
