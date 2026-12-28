@@ -804,7 +804,7 @@ export class SharedHostClient {
       );
       request.on("socket", (socket) => {
         socketAssignedMs = elapsedMs();
-        reusedSocket = Boolean((socket as typeof socket & { reusedSocket?: boolean }).reusedSocket);
+        reusedSocket = request.reusedSocket;
         if (socket.connecting) {
           socket.once("connect", () => {
             socketConnectMs = elapsedMs();
