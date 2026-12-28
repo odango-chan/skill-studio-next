@@ -323,6 +323,10 @@ export class WorkspaceSync {
       return { status: stale ? 409 : 400, body: { error: parsed.reason } };
     }
     const ack = parsed.ack;
+    const ackReceivedAt = this.now();
+    const revisionElapsedMs = Math.max(0, ackReceivedAt - this.revisionIssuedAt);
+    const pendingElapsedMs =
+      this.pendingSince === null ? null : Math.max(0, ackReceivedAt - this.pendingSince);
     if (ack.source !== WORKSPACE_ACK_SOURCE) {
       return { status: 400, body: { error: "source" } };
     }
@@ -339,6 +343,8 @@ export class WorkspaceSync {
           status: ack.status,
           revision: ack.revision,
           sessionId: ack.sessionId,
+          revisionElapsedMs,
+          pendingElapsedMs,
         });
         break;
       }
