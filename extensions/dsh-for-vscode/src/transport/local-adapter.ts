@@ -650,9 +650,9 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         response,
         (raw) => {
           const answer = workspaceBridge.sessionObserved?.(raw) ?? {
-              status: 503,
-              body: { error: "session-observer-unavailable" },
-            };
+            status: 503,
+            body: { error: "session-observer-unavailable" },
+          };
           log("adapter.session-observed", {
             status: answer.status,
             elapsedMs: Math.max(0, Date.now() - sessionObservedStartedAt),
