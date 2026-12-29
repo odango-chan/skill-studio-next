@@ -26,7 +26,7 @@ import {
 } from "./helpers.js";
 
 const extensionPath = path.resolve(__dirname, "../..");
-const claimHelperScript = path.join(extensionPath, "resources", "claim-instance.ps1");
+const claimHelperScript = path.join(extensionPath, "resources", "windows-host.exe");
 
 interface Deferred<T = void> {
   promise: Promise<T>;

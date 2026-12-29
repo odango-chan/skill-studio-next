@@ -54,9 +54,8 @@ const C_REQUIRED_ENTRIES = Object.freeze([
   "extension/dist/src/shared-host/window-manager.js",
   "extension/dist/src/shared-host/supervisor.js",
   "extension/dist/src/shared-host/keeper.js",
-  "extension/resources/shared-host-supervisor-job.ps1",
+  ...(process.platform === "win32" ? ["extension/resources/windows-host.exe"] : []),
   "extension/resources/dsh-chat.svg",
-  "extension/resources/claim-instance.ps1",
   "extension/resources/reap-instance.ps1",
 ]);
 

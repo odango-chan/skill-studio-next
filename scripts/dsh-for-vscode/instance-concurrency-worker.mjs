@@ -117,7 +117,7 @@ function managerOptions(overrides = {}) {
       spawnCalls += 1;
       throw new Error("the concurrency worker must not spawn a DSH host");
     },
-    claimHelperScript: path.join(config.extensionPath, "resources", "claim-instance.ps1"),
+    claimHelperScript: path.join(config.extensionPath, "resources", "windows-host.exe"),
     claimWaitMs: config.claimWaitMs ?? 15_000,
     stopGoneTimeoutMs: 20,
     stopGonePollMs: 5,

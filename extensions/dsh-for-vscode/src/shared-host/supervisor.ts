@@ -341,7 +341,7 @@ export class SharedHostSupervisor {
       kind: "host",
       waitMs: 750,
       leaseMs: 120_000,
-      helperScript: path.join(this.config.extensionPath, "resources", "claim-instance.ps1"),
+      helperScript: path.join(this.config.extensionPath, "resources", "windows-host.exe"),
       log: (event, data) => this.log(`sharedHost.claim.${event}`, data),
     });
     if (!acquired.ok) {

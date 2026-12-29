@@ -22,7 +22,7 @@
  *  - it cannot be "stolen" while held.
  *
  * Node cannot create a Windows named mutex directly, so the Extension Host holds it
- * through a short-lived PowerShell helper (`resources/claim-instance.ps1`) whose
+ * through a child process (resources/windows-host.exe) whose
  * lifetime is exactly the critical section. The detached reaper acquires the same
  * named mutex directly in PowerShell.
  *
@@ -218,22 +218,16 @@ function spawnMutexHelper(options: {
 }): ChildProcess | null {
   if (!options.scriptPath || !fs.existsSync(options.scriptPath)) return null;
   const args = [
-    "-NoProfile",
-    "-NonInteractive",
-    "-ExecutionPolicy",
-    "Bypass",
-    "-File",
-    options.scriptPath,
-    "-Name",
+    "claim",
     mutexName(options.instanceId),
-    "-ReleaseFile",
     options.releaseFile,
-    "-ParentPid",
     String(process.pid),
-    "-WaitSeconds",
-    String(Math.max(1, Math.ceil(options.waitMs / 1000))),
+    String(Math.min(2_147_483_647, Math.ceil(options.waitMs))),
   ];
-  return spawn("powershell.exe", args, { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+  return spawn(options.scriptPath, args, {
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
 }
 
 async function acquireWindowsClaim(options: ClaimOptions): Promise<AcquireClaimResult> {

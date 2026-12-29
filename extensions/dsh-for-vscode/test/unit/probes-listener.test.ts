@@ -1,4 +1,3 @@
-import { execFile as runFile } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { describe, expect, it, vi } from "vitest";
@@ -7,10 +6,11 @@ import type { ExecFileFn } from "../../src/instance/probes.js";
 import { probeProcessAlive, probeWindowsListener } from "../../src/instance/probes.js";
 
 describe("probeWindowsListener", () => {
-  it("uses the built-in netstat fallback and parses the listening service identity", async () => {
+  it("passes a port as data to the Windows helper and parses the service identity", async () => {
     let command = "";
     const execFile: ExecFileFn = (_file, args, _options, callback) => {
       command = args.join(" ");
+      expect(_file).toMatch(/windows-host\.exe$/u);
       callback(
         null,
         "4321||2026-12-23T00:00:00.000Z||C:\\Program Files\\node.exe||node dsh --patch C:\\instance\\profile.yml",
@@ -23,11 +23,7 @@ describe("probeWindowsListener", () => {
       execFile,
     });
 
-    expect(command).toContain("Get-NetTCPConnection");
-    expect(command).toContain("netstat.exe");
-    expect(command).toContain("0.0.0.0:0");
-    expect(command).toContain("$LASTEXITCODE");
-    expect(command).toContain("$owners.Count -eq 1");
+    expect(command).toBe("listener 43123");
     expect(result).toEqual({
       pid: 4321,
       creationTime: "2026-12-23T00:00:00.000Z",
@@ -55,7 +51,7 @@ describe("probeWindowsListener", () => {
   });
 
   it.runIf(process.platform === "win32")(
-    "identifies a real loopback listener when NetTCPIP fails",
+    "identifies the real process owning a loopback listener via the Windows TCP table",
     async () => {
       const server = createServer();
       try {
@@ -63,13 +59,8 @@ describe("probeWindowsListener", () => {
         await once(server, "listening");
         const address = server.address();
         if (!address || typeof address === "string") throw new Error("Missing TCP address");
-        const execFile: ExecFileFn = (file, args, options, callback) => {
-          const script = `function Get-NetTCPConnection { throw 'forced failure' }; ${args.at(-1)}`;
-          return runFile(file, [...args.slice(0, -1), script], options, callback);
-        };
         const result = await probeWindowsListener(address.port, {
           platform: "win32",
-          execFile,
           timeoutMs: 20000,
         });
         expect(result).toMatchObject({

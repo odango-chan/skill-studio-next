@@ -2,7 +2,7 @@
  * OS probes and the single process-tree kill primitive.
  *
  * Windows' `wmic` is removed from current builds and `tasklist` exposes no
- * creation time, so the probes use the PowerShell CIM API. Every probe keeps the
+ * creation time. The Windows child reads CIM and the TCP owner table. Keep the
  * three outcomes distinct — process facts / `null` (definitely gone) /
  * `PROBE_FAILED` (the probe itself failed, therefore UNKNOWN) — because only
  * `null` may authorise cleanup and only complete facts may authorise a kill.
@@ -10,6 +10,7 @@
 
 import { execFile as nodeExecFile } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import type {
   ListenerFacts,
   ListenerProbeAnswer,
@@ -62,15 +63,7 @@ export async function probeProcessesMentioningPath(
   if (typeof directory !== "string" || directory.trim() === "") return [];
   const platform = options.platform ?? process.platform;
   if (platform === "win32") {
-    const escapedDirectory = String(directory).replaceAll("'", "''");
-    const script =
-      PS_UTF8_STDOUT +
-      "$ErrorActionPreference='Stop'; " +
-      `$dir='${escapedDirectory}'; ` +
-      "Get-CimInstance Win32_Process | " +
-      "Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dir,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | " +
-      "ForEach-Object { Write-Output ([string]$_.ProcessId+'||'+$_.CreationDate.ToUniversalTime().ToString('o')+'||'+$_.ExecutablePath+'||'+$_.CommandLine) }";
-    const output = await runPowerShell(script, options, 4 * 1024 * 1024);
+    const output = await windowsQuery(["scan", directory], options, 4 * 1024 * 1024);
     if (output.error) return PROBE_FAILED;
     const facts: ProcessFacts[] = [];
     for (const line of output.stdout.split(/\r?\n/u)) {
@@ -138,18 +131,6 @@ export async function probeProcessesMentioningPath(
   }
 }
 
-/**
- * Prefix for every PowerShell probe script.
- *
- * Windows PowerShell 5.1 encodes redirected stdout with the system ANSI/OEM code
- * page, while Node decodes it as UTF-8. A non-ASCII path or command line (for
- * example a CJK user profile under `%LOCALAPPDATA%`) would be mojibake, and every
- * identity comparison (listener ownership, command-line containment, executable
- * path) would fail on such machines. Forcing the probe's stdout to UTF-8 makes the
- * bytes and the decoder agree; it does not change any parsed field.
- */
-const PS_UTF8_STDOUT = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); ";
-
 export type ListenerProbeFn = (
   port: number,
   options?: ProbeOptions,
@@ -160,16 +141,25 @@ export function isProbeFailed(value: unknown): value is typeof PROBE_FAILED {
   return Boolean(value && (value as { probeFailed?: unknown }).probeFailed === true);
 }
 
-function runPowerShell(
-  script: string,
+// Vitest runs from src/instance, while installed extensions run from
+// dist/src/instance. Resolve the extension resource without consulting PATH.
+const base = path.resolve(__dirname, "../..");
+const helper = path.join(
+  path.basename(base) === "dist" ? path.dirname(base) : base,
+  "resources",
+  "windows-host.exe",
+);
+
+function windowsQuery(
+  args: string[],
   options: ProbeOptions,
   maxBuffer: number,
 ): Promise<{ error: boolean; stdout: string }> {
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return new Promise((resolve) => {
     execFile(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", script],
+      helper,
+      args,
       { windowsHide: true, timeout: options.timeoutMs ?? 8000, maxBuffer },
       (error, stdout) => resolve({ error: Boolean(error), stdout: String(stdout ?? "") }),
     );
@@ -194,32 +184,28 @@ export async function probeWindowsProcess(
   if (!Number.isInteger(pid) || pid <= 0) return null;
   if (options.platform && options.platform !== "win32") return null;
   const includeCommandLine = options.includeCommandLine === true;
-  const fields = includeCommandLine
-    ? "$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine"
-    : "$p.CreationDate.ToUniversalTime().ToString('o')+'|'+$p.ExecutablePath";
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    `$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; ` +
-    `if($p){ Write-Output (${fields}) } else { Write-Output 'MISSING' }`;
-  const output = await runPowerShell(script, options, 64 * 1024);
+  const args = ["process", String(pid)];
+  if (includeCommandLine) args.push("command");
+  const output = await windowsQuery(args, options, 64 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
   if (text === "MISSING") return null;
   if (includeCommandLine) {
     const parts = text.split("||");
-    const creationTime = parts[0];
-    const executablePath = parts[1];
-    if (creationTime === undefined || executablePath === undefined) return PROBE_FAILED;
+    const creationTime = parts[1];
+    const executablePath = parts[2];
+    if (parts[0] !== String(pid) || !creationTime || !executablePath || !parts[3]) {
+      return PROBE_FAILED;
+    }
     return {
       pid,
       creationTime,
       executablePath,
-      commandLine: parts.slice(2).join("||"),
+      commandLine: parts.slice(3).join("||"),
     };
   }
   const separator = text.lastIndexOf("|");
-  if (separator < 0) return PROBE_FAILED;
+  if (separator < 1 || separator === text.length - 1) return PROBE_FAILED;
   return { pid, creationTime: text.slice(0, separator), executablePath: text.slice(separator + 1) };
 }
 
@@ -243,28 +229,7 @@ export async function probeWindowsListener(
 ): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0) return null;
   if ((options.platform ?? process.platform) !== "win32") return null;
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    // Prefer NetTCPIP, but fall back to netstat on Windows images where the
-    // NetTCPIP module is unavailable or cannot enumerate listeners.
-    "$owners=@(); $probeFailed=$false; " +
-    `try { $owners=@(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction Stop | ForEach-Object { [int]$_.OwningProcess }) } catch { $owners=@() }; ` +
-    "if($owners.Count -eq 0) { try { " +
-    '$rows=& "$env:SystemRoot\\System32\\netstat.exe" -ano -p tcp; if($LASTEXITCODE -ne 0) { throw "netstat failed" }; ' +
-    "foreach($row in $rows) { $parts=@($row.Trim() -split '\\s+'); " +
-    "if($parts.Count -ge 5 -and $parts[0] -eq 'TCP' -and ($parts[2] -eq '0.0.0.0:0' -or $parts[2] -eq '[::]:0')) { " +
-    "$local=$parts[1]; $colon=$local.LastIndexOf(':'); " +
-    `if($colon -ge 0 -and $local.Substring($colon+1) -eq '${port}') { $owners += [int]$parts[4] } } } ` +
-    "} catch { $probeFailed=$true } }; " +
-    "$owners=@($owners | Sort-Object -Unique); $facts=@(); " +
-    "foreach($ownerPid in $owners) { try { " +
-    "$p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$ownerPid) -ErrorAction Stop; " +
-    "if($p) { $facts += ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
-    "else { $probeFailed=$true } } catch { $probeFailed=$true } }; " +
-    "if($facts.Count -eq 1 -and -not $probeFailed -and $owners.Count -eq 1) { Write-Output $facts[0] } " +
-    "elseif($probeFailed -or $owners.Count -gt 0) { Write-Output 'PROBE_FAILED' } else { Write-Output 'MISSING' }";
-  const output = await runPowerShell(script, options, 256 * 1024);
+  const output = await windowsQuery(["listener", String(port)], options, 256 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
   if (text === "PROBE_FAILED") return PROBE_FAILED;
@@ -379,7 +344,8 @@ export async function killProcessTree(
 ): Promise<KillResult> {
   if (!Number.isInteger(pid) || pid <= 0)
     return { ok: false, exitCode: null, error: "invalid-pid" };
-  if ((options.platform ?? process.platform) === "darwin") {
+  const platform = options.platform ?? process.platform;
+  if (platform === "darwin" || platform === "linux") {
     // The caller has already verified this exact service. Never signal a whole
     // process group here: it may contain the shared supervisor.
     try {
@@ -389,6 +355,7 @@ export async function killProcessTree(
       return { ok: false, exitCode: null, error: String(error) };
     }
   }
+  if (platform !== "win32") return { ok: false, exitCode: null, error: "unsupported-platform" };
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return await new Promise((resolve) => {
     execFile(

@@ -469,13 +469,14 @@ export class SharedHostClient {
       writeJsonAtomic(configFile, config);
       const script = this.options.supervisorScript ?? path.join(__dirname, "supervisor.js");
       const executable = this.options.nodeExecutable ?? process.execPath;
-      const cleanEnv = { ...this.env };
-      delete cleanEnv.ELECTRON_RUN_AS_NODE;
       try {
-        const child =
-          this.platform === "win32"
-            ? this.spawnWindowsJobKeeper(executable, script, configFile, directory, cleanEnv)
-            : this.spawnPosixKeeper(executable, script, configFile, directory, cleanEnv);
+        const child = this.spawnKeeper(executable, script, configFile, directory);
+        // A missing helper fails asynchronously. Reject immediately instead of
+        // crashing the extension host or polling a state file nobody can write.
+        await new Promise<void>((resolve, reject) => {
+          child.once("error", reject);
+          child.once("spawn", resolve);
+        });
         child.unref();
         this.log("supervisor-spawned", {
           pid: child.pid ?? null,
@@ -504,72 +505,42 @@ export class SharedHostClient {
     return await run;
   }
 
-  private spawnWindowsJobKeeper(
+  // Node owns one child with no interactive shell. An extension host can
+  // disappear during reload, so the keeper must outlive its parent. On POSIX
+  // it guards a process group. Windows requires a Job Object to reap wrappers
+  // and descendants on a supervisor crash, even if the launcher already exited.
+  private spawnKeeper(
     executable: string,
     script: string,
     configFile: string,
     directory: string,
-    env: NodeJS.ProcessEnv,
   ): ReturnType<typeof spawn> {
+    const windows = this.platform === "win32";
     const keeper =
       this.options.keeperScript ??
-      path.join(this.options.extensionPath, "resources", "shared-host-supervisor-job.ps1");
-    const logFile = path.join(directory, "keeper.log");
-    // Do not use the keeper's own structured log as its inherited stdout handle:
-    // Windows sharing rules would then reject AppendAllText from the script.
-    const logFd = fs.openSync(path.join(directory, "keeper-stdio.log"), "a");
+      (windows
+        ? path.join(this.options.extensionPath, "resources", "windows-host.exe")
+        : path.join(__dirname, "keeper.js"));
+    const env = { ...this.env };
+    if (windows) delete env.ELECTRON_RUN_AS_NODE;
+    else env.ELECTRON_RUN_AS_NODE = "1";
+    const log = fs.openSync(path.join(directory, "keeper-stdio.log"), "a");
     try {
       return this.spawnProcess(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          keeper,
-          "-NodeExecutable",
-          executable,
-          "-SupervisorScript",
-          script,
-          "-ConfigFile",
-          configFile,
-          "-WorkingDirectory",
-          directory,
-          "-LogFile",
-          logFile,
-        ],
+        windows ? keeper : executable,
+        windows ? ["keep", executable, script, configFile] : [keeper, script, configFile],
         {
           cwd: directory,
           env,
-          // PowerShell with DETACHED_PROCESS exits immediately before its job
-          // keeper starts. Keep it as a normal child with file-backed stdio; the
-          // extension host never waits on it, and Windows does not kill a child
-          // merely because its parent exits.
-          detached: false,
+          detached: !windows,
           windowsHide: true,
-          stdio: ["ignore", logFd, logFd],
+          shell: false,
+          stdio: ["ignore", log, log],
         },
       );
     } finally {
-      fs.closeSync(logFd);
+      fs.closeSync(log);
     }
-  }
-
-  private spawnPosixKeeper(
-    executable: string,
-    script: string,
-    configFile: string,
-    directory: string,
-    env: NodeJS.ProcessEnv,
-  ): ReturnType<typeof spawn> {
-    const keeper = this.options.keeperScript ?? path.join(__dirname, "keeper.js");
-    return this.spawnProcess(executable, [keeper, script, configFile], {
-      cwd: directory,
-      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
-      detached: true,
-      stdio: "ignore",
-    });
   }
 
   private async callRegister(state: SharedHostState): Promise<SharedHostRegistration> {

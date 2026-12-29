@@ -234,7 +234,7 @@ function processSnapshotForUserData(userData) {
     const role =
       name.toLowerCase() === "code.exe"
         ? "vscode"
-        : commandLine.toLowerCase().includes("shared-host-supervisor-job.ps1")
+        : name.toLowerCase() === "windows-host.exe" && commandLine.includes(" keep ")
           ? "windows-keeper"
           : commandLine.toLowerCase().includes("supervisor.js")
             ? "supervisor"
@@ -3195,7 +3195,7 @@ async function main() {
     const forceStartedAt = Date.now();
     const forceBeforeProcesses = processSnapshotForUserData(userData);
     // Kill every VS Code process for this disposable profile by exact PID.
-    // Do not use /T: the PowerShell Job Object keeper must remain alive after
+    // Do not use /T: the Windows Job Object keeper must remain alive after
     // its VS Code parent exits so the supervisor can observe lease expiry and
     // perform the normal graceful Host shutdown.
     const forceKillResults = forceCodePids.map((pid) => killExactProcess(pid));

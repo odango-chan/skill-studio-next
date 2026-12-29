@@ -4826,7 +4826,7 @@ export class DshInstanceManager {
       instanceId,
       waitMs: waitMs ?? this.options.claimWaitMs ?? 15_000,
       helperScript:
-        this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
+        this.options.claimHelperScript ?? this.extensionResourcePath("windows-host.exe"),
       log: (event, data) => this.log(event, data),
       ...(nestedIn ? { nestedIn } : {}),
       ...(claimOptions.protectLiveHolder ? { protectLiveHolder: true } : {}),
@@ -4986,7 +4986,7 @@ export class DshInstanceManager {
       instanceId: this.launchGuardId(instanceId),
       waitMs: waitMs ?? this.options.claimWaitMs ?? 15_000,
       helperScript:
-        this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
+        this.options.claimHelperScript ?? this.extensionResourcePath("windows-host.exe"),
       log: (event, data) => this.log(event, data),
       // Protect the decision → OS spawn → identity handoff critical section from
       // a lease takeover while its holder is still alive.

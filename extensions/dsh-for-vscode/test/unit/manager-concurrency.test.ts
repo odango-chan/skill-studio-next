@@ -17,7 +17,7 @@ import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/
 import { MemorySecrets, makeRecord, matchingFacts, silentLog, tempDirectory } from "./helpers.js";
 
 const extensionPath = path.resolve(__dirname, "../..");
-const claimHelperScript = path.join(extensionPath, "resources", "claim-instance.ps1");
+const claimHelperScript = path.join(extensionPath, "resources", "windows-host.exe");
 const NOW = Date.parse("2026-12-15T12:00:00.000Z");
 
 type AcquireResult = Awaited<ReturnType<typeof acquireInstanceClaim>>;
