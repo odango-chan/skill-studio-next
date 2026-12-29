@@ -1946,7 +1946,9 @@ async function main() {
     for (let cycle = 1; cycle <= warmReloadCycles + diagnosticCycles; cycle += 1) {
       const cycleBeforeA = await windowFacts(portA);
       const cycleBeforeB = await windowFacts(portB);
-      const cycleHostBefore = readState(stateFile)?.host;
+      const cycleState = readState(stateFile);
+      const cycleHostBefore = cycleState?.host;
+      const previousPids = new Set(cycleState?.leases?.map((lease) => lease.windowProcessId));
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
       const diagnostic = cycle > warmReloadCycles;
       const browserCapture = diagnostic
@@ -1963,13 +1965,19 @@ async function main() {
       await reloadWindow(portA);
       warmWindows = await waitFor(
         async () => {
+          // Avoid launching PowerShell/CIM repeatedly while VS Code is starting.
+          // This hint never replaces the two verified roots and changed PID below.
+          if (previousPids.has(oldWindowPid) && Date.now() - reloadStartedAt < 5_000) {
+            const leases = readState(stateFile)?.leases ?? [];
+            if (!leases.some((lease) => !previousPids.has(lease.windowProcessId))) return null;
+          }
           const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
           const entry = windowEntry(found, projectA2);
           return entry && entry.pid !== oldWindowPid ? found : null;
         },
         120_000,
         `warm reload ${cycle}: new Extension Host`,
-        500,
+        100,
       );
       portA = windowEntry(warmWindows, projectA2).port;
       portB = windowEntry(warmWindows, projectB).port;

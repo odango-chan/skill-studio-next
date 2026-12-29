@@ -858,6 +858,23 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       if (!response.writableFinished) finalizeTrace("downstream-aborted");
     });
     const headers = rewriteRequestHeaders(incoming.headers);
+    // Both hops are loopback. Skip per-load compression for browser scripts and
+    // styles only. Preserve explicit quality preferences and range requests.
+    const destination = incoming.headers["sec-fetch-dest"];
+    const encoding = incoming.headers["accept-encoding"];
+    if (
+      incoming.method === "GET" &&
+      (timingBucket === "asset" || timingBucket === "plugin") &&
+      (destination === "script" || destination === "style") &&
+      typeof encoding === "string" &&
+      !encoding.includes(";") &&
+      !encoding.includes("*") &&
+      !incoming.headers.range &&
+      !incoming.headers["if-none-match"] &&
+      !incoming.headers["if-modified-since"]
+    ) {
+      headers["accept-encoding"] = "identity";
+    }
     headers.host = host.authority;
     headers.cookie = host.cookie;
     const keptQuery = stripAdapterParam(rawQuery);
