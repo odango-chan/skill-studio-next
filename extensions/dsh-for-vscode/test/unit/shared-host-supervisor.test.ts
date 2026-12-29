@@ -81,6 +81,7 @@ interface FakeBackendState {
 async function makeFakeBackend(
   dshHome: string,
   beforeScript?: () => Promise<void>,
+  beforeWorkspace?: () => Promise<void>,
 ): Promise<FakeBackendState> {
   const requests: Array<{ url?: string; cookie?: string; host?: string }> = [];
   let healthy = true;
@@ -105,6 +106,15 @@ async function makeFakeBackend(
     if (!healthy || record === null) {
       response.writeHead(503, { "content-type": "text/plain" });
       response.end("down");
+      return;
+    }
+    if (request.url === "/api/workspace/create" || request.url === "/api/session/create") {
+      const workspace = request.url === "/api/workspace/create";
+      if (workspace) await beforeWorkspace?.();
+      const value = workspace
+        ? { workspace: { workspaceId: "workspace-A" } }
+        : { sessionId: "session-A" };
+      response.end(JSON.stringify({ result: { ok: true, value } }));
       return;
     }
     if (request.url?.startsWith("/plugins/")) {
@@ -335,6 +345,194 @@ async function register(root: string, windowId = "test-window"): Promise<SharedH
     params: { windowId, windowProcessId: process.pid, extensionVersion: "0.1.0" },
   })) as SharedHostRegistration;
 }
+
+function barrier() {
+  let open = () => {};
+  const ready = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { ready, open };
+}
+
+describe("Shared Host handoff and transport", () => {
+  it("settles the shutdown promise when signalled without a lease", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-stop-"));
+    tempRoots.push(root);
+    const supervisor = await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
+    const stopped = supervisor.waitForStop();
+    await supervisor.stopFromSignal();
+    await stopped;
+    expect(stateFor(root).lifecycle).toBe("stopped");
+  }, 10_000);
+
+  it.each(["lease", "host", "params"])(
+    "isolates in-flight Session requests across %s changes",
+    async (change) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-attach-"));
+      tempRoots.push(root);
+      const home = path.join(root, "host-home");
+      const dir = path.join(home, "sessions", "project", "session-B");
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "session.jsonl"), '{"type":"session"}\n');
+      const blocked = barrier();
+      const resume = barrier();
+      const fake = await makeFakeBackend(home, undefined, async () => {
+        blocked.open();
+        await resume.ready;
+      });
+      await startSupervisor(root, fake, { healthIntervalMs: 60_000 });
+      let { leaseId } = await register(root);
+      const first = rpc(root, "ensure-window", { leaseId, params: { workspacePath: root } }).catch(
+        (error) => error,
+      );
+      try {
+        await blocked.ready;
+        if (change === "lease") ({ leaseId } = await register(root));
+        if (change === "host") await rpc(root, "restart-host", { leaseId });
+        const second = await rpc(root, "ensure-window", {
+          leaseId,
+          params: { workspacePath: home, preferredSessionId: "session-B" },
+        });
+        expect(second).toMatchObject({
+          host: { generation: change === "host" ? 2 : 1 },
+          session: { sessionId: "session-B", created: false },
+        });
+      } finally {
+        resume.open();
+      }
+      if (change === "params") {
+        expect(await first).toMatchObject({ session: { sessionId: "session-A" } });
+      } else {
+        expect(await first).toMatchObject({
+          code: change === "lease" ? "LEASE_LOST" : "HOST_NOT_READY",
+        });
+        expect(fake.backend.requests.some((r) => r.url === "/api/session/create")).toBe(false);
+      }
+    },
+  );
+
+  it("does not register a closed client after its supervisor finishes spawning", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-late-spawn-"));
+    tempRoots.push(root);
+    const client = new SharedHostClient({ ...configFor(root), windowId: "same-window" });
+    const started = barrier();
+    const resume = barrier();
+    const hooks = client as unknown as { ensureSupervisorProcess(): Promise<void> };
+    hooks.ensureSupervisorProcess = async () => {
+      started.open();
+      await resume.ready;
+    };
+    const pending = client.ensureRegistered();
+    await started.ready;
+    await client.dispose();
+    await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
+    const current = await register(root, "same-window");
+    resume.open();
+    await expect(pending).rejects.toMatchObject({ code: "CLOSED" });
+    expect(client.debugLease()).toBeNull();
+    expect(stateFor(root).leases.map((l) => l.leaseId)).toEqual([current.leaseId]);
+  });
+
+  it("rejects a delayed register sent before another lease took ownership", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-delayed-register-"));
+    tempRoots.push(root);
+    await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
+    const previous = await register(root);
+    const current = await register(root);
+    for (const observedLeaseId of [null, previous.leaseId]) {
+      await expect(
+        rpc(root, "register", {
+          params: {
+            windowId: "test-window",
+            windowProcessId: process.pid,
+            extensionVersion: "0.1.0",
+            observedLeaseId,
+          },
+        }),
+      ).rejects.toMatchObject({ code: "LEASE_CHANGED" });
+    }
+    expect(stateFor(root).leases.map((lease) => lease.leaseId)).toEqual([current.leaseId]);
+  });
+
+  it("releases a late registration reply without adopting it", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-late-reply-"));
+    tempRoots.push(root);
+    await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
+    const other = await register(root, "other");
+    const client = new SharedHostClient({ ...configFor(root), windowId: "late" });
+    const hooks = client as unknown as {
+      callRegister(state: SharedHostState): Promise<SharedHostRegistration>;
+    };
+    const send = hooks.callRegister.bind(client);
+    const received = barrier();
+    const resume = barrier();
+    hooks.callRegister = async (state) => {
+      const response = await send(state);
+      received.open();
+      await resume.ready;
+      return response;
+    };
+    const pending = client.ensureRegistered();
+    await received.ready;
+    await client.dispose();
+    resume.open();
+    await expect(pending).rejects.toMatchObject({ code: "CLOSED" });
+    expect(client.debugLease()).toBeNull();
+    expect(stateFor(root).leases.map((l) => l.leaseId)).toEqual([other.leaseId]);
+  });
+
+  it.each(["renew", "restart-host", "status"])(
+    "handles interrupted %s without replaying mutations",
+    async (method) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-interrupted-"));
+      tempRoots.push(root);
+      const fake = await makeFakeBackend(path.join(root, "home"));
+      await startSupervisor(root, fake, { renewIntervalMs: 60_000 });
+      const client = new SharedHostClient({ ...configFor(root), windowId: "interrupted" });
+      const calls: string[] = [];
+      const server = http.createServer(async (req, res) => {
+        let body = "";
+        for await (const chunk of req) body += chunk;
+        calls.push(JSON.parse(body).method);
+        if (method === "renew") {
+          res.writeHead(200, { "content-length": 100 });
+          res.write('{"ok":', () => setImmediate(() => res.destroy()));
+        } else {
+          res.destroy();
+        }
+      });
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("no test port");
+      try {
+        await client.ensureRegistered();
+        const before = client.debugLease()?.leaseId;
+        const hooks = client as unknown as {
+          lease: { broker: { port: number } };
+          renewOnce(): Promise<void>;
+        };
+        hooks.lease.broker.port = address.port;
+        if (method === "restart-host") {
+          await expect(client.restartHost()).rejects.toMatchObject({ code: "TRANSPORT" });
+          expect(client.debugLease()?.leaseId).toBe(before);
+          expect(fake.backend.ensureCalls).toBe(0);
+        } else {
+          if (method === "renew") {
+            await hooks.renewOnce();
+            await hooks.renewOnce();
+          }
+          expect((await client.getStatus()).leases).toHaveLength(1);
+          expect(client.debugLease()?.leaseId).not.toBe(before);
+        }
+        expect(calls).toEqual([method]);
+      } finally {
+        await client.dispose();
+      }
+    },
+    10_000,
+  );
+});
 
 describe("SharedHostSupervisor production ownership", () => {
   it("revokes the last lease but allows the only window to reload before drain", async () => {

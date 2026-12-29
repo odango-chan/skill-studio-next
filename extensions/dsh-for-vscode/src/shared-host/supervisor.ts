@@ -185,10 +185,12 @@ export class SharedHostSupervisor {
 
   private readonly leases = new Map<string, LeaseRecord>();
   private readonly sessionOperations = new Map<string, Promise<SharedHostWindowSession>>();
+  // ES2022 initializes fields in declaration order. A later field declaration
+  // would reset the resolver to undefined and strand waitForStop on shutdown.
+  private resolveStopped!: () => void;
   private readonly whenStopped = new Promise<void>((resolve) => {
     this.resolveStopped = resolve;
   });
-  private resolveStopped!: () => void;
 
   private state: SharedHostState | null = null;
   private backend: SharedHostHostBackend | null = null;
@@ -946,6 +948,16 @@ export class SharedHostSupervisor {
           "windowId and a positive windowProcessId are required",
         );
       }
+      // An old register can already be on the wire when its client closes.
+      // Never revoke a newer owner that was absent from the sender's snapshot.
+      // Older clients omit this field, so keep their existing handshake valid.
+      if (params.observedLeaseId !== undefined) {
+        for (const lease of this.leases.values()) {
+          if (lease.windowId === windowId && lease.leaseId !== params.observedLeaseId) {
+            throw new RpcError("LEASE_CHANGED", "window registered after this snapshot", 409);
+          }
+        }
+      }
       const registerStartedAt = this.now();
       const { registration } = this.createLease(windowId, windowProcessId as number);
       this.everHadLease = true;
@@ -1637,23 +1649,15 @@ export class SharedHostSupervisor {
     let statusMs = 0;
     try {
       let phaseStartedAt = process.hrtime.bigint();
-      await this.ensureHostNow("ensure-window");
+      const host = await this.ensureHostNow("ensure-window");
       ensureHostMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
 
       phaseStartedAt = process.hrtime.bigint();
-      const session = await this.ensureWindowSession(lease, params);
+      const session = await this.ensureWindowSession(lease, params, host.generation);
       ensureSessionMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
 
-      // A health recovery may have replaced the Host while the Session check was
-      // in flight. Return the current generation, never a stale pre-check handle.
-      const host = this.hostPublic;
-      if (host === null || this.hostAuth === null) {
-        throw new RpcError(
-          "HOST_NOT_READY",
-          "shared DSH Host changed during window attachment",
-          503,
-        );
-      }
+      // Never label a Session obtained from an earlier Host with a newer generation.
+      this.requireSessionOwner(lease, host.generation);
       phaseStartedAt = process.hrtime.bigint();
       const status = this.status();
       statusMs = Number(process.hrtime.bigint() - phaseStartedAt) / 1_000_000;
@@ -1670,34 +1674,56 @@ export class SharedHostSupervisor {
     }
   }
 
+  private requireSessionOwner(lease: LeaseRecord, generation: number): HostAuth {
+    this.requireLease(lease.leaseId);
+    if (
+      this.hostAuth === null ||
+      this.hostGeneration !== generation ||
+      this.hostLifecycle !== "running"
+    ) {
+      throw new RpcError("HOST_NOT_READY", "shared DSH Host changed during window attachment", 503);
+    }
+    return this.hostAuth;
+  }
+
   private async ensureWindowSession(
     lease: LeaseRecord,
     params: Record<string, unknown>,
+    generation?: number,
   ): Promise<SharedHostWindowSession> {
-    const existing = this.sessionOperations.get(lease.windowId);
-    if (existing) return await existing;
-    const run = this.doEnsureWindowSession(lease, params).finally(() => {
-      if (this.sessionOperations.get(lease.windowId) === run) {
-        this.sessionOperations.delete(lease.windowId);
-      }
-    });
-    this.sessionOperations.set(lease.windowId, run);
-    return await run;
+    if (generation === undefined && this.hostAuth === null) {
+      await this.ensureHostNow("ensure-session");
+    }
+    const current = generation ?? this.hostGeneration;
+    const auth = this.requireSessionOwner(lease, current);
+    // Open Folder can reuse a window ID while its retired lease is still awaiting DSH.
+    // Only identical attachments in the same Host generation may share a result.
+    const key = JSON.stringify([
+      lease.leaseId,
+      current,
+      params.workspacePath,
+      params.preferredSessionId,
+    ]);
+    let run = this.sessionOperations.get(key);
+    if (!run) {
+      run = this.doEnsureWindowSession(lease, params, auth, current).finally(() => {
+        this.sessionOperations.delete(key);
+      });
+      this.sessionOperations.set(key, run);
+    }
+    const session = await run;
+    this.requireSessionOwner(lease, current);
+    return session;
   }
 
   private async doEnsureWindowSession(
     lease: LeaseRecord,
     params: Record<string, unknown>,
+    auth: HostAuth,
+    generation: number,
   ): Promise<SharedHostWindowSession> {
-    if (this.leases.size === 0) {
-      throw new RpcError("LEASE_REQUIRED", "no owning window remains");
-    }
-    if (this.hostAuth === null) {
-      await this.ensureHostNow("ensure-session");
-    }
-    const auth = this.hostAuth;
     const record = this.backend?.record ?? null;
-    if (auth === null || record === null) {
+    if (record === null) {
       throw new RpcError("HOST_NOT_READY", "shared DSH Host is not available", 503);
     }
     const preferred = params.preferredSessionId;
@@ -1738,6 +1764,7 @@ export class SharedHostSupervisor {
       { request: { path: workspacePath } },
       20_000,
     );
+    this.requireSessionOwner(lease, generation);
     const workspaceId = readNestedString(workspaceResponse, ["workspace", "workspaceId"]);
     if (workspaceId === null) {
       throw new RpcError("WORKSPACE_CREATE_FAILED", "DSH did not return a Workspace id", 502);
@@ -1748,6 +1775,7 @@ export class SharedHostSupervisor {
       { request: { workspaceId } },
       20_000,
     );
+    this.requireSessionOwner(lease, generation);
     const sessionId =
       readNestedString(sessionResponse, ["sessionId"]) ??
       readNestedString(sessionResponse, ["session", "sessionId"]);
@@ -1791,6 +1819,13 @@ export class SharedHostSupervisor {
         },
         (response) => {
           const chunks: Buffer[] = [];
+          response.once("error", (error) =>
+            reject(new RpcError("DSH_API_TRANSPORT", errorMessage(error), 502)),
+          );
+          response.once("close", () => {
+            if (!response.complete)
+              reject(new RpcError("DSH_API_TRANSPORT", "incomplete DSH response", 502));
+          });
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
           response.on("end", () => {
             const text = Buffer.concat(chunks).toString("utf8");

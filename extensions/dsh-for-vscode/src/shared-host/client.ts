@@ -215,9 +215,13 @@ export class SharedHostClient {
     return this.lease !== null && !this.closed;
   }
 
+  private requireOpen(): void {
+    if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
+  }
+
   /** Register this window (or replace its stale lease) before any Host request. */
   async ensureRegistered(): Promise<void> {
-    if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
+    this.requireOpen();
     if (this.lease !== null && this.now() < this.lease.expiresAtMs) return;
     if (this.registerInFlight !== null) return await this.registerInFlight;
     const run = this.registerWithRecovery().finally(() => {
@@ -232,7 +236,7 @@ export class SharedHostClient {
     let logged = false;
     let retirementAttempted = false;
     for (;;) {
-      if (this.closed) throw new SharedHostClientError("CLOSED", "shared-host client is closed");
+      this.requireOpen();
       const state = readSharedHostState(this.options.globalStoragePath).value;
       if (!state || state.lifecycle === "stopped") return null;
       if (state.extensionVersion === this.config.extensionVersion) return state;
@@ -371,6 +375,7 @@ export class SharedHostClient {
     for (let attempt = 0; attempt < MAX_RECOVERY_ATTEMPTS; attempt += 1) {
       const upgradeWaitStartedAt = this.now();
       const existing = await this.waitForUpgrade();
+      this.requireOpen();
       const upgradeWaitMs = Math.max(0, this.now() - upgradeWaitStartedAt);
       if (
         existing !== null &&
@@ -386,7 +391,7 @@ export class SharedHostClient {
           const { leaseId } = registration;
           const created = registration.status.leases.find((lease) => lease.leaseId === leaseId);
           const createdAt = created ? Date.parse(created.registeredAt) : null;
-          this.adoptRegistration(registration, existing);
+          await this.adoptRegistration(registration, existing);
           this.lastRegistrationTiming = {
             upgradeWaitMs,
             supervisorWaitMs: 0,
@@ -408,6 +413,7 @@ export class SharedHostClient {
           });
         }
       }
+      this.requireOpen();
       const supervisorWaitStartedAt = this.now();
       try {
         await this.ensureSupervisorProcess();
@@ -417,6 +423,7 @@ export class SharedHostClient {
       }
       const deadline = this.now() + REGISTRATION_WAIT_MS;
       while (this.now() < deadline) {
+        this.requireOpen();
         const state = readSharedHostState(this.options.globalStoragePath);
         if (
           state.status === "ok" &&
@@ -429,7 +436,7 @@ export class SharedHostClient {
           try {
             const registerStartedAt = this.now();
             const registration = await this.callRegister(state.value);
-            this.adoptRegistration(registration, state.value);
+            await this.adoptRegistration(registration, state.value);
             this.lastRegistrationTiming = {
               // Keep the RPC out of the startup wait. On a spawned supervisor
               // the old upgradeWaitMs included the entire registration RPC.
@@ -444,6 +451,7 @@ export class SharedHostClient {
             return;
           } catch (error) {
             lastError = error;
+            this.requireOpen();
             this.log("register-wait-failed", {
               code: error instanceof RpcError ? error.code : "TRANSPORT",
             });
@@ -561,12 +569,25 @@ export class SharedHostClient {
         extensionVersion: this.config.extensionVersion,
         windowId: this.windowId,
         windowProcessId: this.windowProcessId,
+        observedLeaseId:
+          state.leases?.find((lease) => lease.windowId === this.windowId)?.leaseId ?? null,
       },
       10_000,
     )) as SharedHostRegistration;
   }
 
-  private adoptRegistration(registration: SharedHostRegistration, state: SharedHostState): void {
+  private async adoptRegistration(
+    registration: SharedHostRegistration,
+    state: SharedHostState,
+  ): Promise<void> {
+    if (this.closed) {
+      // A register already sent at deactivation may still succeed. Retire only
+      // that lease on its issuing supervisor. Never renew it or register again.
+      await this.callRpc(state, "release", registration.leaseId, {}, 5_000).catch((error) => {
+        this.log("late-release-failed", { error: String(error) });
+      });
+      this.requireOpen();
+    }
     this.lease = {
       ...registration,
       rpcToken: state.rpcToken,
@@ -599,6 +620,7 @@ export class SharedHostClient {
   private async renewOnce(): Promise<void> {
     if (this.closed || this.lease === null) return;
     if (this.renewInFlight !== null) return await this.renewInFlight;
+    const renewing = this.lease;
     const run = (async () => {
       try {
         const value = (await this.rpcWithLease("renew", {}, 10_000, { allowRecovery: false })) as {
@@ -606,7 +628,7 @@ export class SharedHostClient {
           expiresAt: string;
           status: SharedHostSupervisorStatus;
         };
-        if (this.lease !== null) {
+        if (this.lease === renewing) {
           this.lease.expiresAtMs = this.now() + this.lease.leaseTtlMs;
           this.lastStatus = value.status;
           this.observeStatus(value.status, false);
@@ -617,7 +639,7 @@ export class SharedHostClient {
           code: error instanceof RpcError ? error.code : "TRANSPORT",
           error: String(error),
         });
-        await this.scheduleRecovery();
+        if (this.lease === renewing) await this.scheduleRecovery();
       }
     })();
     this.renewInFlight = run;
@@ -753,6 +775,18 @@ export class SharedHostClient {
         (response) => {
           responseHeadersMs = elapsedMs();
           responseHeadersAtEpochMs = Date.now();
+          // After headers, a reset can surface only on IncomingMessage. Waiting
+          // for "end" alone leaves renewInFlight pinned and blocks every heartbeat.
+          const incomplete = () => {
+            clientEventLoopDelay?.disable();
+            reject(
+              new RpcError("TRANSPORT", `incomplete shared-host RPC ${method} response`, 0, method),
+            );
+          };
+          response.once("error", incomplete);
+          response.once("close", () => {
+            if (!response.complete) incomplete();
+          });
           const chunks: Buffer[] = [];
           response.on("data", (chunk: Buffer) => chunks.push(chunk));
           response.on("end", () => {
@@ -843,7 +877,11 @@ export class SharedHostClient {
     timeoutMs = SHARED_HOST_RPC_TIMEOUT_MS,
     options: { allowRecovery?: boolean } = {},
   ): Promise<unknown> {
+    // A lost reply does not tell us whether a write committed. Even ensure-window
+    // can create a Session. Only replay reads, never a restart or a plugin change.
+    const replayable = method === "status" || method === "plugin-statuses";
     for (let attempt = 0; attempt < 2; attempt += 1) {
+      this.requireOpen();
       if (this.lease === null) await this.ensureRegistered();
       const lease = this.lease;
       if (lease === null) {
@@ -888,12 +926,15 @@ export class SharedHostClient {
           code: error instanceof RpcError ? error.code : "TRANSPORT",
           attempt,
         });
-        if (!stale || attempt > 0 || options.allowRecovery === false) {
-          if (stale && options.allowRecovery !== false) await this.scheduleRecovery();
+        if (!stale || !replayable || options.allowRecovery === false || this.closed) throw error;
+        if (attempt > 0) {
+          if (this.lease === lease) await this.scheduleRecovery();
           throw error;
         }
-        this.clearRenewal();
-        this.lease = null;
+        if (this.lease === lease) {
+          this.clearRenewal();
+          this.lease = null;
+        }
         await this.ensureRegistered();
       }
     }
@@ -1012,7 +1053,10 @@ export class SharedHostClient {
       this.log("release-failed", { error: String(error) });
       // The lease expires in bounded time; never restart a Host after release.
     } finally {
-      this.rpcAgent.destroy();
+      // Let an outstanding registration receive its lease ID for targeted cleanup.
+      const destroy = () => this.rpcAgent.destroy();
+      if (this.registerInFlight) void this.registerInFlight.then(destroy, destroy);
+      else destroy();
     }
   }
 
