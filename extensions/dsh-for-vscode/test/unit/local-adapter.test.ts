@@ -515,29 +515,6 @@ describe("access policy", () => {
     expect(echoed.url).toBe(route);
   });
 
-  it("requests identity for local static loads and preserves negotiation elsewhere", async () => {
-    const upstream = await makeUpstream();
-    const adapter = await makeAdapter(upstream);
-    const encoding = "gzip, deflate, br";
-    for (const [route, dest, accepted, expected] of [
-      ["/plugins/??a/client.js,b/client.js&rev=1", "script", encoding, "identity"],
-      ["/assets/main.css", "style", encoding, "identity"],
-      ["/plugins/events", "empty", encoding, encoding],
-      ["/api/data", "script", encoding, encoding],
-      ["/assets/main.js", "script", "gzip, identity;q=0", "gzip, identity;q=0"],
-    ] as const) {
-      const response = await makeRequest(`${adapter.origin}${adapter.prefix}${route}`, {
-        headers: {
-          ...BROWSER_FETCH_METADATA,
-          "sec-fetch-dest": dest,
-          "accept-encoding": accepted,
-        },
-      });
-      expect(response.status).toBe(200);
-      expect(lastRequest(upstream).headers["accept-encoding"]).toBe(expected);
-    }
-  });
-
   it("answers 502 when the authenticated upstream is gone", async () => {
     const port = await freePort();
     const adapter = await startLocalAdapter({

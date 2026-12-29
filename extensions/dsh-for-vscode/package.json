@@ -30,7 +30,7 @@
   },
   "main": "./dist/src/extension.js",
   "activationEvents": [
-    "onStartupFinished",
+    "*",
     "onView:skillStudio.dshChat",
     "onCommand:skillStudio.openDshChat",
     "onCommand:skillStudio.reconnectDshChat",
