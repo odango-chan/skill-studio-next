@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
        * not implement an editor hook, a theme, a Session manager or a second port.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.SHARED_HOST_SHUTDOWN_ENV = exports.SHARED_HOST_SHUTDOWN_HEADER = exports.SHARED_HOST_SHUTDOWN_PATH = exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.SHARED_HOST_SHUTDOWN_ENV = exports.SHARED_HOST_SHUTDOWN_HEADER = exports.SHARED_HOST_SHUTDOWN_PATH = exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_SESSION_OBSERVED_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
       exports.parseWorkspaceState = parseWorkspaceState;
       exports.parseHostStatus = parseHostStatus;
       exports.parseHostSetResult = parseHostSetResult;
@@ -40,6 +40,8 @@ window.__ModuleLoader__.load({
       /** Paths relative to the adapter prefix. */
       exports.WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
       exports.WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+      /** Session observation is separate from the Workspace read-back acknowledgement. */
+      exports.WORKSPACE_SESSION_OBSERVED_PATH = "__skill-studio/workspace-session-observed";
       /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
       exports.WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
       exports.WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
@@ -333,6 +335,7 @@ window.__ModuleLoader__.load({
               hostSetUrl: `${prefix}${exports.WORKSPACE_HOST_SET_PATH}`,
               hostStatusUrl: `${prefix}${exports.WORKSPACE_HOST_STATUS_PATH}`,
               hostFenceUrl: `${prefix}${exports.WORKSPACE_HOST_FENCE_PATH}`,
+              sessionObservedUrl: `${prefix}/${exports.WORKSPACE_SESSION_OBSERVED_PATH}`,
           };
       }
 
@@ -384,6 +387,8 @@ window.__ModuleLoader__.load({
           sessionManualStates = new Map();
           lastSentSignature = null;
           previousSessionId = null;
+          lastReportedSessionId = null;
+          inFlightSessionReports = new Set();
           lastResumeEpoch = null;
           lastInstanceId = null;
           lastBridgeGeneration = null;
@@ -439,6 +444,10 @@ window.__ModuleLoader__.load({
               }
           }
           async pollInner() {
+              // Session observation is independent of the Workspace state endpoint. Send
+              // it before the state read so a missing/slow Workspace route cannot delay
+              // confirmation of the DSH Session selected by the resume URL.
+              let currentSessionId = this.observeCurrentSession();
               const state = await this.readState();
               if (this.stopped || state === null)
                   return;
@@ -458,7 +467,7 @@ window.__ModuleLoader__.load({
               if (!this.observeState(state))
                   return;
               this.lastState = state;
-              const currentSessionId = this.env.getCurrentSessionId();
+              currentSessionId = this.observeCurrentSession();
               this.resetForState(state, currentSessionId);
               // Leaving a Session must fence it before touching the new Session. The
               // old identity stays in previousSessionId until that fence is settled;
@@ -1120,6 +1129,50 @@ window.__ModuleLoader__.load({
                   return "failure";
               }
               return parsed;
+          }
+          /**
+           * Report the DSH main-view Session as soon as its store exposes it. This is
+           * deliberately fire-and-forget: Session restore confirmation must not wait
+           * for workingDirectory.set or the Workspace read-back ACK.
+           */
+          observeCurrentSession() {
+              const sessionId = this.env.getCurrentSessionId();
+              if (sessionId === null)
+                  this.lastReportedSessionId = null;
+              else
+                  this.notifySessionObserved(sessionId);
+              return sessionId;
+          }
+          notifySessionObserved(sessionId) {
+              const url = this.env.sessionObservedUrl;
+              if (url === undefined ||
+                  url === "" ||
+                  this.stopped ||
+                  this.lastReportedSessionId === sessionId ||
+                  this.inFlightSessionReports.has(sessionId)) {
+                  return;
+              }
+              this.inFlightSessionReports.add(sessionId);
+              void this.http(url, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ source: contract_js_1.WORKSPACE_ACK_SOURCE, sessionId }),
+              })
+                  .then((result) => {
+                  if (result.ok && this.env.getCurrentSessionId() === sessionId) {
+                      this.lastReportedSessionId = sessionId;
+                      this.log("caMode.session.observed", { status: result.status });
+                  }
+                  else if (!result.ok) {
+                      this.log("caMode.session.observe-failed", { status: result.status });
+                  }
+              })
+                  .catch((error) => {
+                  this.log("caMode.session.observe-failed", {
+                      reason: error instanceof Error ? error.message : String(error),
+                  });
+              })
+                  .finally(() => this.inFlightSessionReports.delete(sessionId));
           }
           async sendAck(ack) {
               // Never let an older poll acknowledge a revision that a newer poll (or a
