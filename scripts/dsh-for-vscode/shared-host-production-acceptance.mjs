@@ -1931,22 +1931,26 @@ async function main() {
       1,
       Math.min(30, Number(process.env.SSN_ACCEPTANCE_WARM_RELOAD_CYCLES || 30)),
     );
+    const diagnosticCycles = Math.max(
+      0,
+      Math.min(5, Number(process.env.SSN_ACCEPTANCE_CDP_CYCLES || 3) || 0),
+    );
     const warmReloadSamples = [];
+    const diagnosticSamples = [];
     let warmWindows = reloadedWindows;
     let warmReloadPassed = true;
-    for (let cycle = 1; cycle <= warmReloadCycles; cycle += 1) {
+    for (let cycle = 1; cycle <= warmReloadCycles + diagnosticCycles; cycle += 1) {
       const cycleBeforeA = await windowFacts(portA);
       const cycleBeforeB = await windowFacts(portB);
       const cycleHostBefore = readState(stateFile)?.host;
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
-      const browserCapture = await BrowserNetworkRecorder.connect(
-        remoteDebugPort,
-        5_000,
-        path.basename(projectA2),
-      ).then(
-        (recorder) => ({ recorder, error: null }),
-        (error) => ({ recorder: null, error: String(error).slice(0, 500) }),
-      );
+      const diagnostic = cycle > warmReloadCycles;
+      const browserCapture = diagnostic
+        ? await BrowserNetworkRecorder.connect(remoteDebugPort, 5_000, path.basename(projectA2)).then(
+            (recorder) => ({ recorder, error: null }),
+            (error) => ({ recorder: null, error: String(error).slice(0, 500) }),
+          )
+        : { recorder: null, error: "disabled for performance acceptance" };
       const reloadStartedAt = Date.now();
       await reloadWindow(portA);
       warmWindows = await waitFor(
@@ -2102,7 +2106,7 @@ async function main() {
         otherWindowPreserved,
         workspaceSynced: readyFacts.workspaceSync?.state === "SYNCED",
       };
-      warmReloadSamples.push(sample);
+      (diagnostic ? diagnosticSamples : warmReloadSamples).push(sample);
       // Keep the timing evidence visible even when the lifecycle record is truncated.
       const phases = (client, rpc, gaps) => ({
         connect: client?.socketConnectMs,
@@ -2244,6 +2248,7 @@ async function main() {
         },
         summary: warmSummary,
         samples: warmReloadSamples,
+        diagnosticSamples,
       },
     );
 
