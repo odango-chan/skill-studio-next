@@ -230,6 +230,7 @@ export interface AdapterRequestTrace {
   concurrentRequestsAtStart: number;
   outcome: "complete" | "upstream-error" | "downstream-aborted";
   cacheObservation: "unknown-at-adapter";
+  brokerScriptReuse: "hit" | "miss" | null;
 }
 
 /** The loopback bridge in front of one authenticated DSH host. */
@@ -387,7 +388,7 @@ function rewriteResponseHeaders(headers: http.IncomingHttpHeaders): http.Outgoin
     if (HOP_BY_HOP.has(name)) continue;
     // The adapter owns session state; never let an upstream Set-Cookie leak a
     // second authority into the Webview cookie jar.
-    if (name === "set-cookie") continue;
+    if (name === "set-cookie" || name === "x-ssn-script-reuse") continue;
     out[name] = value;
   }
   return out;
@@ -832,6 +833,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
             concurrentRequestsAtStart: activeUpstreamRequests + 1,
             outcome: "complete",
             cacheObservation: "unknown-at-adapter",
+            brokerScriptReuse: null,
           };
     activeUpstreamRequests += 1;
     let traceFinalized = false;
@@ -881,6 +883,8 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
             const text = Array.isArray(value) ? value[0] : value;
             return typeof text === "string" ? text.slice(0, 256) : null;
           };
+          const reuse = responseHeader("x-ssn-script-reuse");
+          trace.brokerScriptReuse = reuse === "hit" || reuse === "miss" ? reuse : null;
           trace.contentType = responseHeader("content-type");
           trace.contentLength = responseHeader("content-length");
           trace.contentEncoding = responseHeader("content-encoding");

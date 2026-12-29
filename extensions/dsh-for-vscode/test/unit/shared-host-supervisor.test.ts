@@ -2,6 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import type { InstanceRecord, StopResult } from "../../src/instance/contracts.js";
 import type { ManagerHostInfo } from "../../src/instance/manager.js";
@@ -96,6 +97,18 @@ async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
     if (!healthy || record === null) {
       response.writeHead(503, { "content-type": "text/plain" });
       response.end("down");
+      return;
+    }
+    if (request.url?.startsWith("/plugins/")) {
+      const privateScript = request.url.includes("private");
+      response.writeHead(200, {
+        "content-type": "text/javascript; charset=utf-8",
+        "cache-control": privateScript ? "private" : "public, max-age=31536000, immutable",
+        "content-encoding": "gzip",
+        vary: "Accept-Encoding",
+      });
+      response.write(gzipSync("/* test plugin */"));
+      response.end();
       return;
     }
     response.writeHead(200, { "content-type": "text/html" });
@@ -493,6 +506,34 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(
       JSON.stringify(await rpc(root, "status", { leaseId: registration.leaseId })),
     ).not.toContain(fake.backend.realCookie);
+  });
+
+  it("rechecks live plugin access and isolates revisions, policy and plugin changes", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-script-reuse-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    await startSupervisor(root, fake);
+    const { leaseId, broker } = await register(root);
+    await rpc(root, "ensure-host", { leaseId });
+    const script = async (rev: string, cookie = broker.cookie, status = 200) => {
+      const result = await fetch(`http://${broker.authority}/plugins/??a/client.js&rev=${rev}`, {
+        headers: { cookie, "accept-encoding": "gzip" },
+      });
+      expect(result.status).toBe(status);
+      const body = await result.text();
+      if (status === 200) expect(body).toBe("/* test plugin */");
+      return result.headers.get("x-ssn-script-reuse");
+    };
+    expect(await script("1")).toBe("miss");
+    expect(await script("1")).toBe("hit");
+    expect(await script("1", "invalid=1", 503)).toBeNull();
+    fake.backend.failNextHealthChecks(1);
+    expect(await script("1", broker.cookie, 503)).toBeNull();
+    expect(await script("2")).toBe("miss");
+    expect(await script("private")).toBeNull();
+    expect(await script("private")).toBeNull();
+    await rpc(root, "install-plugins", { leaseId });
+    expect(await script("2")).toBe("miss");
   });
 
   it("detects a dead host, single-flight recovers a new generation, and never restores without a lease", async () => {

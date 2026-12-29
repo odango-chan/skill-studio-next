@@ -1756,12 +1756,20 @@ async function main() {
         workspaceSync: initialFactsA.workspaceSync,
         rendered: initialFactsA.view.rendered,
         frameLoaded: initialFactsA.view.frameLoaded,
+        frameLoadMs: initialFactsA.view.lastFrameLoadMs,
+        scriptReuse: initialFactsA.view.adapterRequestTraces
+          .filter((trace) => trace.resourceClass === "plugin")
+          .map((trace) => trace.brokerScriptReuse),
       },
       windowB: {
         adapterPort: initialFactsB.record?.adapterPort,
         workspaceSync: initialFactsB.workspaceSync,
         rendered: initialFactsB.view.rendered,
         frameLoaded: initialFactsB.view.frameLoaded,
+        frameLoadMs: initialFactsB.view.lastFrameLoadMs,
+        scriptReuse: initialFactsB.view.adapterRequestTraces
+          .filter((trace) => trace.resourceClass === "plugin")
+          .map((trace) => trace.brokerScriptReuse),
       },
     });
     const isolationInitial =
@@ -2156,6 +2164,8 @@ async function main() {
         workspaceAckAfterFrameMs: sample.workspaceAckAfterFrameMs,
         documents: sample.adapterTraffic?.documentRequests,
         aborted: traces.filter((t) => t.outcome === "downstream-aborted").length,
+        scriptHits: traces.filter((t) => t.brokerScriptReuse === "hit").length,
+        scriptMisses: traces.filter((t) => t.brokerScriptReuse === "miss").length,
         register: phases(
           registrationTransportTiming,
           supervisorRegistration?.rpcServerTiming,

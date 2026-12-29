@@ -8,6 +8,7 @@
  * request to the current Host generation.
  */
 
+import { createHash } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
@@ -18,6 +19,7 @@ export interface BrokerTarget {
   authority: string;
   port: number;
   cookie: string;
+  scripts?: PluginScripts;
 }
 
 export type BrokerTargetLookup = (incoming: http.IncomingMessage) => BrokerTarget | null;
@@ -89,6 +91,87 @@ function unavailable(response: http.ServerResponse): void {
   response.end("shared DSH Host is unavailable");
 }
 
+// Keep at most four complete gzip bodies per Host generation. The raw request
+// target, lease cookie and response headers never enter the table.
+const MAX_SCRIPT_BYTES = 2 * 1024 * 1024;
+const MAX_SCRIPTS = 4;
+const SCRIPT_RESULT = "x-ssn-script-reuse";
+
+export class PluginScripts {
+  private readonly bodies = new Map<string, Buffer>();
+  private collecting = 0;
+
+  // Always ask the current Host first. Its fresh status, policy and headers
+  // decide whether a previous representation of this immutable URL is usable.
+  serve(
+    request: http.IncomingMessage,
+    source: http.IncomingMessage,
+    response: http.ServerResponse,
+    headers: http.OutgoingHttpHeaders,
+  ): boolean {
+    const url = request.url ?? "";
+    const h = source.headers;
+    const req = request.headers;
+    if (
+      request.method !== "GET" ||
+      !url.startsWith("/plugins/") ||
+      /(?:[?&])(?:token|secret|session|sessionId|__adapter)=/iu.test(url) ||
+      req.authorization ||
+      req.range ||
+      req["if-none-match"] ||
+      req["if-modified-since"] ||
+      req["cache-control"] ||
+      req.pragma ||
+      source.statusCode !== 200 ||
+      h["set-cookie"] ||
+      h["content-range"] ||
+      h["content-length"] ||
+      h["content-encoding"] !== "gzip" ||
+      h["content-type"] !== "text/javascript; charset=utf-8" ||
+      h["cache-control"] !== "public, max-age=31536000, immutable" ||
+      h.vary?.toLowerCase() !== "accept-encoding"
+    ) {
+      return false;
+    }
+
+    // The immutable URL (including the full revision query) and Vary field
+    // select the representation. A different validator also forces a miss.
+    const key = createHash("sha256")
+      .update(JSON.stringify([url, req["accept-encoding"], h.etag, h["last-modified"]]))
+      .digest("hex");
+    const body = this.bodies.get(key);
+    if (body) {
+      headers[SCRIPT_RESULT] = "hit";
+      response.writeHead(200, headers);
+      response.end(body);
+      source.destroy();
+      return true;
+    }
+    if (this.collecting >= MAX_SCRIPTS) return false;
+    this.collecting += 1;
+    headers[SCRIPT_RESULT] = "miss";
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    source.once("close", () => {
+      this.collecting -= 1;
+    });
+    source.on("data", (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (bytes <= MAX_SCRIPT_BYTES) chunks.push(chunk);
+      else chunks.length = 0;
+    });
+    source.once("end", () => {
+      if (!source.complete || !bytes || bytes > MAX_SCRIPT_BYTES) return;
+      if (this.bodies.size >= MAX_SCRIPTS) {
+        const oldest = this.bodies.keys().next().value;
+        if (oldest !== undefined) this.bodies.delete(oldest);
+      }
+      this.bodies.set(key, Buffer.concat(chunks, bytes));
+    });
+    return false;
+  }
+}
+
 /** Forward one HTTP request to the Host generation current at request time. */
 export function handleBrokerHttp(
   incoming: http.IncomingMessage,
@@ -117,10 +200,13 @@ export function handleBrokerHttp(
       headers: requestHeaders(incoming, target),
     },
     (upstreamResponse) => {
+      const outgoing = responseHeaders(upstreamResponse.headers);
+      delete outgoing[SCRIPT_RESULT];
+      if (target.scripts?.serve(incoming, upstreamResponse, response, outgoing)) return;
       response.writeHead(
         upstreamResponse.statusCode ?? 502,
         upstreamResponse.statusMessage,
-        responseHeaders(upstreamResponse.headers),
+        outgoing,
       );
       upstreamResponse.pipe(response);
       upstreamResponse.on("error", () => response.destroy());
@@ -130,6 +216,7 @@ export function handleBrokerHttp(
     upstream.destroy(new Error("shared DSH broker upstream timeout")),
   );
   upstream.on("error", (error) => {
+    if (response.writableEnded) return;
     log("sharedHost.broker.http-error", { message: String(error) });
     if (response.headersSent) {
       response.destroy();

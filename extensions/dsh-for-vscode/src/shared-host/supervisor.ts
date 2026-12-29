@@ -38,6 +38,7 @@ import {
   type BrokerTargetLookup,
   handleBrokerHttp,
   handleBrokerUpgrade,
+  PluginScripts,
 } from "./broker.js";
 import {
   SHARED_HOST_AUTH_HEADER,
@@ -202,6 +203,8 @@ export class SharedHostSupervisor {
   private supervisorLifecycle: SharedHostSupervisorLifecycle = "starting";
   private hostLifecycle: SharedHostLifecycle = "stopped";
   private hostAuth: HostAuth | null = null;
+  private scripts = new PluginScripts();
+  private pluginChanges = 0;
   private hostPublic: SharedHostPublicHost | null = null;
   private hostExpected = false;
   private manualStop = false;
@@ -595,6 +598,7 @@ export class SharedHostSupervisor {
       this.counts.hostStarts += 1;
       if (hadHost) this.counts.hostRestarts += 1;
     }
+    if (startedNow || this.hostAuth?.cookie !== auth.cookie) this.scripts = new PluginScripts();
     this.hostAuth = auth;
     const host: SharedHostPublicHost = {
       generation: this.hostGeneration,
@@ -687,6 +691,17 @@ export class SharedHostSupervisor {
     return expired;
   }
 
+  private async changePlugins<T>(change: () => Promise<T>): Promise<T> {
+    // Detach in-flight fills and bypass reuse throughout concurrent plugin changes.
+    this.scripts = new PluginScripts();
+    this.pluginChanges += 1;
+    try {
+      return await change();
+    } finally {
+      this.pluginChanges -= 1;
+    }
+  }
+
   private brokerLookup(): BrokerTargetLookup {
     return (incoming) => {
       const cookie = incoming.headers.cookie;
@@ -720,6 +735,7 @@ export class SharedHostSupervisor {
         authority: hostAuth.authority,
         port: hostAuth.port,
         cookie: hostAuth.cookie,
+        scripts: this.pluginChanges === 0 ? this.scripts : undefined,
       };
       return target;
     };
@@ -1003,7 +1019,7 @@ export class SharedHostSupervisor {
       case "plugin-statuses":
         return await this.backendOrThrow().pluginStatuses();
       case "install-plugins": {
-        const result = await this.backendOrThrow().installBPlugins();
+        const result = await this.changePlugins(() => this.backendOrThrow().installBPlugins());
         return {
           statuses: result.statuses,
           chatUsable: result.chatUsable,
@@ -1026,7 +1042,9 @@ export class SharedHostSupervisor {
         ) {
           throw new RpcError("BAD_PLUGIN_ACTION", "unsupported plugin action");
         }
-        const result = await this.backendOrThrow().managePlugin(pluginId, action);
+        const result = await this.changePlugins(() =>
+          this.backendOrThrow().managePlugin(pluginId, action),
+        );
         return {
           status: result.status,
           restartRequired: result.restartRequired,
