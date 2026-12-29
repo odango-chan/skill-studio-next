@@ -1374,6 +1374,26 @@ function readState(stateFile) {
   }
 }
 
+// Only event names and lifecycle facts. Raw logs and state contain capabilities.
+function lifecycleFailureFacts(directory) {
+  const state = readState(path.join(directory, "supervisor.json"));
+  const tail = (file, pattern) => {
+    try {
+      const lines = fs.readFileSync(path.join(directory, file), "utf8").split("\n");
+      return lines.flatMap((line) => line.match(pattern)?.[1] ?? []).slice(-20);
+    } catch {
+      return [];
+    }
+  };
+  return {
+    lifecycle: state?.lifecycle,
+    host: state?.host?.lifecycle,
+    leases: state?.leases?.length,
+    events: tail("supervisor.log", /^\S+ (sharedHost\.[\w.-]+)/u),
+    keeper: tail("keeper-stdio.log", /^sharedHost\.keeper (armed pid=\d+|exit code=-?\d+)/u),
+  };
+}
+
 // Correlate the existing supervisor timings without publishing the log or lease IDs.
 function registrationWork(directory, leaseId, requestId = null) {
   if (!leaseId) return null;
@@ -2226,6 +2246,7 @@ async function main() {
       {
         sameSupervisor,
         sameGeneration,
+        failure: switchPassed ? null : lifecycleFailureFacts(sharedHostRoot),
         hostStayed: afterSwitchState.host.instanceId === hostBeforeSwitch.instanceId,
         windowASessionPreserved:
           afterSwitchA.record?.activeSessionId === beforeSwitchA.record?.activeSessionId,
@@ -3318,6 +3339,7 @@ async function main() {
       "FAIL",
       {
         error: String(error?.stack ?? error).slice(0, 2500),
+        failure: lifecycleFailureFacts(sharedHostRoot),
       },
     );
   } finally {

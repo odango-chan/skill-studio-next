@@ -68,6 +68,7 @@ internal static class WindowsHost
         {
             Console.Error.WriteLine("sharedHost.keeper armed pid=" + child.Id);
             child.WaitForExit();
+            Console.Error.WriteLine("sharedHost.keeper exit code=" + child.ExitCode);
             return child.ExitCode;
         }
     }
@@ -175,7 +176,9 @@ internal static class WindowsHost
     {
         try
         {
-            Console.OutputEncoding = new UTF8Encoding(false);
+            // A detached keeper has no console. Only the request/response
+            // helpers use stdout for a UTF-8 protocol.
+            if (args[0] != "keep") Console.OutputEncoding = new UTF8Encoding(false);
             switch (args[0])
             {
                 case "keep": return Keep(args[1], args[2], args[3]);

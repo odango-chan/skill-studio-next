@@ -531,7 +531,11 @@ export class SharedHostClient {
         {
           cwd: directory,
           env,
-          detached: !windows,
+          // unref() only releases the Node event loop. The keeper must also
+          // survive its launching Extension Host on Windows: otherwise Open
+          // Folder in the first window drops the other window's supervisor.
+          // Only the keeper detaches. Its children stay inside its job/group.
+          detached: true,
           windowsHide: true,
           shell: false,
           stdio: ["ignore", log, log],
