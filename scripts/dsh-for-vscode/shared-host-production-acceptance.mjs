@@ -447,8 +447,131 @@ class InspectorClient {
   }
 }
 
-// Query the completed documents after all timed gates. Persist only numeric
-// milestones, never frame URLs, content, request parameters or editor text.
+// The disposable VS Code host records its own wall-clock marks before our
+// module can run. Collect them after readiness without activating extra extensions.
+async function extensionHostMarks(port) {
+  try {
+    return await evaluateHost(
+      port,
+      `const marks=globalThis.MonacoPerformanceMarks?.getMarks?.() ?? [];
+      return marks.filter(m=>/^code[/](fork|extHost)[/][a-zA-Z]+([/](vscode|odango-chan|ms-vscode)[.][a-zA-Z0-9_.-]+)?$/.test(m.name))
+        .slice(0,250).map(m=>[m.name,Math.round(m.startTime)]);`,
+      3_000,
+    );
+  } catch {
+    return null;
+  }
+}
+
+// CPU samples are collected only in the separate diagnostic cycles. Keep
+// static module labels and counts, never script bodies, raw URLs or arguments.
+function summarizeSamples(profile, clock) {
+  const modules = new Map(clock.files.map((file) => [file.url, file.name]));
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const parents = new Map();
+  for (const node of profile.nodes) {
+    for (const id of node.children ?? []) parents.set(id, node);
+  }
+  const totals = new Map();
+  const stacks = new Map();
+  const ids = new Map();
+  let at = profile.startTime;
+  let first = null;
+  let last = null;
+  for (const [index, id] of (profile.samples ?? []).entries()) {
+    at += profile.timeDeltas[index];
+    const time = clock.now + (at - profile.endTime) / 1000;
+    if (time < clock.paint || time >= clock.load) continue;
+    first ??= Math.round(time);
+    last = Math.round(time);
+    let node = nodes.get(id);
+    const stack = [];
+    let owner = null;
+    while (node && stack.length < 5) {
+      const frame = node.callFrame;
+      const label = modules.get(frame.url);
+      if (label) {
+        owner ??= label;
+        ids.set(frame.scriptId, label);
+        const fn = /^[a-zA-Z0-9_$. ]{1,60}$/u.test(frame.functionName) ? frame.functionName : "-";
+        stack.push(`${label}:${fn}@${frame.lineNumber + 1}:${frame.columnNumber + 1}`);
+      }
+      node = parents.get(node.id);
+    }
+    const leaf = nodes.get(id)?.callFrame.functionName;
+    const key = owner ?? (leaf === "(idle)" ? "idle" : "runtime-or-unmapped");
+    totals.set(key, (totals.get(key) ?? 0) + 1);
+    if (stack.length) {
+      const trace = stack.join(" <- ");
+      stacks.set(trace, (stacks.get(trace) ?? 0) + 1);
+    }
+  }
+  const top = [...stacks].sort((a, b) => b[1] - a[1]).slice(0, 24);
+  return { first, last, totals: Object.fromEntries(totals), top, ids };
+}
+
+async function stopChatProfile(client, sessionId) {
+  const send = (method, params = {}) => client.send(method, params, 5_000, sessionId);
+  const { result } = await send("Runtime.evaluate", {
+    expression: `(()=>{
+      if (location.hostname!=="127.0.0.1"||!location.pathname.startsWith("/dsh-"))return null;
+      const nav=performance.getEntriesByType("navigation")[0];
+      const files=performance.getEntriesByType("resource").filter(r=>
+        r.name.startsWith(location.origin+"/")&&(/[/](assets|plugins)[/]/).test(new URL(r.name).pathname));
+      return {paint:performance.getEntriesByName("first-contentful-paint")[0]?.startTime??0,
+        load:nav.loadEventStart,files:files.map(r=>({url:r.name,name:${bundleExpression}})),
+        now:performance.now()};
+    })()`,
+    returnByValue: true,
+  });
+  const { profile } = await send("Profiler.stop");
+  if (!result?.value) return null;
+  const { ids, ...summary } = summarizeSamples(profile, result.value);
+  // Presence is not execution. These fixed markers help identify minified
+  // bundles and are never used to allocate CPU time to a library.
+  const features = {};
+  try {
+    await send("Debugger.enable");
+    for (const [scriptId, label] of [...ids].slice(0, 8)) {
+      const { scriptSource } = await send("Debugger.getScriptSource", { scriptId });
+      const markers = [
+        "skill-studio-ca-mode",
+        "skill-studio-theme",
+        "monaco-editor",
+        "codemirror",
+        "katex",
+        "mermaid",
+        "highlight.js",
+        "shiki",
+        "xterm",
+        "markdown-it",
+        "react-dom",
+        "prettier",
+        "prosemirror",
+        "data-composer-input",
+        "oniguruma",
+      ];
+      features[label] = markers.filter((name) => scriptSource.includes(name));
+    }
+  } catch {
+    summary.sourceUnavailable = true;
+  } finally {
+    await send("Debugger.disable").catch(() => {});
+  }
+  return { ...summary, features };
+}
+
+// Only use public static names below the resource root. Strip the adapter
+// path, query, fragment and generated identifiers. Decoded size disambiguates chunks.
+const bundleExpression = `(()=>{
+  const path=new URL(r.name).pathname.split(/[/](assets|plugins)[/]/);
+  const name=(path[2]??"").split("/").filter(s=>/^[A-Za-z0-9_.@-]{1,64}$/.test(s))
+    .map(s=>s.replace(/[a-f0-9]{16,}/gi,"hash")).slice(-3).join("/");
+  return (path[1]??"other")+"/"+name+"#"+r.decodedBodySize;
+})()`;
+
+// Query the completed documents after all timed gates. Avoid frame URLs,
+// request parameters, user content and editor text.
 async function documentTiming(port, adapterPort, workspaceName) {
   let socket;
   try {
@@ -519,8 +642,8 @@ async function documentTiming(port, adapterPort, workspaceName) {
         const files=[...byPath("/assets/"),...byPath("/plugins/")]
           .filter(r=>["script","link","css"].includes(r.initiatorType)&&r.responseEnd>0);
         const api=byPath("/api/").sort((a,b)=>a.startTime-b.startTime);
-        // Inspect buffered long frames only after readiness. Return durations,
-        // never script locations, function names or request URLs.
+        const names=new Map(files.map(r=>[r.name,${bundleExpression}]));
+        // Retain only static script attribution and relative timing.
         const longFrames=await new Promise(resolve=>{
           if(!PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")){
             resolve(null);return;
@@ -529,13 +652,16 @@ async function documentTiming(port, adapterPort, workspaceName) {
             observer.disconnect();clearTimeout(timeout);
             resolve(list.getEntries().filter(e=>e.startTime<nav.loadEventStart).map(e=>({
               start:ms(e.startTime),duration:ms(e.duration),blocking:ms(e.blockingDuration),
-              scripts:ms(e.scripts.reduce((n,s)=>n+s.duration,0))
+              scripts:ms(e.scripts.reduce((n,s)=>n+s.duration,0)),
+              work:e.scripts.map(s=>({module:names.get(s.sourceURL)??"unmapped",
+                start:ms(s.startTime),execution:ms(s.executionStart),duration:ms(s.duration),
+                type:s.invokerType,position:s.sourceCharPosition,layout:ms(s.forcedStyleAndLayoutDuration)}))
             })));
           });
           const timeout=setTimeout(()=>{observer.disconnect();resolve([]);},150);
           observer.observe({type:"long-animation-frame",buffered:true});
         });
-        return {...times,longFrames,staticCount:files.length,
+        return {...times,longFrames,staticCount:files.length,bundles:[...names.values()],
           lastFile:files.length?ms(Math.max(...files.map(r=>r.responseEnd))):null,
           firstApi:ms(api[0]?.startTime),firstApiEnd:ms(api[0]?.responseEnd),
           apiCount:api.length,composerPresent:!!document.querySelector('[data-composer-input="true"]')};
@@ -680,6 +806,13 @@ class BrowserNetworkRecorder {
           if (target.type === "iframe" || target.type === "page") {
             await this.client.send("Performance.enable", {}, 5_000, child);
             target.performanceEnabled = true;
+            try {
+              await this.client.send("Profiler.enable", {}, 2_000, child);
+              await this.client.send("Profiler.start", {}, 2_000, child);
+              target.profiling = true;
+            } catch {
+              target.profiling = false;
+            }
           }
           await this.client.send(
             "Target.setAutoAttach",
@@ -792,6 +925,13 @@ class BrowserNetworkRecorder {
     await Promise.all(
       [...this.childTargets.entries()].map(async ([sessionId, target]) => {
         if (!target.performanceEnabled) return;
+        if (target.profiling) {
+          try {
+            target.cpu = await stopChatProfile(this.client, sessionId);
+          } catch {
+            target.profileUnavailable = true;
+          }
+        }
         try {
           const result = await this.client.send("Performance.getMetrics", {}, 1_000, sessionId);
           target.performanceMetrics = Object.fromEntries(
@@ -2267,6 +2407,7 @@ async function main() {
           timerMs: 150,
           oldLeaseReleasedAt: releasedAt(sharedHostRoot, cycleBeforeA.lease?.leaseId),
           ...frameFacts.startup,
+          marks: await extensionHostMarks(portA),
           registerAt: registrationTransportTiming?.requestStartedAtEpochMs ?? null,
           frameLoadedAt,
           progressiveLoad: frameFacts.view.progressiveLoad,
