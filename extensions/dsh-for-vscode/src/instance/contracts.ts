@@ -7,6 +7,18 @@
  * of a PID or a port, both of which the OS reuses.
  */
 
+/** Error code for "an instance exists but could not be verified" (never a duplicate start). */
+export const INSTANCE_UNVERIFIED = "INSTANCE_UNVERIFIED";
+
+/** Raised when a live instance exists but its ownership cannot be proven. */
+export class InstanceUnverifiedError extends Error {
+  readonly code = INSTANCE_UNVERIFIED;
+  constructor(message: string) {
+    super(message);
+    this.name = "InstanceUnverifiedError";
+  }
+}
+
 export type Platform = NodeJS.Platform;
 
 /** Structured log sink; consumed by the extension's output channel. */

@@ -1,7 +1,7 @@
 /**
  * Cross-process claim tests.
  *
- * The claim is a kernel named mutex held through the shipped PowerShell helper on
+ * The claim is a kernel named mutex held through the shipped Windows helper on
  * Windows, and a bounded lease file elsewhere. These tests exercise the real
  * primitive (and the explicit re-entrancy contract), not a fake: the serialization
  * tests run on every platform, while the Windows-only tests additionally pin the
@@ -22,7 +22,7 @@ import {
 import { silentLog, tempDirectory } from "./helpers.js";
 
 const windows = process.platform === "win32";
-const helperScript = path.resolve(__dirname, "../../resources/claim-instance.ps1");
+const helperScript = path.resolve(__dirname, "../../resources/windows-host.exe");
 
 describe("claim naming", () => {
   it("uses one kernel mutex name per instance", () => {
@@ -294,27 +294,12 @@ describe.skipIf(!windows)("Windows named-mutex claim", () => {
     const directory = tempDirectory();
     directories.push(directory);
     const instanceId = `busy-${Date.now().toString(36)}`;
-    // The holder is a different process using the same shipped PowerShell helper.
+    // The holder is a different process using the same shipped Windows helper.
     const { spawn } = await import("node:child_process");
     const releaseFile = path.join(directory, `release-${instanceId}`);
     const holder = spawn(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        helperScript,
-        "-Name",
-        mutexName(instanceId),
-        "-ReleaseFile",
-        releaseFile,
-        "-ParentPid",
-        String(process.pid),
-        "-WaitSeconds",
-        "5",
-      ],
+      helperScript,
+      ["claim", mutexName(instanceId), releaseFile, String(process.pid), "5000"],
       { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
     );
     const held = await new Promise<string>((resolve) => {

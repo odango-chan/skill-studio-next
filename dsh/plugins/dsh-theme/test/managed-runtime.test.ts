@@ -274,8 +274,8 @@ describe("managed runtime lifecycle", () => {
     const layer = test.theme.layers.get(THEME_LAYER_SOURCE);
     expect(layer?.["--dsw-alias-bg-base"]).toEqual({ light: "#15171b", dark: "#15171b" });
     expect(layer?.["--dsw-alias-brand-primary"]).toBeDefined();
-    expect(test.acks.at(-1)?.["status"]).toBe("applied");
-    expect(test.acks.at(-1)?.["tokens"]).toMatchObject({ applied: expect.any(Number) });
+    expect(test.acks.at(-1)?.status).toBe("applied");
+    expect(test.acks.at(-1)?.tokens).toMatchObject({ applied: expect.any(Number) });
     test.dispose();
   });
 
@@ -343,9 +343,9 @@ describe("managed runtime lifecycle", () => {
     test.runtime.applyState(state({ revision: 2 }));
     await flush();
     expect(test.acks).toHaveLength(2);
-    expect(test.acks[0]?.["revision"]).toBe(2);
-    expect(test.acks[1]?.["revision"]).toBe(2);
-    expect(test.acks[0]?.["ackToken"]).toBe("ack-token-0001");
+    expect(test.acks[0]?.revision).toBe(2);
+    expect(test.acks[1]?.revision).toBe(2);
+    expect(test.acks[0]?.ackToken).toBe("ack-token-0001");
     test.dispose();
   });
 
@@ -401,7 +401,7 @@ describe("managed runtime lifecycle", () => {
     expect(test.theme.layers.get(THEME_LAYER_SOURCE)).toEqual(standaloneOverrides());
     expect(test.style.getPropertyValue("--dsh-content-font-size")).toBe("");
     expect(test.theme.snapshot.preference).toBe("system");
-    expect(test.acks.at(-1)?.["status"]).toBe("disabled");
+    expect(test.acks.at(-1)?.status).toBe("disabled");
     test.dispose();
   });
 
@@ -411,7 +411,7 @@ describe("managed runtime lifecycle", () => {
     test.theme.userSetTheme("light");
     await flush();
     expect(test.runtime.status().preferenceOverridden).toBe(true);
-    expect(test.acks.at(-1)?.["status"]).toBe("overridden");
+    expect(test.acks.at(-1)?.status).toBe("overridden");
     // A later managed revision must not steal the choice back.
     test.runtime.applyState(state({ revision: 4 }));
     expect(test.theme.snapshot.preference).toBe("light");
@@ -440,8 +440,8 @@ describe("managed runtime lifecycle", () => {
     expect(test.runtime.status().mode).toBe("managed");
     expect(test.runtime.status().link).toBe("managed");
     expect(test.runtime.status().revision).toBe(7);
-    expect(test.acks.at(-1)?.["revision"]).toBe(7);
-    expect(test.acks.at(-1)?.["source"]).toBe("dsh-theme");
+    expect(test.acks.at(-1)?.revision).toBe(7);
+    expect(test.acks.at(-1)?.source).toBe("dsh-theme");
     test.dispose();
   });
 
@@ -487,8 +487,8 @@ describe("IR-01: acknowledgement reflects the real preference result", () => {
     test.runtime.applyState(state());
     expect(test.runtime.status().lastStatus).toBe("partial");
     expect(test.runtime.status().lastError).toBe("preference:unavailable");
-    expect(test.acks.at(-1)?.["status"]).toBe("partial");
-    expect(test.acks.at(-1)?.["errors"]).toEqual(["preference:unavailable"]);
+    expect(test.acks.at(-1)?.status).toBe("partial");
+    expect(test.acks.at(-1)?.errors).toEqual(["preference:unavailable"]);
     expect(test.theme.layers.get(THEME_LAYER_SOURCE)).toBeDefined();
     test.dispose();
   });
@@ -499,8 +499,8 @@ describe("IR-01: acknowledgement reflects the real preference result", () => {
     test.runtime.applyState(state());
     expect(test.runtime.status().lastStatus).toBe("partial");
     expect(test.runtime.status().lastError).toBe('preference:theme "dark" is not registered');
-    expect(test.acks.at(-1)?.["status"]).toBe("partial");
-    expect(test.acks.at(-1)?.["errors"]).toEqual(['preference:theme "dark" is not registered']);
+    expect(test.acks.at(-1)?.status).toBe("partial");
+    expect(test.acks.at(-1)?.errors).toEqual(['preference:theme "dark" is not registered']);
     test.dispose();
   });
 
@@ -659,8 +659,8 @@ describe("IR-03: full request-cycle lifecycle", () => {
     deferred.release();
     await flush();
     expect(test.postCalls).toBe(2);
-    expect(test.acks.at(-1)?.["revision"]).toBe(3);
-    expect(test.acks.at(-1)?.["ackToken"]).toBe("ack-token-0003");
+    expect(test.acks.at(-1)?.revision).toBe(3);
+    expect(test.acks.at(-1)?.ackToken).toBe("ack-token-0003");
     test.dispose();
   });
 
@@ -682,7 +682,7 @@ describe("IR-04: disconnect and recovery", () => {
     await test.runtime.poll();
     expect(test.runtime.status().mode).toBe("managed");
     expect(test.runtime.status().link).toBe("managed");
-    expect(test.acks.at(-1)?.["revision"]).toBe(2);
+    expect(test.acks.at(-1)?.revision).toBe(2);
     test.dispose();
   });
 
@@ -701,7 +701,7 @@ describe("IR-04: disconnect and recovery", () => {
     await test.runtime.poll();
     expect(test.requests.filter((entry) => entry.init.method === "GET")).toHaveLength(before + 1);
     expect(test.runtime.status().mode).toBe("managed");
-    expect(test.acks.at(-1)?.["revision"]).toBe(4);
+    expect(test.acks.at(-1)?.revision).toBe(4);
     test.dispose();
   });
 
@@ -811,8 +811,8 @@ describe("IR-05: acknowledgement integrity", () => {
     const first = test.acks[0];
     test.runtime.applyState(state({ revision: 2 }));
     await flush();
-    expect(first?.["status"]).toBe("partial");
-    expect(first?.["errors"]).toEqual(["preference:unavailable"]);
+    expect(first?.status).toBe("partial");
+    expect(first?.errors).toEqual(["preference:unavailable"]);
     expect(test.acks[1]).toEqual(first);
     test.dispose();
   });
@@ -834,11 +834,11 @@ describe("IR-05: acknowledgement integrity", () => {
     test.theme.userSetTheme("light");
     await flush();
     const overridden = test.acks.at(-1);
-    expect(overridden?.["status"]).toBe("overridden");
-    expect(overridden?.["overridden"]).toEqual({ preference: true, typography: false });
-    expect(overridden?.["tokens"]).toEqual(applied?.["tokens"]);
-    expect(overridden?.["typography"]).toEqual(applied?.["typography"]);
-    expect(overridden?.["errors"]).toEqual(applied?.["errors"]);
+    expect(overridden?.status).toBe("overridden");
+    expect(overridden?.overridden).toEqual({ preference: true, typography: false });
+    expect(overridden?.tokens).toEqual(applied?.tokens);
+    expect(overridden?.typography).toEqual(applied?.typography);
+    expect(overridden?.errors).toEqual(applied?.errors);
     test.dispose();
   });
 
@@ -866,13 +866,13 @@ describe("IR-05: acknowledgement integrity", () => {
     deferred.release();
     await flush();
     expect(call).toBe(2);
-    expect(test.acks.at(-1)?.["status"]).toBe("overridden");
+    expect(test.acks.at(-1)?.status).toBe("overridden");
     // The override ack failed, so a same-revision poll must retry it even though
     // the older applied ack was accepted by the bridge.
     test.runtime.applyState(state({ revision: 2 }));
     await flush();
     expect(call).toBe(3);
-    expect(test.acks.at(-1)?.["status"]).toBe("overridden");
+    expect(test.acks.at(-1)?.status).toBe("overridden");
     test.dispose();
   });
 });

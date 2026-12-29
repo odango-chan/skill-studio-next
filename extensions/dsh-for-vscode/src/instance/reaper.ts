@@ -4,10 +4,10 @@
  *
  * VS Code exposes no "window is closing" event and the extension cannot tell a
  * window close from an extension-host reload, so shutdown marks the record
- * `dormant` and starts this detached PowerShell reaper. Adoption rewrites the
+ * `dormant` and starts this detached Node reaper. Adoption rewrites the
  * record to `running` under the same per-instance claim before the reaper may act;
  * a real window close leaves it `dormant` and the reaper stops the identity-verified
- * service (`resources/reap-instance.ps1`).
+ * service. Shared Host shutdown uses lease expiry in the supervisor.
  */
 
 import { spawn } from "node:child_process";
@@ -18,16 +18,13 @@ import { REAPER_CLAIM_WAIT_SECONDS, REAPER_GRACE_SECONDS } from "./contracts.js"
 
 export interface SpawnReaperOptions {
   registryDirectory: string;
-  recordFile: string;
   instanceId: string;
-  extensionResourcePath: (name: string) => string;
+  script?: string;
   graceSeconds?: number;
   claimWaitSeconds?: number;
   log?: LogSink;
   spawnProcess?: typeof spawn;
   platform?: Platform;
-  /** Test-only observability barrier forwarded to the reaper script. */
-  testClaimBarrier?: string;
 }
 
 /**
@@ -51,7 +48,7 @@ export function spawnReaper(options: SpawnReaperOptions): {
     return { spawned: false, pid: null, reason: "non-windows" };
   }
   try {
-    const script = options.extensionResourcePath("reap-instance.ps1");
+    const script = options.script ?? path.join(__dirname, "reaper-worker.js");
     if (!fs.existsSync(script)) {
       log("instance.reaper.missing-script", {});
       return { spawned: false, pid: null, reason: "missing-script" };
@@ -59,28 +56,21 @@ export function spawnReaper(options: SpawnReaperOptions): {
     fs.mkdirSync(options.registryDirectory, { recursive: true });
     const reaperLog = path.join(options.registryDirectory, `${options.instanceId}.reaper.log`);
     const args = [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
       script,
-      "-RecordFile",
-      options.recordFile,
-      "-WaitSeconds",
+      options.registryDirectory,
+      options.instanceId,
       String(options.graceSeconds ?? REAPER_GRACE_SECONDS),
-      "-ClaimWaitSeconds",
       String(options.claimWaitSeconds ?? REAPER_CLAIM_WAIT_SECONDS),
-      "-LogFile",
-      reaperLog,
     ];
-    if (options.testClaimBarrier) args.push("-TestClaimBarrier", options.testClaimBarrier);
     const spawnProcess = options.spawnProcess ?? spawn;
-    const child = spawnProcess("powershell.exe", args, {
+    const child = spawnProcess(process.execPath, args, {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
+      shell: false,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
     });
+    child.once("error", (error) => log("instance.reaper-failed", { error: String(error) }));
     child.unref();
     log("instance.reaper-spawned", {
       instanceId: options.instanceId,

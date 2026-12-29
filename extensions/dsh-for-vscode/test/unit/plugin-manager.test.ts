@@ -699,6 +699,26 @@ describe("PluginManager unsupported / placeholder / refusal", () => {
 });
 
 describe("PluginManager.ensureDefaultPlugins", () => {
+  it("reuses current selected links only on startup and repairs a changed source", async () => {
+    const fixture = createFixture({ definitions: (dir) => [definition(dir)] });
+    const { manager, fake } = fixture;
+    const start = () => manager.ensureDefaultPlugins({ reuseLinks: true });
+    const adds = () => fake.state.calls.filter((call) => call.args[3] === "add");
+    await start();
+    expect(adds()).toHaveLength(1);
+    const warm = await start();
+    expect(adds()).toHaveLength(1);
+    expect(warm.statuses[0]?.state).toBe(PLUGIN_STATE.INSTALLED);
+    await manager.ensureDefaultPlugins();
+    expect(adds()).toHaveLength(2);
+    fake.write({ ...fake.read(), dependencies: { [THEME_BUNDLE]: "link:../old-extension" } });
+    await start();
+    expect(adds()).toHaveLength(3);
+    fs.rmSync(fixture.bundleDir, { recursive: true });
+    const missing = await start();
+    expect(missing.statuses[0]?.state).toBe(PLUGIN_STATE.FAILED);
+  });
+
   it("isolates a dsh-theme install failure from the ca-mode PENDING_POC report", async () => {
     const fixture = createFixture({
       seedManifest: (_home, dir) => seedProfile(dir),
@@ -729,6 +749,46 @@ describe("PluginManager.ensureDefaultPlugins", () => {
     const adds = fixture.fake.state.calls.filter((call) => call.args[3] === "add");
     expect(adds).toHaveLength(1);
     expect(adds[0]?.args[4]).toBe(fixture.bundleDir);
+  });
+
+  it("bootstraps once and avoids diagnostic dump-config calls during default plugin installs", async () => {
+    const fixture = createFixture({
+      definitions: (bundleDir) => {
+        const secondBundleDir = path.join(path.dirname(bundleDir), "second-plugin");
+        fs.mkdirSync(secondBundleDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(secondBundleDir, "package.json"),
+          JSON.stringify({ name: "@test/second-plugin", version: "1.0.0" }),
+          "utf8",
+        );
+        return [
+          definition(bundleDir),
+          definition(secondBundleDir, {
+            id: "second-plugin",
+            packageName: "@test/second-plugin",
+            displayName: "Second Plugin",
+            entryId: "second-plugin",
+          }),
+        ];
+      },
+    });
+
+    const result = await fixture.manager.ensureDefaultPlugins();
+    const adds = fixture.fake.state.calls.filter(
+      (call) => call.args[0] === "plugin" && call.args[3] === "add",
+    );
+    const dumps = fixture.fake.state.calls.filter((call) => call.args.includes("--dump-config"));
+
+    expect(result.chatUsable).toBe(true);
+    expect(result.statuses.map((entry) => entry.state)).toEqual([
+      PLUGIN_STATE.INSTALLED,
+      PLUGIN_STATE.INSTALLED,
+    ]);
+    expect(adds).toHaveLength(2);
+    // One dump is required to create the initial profile; per-plugin diagnostic
+    // refreshes are deferred because the served DSH boot document proves loaded bundles.
+    expect(dumps).toHaveLength(1);
+    expect(dumps[0]?.args).toContain("--from-default-profile");
   });
 });
 

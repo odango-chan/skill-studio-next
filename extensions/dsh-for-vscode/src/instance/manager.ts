@@ -33,6 +33,7 @@ import { request as dshRequest } from "../transport/dsh-auth.js";
 import type { InstanceClaim } from "./claim.js";
 import { acquireInstanceClaim, claimHeld, releaseInstanceClaim } from "./claim.js";
 import type {
+  InstanceLayout,
   WorkspaceCwdSource,
   WorkspaceRootFileSystem,
   WorkspaceRootState,
@@ -64,6 +65,8 @@ import {
   HEARTBEAT_INTERVAL_MS,
   INSTANCE_ENV,
   INSTANCE_STATE,
+  INSTANCE_UNVERIFIED,
+  InstanceUnverifiedError,
   isSafeSessionId,
   MANAGED_PROFILE,
   MANAGED_PROFILE_TEMPLATE,
@@ -106,10 +109,9 @@ import {
   commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
+  platformProbes,
   probeProcessAlive,
   probeProcessesMentioningPath,
-  probeWindowsListener,
-  probeWindowsProcess,
 } from "./probes.js";
 import { spawnReaper } from "./reaper.js";
 import { mergeInstanceRecords } from "./record-merge.js";
@@ -275,17 +277,8 @@ interface LaunchIdentityHandoffResult {
   error?: string;
 }
 
-/** Error code for "an instance exists but could not be verified" (never a duplicate start). */
-export const INSTANCE_UNVERIFIED = "INSTANCE_UNVERIFIED";
-
-/** Raised when a live instance exists but its ownership cannot be proven. */
-export class InstanceUnverifiedError extends Error {
-  readonly code = INSTANCE_UNVERIFIED;
-  constructor(message: string) {
-    super(message);
-    this.name = "InstanceUnverifiedError";
-  }
-}
+// Preserve the public import for lifecycle callers and tests.
+export { INSTANCE_UNVERIFIED, InstanceUnverifiedError };
 
 /** The per-window lifecycle claim or its durable fencing token was superseded. */
 export class LifecycleClaimLostError extends InstanceUnverifiedError {
@@ -320,6 +313,13 @@ export interface InstanceManagerOptions {
    */
   getActiveWorkspaceRoot?: () => string | null;
   extensionVersion: string;
+  /**
+   * Optional replacement for the default per-instance directory layout.
+   * The shared-host supervisor keeps a stable DSH_HOME across host generations
+   * so DSH's own persisted Sessions survive a crash restore, while the
+   * launcher/ownership directory still stays unique per host instance.
+   */
+  resolveInstanceLayout?: (instanceId: string) => InstanceLayout;
   secretStore: SecretStore;
   log?: LogSink;
   env?: NodeJS.ProcessEnv;
@@ -331,7 +331,6 @@ export interface InstanceManagerOptions {
   getAutoStartCommand?: () => string;
   getAutoStartTimeoutMs?: () => number;
   getStopOnExit?: () => boolean;
-  isTrusted?: () => boolean;
   findLauncher?: (options: {
     platform: Platform;
     env: NodeJS.ProcessEnv;
@@ -472,6 +471,7 @@ export class DshInstanceManager {
   private readonly findProcessesByDirectory: (
     directory: string,
   ) => Promise<ProcessFacts[] | ProbeFailed>;
+  private readonly resolveInstanceLayout: (instanceId: string) => InstanceLayout;
 
   record: InstanceRecord | null = null;
   hostInfo: ManagerHostInfo | null = null;
@@ -487,6 +487,17 @@ export class DshInstanceManager {
   private heartbeatInFlight = false;
   private stopping = false;
   private initialized = false;
+  /** Best-effort janitor work is deferred until the newly started host is usable. */
+  private staleReapRequested = false;
+  private staleReapTimer: NodeJS.Timeout | null = null;
+  /** Short-lived cookie returned by the adoption proof; avoids redeeming the same
+   * launch token again during the immediately following Chat connection. */
+  private authenticatedHostCache: {
+    instanceId: string;
+    host: RedeemedHost;
+    verifiedAt: number;
+  } | null = null;
+  private static readonly AUTHENTICATED_HOST_CACHE_MS = 10_000;
   private readonly childExitedHandler: (code: number | null, signal: string | null) => void;
   private childWatched = false;
 
@@ -511,13 +522,17 @@ export class DshInstanceManager {
         : null;
     this.legacyWindowId =
       legacyWindowId !== null && legacyWindowId !== options.windowId ? legacyWindowId : null;
-    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
-    this.probeListener = options.probeListener ?? probeWindowsListener;
+    const probes = platformProbes(this.platform);
+    this.probeProcess = options.probeProcess ?? probes.process;
+    this.probeListener = options.probeListener ?? probes.listener;
     this.probeAlive =
       options.probeAlive ?? ((pid) => probeProcessAlive(pid, { platform: this.platform }));
     this.findProcessesByDirectory =
       options.findProcessesByDirectory ??
       ((directory) => probeProcessesMentioningPath(directory, { platform: this.platform }));
+    this.resolveInstanceLayout =
+      options.resolveInstanceLayout ??
+      ((instanceId) => instanceLayout(options.globalStoragePath, instanceId));
     this.registry = new InstanceRegistry({
       directory: path.join(options.globalStoragePath, "dsh-instances"),
       log: this.logSink,
@@ -587,15 +602,12 @@ export class DshInstanceManager {
 
   /** Extension resource path inside the installed package (never the compiled `dist`). */
   private extensionResourcePath(name: string): string {
-    if (this.options.reaperScriptPath && name === "reap-instance.ps1") {
-      return this.options.reaperScriptPath(name);
-    }
     return path.join(this.options.extensionPath, "resources", name);
   }
 
   /** Per-instance directory layout for one instance id. */
   instanceLayout(instanceId: string): { directory: string; home: string } {
-    return instanceLayout(this.options.globalStoragePath, instanceId);
+    return this.resolveInstanceLayout(instanceId);
   }
 
   /** Absolute path of one instance's isolated `DSH_HOME`. */
@@ -614,8 +626,8 @@ export class DshInstanceManager {
    */
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    this.initialized = true;
     await this.cleanupStoppedInstances();
+    this.initialized = true;
   }
 
   /**
@@ -637,8 +649,20 @@ export class DshInstanceManager {
     }
     try {
       this.assertLifecycleFence(lifecycle.fence, "adopt:begin");
+      // This fenced cleanup is also the manager's one-time initialization.
+      // The activation path calls adopt() before the Chat view resolves, so a
+      // separate initialize() call would acquire the same lifecycle fence and
+      // scan/clean the registry a second time.
+      const cleanupStartedAt = Date.now();
       await this.cleanupStoppedInstances(lifecycle.fence);
+      this.log("instance.adopt.cleanup", { elapsedMs: Date.now() - cleanupStartedAt });
+      this.initialized = true;
+      const restoreStartedAt = Date.now();
       const restored = await this.restoreOwnedHostHeld(lifecycle.fence);
+      this.log("instance.adopt.restore", {
+        elapsedMs: Date.now() - restoreStartedAt,
+        restored: restored !== null,
+      });
       if (!restored) return { status: "none" };
       this.assertLifecycleFence(lifecycle.fence, "adopt:commit");
       this.hostInfo = restored.host;
@@ -680,13 +704,40 @@ export class DshInstanceManager {
           "refusing to report an instance or start a second one.",
       );
     }
+    let host: ManagerHostInfo;
     try {
-      return await this.ensureInstanceHeld(lifecycle.fence);
+      host = await this.ensureInstanceHeld(lifecycle.fence);
     } finally {
       await releaseInstanceClaim(lifecycle.fence.claim, {
         log: (event, data) => this.log(event, data),
       });
     }
+    if (this.staleReapRequested) {
+      this.staleReapRequested = false;
+      this.scheduleStaleReap();
+    }
+    return host;
+  }
+
+  /**
+   * Reap stale records from other windows only after the new DSH is already
+   * returned to the Chat view. The janitor is best-effort and must not delay the
+   * current window's first usable Chat connection.
+   */
+  private scheduleStaleReap(): void {
+    if (this.staleReapTimer) return;
+    this.log("instance.stale.background-scheduled", { delayMs: 3_000 });
+    this.staleReapTimer = setTimeout(() => {
+      this.staleReapTimer = null;
+      void this.reapStaleInstances()
+        .then(() => this.log("instance.stale.background-complete", {}))
+        .catch((error: unknown) =>
+          this.log("instance.stale.background-failed", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+    }, 3_000);
+    this.staleReapTimer.unref?.();
   }
 
   /** Ensure one instance while the per-window lifecycle claim is held. */
@@ -773,8 +824,9 @@ export class DshInstanceManager {
     this.hostInfo = null;
     this.ownsHost = false;
     // Only after restore was attempted (and did not report an unverifiable live
-    // instance) may the janitor touch stale records.
-    await this.reapStaleInstances(fence);
+    // instance) may the janitor touch stale records. Reaping other windows is
+    // independent of this window's ability to start, so defer it until after the
+    // current DSH has been returned to the Chat view.
     // Any record for THIS window/workspace that survived the restore attempt is an
     // unresolved start/cleanup context. Never start a second DSH beside it.
     const unresolved = this.registry
@@ -798,6 +850,7 @@ export class DshInstanceManager {
       );
     }
     const started = await this.startOwnHost(fence);
+    this.staleReapRequested = true;
     this.lastError = null;
     return started;
   }
@@ -812,19 +865,7 @@ export class DshInstanceManager {
   private async startOwnHost(fence: LifecycleFence): Promise<ManagerHostInfo> {
     this.assertLifecycleFence(fence, "start:begin");
     const configured = this.options.getAutoStartCommand?.() ?? "";
-    const trusted = this.options.isTrusted?.() === true;
-    const resolved = resolveAutoStartCommand({ configured, trusted, platform: this.platform });
-    if (resolved.refusedReason !== null) {
-      this.log("instance.autostart.refused", {
-        reason: resolved.refusedReason,
-        configured: configured !== "",
-        isTrusted: trusted,
-      });
-      throw new Error(
-        "The workspace is in Restricted Mode, so the configured `skillStudio.dshChat.autoStartCommand` launcher was not started. " +
-          "Trust the workspace, or configure that machine-scoped launcher in your user settings, then retry.",
-      );
-    }
+    const resolved = resolveAutoStartCommand({ configured, platform: this.platform });
     const launcher =
       resolved.command !== null
         ? { command: resolved.command, args: [], label: "configured" }
@@ -1025,11 +1066,13 @@ export class DshInstanceManager {
         cancelledError = this.startCancelledError(instanceId);
       }
       if (!cancelledError && profileExists) {
-        const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
-          statuses: this.plugins,
-          chatUsable: true,
-          summary: `plugin setup failed: ${String(error)}`,
-        }));
+        const defaults = await pluginManager
+          .ensureDefaultPlugins({ reuseLinks: true })
+          .catch((error: unknown) => ({
+            statuses: this.plugins,
+            chatUsable: true,
+            summary: `plugin setup failed: ${String(error)}`,
+          }));
         this.plugins = defaults.statuses;
         this.log("plugins.first-instance.setup", {
           summary: defaults.summary,
@@ -1231,7 +1274,7 @@ export class DshInstanceManager {
                     executablePath: string;
                     commandLine?: string;
                   } | null = null;
-                  if (this.platform === "win32") {
+                  if (this.platform === "win32" || this.platform === "darwin") {
                     const authorityFacts = await inspectAuthority(
                       { port: launched.port, instanceDirectory: layout.directory },
                       { probeListener: this.probeListener, platform: this.platform },
@@ -1728,7 +1771,7 @@ export class DshInstanceManager {
       if (JSON.stringify(next) !== JSON.stringify(fresh)) {
         this.registry.save(next);
       }
-      this.log(input.event, { instanceId, saved: true, attemptId });
+      this.log(input.event.replace(/-failed$/u, "-saved"), { instanceId, saved: true, attemptId });
       return { saved: true, record: this.registry.get(instanceId) ?? next, reason: "saved" };
     } catch (error) {
       this.log(input.event, { instanceId, error: String(error) });
@@ -2196,7 +2239,10 @@ export class DshInstanceManager {
       );
     }
     let target = record;
-    if (missingServiceIdentity(record) && this.platform === "win32") {
+    if (
+      missingServiceIdentity(record) &&
+      (this.platform === "win32" || this.platform === "darwin")
+    ) {
       const authority = await inspectAuthority(record, {
         probeListener: this.probeListener,
         platform: this.platform,
@@ -2331,7 +2377,13 @@ export class DshInstanceManager {
       }
       restoreLaunchGuard = launchGuard.claim;
     }
+    const instanceClaimStartedAt = Date.now();
     const acquired = await this.acquireClaim(chosen.instanceId);
+    this.log("instance.restore.instance-claim", {
+      instanceId: chosen.instanceId,
+      elapsedMs: Date.now() - instanceClaimStartedAt,
+      acquired: acquired.ok,
+    });
     if (restoreLaunchGuard) {
       await releaseInstanceClaim(restoreLaunchGuard, {
         log: (event, data) => this.log(event, data),
@@ -2426,15 +2478,21 @@ export class DshInstanceManager {
         });
         return null;
       }
-      // A DORMANT record is the old host's explicit handoff: it marked the
-      // record and released its coordination context, so its process may still
-      // be exiting while this host adopts. Every other live state still names a
-      // live owner; adoption requires that owner's Extension Host to be
-      // provably gone, otherwise two hosts would own one instance. UNKNOWN
-      // liveness fails closed.
+      // A same-window record can be adopted only after its previous Extension
+      // Host is gone (or has explicitly handed off as DORMANT). This also prevents
+      // two overlapping Extension Hosts from both adopting the same DSH process.
+      // The probe is intentionally a cheap native PID existence check; full OS
+      // process identity is reserved for destructive Stop operations.
       if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
+        const ownerProbeStartedAt = Date.now();
         const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
         this.assertLifecycleFence(fence, "restore:owner-liveness");
+        this.log("instance.restore.owner-liveness", {
+          instanceId: fresh.instanceId,
+          ownerPid: fresh.windowProcessId,
+          ownerAlive,
+          elapsedMs: Date.now() - ownerProbeStartedAt,
+        });
         if (ownerAlive !== false) {
           this.log("instance.restore.owner-alive", {
             instanceId: fresh.instanceId,
@@ -2455,6 +2513,32 @@ export class DshInstanceManager {
         fresh.state === INSTANCE_STATE.STOPPING ||
         fresh.state === INSTANCE_STATE.CLEANUP_PENDING
       ) {
+        // Only interrupted launch/stop recovery needs to wait for the previous
+        // Extension Host to disappear before reconciling an unfinished process.
+        // For an ordinary RUNNING instance, the exact DSH-native launch-token
+        // redemption below proves the service at its recorded loopback authority;
+        // the same-window lifecycle fence and per-instance claim already serialize
+        // adoption. A redundant PID probe here only delays normal Reload takeover.
+        if (fresh.windowProcessId !== currentHostPid) {
+          const ownerProbeStartedAt = Date.now();
+          const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+          this.assertLifecycleFence(fence, "restore:owner-liveness");
+          this.log("instance.restore.owner-liveness", {
+            instanceId: fresh.instanceId,
+            ownerPid: fresh.windowProcessId,
+            ownerAlive,
+            elapsedMs: Date.now() - ownerProbeStartedAt,
+          });
+          if (ownerAlive !== false) {
+            this.log("instance.restore.owner-alive", {
+              instanceId: fresh.instanceId,
+              ownerPid: fresh.windowProcessId,
+              ownerAlive,
+              state: fresh.state,
+            });
+            return null;
+          }
+        }
         this.log("instance.restore.unfinished-start", {
           instanceId: fresh.instanceId,
           state: fresh.state,
@@ -2484,6 +2568,7 @@ export class DshInstanceManager {
             "refusing to start a second instance.",
         );
       }
+      const verifyStartedAt = Date.now();
       const verified = await verifyInstance(fresh, {
         probeProcess: this.probeProcess,
         probeListener: this.probeListener,
@@ -2501,6 +2586,12 @@ export class DshInstanceManager {
         },
       });
       this.assertLifecycleFence(fence, "restore:verify");
+      this.log("instance.restore.verify", {
+        instanceId: fresh.instanceId,
+        elapsedMs: Date.now() - verifyStartedAt,
+        ok: verified.ok,
+        reason: verified.reason,
+      });
       if (!verified.ok) {
         this.log("instance.restore.failed", {
           instanceId: fresh.instanceId,
@@ -2561,6 +2652,11 @@ export class DshInstanceManager {
             "refusing to start a second instance. Use SKILL Studio: Stop DSH if it should be stopped.",
         );
       }
+      if (!verified.host) {
+        throw new InstanceUnverifiedError(
+          "The DSH launch token was not returned by the verified service; refusing to adopt it.",
+        );
+      }
       this.log("instance.restored", {
         instanceId: fresh.instanceId,
         authority: chosen.authority,
@@ -2604,6 +2700,11 @@ export class DshInstanceManager {
       this.assertLifecycleFence(fence, "restore:adopted");
       this.record = persisted;
       this.ownsHost = true;
+      this.authenticatedHostCache = {
+        instanceId: fresh.instanceId,
+        host: verified.host,
+        verifiedAt: Date.now(),
+      };
       this.dshVersion =
         typeof persisted.dshVersion === "string" && persisted.dshVersion !== ""
           ? persisted.dshVersion
@@ -2620,9 +2721,10 @@ export class DshInstanceManager {
     }
     if (!verifiedHost) return null;
     this.startHeartbeat();
-    // C4: an adopted instance was booted by a previous host; re-read the controlled
-    // profile and verify the B plugins against the live boot document.
-    await this.refreshPluginStatuses(true).catch((error: unknown) => {
+    // Plugin inventory is not part of Chat readiness. Do not hold up the user's
+    // restored Chat on a profile/boot-document inspection; refresh it in the
+    // background after the verified instance has already been handed to the view.
+    void this.refreshPluginStatuses(true).catch((error: unknown) => {
       this.log("plugins.verify.failed", { error: String(error) });
     });
     return { host: verifiedHost };
@@ -2817,7 +2919,7 @@ export class DshInstanceManager {
    * record is always re-verified: a proven service is killed, a proven-gone one is
    * cleaned up, and an unverifiable one is left running with its identity intact.
    */
-  async stop(reason = "stop-command"): Promise<StopResult> {
+  async stop(reason = "stop-command", options: { gracefulMs?: number } = {}): Promise<StopResult> {
     // Signal cancellation BEFORE waiting for the per-window lifecycle claim. A
     // pre-spawn Start is cancelled through its short launch guard + durable
     // marker so this Stop can return without waiting for a 180 s plugin command;
@@ -2856,7 +2958,7 @@ export class DshInstanceManager {
       return this.stopLeaveResult(this.record, this.record?.instanceId ?? null, detail);
     }
     try {
-      return await this.stopHeld(reason, lifecycle.fence);
+      return await this.stopHeld(reason, lifecycle.fence, options);
     } catch (error) {
       if (error instanceof LifecycleClaimLostError) {
         this.log("instance.stop.lifecycle-claim-lost", { reason: error.message });
@@ -2874,7 +2976,11 @@ export class DshInstanceManager {
     }
   }
 
-  private async stopHeld(reason: string, fence: LifecycleFence): Promise<StopResult> {
+  private async stopHeld(
+    reason: string,
+    fence: LifecycleFence,
+    options: { gracefulMs?: number } = {},
+  ): Promise<StopResult> {
     this.assertLifecycleFence(fence, "stop:begin");
     this.stopping = true;
     try {
@@ -2917,6 +3023,31 @@ export class DshInstanceManager {
         }
       }
       if (startedRecord) this.record = startedRecord;
+      if (
+        typeof options.gracefulMs === "number" &&
+        options.gracefulMs > 0 &&
+        startedRecord !== null &&
+        this.launchedHost.child !== null &&
+        this.launchedHost.instanceId === startedRecord.instanceId
+      ) {
+        // A normal Stop/last-window shutdown asks DSH's own CLI to quiesce first
+        // by closing its stdin. Only after that bounded grace does the existing
+        // identity-verified force path below run.
+        this.log("instance.stop.graceful-requested", {
+          instanceId: startedRecord.instanceId,
+          gracefulMs: options.gracefulMs,
+        });
+        const graceful = await this.launchedHost.stop({
+          gracefulMs: options.gracefulMs,
+          assertClaim: () => this.lifecycleFenceHeld(fence),
+        });
+        this.log("instance.stop.graceful-result", {
+          instanceId: startedRecord.instanceId,
+          stopped: graceful.stopped,
+          reason: graceful.reason,
+          killRequested: graceful.killRequested,
+        });
+      }
       // 1) The identity-verified record stop runs FIRST. The launcher's raw child
       //    handle is not an ownership proof for the DSH service: stopping it first
       //    (the previous order) killed the process tree before any identity check
@@ -3791,6 +3922,10 @@ export class DshInstanceManager {
    * never touched again.
    */
   async dispose(): Promise<void> {
+    if (this.staleReapTimer) {
+      clearTimeout(this.staleReapTimer);
+      this.staleReapTimer = null;
+    }
     this.stopHeartbeat();
     const stopOnExit = this.options.getStopOnExit?.() !== false;
     // Fast path: an instance this host already owns is marked dormant and gets its
@@ -3897,9 +4032,8 @@ export class DshInstanceManager {
     if (reaperNeeded) {
       spawnReaper({
         registryDirectory: this.registry.directory,
-        recordFile: this.registry.fileFor(instanceId),
         instanceId,
-        extensionResourcePath: (name) => this.extensionResourcePath(name),
+        script: this.options.reaperScriptPath?.("reaper-worker.js"),
         graceSeconds: this.options.reaperGraceSeconds,
         log: (event, data) => this.log(event, data),
         platform: this.platform,
@@ -4122,13 +4256,47 @@ export class DshInstanceManager {
    * `dsh-auth.ts` both satisfy this contract. Without a redeemer the instance is
    * still identity-verified through its listener ownership, but Chat cannot attach.
    */
+  /** Return the just-adopted instance without repeating the lifecycle lock and
+   * process probe in the same activation turn. The launch token has already been
+   * redeemed and the authenticated host is cached for this short hand-off window. */
+  getRecentlyAuthenticatedInstance(): ManagerHostInfo | null {
+    const record = this.record;
+    const host = this.hostInfo;
+    const cached = this.authenticatedHostCache;
+    if (
+      !record ||
+      !host ||
+      !this.ownsHost ||
+      !cached ||
+      cached.instanceId !== record.instanceId ||
+      cached.host.authority !== host.authority ||
+      Date.now() - cached.verifiedAt > DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return null;
+    }
+    return { ...host, started: false };
+  }
+
   async authenticate(): Promise<RedeemedHost | null> {
     const record = this.record;
     if (!record) return null;
+    const cached = this.authenticatedHostCache;
+    if (
+      this.ownsHost &&
+      cached?.instanceId === record.instanceId &&
+      cached.host.authority === (record.authority ?? `127.0.0.1:${record.port}`) &&
+      Date.now() - cached.verifiedAt <= DshInstanceManager.AUTHENTICATED_HOST_CACHE_MS
+    ) {
+      return cached.host;
+    }
     const launchUrl = await this.readLaunchUrl(record.instanceId);
     if (!launchUrl) return null;
     const authority = record.authority ?? `127.0.0.1:${record.port}`;
-    return this.redeemAndValidate(launchUrl, authority);
+    const host = await this.redeemAndValidate(launchUrl, authority);
+    if (host) {
+      this.authenticatedHostCache = { instanceId: record.instanceId, host, verifiedAt: Date.now() };
+    }
+    return host;
   }
 
   private async redeemAndValidate(
@@ -4650,7 +4818,7 @@ export class DshInstanceManager {
       instanceId,
       waitMs: waitMs ?? this.options.claimWaitMs ?? 15_000,
       helperScript:
-        this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
+        this.options.claimHelperScript ?? this.extensionResourcePath("windows-host.exe"),
       log: (event, data) => this.log(event, data),
       ...(nestedIn ? { nestedIn } : {}),
       ...(claimOptions.protectLiveHolder ? { protectLiveHolder: true } : {}),
@@ -4810,7 +4978,7 @@ export class DshInstanceManager {
       instanceId: this.launchGuardId(instanceId),
       waitMs: waitMs ?? this.options.claimWaitMs ?? 15_000,
       helperScript:
-        this.options.claimHelperScript ?? this.extensionResourcePath("claim-instance.ps1"),
+        this.options.claimHelperScript ?? this.extensionResourcePath("windows-host.exe"),
       log: (event, data) => this.log(event, data),
       // Protect the decision → OS spawn → identity handoff critical section from
       // a lease takeover while its holder is still alive.

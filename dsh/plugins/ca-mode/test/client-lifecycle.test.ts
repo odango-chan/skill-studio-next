@@ -200,6 +200,45 @@ afterAll(() => {
 });
 
 describe("CA Mode client slot lifecycle", () => {
+  it("rechecks the first selected Session immediately and releases the listener", () => {
+    const requests: string[] = [];
+    globalScope.window = {
+      location: { pathname: "/dsh-abcdefgh1234/" },
+      fetch: async (url: string) => {
+        requests.push(url);
+        return { ok: false, status: 404, json: async () => null };
+      },
+    };
+    let selected = false;
+    const listeners = new Set<() => void>();
+    const ctx = createContext(createServices(), {
+      list: {
+        getSnapshot: () => ({
+          byId: { restored: { retainedBy: { mainView: selected ? 1 : 0 } } },
+        }),
+        subscribe(listener) {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    });
+    const reports = () => requests.filter((url) => url.endsWith("/workspace-session-observed"));
+    plugin.apply(ctx.context);
+    try {
+      for (const notify of listeners) notify();
+      expect(reports()).toHaveLength(0);
+      selected = true;
+      for (const notify of listeners) notify();
+      expect(reports()).toHaveLength(1);
+      const count = requests.length;
+      for (const notify of listeners) notify();
+      expect(requests).toHaveLength(count);
+    } finally {
+      ctx.dispose();
+    }
+    expect(listeners.size).toBe(0);
+  });
+
   it("registers both home slots in one activation and removes them on dispose", () => {
     const services = createServices();
     const ctx = createContext(services);

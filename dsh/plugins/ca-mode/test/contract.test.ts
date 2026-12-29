@@ -11,6 +11,7 @@ import {
   WORKSPACE_HOST_FENCE_PATH,
   WORKSPACE_HOST_SET_PATH,
   WORKSPACE_HOST_STATUS_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
   WORKSPACE_STATE_PATH,
 } from "../src/contract.js";
 
@@ -42,6 +43,7 @@ describe("ca-mode workspace contract", () => {
       hostSetUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_SET_PATH}`,
       hostStatusUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_STATUS_PATH}`,
       hostFenceUrl: `/dsh-abcdefgh1234${WORKSPACE_HOST_FENCE_PATH}`,
+      sessionObservedUrl: `/dsh-abcdefgh1234/${WORKSPACE_SESSION_OBSERVED_PATH}`,
     });
     expect(bridgeUrls("/")).toBeNull();
     expect(bridgeUrls("/dsh-short/")).toBeNull();

@@ -37,8 +37,7 @@ import {
   isProbeFailed,
   killProcessTree,
   normalizeKillResult,
-  probeWindowsListener,
-  probeWindowsProcess,
+  platformProbes,
 } from "./probes.js";
 
 /** The one line `dsh web` prints on a successful boot. */
@@ -219,28 +218,16 @@ export function findLauncher(options: LauncherSearchOptions = {}): LauncherCandi
 }
 
 /**
- * Resolve the optional `skillStudio.dshChat.autoStartCommand` override.
- *
- * The setting is contributed with `"scope": "machine"`, so a workspace cannot set
- * it through `.vscode/settings.json`. The workspace-trust gate is a second,
- * independent barrier: a machine/user setting still applies in a workspace that is
- * opened in Restricted Mode, and spawning an executable at the workspace's request
- * while the workspace is untrusted is exactly what the trust model forbids.
- * Restricted Mode therefore refuses the override with an actionable reason instead
- * of running it; the default launcher (a machine installation, not a workspace
- * file) is still resolved when no override is configured.
+ * Resolve the optional machine-scoped `skillStudio.dshChat.autoStartCommand`
+ * override. The setting cannot be supplied by a workspace's `.vscode/settings.json`.
  */
 export function resolveAutoStartCommand(
-  options: { configured?: unknown; trusted?: boolean; platform?: Platform } = {},
-): { command: string | null; source: "configured" | "default"; refusedReason: string | null } {
+  options: { configured?: unknown; platform?: Platform } = {},
+): { command: string | null; source: "configured" | "default"; refusedReason: null } {
   const configured = typeof options.configured === "string" ? options.configured.trim() : "";
-  if (configured === "") {
-    return { command: null, source: "default", refusedReason: null };
-  }
-  if (options.trusted !== true) {
-    return { command: null, source: "configured", refusedReason: "workspace-restricted" };
-  }
-  return { command: configured, source: "configured", refusedReason: null };
+  return configured === ""
+    ? { command: null, source: "default", refusedReason: null }
+    : { command: configured, source: "configured", refusedReason: null };
 }
 
 /** Parse the launch URL out of `dsh web` output. */
@@ -491,8 +478,9 @@ export class DshHostProcess {
     this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
     const now = options.now ?? (() => Date.now());
-    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
-    this.probeListener = options.probeListener ?? probeWindowsListener;
+    const probes = platformProbes(this.platform);
+    this.probeProcess = options.probeProcess ?? probes.process;
+    this.probeListener = options.probeListener ?? probes.listener;
     this.killProcess = options.killProcess ?? killProcessTree;
     this.ownerMarker = `${OWNER_VALUE}:${process.pid}:${now().toString(36)}`;
   }
@@ -588,7 +576,10 @@ export class DshHostProcess {
         env: childEnv,
         windowsVerbatimArguments: spawnArgs.windowsVerbatimArguments,
         windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
+        // The CLI treats stdin EOF as its supported bounded shutdown request.
+        // Keep the pipe open for the host lifetime so a normal Stop can ask it to
+        // quiesce before the identity-verified force tree termination is needed.
+        stdio: ["pipe", "pipe", "pipe"],
       }) as ChildProcess;
     } catch (error) {
       // A spawn failure is otherwise a bare "spawn EINVAL"; name the exact launch
@@ -871,6 +862,36 @@ export class DshHostProcess {
     let killOk: boolean | null = null;
     let killExitCode: number | null = null;
     let wrapperGoneByProbe = false;
+
+    if (
+      Number.isFinite(options.gracefulMs) &&
+      (options.gracefulMs as number) > 0 &&
+      this.spawnResult === "spawned" &&
+      this.exited === null &&
+      child !== null
+    ) {
+      // DSH's CLI implements bounded shutdown on stdin EOF. Try that before any
+      // force/taskkill path when the caller explicitly requested a graceful stop.
+      // Existing callers that do not pass gracefulMs keep the exact old force-first
+      // behaviour (failure cleanup must not wait for a broken startup).
+      try {
+        child.stdin?.end();
+        this.log("dshHost.stop.graceful-eof", {
+          pid: child.pid ?? null,
+          gracefulMs: options.gracefulMs,
+        });
+      } catch (error) {
+        this.log("dshHost.stop.graceful-eof-failed", {
+          pid: child.pid ?? null,
+          error: String(error),
+        });
+      }
+      await waitForChildSettled(
+        child,
+        options.gracefulMs as number,
+        () => this.exited !== null || this.childClosed || this.spawnResult !== "spawned",
+      );
+    }
 
     if (
       this.spawnResult === "spawned" &&

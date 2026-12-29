@@ -117,13 +117,28 @@ function managerOptions(overrides = {}) {
       spawnCalls += 1;
       throw new Error("the concurrency worker must not spawn a DSH host");
     },
-    claimHelperScript: path.join(config.extensionPath, "resources", "claim-instance.ps1"),
+    claimHelperScript: path.join(config.extensionPath, "resources", "windows-host.exe"),
     claimWaitMs: config.claimWaitMs ?? 15_000,
     stopGoneTimeoutMs: 20,
     stopGonePollMs: 5,
     pluginDefinitions: [],
     ...overrides,
   };
+}
+
+// These scenarios model different windows whose previous extension hosts have
+// exited. Never pass a fixture label such as 1111 to the live OS liveness probe.
+function inactiveWindowPid(label) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const pid = 1_000_000_000 + label * 100 + attempt * 4;
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if (error.code === "ESRCH") return pid;
+      if (error.code !== "EPERM") throw error;
+    }
+  }
+  throw new Error("No confirmed inactive window PID for real concurrency fixture");
 }
 
 /**
@@ -186,7 +201,9 @@ function realManagerOptions(overrides = {}) {
     stopGoneTimeoutMs: 10_000,
     stopGonePollMs: 100,
   });
-  return { ...base, ...overrides };
+  const options = { ...base, ...overrides };
+  options.windowProcessId = inactiveWindowPid(options.windowProcessId);
+  return options;
 }
 
 async function staleMergeRole() {
@@ -539,6 +556,21 @@ async function realStopRole() {
     recordFiles: manager.registry
       .scan()
       .records.map((entry) => ({ instanceId: entry.instanceId, state: entry.state })),
+    logEvents: fs.existsSync(path.join(config.gatesDir, `${config.role}.log`))
+      ? fs
+          .readFileSync(path.join(config.gatesDir, `${config.role}.log`), "utf8")
+          .split(/\\r?\\n/u)
+          .filter(Boolean)
+          .map((line) => {
+            try {
+              const parsed = JSON.parse(line);
+              return { event: parsed.event, data: parsed.data ?? null };
+            } catch {
+              return { event: "unparsed-log", data: null };
+            }
+          })
+          .slice(-80)
+      : [],
   });
 }
 

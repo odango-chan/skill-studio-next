@@ -2,7 +2,7 @@
  * SKILL Studio for VS Code: extension entry point (C1 + C2 slices).
  *
  * Wiring:
- *  - one identity-verified managed DSH instance per VS Code window (`instance/`);
+ *  - one shared DSH Host with a lease and Session for each VS Code window;
  *  - the real DSH Chat in the Secondary Side Bar, framed through an authenticated
  *    loopback adapter (`chat/` + `transport/`);
  *  - commands for open / reconnect / restart / stop / diagnostics.
@@ -11,26 +11,41 @@
  * renderer or an agent loop.
  */
 
+// The shipped CommonJS entry evaluates imports synchronously. Keep the instance
+// manager and launcher behind the supervisor boundary (type-only imports here).
+// VS Code starts the Extension Host before this mark. Do not charge that interval
+// to lease adoption or put extra process probes on the first render path.
+const entryStartedAt = Date.now();
+
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
+import type { ChatVisibilityPreference } from "./chat/startup-visibility.js";
+import {
+  chatVisibilityKey,
+  hiddenForWorkspace,
+  shouldRevealChatOnStartup,
+} from "./chat/startup-visibility.js";
+import type { DshHostManager } from "./instance/host-manager.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
-import { DshInstanceManager } from "./instance/manager.js";
-import type { WindowIdentity } from "./instance/window-identity.js";
 import { deriveWindowIdentity } from "./instance/window-identity.js";
 import { LocaleSync } from "./locale/sync.js";
 import type { PluginResourceMode } from "./plugins/bundled-plugin-path.js";
 import { resolveBundledPluginPath } from "./plugins/bundled-plugin-path.js";
 import type { PluginDefinition } from "./plugins/plugin-manager.js";
+import { SharedHostClient } from "./shared-host/client.js";
+import { SharedHostWindowManager } from "./shared-host/window-manager.js";
 import { THEME_METRICS_REQUEST } from "./theme/protocol.js";
 import { ThemeSync } from "./theme/sync.js";
 import type { AuthenticatedHost } from "./transport/dsh-auth.js";
-import { authenticateWithLaunchUrl } from "./transport/dsh-auth.js";
 import { WorkspaceSync } from "./workspace/sync.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
 import { WorkspaceBinding } from "./workspace/workspace-binding.js";
 
+const importsReadyAt = Date.now();
+
 /** Output channel name; all structured lifecycle events go here. */
 const OUTPUT_CHANNEL = "SKILL Studio DSH";
+let activeShutdown: (() => Promise<void>) | null = null;
 
 /** Keys whose values must never reach the log. */
 const REDACTED_KEY = /token|cookie|secret|credential|authorization|password|apikey/iu;
@@ -127,65 +142,9 @@ function bPluginDefinitions(extensionPath: string, mode: PluginResourceMode): Pl
   ];
 }
 
-export function createManager(
-  context: vscode.ExtensionContext,
-  log: (event: string, data?: Record<string, unknown>) => void,
-  getActiveWorkspaceRoot: () => string | null = () => null,
-  windowIdentity: WindowIdentity = deriveWindowIdentity({
-    logUriPath: context.logUri?.fsPath ?? null,
-    sessionId: vscode.env.sessionId,
-    ipcHook: process.env.VSCODE_IPC_HOOK ?? null,
-    mainPid: process.env.VSCODE_PID ?? null,
-  }),
-): DshInstanceManager {
-  const folders = workspaceFolderFacts();
-  const pluginMode = pluginResourceMode(context);
-  return new DshInstanceManager({
-    extensionPath: context.extensionPath,
-    globalStoragePath: context.globalStorageUri.fsPath,
-    windowId: windowIdentity.id,
-    windowSessionId: windowIdentity.sessionId,
-    windowIdentitySource: windowIdentity.source,
-    legacyWindowId: windowIdentity.legacyWindowId ?? undefined,
-    windowProcessId: process.pid,
-    workspaceFolders: folders.folders,
-    getActiveWorkspaceRoot,
-    extensionVersion: String(context.extension.packageJSON.version ?? "0.0.0"),
-    secretStore: {
-      get: async (key) => context.secrets.get(key),
-      store: async (key, value) => {
-        await context.secrets.store(key, value);
-      },
-      delete: async (key) => {
-        await context.secrets.delete(key);
-      },
-    },
-    log,
-    // The contributed settings must actually reach the manager (the earlier wiring
-    // omitted them, so autoStartCommand / autoStartTimeoutMs / stopOnExit were dead).
-    getAutoStartCommand: () => {
-      const value = dshChatConfig().get("autoStartCommand", "");
-      return typeof value === "string" ? value : "";
-    },
-    getAutoStartTimeoutMs: () => {
-      const value = Number(dshChatConfig().get("autoStartTimeoutMs", 45_000));
-      return Number.isFinite(value) && value > 0 ? value : 45_000;
-    },
-    getStopOnExit: () => {
-      const value = dshChatConfig().get<boolean>("stopOnExit", true);
-      return value !== false;
-    },
-    isTrusted: () => vscode.workspace.isTrusted,
-    // C2: the real DSH launch-token handshake; never writes the token anywhere.
-    redeemLaunchToken: async (launchUrl) => authenticateWithLaunchUrl(launchUrl),
-    // C4: only the independent B plugins shipped/side-loaded with this extension.
-    pluginDefinitions: bPluginDefinitions(context.extensionPath, pluginMode),
-    pluginSourceMode: pluginMode,
-  });
-}
-
 /** Extension activation. */
 export async function activate(context: vscode.ExtensionContext): Promise<Record<string, unknown>> {
+  const activateAt = Date.now();
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL);
   context.subscriptions.push(output);
   const log = createLogger(output);
@@ -206,7 +165,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowLogWindow: windowIdentity.logWindow,
     windowMainPid: windowIdentity.mainPid,
     windowIdentityReloadStable: windowIdentity.reloadStable,
-    isTrusted: vscode.workspace.isTrusted,
   });
   if (windowIdentity.source !== "vscode-log-uri") {
     log("extension.window-identity.fallback", {
@@ -222,8 +180,59 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     folders: workspaceRoots(),
     log: (event, data) => log(event, data),
   });
-  // The manager follows the binding's active root as the real DSH cwd.
-  const manager = createManager(context, log, () => activeWorkspaceRoot(binding), windowIdentity);
+  const pluginMode = pluginResourceMode(context);
+  const client = new SharedHostClient({
+    extensionPath: context.extensionPath,
+    globalStoragePath: context.globalStorageUri.fsPath,
+    extensionVersion: String(context.extension.packageJSON.version ?? "0.0.0"),
+    pluginDefinitions: bPluginDefinitions(context.extensionPath, pluginMode),
+    pluginSourceMode: pluginMode,
+    autoStartCommand: (() => {
+      const value = dshChatConfig().get("autoStartCommand", "");
+      return typeof value === "string" ? value : "";
+    })(),
+    autoStartTimeoutMs: (() => {
+      const value = Number(dshChatConfig().get("autoStartTimeoutMs", 45_000));
+      return Number.isFinite(value) && value > 0 ? value : 45_000;
+    })(),
+    windowId: windowIdentity.id,
+    windowProcessId: process.pid,
+    log,
+  });
+  const manager: DshHostManager = new SharedHostWindowManager({
+    globalStoragePath: context.globalStorageUri.fsPath,
+    windowId: windowIdentity.id,
+    windowSessionId: windowIdentity.sessionId,
+    windowIdentitySource: windowIdentity.source,
+    windowProcessId: process.pid,
+    workspaceFolders: workspaceFolderFacts().folders,
+    getActiveWorkspaceRoot: () => activeWorkspaceRoot(binding),
+    extensionVersion: String(context.extension.packageJSON.version ?? "0.0.0"),
+    client,
+    log,
+  });
+  log("extension.shared-host.enabled", {
+    protocol: "shared-host-v1",
+    windowId: windowIdentity.id,
+    supervisorScript: "supervisor.js",
+  });
+  // Activation adoption: an extension-host reload must re-adopt the live instance
+  // before the Chat view resolves. This never starts a host.
+  const activationStartedAt = Date.now();
+  const activationAdoption = manager
+    .adopt()
+    .then((result) => {
+      log("extension.activation-adoption", {
+        ...result,
+        elapsedMs: Date.now() - activationStartedAt,
+      });
+      return result;
+    })
+    .catch((error: unknown) => {
+      log("extension.activation-adoption-failed", { error: String(error) });
+      return { status: "error", reason: String(error) };
+    });
+
   // C3: the dynamic workspace channel. It never restarts the instance; it
   // serves the binding's current revision through the existing Local Bridge.
   const workspaceSync = new WorkspaceSync({
@@ -274,20 +283,28 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       );
     }),
   );
-  // Activation adoption: an extension-host reload must re-adopt the live instance
-  // before the Chat view resolves. This never starts a host.
-  const activationAdoption = manager
-    .initialize()
-    .then(() => manager.adopt())
-    .then((result) => {
-      log("extension.activation-adoption", { ...result });
-      return result;
-    })
-    .catch((error: unknown) => {
-      log("extension.activation-adoption-failed", { error: String(error) });
-      return { status: "error", reason: String(error) };
+  // A hidden event can be emitted while Open Folder tears down the old window.
+  // It belongs to the old workspace, not the destination. Only honor a saved
+  // hidden preference when reloading the same workspace in this logical window.
+  const visibilityKey = chatVisibilityKey(windowIdentity.id);
+  const folderUris = (vscode.workspace.workspaceFolders ?? []).map((folder) =>
+    folder.uri.toString(),
+  );
+  const workspaceKey = vscode.workspace.workspaceFile?.toString() ?? JSON.stringify(folderUris);
+  const previousVisibility = context.globalState.get<ChatVisibilityPreference>(visibilityKey);
+  const workspaceChanged = previousVisibility?.workspaceKey !== workspaceKey;
+  let previouslyHidden = hiddenForWorkspace(previousVisibility, workspaceKey);
+  const saveVisibility = (): void => {
+    const save = context.globalState.update(visibilityKey, {
+      workspaceKey,
+      hidden: previouslyHidden,
     });
-
+    void Promise.resolve(save).catch((error: unknown) => {
+      log("extension.chat.visibility-save-failed", { error: String(error) });
+    });
+  };
+  // Record the destination even when VS Code has not resolved the DSH view yet.
+  if (workspaceChanged) saveVisibility();
   const view = new DshChatView({
     context,
     manager,
@@ -295,6 +312,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     log,
     output,
     activationAdoption,
+    onVisibilityChanged: (visible) => {
+      const hidden = !visible;
+      if (previouslyHidden === hidden) return;
+      previouslyHidden = hidden;
+      saveVisibility();
+    },
     authenticate: async (): Promise<AuthenticatedHost | null> => {
       const host = await manager.authenticate();
       return host
@@ -345,16 +368,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       }
     }),
   );
-  // Shutdown: dispose the adapter, then hand the instance to the detached reaper.
+  let beginShutdown: (() => Promise<void>) | null = null;
+  const ensureShutdown = (): Promise<void> => {
+    if (beginShutdown !== null) return beginShutdown();
+    // The view and sync owners are registered before this point; dispose them
+    // before releasing the shared-host lease so the adapter socket closes first.
+    view.dispose();
+    themeSync.dispose();
+    workspaceSync.dispose();
+    localeSync.dispose();
+    const shutdown = manager.dispose().catch((error: unknown) => {
+      log("extension.shutdown-failed", { error: String(error) });
+    });
+    beginShutdown = () => shutdown;
+    activeShutdown = beginShutdown;
+    return shutdown;
+  };
+  // Dispose the window adapter and release its lease. The supervisor stops the last Host.
   context.subscriptions.push({
     dispose: () => {
-      view.dispose();
-      themeSync.dispose();
-      workspaceSync.dispose();
-      localeSync.dispose();
-      void manager.dispose();
+      void ensureShutdown();
     },
   });
+  activeShutdown = () => ensureShutdown();
 
   // Reveal the Secondary Side Bar container first; focusing the auxiliary bar is
   // required because revealing a container alone leaves the view collapsed when the
@@ -698,12 +734,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     }),
   );
 
+  // Request the contributed view once, after provider/command registration.
+  // Do not await it: resolving the view may itself wait for extension activation.
+  // The view paints its shell before connection/adoption and owns the connect path.
+  if (
+    shouldRevealChatOnStartup({
+      enabled: dshChatConfig().get<boolean>("autoReveal", true),
+      testHost: context.extensionMode === vscode.ExtensionMode.Test,
+      visible: view.visible,
+      previouslyHidden,
+    })
+  ) {
+    log("extension.chat.startup-reveal", { windowId: windowIdentity.id, workspaceChanged });
+    // Use the same secondary-sidebar/container reveal path as the manual command.
+    const reveal = revealChat();
+    void Promise.resolve(reveal).catch((error: unknown) => {
+      log("extension.chat.startup-reveal-failed", { error: String(error) });
+    });
+  }
+
   return {
     manager,
     view,
     binding,
     /** Test hooks consumed by the real Extension Host test suite. */
     __testHooks: {
+      startup: { entryStartedAt, importsReadyAt, activateAt, activationStartedAt },
       manager,
       view,
       binding,
@@ -738,5 +794,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
 
 /** Extension shutdown: the registered subscription disposes adapter and instance. */
 export async function deactivate(): Promise<void> {
-  // Kept exported for VS Code; the actual cleanup is the context subscription.
+  // VS Code awaits this function during normal shutdown: release the shared-host
+  // lease here instead of fire-and-forget so the last window can stop its Host.
+  if (activeShutdown !== null) await activeShutdown().catch(() => {});
 }

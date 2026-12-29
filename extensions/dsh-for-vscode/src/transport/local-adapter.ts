@@ -48,13 +48,18 @@
  *     cookie, the launch token or the adapter secret.
  */
 
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
+import { performance } from "node:perf_hooks";
 import { isSafeSessionId, type LogSink } from "../instance/contracts.js";
 import { LOCALE_ACK_PATH, LOCALE_STATE_PATH } from "../locale/protocol.js";
 import { THEME_ACK_PATH, THEME_STATE_PATH } from "../theme/protocol.js";
-import { WORKSPACE_ACK_PATH, WORKSPACE_STATE_PATH } from "../workspace/protocol.js";
+import {
+  WORKSPACE_ACK_PATH,
+  WORKSPACE_SESSION_OBSERVED_PATH,
+  WORKSPACE_STATE_PATH,
+} from "../workspace/protocol.js";
 import { request } from "./dsh-auth.js";
 
 /** Header a same-adapter request must carry; a cross-origin page cannot set it. */
@@ -155,6 +160,11 @@ export interface LocalAdapterOptions {
    * here and records the B plugin's observed DSH locale acknowledgement.
    */
   localeBridge?: LocaleBridge;
+  /**
+   * Retain a bounded per-request trace for acceptance diagnostics only.
+   * Zero (the default) disables trace collection entirely.
+   */
+  requestTraceLimit?: number;
 }
 
 /** The theme bridge surface the adapter serves (kept `vscode`-free). */
@@ -168,6 +178,8 @@ export interface ThemeBridge {
 export interface WorkspaceBridge {
   state(): { status: number; body: unknown };
   ack(raw: unknown): { status: number; body: unknown };
+  /** Early Session selection signal; independent of the Workspace read-back ACK. */
+  sessionObserved?(raw: unknown): { status: number; body: unknown };
 }
 
 /** The locale bridge surface the adapter serves (kept `vscode`-free). */
@@ -196,6 +208,34 @@ export interface AdapterHealth {
 /** Traffic counters are diagnostics, not control flow. */
 export type AdapterStats = Record<string, number>;
 
+export interface AdapterRequestTrace {
+  requestId: string;
+  method: string;
+  resourceClass: "document" | "asset" | "plugin" | "api" | "other";
+  routePattern: string;
+  requestStartedAtEpochMs: number;
+  responseHeadersMs: number | null;
+  firstByteMs: number | null;
+  upstreamCompleteMs: number | null;
+  downstreamCompleteMs: number | null;
+  status: number | null;
+  contentType: string | null;
+  contentLength: string | null;
+  contentEncoding: string | null;
+  cacheControl: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  vary: string | null;
+  responseBytes: number;
+  concurrentRequestsAtStart: number;
+  outcome: "complete" | "upstream-error" | "downstream-aborted";
+  cacheObservation: "unknown-at-adapter";
+  brokerScriptReuse: "hit" | "miss" | null;
+  maxChunkGapMs: number;
+  writePauses: number;
+  writePauseMs: number;
+}
+
 /** The loopback bridge in front of one authenticated DSH host. */
 export interface LocalAdapter {
   origin: string;
@@ -214,6 +254,8 @@ export interface LocalAdapter {
   secret: string;
   health(): Promise<AdapterHealth>;
   stats(): AdapterStats;
+  /** Sanitized, bounded per-request traces. Empty when collection is disabled. */
+  requestTraces(): AdapterRequestTrace[];
   /** True when `url` belongs to this adapter instance. */
   owns(url: string): boolean;
   dispose(): void;
@@ -349,7 +391,7 @@ function rewriteResponseHeaders(headers: http.IncomingHttpHeaders): http.Outgoin
     if (HOP_BY_HOP.has(name)) continue;
     // The adapter owns session state; never let an upstream Set-Cookie leak a
     // second authority into the Webview cookie jar.
-    if (name === "set-cookie") continue;
+    if (name === "set-cookie" || name === "x-ssn-script-reuse") continue;
     out[name] = value;
   }
   return out;
@@ -368,6 +410,15 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
   const themeBridge = options.themeBridge;
   const workspaceBridge = options.workspaceBridge;
   const localeBridge = options.localeBridge;
+  const configuredTraceLimit = options.requestTraceLimit ?? 0;
+  const requestTraceLimit = Number.isFinite(configuredTraceLimit)
+    ? Math.max(0, Math.min(512, Math.floor(configuredTraceLimit)))
+    : 0;
+  const requestTraces: AdapterRequestTrace[] = [];
+  let activeUpstreamRequests = 0;
+  // Reserve the full response size before allowing a script to span socket drains.
+  const scriptBudget = 4 * 1024 * 1024;
+  let reservedScriptBytes = 0;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -389,9 +440,48 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     webSocketOpens: 0,
     refused: 0,
     failures: 0,
+    upstreamHeadersMsTotal: 0,
+    upstreamHeadersMsMax: 0,
+    upstreamCompleteMsTotal: 0,
+    upstreamCompleteMsMax: 0,
+    documentRequests: 0,
+    documentHeadersMsTotal: 0,
+    documentHeadersMsMax: 0,
+    documentCompleteMsTotal: 0,
+    documentCompleteMsMax: 0,
+    documentBytes: 0,
+    assetRequests: 0,
+    assetHeadersMsTotal: 0,
+    assetHeadersMsMax: 0,
+    assetCompleteMsTotal: 0,
+    assetCompleteMsMax: 0,
+    assetBytes: 0,
+    pluginRequests: 0,
+    pluginHeadersMsTotal: 0,
+    pluginHeadersMsMax: 0,
+    pluginCompleteMsTotal: 0,
+    pluginCompleteMsMax: 0,
+    pluginBytes: 0,
+    apiHeadersMsTotal: 0,
+    apiHeadersMsMax: 0,
+    apiCompleteMsTotal: 0,
+    apiCompleteMsMax: 0,
+    apiBytes: 0,
+    otherRequests: 0,
+    otherHeadersMsTotal: 0,
+    otherHeadersMsMax: 0,
+    otherCompleteMsTotal: 0,
+    otherCompleteMsMax: 0,
+    otherBytes: 0,
   };
   const bump = (name: string): void => {
     counters[name] = (counters[name] ?? 0) + 1;
+  };
+  const addTiming = (name: string, value: number): void => {
+    counters[name] = (counters[name] ?? 0) + value;
+  };
+  const maxTiming = (name: string, value: number): void => {
+    counters[name] = Math.max(counters[name] ?? 0, value);
   };
 
   async function health(): Promise<AdapterHealth> {
@@ -625,6 +715,39 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       return;
     }
 
+    if (
+      workspaceBridge?.sessionObserved !== undefined &&
+      suffix === `/${WORKSPACE_SESSION_OBSERVED_PATH}`
+    ) {
+      if (incoming.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        response.end(JSON.stringify({ error: "method-not-allowed" }));
+        return;
+      }
+      const sessionObservedStartedAt = Date.now();
+      void handleBridgeAck(
+        incoming,
+        response,
+        (raw) => {
+          const answer = workspaceBridge.sessionObserved?.(raw) ?? {
+            status: 503,
+            body: { error: "session-observer-unavailable" },
+          };
+          log("adapter.session-observed", {
+            status: answer.status,
+            elapsedMs: Math.max(0, Date.now() - sessionObservedStartedAt),
+          });
+          return answer;
+        },
+        log,
+      );
+      return;
+    }
+
     // The C↔B display-language channel. It uses the same admitted loopback
     // listener and same-origin metadata policy as theme and workspace.
     if (localeBridge !== undefined && suffix === `/${LOCALE_STATE_PATH}`) {
@@ -669,8 +792,82 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     }
 
     bump("requests");
-    if (suffix.startsWith("/assets/") || suffix.startsWith("/plugins/")) bump("assets");
-    if (suffix.startsWith("/api/")) bump("apiRequests");
+    const timingBucket =
+      suffix === "/" || suffix === "/index.html"
+        ? "document"
+        : suffix.startsWith("/assets/")
+          ? "asset"
+          : suffix.startsWith("/plugins/")
+            ? "plugin"
+            : suffix.startsWith("/api/")
+              ? "api"
+              : "other";
+    bump(`${timingBucket}Requests`);
+    if (timingBucket === "asset" || timingBucket === "plugin") bump("assets");
+    const requestStartedAt = performance.now();
+    const trace: AdapterRequestTrace | null =
+      requestTraceLimit === 0
+        ? null
+        : {
+            requestId: randomUUID(),
+            method: incoming.method ?? "GET",
+            resourceClass: timingBucket,
+            routePattern:
+              timingBucket === "document"
+                ? "/"
+                : timingBucket === "asset"
+                  ? "/assets/*"
+                  : timingBucket === "plugin"
+                    ? "/plugins/*"
+                    : timingBucket === "api"
+                      ? "/api/*"
+                      : "/*",
+            requestStartedAtEpochMs: Date.now(),
+            responseHeadersMs: null,
+            firstByteMs: null,
+            upstreamCompleteMs: null,
+            downstreamCompleteMs: null,
+            status: null,
+            contentType: null,
+            contentLength: null,
+            contentEncoding: null,
+            cacheControl: null,
+            etag: null,
+            lastModified: null,
+            vary: null,
+            responseBytes: 0,
+            concurrentRequestsAtStart: activeUpstreamRequests + 1,
+            outcome: "complete",
+            cacheObservation: "unknown-at-adapter",
+            brokerScriptReuse: null,
+            maxChunkGapMs: 0,
+            writePauses: 0,
+            writePauseMs: 0,
+          };
+    activeUpstreamRequests += 1;
+    let traceFinalized = false;
+    const finalizeTrace = (outcome: AdapterRequestTrace["outcome"]): void => {
+      if (traceFinalized) return;
+      traceFinalized = true;
+      activeUpstreamRequests = Math.max(0, activeUpstreamRequests - 1);
+      if (trace === null) return;
+      trace.outcome = outcome;
+      if (requestTraceLimit > 0) {
+        requestTraces.push(trace);
+        if (requestTraces.length > requestTraceLimit) {
+          requestTraces.splice(0, requestTraces.length - requestTraceLimit);
+        }
+      }
+    };
+    response.once("finish", () => {
+      if (trace !== null) {
+        trace.downstreamCompleteMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+      }
+      finalizeTrace("complete");
+    });
+    response.once("close", () => {
+      if (!response.writableFinished) finalizeTrace("downstream-aborted");
+    });
     const headers = rewriteRequestHeaders(incoming.headers);
     headers.host = host.authority;
     headers.cookie = host.cookie;
@@ -686,20 +883,120 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         headers,
       },
       (upstreamResponse) => {
+        const headersMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+        if (trace !== null) {
+          trace.responseHeadersMs = headersMs;
+          trace.status = upstreamResponse.statusCode ?? null;
+          const responseHeader = (name: string): string | null => {
+            const value = upstreamResponse.headers[name];
+            const text = Array.isArray(value) ? value[0] : value;
+            return typeof text === "string" ? text.slice(0, 256) : null;
+          };
+          const reuse = responseHeader("x-ssn-script-reuse");
+          trace.brokerScriptReuse = reuse === "hit" || reuse === "miss" ? reuse : null;
+          trace.contentType = responseHeader("content-type");
+          trace.contentLength = responseHeader("content-length");
+          trace.contentEncoding = responseHeader("content-encoding");
+          trace.cacheControl = responseHeader("cache-control");
+          trace.etag = responseHeader("etag");
+          trace.lastModified = responseHeader("last-modified");
+          trace.vary = responseHeader("vary");
+        }
+        addTiming("upstreamHeadersMsTotal", headersMs);
+        maxTiming("upstreamHeadersMsMax", headersMs);
+        addTiming(`${timingBucket}HeadersMsTotal`, headersMs);
+        maxTiming(`${timingBucket}HeadersMsMax`, headersMs);
+        let responseBytes = 0;
+        let lastChunkAt: number | null = null;
+        if (trace !== null) {
+          // Node pauses the source when the downstream socket applies backpressure.
+          let pausedAt: number | null = null;
+          upstreamResponse.on("pause", () => {
+            if (!response.writableNeedDrain || pausedAt !== null) return;
+            pausedAt = performance.now();
+            trace.writePauses++;
+          });
+          response.on("drain", () => {
+            if (pausedAt === null) return;
+            trace.writePauseMs += Math.round(performance.now() - pausedAt);
+            pausedAt = null;
+          });
+        }
+        upstreamResponse.on("data", (chunk: Buffer) => {
+          responseBytes += chunk.length;
+          if (trace !== null) {
+            const now = performance.now();
+            if (lastChunkAt === null) {
+              trace.firstByteMs = Math.max(0, Math.round(now - requestStartedAt));
+            } else {
+              trace.maxChunkGapMs = Math.max(trace.maxChunkGapMs, Math.round(now - lastChunkAt));
+            }
+            lastChunkAt = now;
+            trace.responseBytes = responseBytes;
+          }
+        });
+        upstreamResponse.on("end", () => {
+          const completeMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+          addTiming("upstreamCompleteMsTotal", completeMs);
+          maxTiming("upstreamCompleteMsMax", completeMs);
+          addTiming(`${timingBucket}CompleteMsTotal`, completeMs);
+          maxTiming(`${timingBucket}CompleteMsMax`, completeMs);
+          addTiming(`${timingBucket}Bytes`, responseBytes);
+          if (trace !== null) {
+            trace.upstreamCompleteMs = completeMs;
+            trace.responseBytes = responseBytes;
+          }
+        });
         // The document is proxied byte-for-byte: no injection, no rewrite.
         response.writeHead(
           upstreamResponse.statusCode ?? 502,
           upstreamResponse.statusMessage,
           rewriteResponseHeaders(upstreamResponse.headers),
         );
-        upstreamResponse.pipe(response);
         upstreamResponse.on("error", () => response.destroy());
+        const size = Number(upstreamResponse.headers["content-length"]);
+        if (
+          timingBucket !== "plugin" ||
+          incoming.method !== "GET" ||
+          upstreamResponse.statusCode !== 200 ||
+          upstreamResponse.headers["x-ssn-script-reuse"] !== "hit" ||
+          !Number.isSafeInteger(size) ||
+          size <= 0 ||
+          size > 2 * 1024 * 1024 ||
+          reservedScriptBytes + size > scriptBudget ||
+          response.destroyed
+        ) {
+          upstreamResponse.pipe(response);
+          return;
+        }
+
+        // The broker has already verified this complete immutable script. Forward
+        // chunks immediately, allowing at most the reserved bytes to queue. A slow
+        // Webview cannot make unrelated responses abandon normal backpressure.
+        reservedScriptBytes += size;
+        response.once("close", () => {
+          reservedScriptBytes -= size;
+          if (!upstreamResponse.complete) upstreamResponse.destroy();
+        });
+        upstreamResponse.on("data", (chunk: Buffer) => {
+          if (responseBytes > size) {
+            upstreamResponse.destroy();
+            response.destroy();
+            return;
+          }
+          if (!response.destroyed) response.write(chunk);
+        });
+        upstreamResponse.once("end", () => {
+          if (upstreamResponse.complete && responseBytes === size) response.end();
+          else response.destroy();
+        });
       },
     );
     upstream.setTimeout(UPSTREAM_TIMEOUT_MS, () =>
       upstream.destroy(new Error("the DSH host did not answer within 120 s")),
     );
     upstream.on("error", (error) => {
+      finalizeTrace("upstream-error");
       const message = error instanceof Error ? error.message : String(error);
       bump("failures");
       log("adapter.upstream-error", { message });
@@ -754,6 +1051,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       else lines.push(`${name}: ${value}`);
     }
     const upstream = net.connect(host.port, "127.0.0.1", () => {
+      upstream.setNoDelay(true);
       upstream.write(`${lines.join("\r\n")}\r\n\r\n`);
       if (head.length > 0) upstream.write(head);
       socket.pipe(upstream);
@@ -847,6 +1145,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     secret,
     health,
     stats: () => ({ ...counters }),
+    requestTraces: () => requestTraces.map((trace) => ({ ...trace })),
     /** True when `url` belongs to this adapter instance (for diagnostics/tests). */
     owns(url: string): boolean {
       try {

@@ -14,7 +14,8 @@
  *    the real, unmodified DSH Web UI. The shell never re-renders chat, messages,
  *    tool calls or model state.
  *  - One overlay inside the content area with connecting / error / retry. It starts
- *    visible and disappears as soon as the framed document loads.
+ *    visible. On the first navigation only, a thin progress line lets DSH paint
+ *    through before load. Reconnects must still cover the previous document.
  *  - A strict CSP bound to a per-render nonce: no inline event handlers, no
  *    `unsafe-inline`, framing and connecting restricted to `http://127.0.0.1:*`.
  *  - The verified iframe sandbox attribute set (see `IFRAME_SANDBOX`).
@@ -74,6 +75,8 @@ export interface ShellOptions {
   nonce: string;
   /** `webview.cspSource` of the hosting Webview; may be empty. */
   cspSource: string;
+  /** Per-document id echoed by shell-ready to reject stale Webview messages. */
+  renderId?: string;
   /** Extension version reported with `shell-ready` (for diagnostics only). */
   version: string;
   /**
@@ -244,6 +247,10 @@ export function renderShell(options: ShellOptions): string {
     throw new TypeError("renderShell() received an unsafe webview cspSource");
   }
   const version = typeof options.version === "string" ? options.version : "";
+  const renderId = typeof options.renderId === "string" ? options.renderId : nonce;
+  if (!NONCE_PATTERN.test(renderId)) {
+    throw new TypeError("renderShell() requires a safe per-render id");
+  }
   const frameUrl = normalizeFrameUrl(options.frameUrl);
   const title =
     typeof options.title === "string" && options.title !== "" ? options.title : DEFAULT_TITLE;
@@ -256,6 +263,7 @@ export function renderShell(options: ShellOptions): string {
   const srcAttribute = frameUrl === "" ? "" : ` src="${escapeHtml(frameUrl)}"`;
   const spinnerHidden = error !== "" || retryable ? " hidden" : "";
   const retryHidden = retryable ? "" : " hidden";
+  const initialLoad = frameUrl !== "" && error === "" && !retryable;
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -311,6 +319,23 @@ export function renderShell(options: ShellOptions): string {
     border: 2px solid var(--vscode-descriptionForeground); border-top-color: transparent;
     animation: spin 0.9s linear infinite;
   }
+  /* Keep input shielded until load, but let the first document paint through.
+     Preserve the status text for assistive technology. */
+  .overlay[data-initial-load="true"] {
+    background: transparent; padding: 0; overflow: hidden; cursor: progress;
+  }
+  .overlay[data-initial-load="true"] > :not(.spinner) {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%);
+  }
+  .overlay[data-initial-load="true"] .spinner {
+    position: absolute; inset: 0 auto auto 0; width: 35%; height: 2px;
+    background: var(--vscode-progressBar-background, var(--vscode-focusBorder));
+    border: 0; border-radius: 0; animation: progress 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes progress { to { transform: translateX(185%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .overlay[data-initial-load="true"] .spinner { animation: none; width: 100%; }
+  }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 </style>
@@ -318,7 +343,7 @@ export function renderShell(options: ShellOptions): string {
 <body>
 <main>
   <iframe id="frame" title="DeepSeek Harness" sandbox="${IFRAME_SANDBOX}"${srcAttribute}></iframe>
-  <div class="overlay" id="overlay" data-visible="true">
+  <div class="overlay" id="overlay" data-visible="true" data-initial-load="${initialLoad}">
     <div class="spinner" id="spinner"${spinnerHidden}></div>
     <strong id="overlay-title">${escapeHtml(title)}</strong>
     <p id="overlay-detail">${escapeHtml(detail)}</p>
@@ -445,6 +470,7 @@ export function renderShell(options: ShellOptions): string {
   scheduleThemeMetrics();
 
   function showOverlay(title, detail, error, retryable) {
+    overlay.dataset.initialLoad = "false";
     overlay.dataset.visible = "true";
     overlayTitle.textContent = title || "";
     overlayDetail.textContent = detail || "";
@@ -459,7 +485,7 @@ export function renderShell(options: ShellOptions): string {
   }
 
   function frameError(message) {
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_ERROR)}, message: String(message) });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_ERROR)}, message: String(message), renderId: ${scriptLiteral(renderId)} });
   }
 
   function load(url, label, detail) {
@@ -468,6 +494,7 @@ export function renderShell(options: ShellOptions): string {
       frameError("refused a non-loopback frame URL");
       return;
     }
+    const firstNavigation = currentUrl === "";
     currentUrl = url;
     currentFrameOrigin = new URL(url).origin;
     frameLoaded = false;
@@ -477,6 +504,10 @@ export function renderShell(options: ShellOptions): string {
       "",
       false
     );
+    // Let the real DSH frame paint through the initial overlay. Visibility is
+    // not readiness: only the load handler may report FRAME_LOADED, and session
+    // restoration is measured separately. Keep retry/error states visible.
+    overlay.dataset.initialLoad = String(firstNavigation);
     frame.src = url;
   }
 
@@ -486,12 +517,12 @@ export function renderShell(options: ShellOptions): string {
     frameLoaded = true;
     hideOverlay();
     scheduleThemeMetrics();
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_LOADED)} });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.FRAME_LOADED)}, progressive: overlay.dataset.initialLoad === "true", renderId: ${scriptLiteral(renderId)} });
   });
 
   overlayRetry.addEventListener("click", function () {
     showOverlay("正在重新连接…", "重新连接这个窗口的 DSH 实例。", "", false);
-    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.RETRY)} });
+    vscode.postMessage({ type: ${scriptLiteral(MESSAGE.RETRY)}, renderId: ${scriptLiteral(renderId)} });
   });
 
   window.addEventListener("message", function (event) {
@@ -563,10 +594,11 @@ export function renderShell(options: ShellOptions): string {
     vscode.postMessage({
       type: ${scriptLiteral(MESSAGE.FRAME_ERROR)},
       message: String(event.message || "Webview 脚本错误"),
+      renderId: ${scriptLiteral(renderId)},
     });
   });
 
-  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)} });
+  vscode.postMessage({ type: ${scriptLiteral(MESSAGE.SHELL_READY)}, version: ${scriptLiteral(version)}, renderId: ${scriptLiteral(renderId)} });
 </script>
 </body>
 </html>`;
