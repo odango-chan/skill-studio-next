@@ -488,7 +488,7 @@ async function documentTiming(port, adapterPort, workspaceName) {
       );
       const reply = await client.send(
         "Runtime.evaluate",
-        { expression, returnByValue: true },
+        { expression, awaitPromise: true, returnByValue: true },
         2_000,
         sessionId,
       );
@@ -502,17 +502,40 @@ async function documentTiming(port, adapterPort, workspaceName) {
         interactive:ms(nav.domInteractive),domStart:ms(nav.domContentLoadedEventStart),
         domEnd:ms(nav.domContentLoadedEventEnd),complete:ms(nav.domComplete),
         load:ms(nav.loadEventStart),loadEnd:ms(nav.loadEventEnd),fcp:paint("first-contentful-paint")};`;
-    const workbench = await measure(pages, `(()=>{${navigation}return times;})()`);
+    const workbench = await measure(
+      pages,
+      `(()=>{${navigation}
+        const marks=performance.getEntriesByType("mark")
+          .filter(m=>/^code\\/[a-zA-Z]+$/.test(m.name)&&/extension|workbench|startup/i.test(m.name))
+          .map(m=>[m.name,ms(m.startTime)]).slice(0,60);
+        return {...times,marks};})()`,
+    );
     const chat = await measure(
       frames,
-      `(()=>{${navigation}
+      `(async()=>{${navigation}
         const rows=performance.getEntriesByType("resource")
           .filter(r=>r.startTime<=nav.loadEventStart);
         const byPath=segment=>rows.filter(r=>new URL(r.name,location.href).pathname.includes(segment));
         const files=[...byPath("/assets/"),...byPath("/plugins/")]
           .filter(r=>["script","link","css"].includes(r.initiatorType)&&r.responseEnd>0);
         const api=byPath("/api/").sort((a,b)=>a.startTime-b.startTime);
-        return {...times,staticCount:files.length,
+        // Inspect buffered long frames only after readiness. Return durations,
+        // never script locations, function names or request URLs.
+        const longFrames=await new Promise(resolve=>{
+          if(!PerformanceObserver.supportedEntryTypes.includes("long-animation-frame")){
+            resolve(null);return;
+          }
+          const observer=new PerformanceObserver(list=>{
+            observer.disconnect();clearTimeout(timeout);
+            resolve(list.getEntries().filter(e=>e.startTime<nav.loadEventStart).map(e=>({
+              start:ms(e.startTime),duration:ms(e.duration),blocking:ms(e.blockingDuration),
+              scripts:ms(e.scripts.reduce((n,s)=>n+s.duration,0))
+            })));
+          });
+          const timeout=setTimeout(()=>{observer.disconnect();resolve([]);},150);
+          observer.observe({type:"long-animation-frame",buffered:true});
+        });
+        return {...times,longFrames,staticCount:files.length,
           lastFile:files.length?ms(Math.max(...files.map(r=>r.responseEnd))):null,
           firstApi:ms(api[0]?.startTime),firstApiEnd:ms(api[0]?.responseEnd),
           apiCount:api.length,composerPresent:!!document.querySelector('[data-composer-input="true"]')};
@@ -879,7 +902,7 @@ async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
 async function windowFacts(port, passive = false) {
   return await evaluateHost(
     port,
-    `const v=h.view;const d=${passive} ? {connected:Boolean(v.adapter&&v.hostInfo),rendered:v.rendered,frameLoaded:v.frameLoaded,lastShellReadyAt:v.lastShellReadyAt,lastSessionRestoreStatus:v.lastSessionRestoreStatus} : await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,startup:{...h.startup,nodeOrigin:Math.round(globalThis.performance.timeOrigin),processAt:Math.round(Date.now()-process.uptime()*1000)},root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
+    `const v=h.view;const d=${passive} ? {connected:Boolean(v.adapter&&v.hostInfo),rendered:v.rendered,frameLoaded:v.frameLoaded,lastShellReadyAt:v.lastShellReadyAt,lastSessionRestoreStatus:v.lastSessionRestoreStatus} : await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,startup:{...h.startup,nodeOrigin:Math.round(globalThis.performance.timeOrigin),nodeReady:Math.round(globalThis.performance.nodeTiming?.bootstrapComplete),nodeLoop:Math.round(globalThis.performance.nodeTiming?.loopStart),processAt:Math.round(Date.now()-process.uptime()*1000)},root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,progressiveLoad:d.progressiveLoad===true,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
     20_000,
   );
 }
@@ -2246,6 +2269,7 @@ async function main() {
           ...frameFacts.startup,
           registerAt: registrationTransportTiming?.requestStartedAtEpochMs ?? null,
           frameLoadedAt,
+          progressiveLoad: frameFacts.view.progressiveLoad,
         },
         documents,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,

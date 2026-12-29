@@ -162,6 +162,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
   private frameLoadStartedAt: number | null = null;
   private lastFrameLoadMs: number | null = null;
   private lastFrameLoadedAt: number | null = null;
+  private progressiveLoad = false;
   private lastSessionRestoreMs: number | null = null;
   /** Total resume-request-to-observation time, including DSH iframe loading. */
   private lastSessionRestoreTotalMs: number | null = null;
@@ -1138,6 +1139,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         this.lastFrameLoadMs = elapsedMs;
         const frameLoadedAt = Date.now();
         this.lastFrameLoadedAt = frameLoadedAt;
+        this.progressiveLoad = payload.progressive === true;
         if (this.sessionRestore !== null) {
           this.sessionRestore.frameLoadedAt = frameLoadedAt;
           this.completeSessionRestoreIfReady();
@@ -1238,6 +1240,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         this.frameLoadStartedAt === null ? null : Math.max(0, Date.now() - this.frameLoadStartedAt),
       lastFrameLoadMs: this.lastFrameLoadMs,
       frameLoadedAt: this.lastFrameLoadedAt,
+      progressiveLoad: this.lastFrameLoadedAt !== null && this.progressiveLoad,
       sessionRestorePending: this.sessionRestore !== null,
       sessionRestoreExpectedSessionId: this.sessionRestore?.sessionId ?? null,
       sessionRestoreTarget: this.lastSessionRestoreTarget,
