@@ -1375,6 +1375,114 @@ function readState(stateFile) {
 }
 
 // Only event names and lifecycle facts. Raw logs and state contain capabilities.
+// Keep the failed cycle as well as successful warm samples. The previous tail
+// kept event names only, so three resets could not be tied to any resource.
+// Never copy request targets, error messages, headers or Session IDs here.
+function restoreFailureFacts(directory, startedAt, full, view) {
+  const errors = [];
+  try {
+    const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
+    for (const line of log.split("\n")) {
+      const match = /^(\S+) sharedHost\.broker\.http-error (\{.*\})$/u.exec(line);
+      if (!match) continue;
+      const at = Date.parse(match[1]);
+      if (!Number.isFinite(at) || at < startedAt) continue;
+      const data = JSON.parse(match[2]);
+      errors.push({
+        ms: at - startedAt,
+        resource: ["asset", "plugin"].includes(data.resource) ? data.resource : "other",
+        code: ["ECONNRESET", "EPIPE"].includes(data.code) ? data.code : "other",
+        reused: data.reusedSocket === true,
+        headers: data.receivedHeaders === true,
+        retry: data.retry === true,
+      });
+    }
+  } catch {
+    // The supervisor may already have exited. Retain adapter evidence.
+  }
+  const observed = full?.workspaceSync?.sessionObservation;
+  return {
+    status: view?.lastSessionRestoreStatus,
+    pending: view?.sessionRestorePending,
+    frameLoaded: view?.frameLoaded,
+    connected: view?.connected,
+    targetPresent: Boolean(view?.sessionRestoreTarget?.sessionId),
+    observed: observed
+      ? observed.sessionId === view?.sessionRestoreTarget?.sessionId
+        ? "expected"
+        : "different"
+      : "none",
+    workspace: full?.workspaceSync?.state,
+    brokerErrors: errors.slice(-20),
+    requests: (view?.adapterRequestTraces ?? [])
+      .filter(
+        (trace) =>
+          trace.resourceClass === "plugin" || trace.outcome !== "complete" || trace.status >= 400,
+      )
+      .slice(-20)
+      .map((trace) => ({
+        ms: trace.requestStartedAtEpochMs - startedAt,
+        resource: trace.resourceClass,
+        status: trace.status,
+        outcome: trace.outcome,
+        bytes: trace.responseBytes,
+      })),
+  };
+}
+
+// Negative control in the disposable Extension Development Host, outside
+// timed reloads. Interrupt only this window's plugin downloads on the
+// adapter side of the broker. This produces terminal 502s independently of
+// the broker's upstream reset recovery. No product hooks or DSH changes.
+async function verifyPluginFailureImpact(port, root, expectedSession) {
+  const interrupted = await evaluateHost(
+    port,
+    `const view=h.view;
+    const authority=view.hostInfo.authority;
+    const channel=process.getBuiltinModule("diagnostics_channel").channel("http.client.request.start");
+    let dropped=0;
+    const drop=({request})=>{
+      if(dropped<3 && request.method==="GET" && request.getHeader("host")===authority &&
+         request.path.startsWith("/plugins/")){
+        dropped++;
+        request.destroy(new Error("acceptance plugin interruption"));
+      }
+    };
+    channel.subscribe(drop);
+    try {
+      await view.connect({force:true,reason:"acceptance-plugin-interruption"});
+      const end=Date.now()+75000;
+      while(Date.now()<end && view.lastSessionRestoreStatus==="pending"){
+        await new Promise(resolve=>setTimeout(resolve,200));
+      }
+      return {dropped,loaded:view.frameLoaded,connected:Boolean(view.adapter&&view.hostInfo),
+        status:view.lastSessionRestoreStatus,elapsedMs:view.lastSessionRestoreTotalMs};
+    } finally { channel.unsubscribe(drop); }`,
+    110_000,
+  );
+  await evaluateHost(
+    port,
+    `await h.view.connect({force:true,reason:"acceptance-clean-reconnect"});return true;`,
+    60_000,
+  );
+  const restored = await waitForChatReady(port, root);
+  const confirmed =
+    restored.view.lastSessionRestoreStatus === "confirmed" &&
+    restored.record.activeSessionId === expectedSession;
+  const reproduced =
+    interrupted?.dropped === 3 &&
+    interrupted.loaded &&
+    interrupted.connected &&
+    interrupted.status === "failed";
+  record(
+    "SESSION.PLUGIN_INTERRUPTION",
+    "A clean reconnect restores the same Session after three deliberately interrupted plugin GETs",
+    true,
+    interrupted?.dropped === 3 && confirmed ? "PASS" : "FAIL",
+    { interrupted, reproduced, confirmed },
+  );
+}
+
 function lifecycleFailureFacts(directory) {
   const state = readState(path.join(directory, "supervisor.json"));
   const tail = (file, pattern) => {
@@ -2443,13 +2551,8 @@ async function main() {
       } catch (error) {
         const full = await windowFacts(portA).catch(() => null);
         const view = full?.view ?? lastSessionFacts?.view;
-        const restore = {
-          target: view?.sessionRestoreTarget,
-          status: view?.lastSessionRestoreStatus,
-          pending: view?.sessionRestorePending,
-          frameLoaded: view?.frameLoaded,
-          connected: view?.connected,
-        };
+        const restore = restoreFailureFacts(sharedHostRoot, reloadStartedAt, full, view);
+        artifacts.failedRestore = { cycle, ...restore };
         throw new Error(`${String(error)}; restore=${JSON.stringify(safe(restore))}`);
       }
       const readyFacts = await waitForChatReady(portA, projectA2, 120_000);
@@ -2979,6 +3082,10 @@ async function main() {
       Object.values(workspaceFacts).every(Boolean) ? "PASS" : "FAIL",
       workspaceFacts,
     );
+
+    if (!modelMode) {
+      await verifyPluginFailureImpact(portA, projectA, workspaceReady.record.activeSessionId);
+    }
 
     const hostBeforeLastClose = workspaceAfter.host;
     await closeWindow(portA);

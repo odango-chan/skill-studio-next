@@ -6,6 +6,11 @@ import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import type { InstanceRecord, StopResult } from "../../src/instance/contracts.js";
 import type { ManagerHostInfo } from "../../src/instance/manager.js";
+import {
+  type BrokerTarget,
+  handleBrokerHttp,
+  PluginScripts,
+} from "../../src/shared-host/broker.js";
 import { SharedHostClient } from "../../src/shared-host/client.js";
 import {
   SHARED_HOST_AUTH_HEADER,
@@ -539,6 +544,81 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(
       JSON.stringify(await rpc(root, "status", { leaseId: registration.leaseId })),
     ).not.toContain(fake.backend.realCookie);
+  });
+
+  it("recovers three interrupted plugin GETs without replaying writes or revoked requests", async () => {
+    const calls = new Map<string, number>();
+    const errors: unknown[] = [];
+    const listen = async (server: http.Server) => {
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+      const bound = server.address();
+      if (!bound || typeof bound === "string") throw new Error("no broker test listener");
+      return bound.port;
+    };
+    let active: BrokerTarget | null = null;
+    const port = await listen(
+      http.createServer((req, res) => {
+        const url = req.url ?? "";
+        const count = (calls.get(url) ?? 0) + 1;
+        calls.set(url, count);
+        if (url === "/plugins/denied") {
+          res.writeHead(403).end();
+          return;
+        }
+        if (url === "/plugins/replaced" && active)
+          active = { ...active, scripts: new PluginScripts() };
+        if (url === "/plugins/revoked") active = null;
+        if (count === 1 || url === "/plugins/down") {
+          req.socket.destroy();
+          return;
+        }
+        res.end("ok");
+      }),
+    );
+    active = {
+      authority: `127.0.0.1:${port}`,
+      port,
+      cookie: "test=fixture",
+      scripts: new PluginScripts(),
+    };
+    const front = await listen(
+      http.createServer((req, res) => {
+        handleBrokerHttp(
+          req,
+          res,
+          () => active,
+          (_event, data) => errors.push(data),
+        );
+      }),
+    );
+    const request = async (url: string, method = "GET") => {
+      const res = await fetch(`http://127.0.0.1:${front}${url}`, { method });
+      await res.text();
+      return res.status;
+    };
+    const plugins = ["/plugins/one.js", "/plugins/two.js", "/plugins/three.js"];
+    expect(await Promise.all(plugins.map((url) => request(url)))).toEqual([200, 200, 200]);
+    expect(plugins.map((url) => calls.get(url))).toEqual([2, 2, 2]);
+    expect(errors).toHaveLength(3);
+    expect(JSON.stringify(errors)).not.toContain("/plugins/");
+    expect(await request("/assets/app.js")).toBe(200);
+    expect(await request("/api/update", "POST")).toBe(502);
+    expect(await request("/plugins/write", "POST")).toBe(502);
+    expect(await request("/plugins/denied")).toBe(403);
+    expect(await request("/plugins/down")).toBe(502);
+    expect(calls.get("/plugins/down")).toBe(2);
+    expect(await request("/plugins/replaced")).toBe(503);
+    expect(await request("/plugins/revoked")).toBe(503);
+    for (const key of [
+      "/api/update",
+      "/plugins/write",
+      "/plugins/denied",
+      "/plugins/replaced",
+      "/plugins/revoked",
+    ]) {
+      expect(calls.get(key)).toBe(1);
+    }
   });
 
   it("rechecks live plugin access and isolates revisions, policy and plugin changes", async () => {

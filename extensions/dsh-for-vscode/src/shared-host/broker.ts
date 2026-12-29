@@ -194,53 +194,100 @@ export function handleBrokerHttp(
     unavailable(response);
     return;
   }
-  const upstream = http.request(
-    {
-      hostname,
-      port: target.port,
-      path: incoming.url ?? "/",
-      method: incoming.method,
-      headers: requestHeaders(incoming, target),
-    },
-    (upstreamResponse) => {
-      const outgoing = responseHeaders(upstreamResponse.headers);
-      delete outgoing[SCRIPT_RESULT];
-      if (target.scripts && incoming.url?.startsWith("/plugins/")) {
-        // A lease, Host or plugin set can change while the Host prepares its reply.
-        // Never read a retired table or forward a script from a revoked generation.
-        if (lookup(incoming)?.scripts !== target.scripts) {
-          upstreamResponse.destroy();
+  const resource = incoming.url?.startsWith("/plugins/")
+    ? "plugin"
+    : incoming.url?.startsWith("/assets/")
+      ? "asset"
+      : "other";
+  const canReplay =
+    resource !== "other" &&
+    target.scripts !== undefined &&
+    incoming.method === "GET" &&
+    incoming.headers["transfer-encoding"] === undefined &&
+    (incoming.headers["content-length"] ?? "0") === "0" &&
+    incoming.headers.range === undefined;
+
+  // A reset before the first response byte can leave a loaded iframe without
+  // the plugin that reports its Session. Replay only an empty static GET, once,
+  // on a fresh connection. Never replay API calls, HTTP errors or partial replies.
+  const forward = (current: BrokerTarget, retry: boolean): void => {
+    let receivedHeaders = false;
+    const upstream = http.request(
+      {
+        hostname,
+        port: current.port,
+        ...(retry ? { agent: false as const } : {}),
+        path: incoming.url ?? "/",
+        method: incoming.method,
+        headers: requestHeaders(incoming, current),
+      },
+      (upstreamResponse) => {
+        receivedHeaders = true;
+        const outgoing = responseHeaders(upstreamResponse.headers);
+        delete outgoing[SCRIPT_RESULT];
+        if (current.scripts && incoming.url?.startsWith("/plugins/")) {
+          // A lease, Host or plugin set can change while the Host prepares its reply.
+          // Never read a retired table or forward a script from a revoked generation.
+          if (lookup(incoming)?.scripts !== current.scripts) {
+            upstreamResponse.destroy();
+            unavailable(response);
+            return;
+          }
+          if (current.scripts.serve(incoming, upstreamResponse, response, outgoing)) return;
+        }
+        response.writeHead(
+          upstreamResponse.statusCode ?? 502,
+          upstreamResponse.statusMessage,
+          outgoing,
+        );
+        upstreamResponse.pipe(response);
+        upstreamResponse.on("error", () => response.destroy());
+      },
+    );
+    upstream.setTimeout(UPSTREAM_TIMEOUT_MS, () =>
+      upstream.destroy(new Error("shared DSH broker upstream timeout")),
+    );
+    upstream.on("error", (error) => {
+      if (response.writableEnded || response.destroyed) return;
+      const code = (error as NodeJS.ErrnoException).code;
+      const reset = code === "ECONNRESET" || code === "EPIPE";
+      const replay = canReplay && !retry && !receivedHeaders && !response.headersSent && reset;
+      log("sharedHost.broker.http-error", {
+        resource,
+        code: reset ? code : "other",
+        reusedSocket: upstream.reusedSocket,
+        receivedHeaders,
+        retry,
+      });
+      if (replay) {
+        const next = lookup(incoming);
+        if (
+          !next ||
+          next.scripts !== current.scripts ||
+          next.authority !== current.authority ||
+          next.port !== current.port ||
+          next.cookie !== current.cookie
+        ) {
           unavailable(response);
           return;
         }
-        if (target.scripts.serve(incoming, upstreamResponse, response, outgoing)) return;
+        forward(next, true);
+        return;
       }
-      response.writeHead(
-        upstreamResponse.statusCode ?? 502,
-        upstreamResponse.statusMessage,
-        outgoing,
-      );
-      upstreamResponse.pipe(response);
-      upstreamResponse.on("error", () => response.destroy());
-    },
-  );
-  upstream.setTimeout(UPSTREAM_TIMEOUT_MS, () =>
-    upstream.destroy(new Error("shared DSH broker upstream timeout")),
-  );
-  upstream.on("error", (error) => {
-    if (response.writableEnded) return;
-    log("sharedHost.broker.http-error", { message: String(error) });
-    if (response.headersSent) {
-      response.destroy();
-      return;
-    }
-    response.writeHead(502, {
-      "content-type": "text/plain; charset=utf-8",
-      "cache-control": "no-store",
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(502, {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end("shared DSH Host did not answer");
     });
-    response.end("shared DSH Host did not answer");
-  });
-  incoming.pipe(upstream);
+    if (retry) upstream.end();
+    else incoming.pipe(upstream);
+  };
+  forward(target, false);
 }
 
 /** Forward one authenticated WebSocket handshake to the current Host generation. */
