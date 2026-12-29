@@ -231,6 +231,9 @@ export interface AdapterRequestTrace {
   outcome: "complete" | "upstream-error" | "downstream-aborted";
   cacheObservation: "unknown-at-adapter";
   brokerScriptReuse: "hit" | "miss" | null;
+  maxChunkGapMs: number;
+  writePauses: number;
+  writePauseMs: number;
 }
 
 /** The loopback bridge in front of one authenticated DSH host. */
@@ -834,6 +837,9 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
             outcome: "complete",
             cacheObservation: "unknown-at-adapter",
             brokerScriptReuse: null,
+            maxChunkGapMs: 0,
+            writePauses: 0,
+            writePauseMs: 0,
           };
     activeUpstreamRequests += 1;
     let traceFinalized = false;
@@ -898,12 +904,31 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
         addTiming(`${timingBucket}HeadersMsTotal`, headersMs);
         maxTiming(`${timingBucket}HeadersMsMax`, headersMs);
         let responseBytes = 0;
+        let lastChunkAt: number | null = null;
+        if (trace !== null) {
+          // Node pauses the source when the downstream socket applies backpressure.
+          let pausedAt: number | null = null;
+          upstreamResponse.on("pause", () => {
+            if (!response.writableNeedDrain || pausedAt !== null) return;
+            pausedAt = performance.now();
+            trace.writePauses++;
+          });
+          response.on("drain", () => {
+            if (pausedAt === null) return;
+            trace.writePauseMs += Math.round(performance.now() - pausedAt);
+            pausedAt = null;
+          });
+        }
         upstreamResponse.on("data", (chunk: Buffer) => {
           responseBytes += chunk.length;
           if (trace !== null) {
-            if (trace.firstByteMs === null) {
-              trace.firstByteMs = Math.max(0, Math.round(performance.now() - requestStartedAt));
+            const now = performance.now();
+            if (lastChunkAt === null) {
+              trace.firstByteMs = Math.max(0, Math.round(now - requestStartedAt));
+            } else {
+              trace.maxChunkGapMs = Math.max(trace.maxChunkGapMs, Math.round(now - lastChunkAt));
             }
+            lastChunkAt = now;
             trace.responseBytes = responseBytes;
           }
         });

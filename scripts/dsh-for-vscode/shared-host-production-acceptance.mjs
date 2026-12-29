@@ -1201,11 +1201,29 @@ async function waitForShellReady(port, timeoutMs = 120_000) {
 async function waitForFrameVisible(port, timeoutMs = 120_000) {
   return await waitFor(
     async () => {
-      const facts = await windowFacts(port, true);
-      if (!facts?.view?.connected || !facts.view.rendered || !facts.view.frameLoaded) return null;
+      // Keep one inspector connection while the adapter is streaming. Reattaching
+      // and enabling Runtime on every tick competes with the real page load.
+      const poll = await evaluateHost(
+        port,
+        `const start=Date.now();
+        let maxLateMs=0, ticks=0;
+        while (Date.now()-start < 5000) {
+          const v=h.view;
+          if(v.adapter && v.hostInfo && v.rendered && v.frameLoaded) {
+            return {ready:true,ticks,maxLateMs,elapsedMs:Date.now()-start};
+          }
+          const before=Date.now();
+          await new Promise(resolve=>setTimeout(resolve,150));
+          maxLateMs=Math.max(maxLateMs,Date.now()-before-150);
+          ticks++;
+        }
+        return {ready:false};`,
+        10_000,
+      );
+      if (!poll?.ready) return null;
       const verified = await windowFacts(port);
       return verified?.view?.connected && verified.view.rendered && verified.view.frameLoaded
-        ? verified
+        ? { ...verified, framePoll: poll }
         : null;
     },
     timeoutMs,
@@ -2108,6 +2126,7 @@ async function main() {
         shellReadyMs: frameFacts.view.lastShellReadyMs ?? null,
         shellReadyTotalMs,
         frameLoadMs: frameFacts.view.lastFrameLoadMs ?? null,
+        framePoll: frameFacts.framePoll,
         frameVisibleMs,
         adapterTraffic: frameFacts.view.adapterTraffic ?? null,
         adapterRequestTraces: frameFacts.view.adapterRequestTraces ?? [],
@@ -2159,6 +2178,7 @@ async function main() {
         shellReadyMs: sample.shellReadyMs,
         shellReadyTotalMs,
         frameLoadMs: sample.frameLoadMs,
+        framePoll: sample.framePoll,
         frameVisibleMs,
         sessionRestoreMs: sample.sessionRestoreMs,
         workspaceAckAfterFrameMs: sample.workspaceAckAfterFrameMs,
