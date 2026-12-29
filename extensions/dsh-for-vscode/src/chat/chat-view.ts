@@ -337,7 +337,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         if (changed) this.onVisibilityChanged?.(this.visible);
         this.log("dshChat.view.visibility", { visible: webviewView.visible });
         if (webviewView.visible) {
-          if (!this.adapter) void this.connect({ reason: "visible" });
+          if (!this.adapter || !this.hostInfo) void this.connect({ reason: "visible" });
           else
             this.postState({
               status: "connected",
@@ -695,6 +695,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.hostInfo = null;
     }
 
+    const replacingFrame = this.frameUrl !== null;
     this.disposeAdapter();
     let instance: ManagerHostInfo;
     const instanceEnsureStartedAt = Date.now();
@@ -924,12 +925,20 @@ export class DshChatView implements vscode.WebviewViewProvider {
         adapterHealthMs,
       },
     });
-    this.postState({
-      status: "connected",
-      url: this.chooseFrameUrl(adapter),
-      label: this.connectedLabel(),
-      ownsHost: this.manager.ownsHost,
-    });
+    const url = this.chooseFrameUrl(adapter);
+    if (replacingFrame && this.webview && this.rendered) {
+      // A replacement needs a fresh render id to reject the previous frame's events.
+      // The new document already includes the URL. Never navigate the outgoing one.
+      this.rerenderShell();
+    } else {
+      // The initial shell accepts the URL through STATE and replays it on SHELL_READY.
+      this.postState({
+        status: "connected",
+        url,
+        label: this.connectedLabel(),
+        ownsHost: this.manager.ownsHost,
+      });
+    }
     // The adapter is already serving Chat. Remembering its preferred port is
     // optional metadata and must not delay the connected state or first paint.
     void this.manager
@@ -946,7 +955,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
           error: String(error),
         });
       });
-    if (this.webview && this.rendered) this.rerenderShell();
     return {
       baseUrl: adapter.baseUrl,
       upstream: authenticated.authority,
@@ -1043,6 +1051,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     this.clearSessionRestore();
     this.frameUrl = null;
     this.frameAdapter = null;
+    this.hostInfo = null;
     if (!this.adapter) return;
     this.themeSync?.setBridge(false, null);
     this.workspaceSync?.setBridge(false, null);
@@ -1093,7 +1102,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
         this.shellLoadStartedAt = null;
         this.clearWatchdog();
         this.log("dshChat.shell.ready", { elapsedMs: this.lastShellReadyMs });
-        if (this.adapter) {
+        if (this.adapter && this.hostInfo) {
           this.postState({
             status: "connected",
             url: this.chooseFrameUrl(this.adapter),

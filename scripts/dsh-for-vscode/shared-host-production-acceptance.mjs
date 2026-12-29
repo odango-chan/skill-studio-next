@@ -1202,8 +1202,10 @@ async function waitForFrameVisible(port, timeoutMs = 120_000) {
   return await waitFor(
     async () => {
       const facts = await windowFacts(port, true);
-      return facts?.view?.connected && facts.view.rendered && facts.view.frameLoaded
-        ? await windowFacts(port)
+      if (!facts?.view?.connected || !facts.view.rendered || !facts.view.frameLoaded) return null;
+      const verified = await windowFacts(port);
+      return verified?.view?.connected && verified.view.rendered && verified.view.frameLoaded
+        ? verified
         : null;
     },
     timeoutMs,
@@ -1990,8 +1992,10 @@ async function main() {
           async () => {
             const facts = await windowFacts(portA, true);
             lastSessionFacts = facts;
-            return facts?.view?.lastSessionRestoreStatus === "confirmed"
-              ? await windowFacts(portA)
+            if (facts?.view?.lastSessionRestoreStatus !== "confirmed") return null;
+            lastSessionFacts = await windowFacts(portA);
+            return lastSessionFacts?.view?.lastSessionRestoreStatus === "confirmed"
+              ? lastSessionFacts
               : null;
           },
           60_000,
@@ -2017,7 +2021,7 @@ async function main() {
         otherFacts.view.frameLoaded === true &&
         otherFacts.workspaceSync?.state === "SYNCED" &&
         otherFacts.record?.activeSessionId === cycleBeforeB?.record?.activeSessionId &&
-        otherFacts.record?.workspacePath === cycleBeforeB?.record?.workspacePath &&
+        otherFacts.record?.workspaceCwd === cycleBeforeB?.record?.workspaceCwd &&
         otherFacts.workspaceSync?.targetPath === cycleBeforeB?.workspaceSync?.targetPath &&
         otherFacts.workspaceSync?.lastAck?.cwd === cycleBeforeB?.workspaceSync?.lastAck?.cwd;
       const leaseAdoptionMs = frameFacts.view.leaseAdoptionMs;
@@ -2130,6 +2134,7 @@ async function main() {
         clientLoop: gaps?.clientEventLoopDelay,
         serverLoop: gaps?.serverEventLoopDelay,
       });
+      const traces = sample.adapterRequestTraces;
       const timing = {
         cycle,
         leaseAdoptionMs,
@@ -2137,6 +2142,12 @@ async function main() {
         warmAttachMs,
         shellReadyMs: sample.shellReadyMs,
         shellReadyTotalMs,
+        frameLoadMs: sample.frameLoadMs,
+        frameVisibleMs,
+        sessionRestoreMs: sample.sessionRestoreMs,
+        workspaceAckAfterFrameMs: sample.workspaceAckAfterFrameMs,
+        documents: sample.adapterTraffic?.documentRequests,
+        aborted: traces.filter((t) => t.outcome === "downstream-aborted").length,
         register: phases(
           registrationTransportTiming,
           supervisorRegistration?.rpcServerTiming,

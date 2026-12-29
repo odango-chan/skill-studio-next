@@ -180,13 +180,28 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
       }),
     });
 
+    const assignHtml = vi.fn();
+    const postMessage = vi.fn(async (_message: unknown) => true);
+    view.webview = {
+      cspSource: "",
+      postMessage,
+      set html(value: string) {
+        assignHtml(value);
+      },
+    } as never;
+    view.rendered = true;
     const result = await view.connect({ reason: "adapter-port-fast-path" });
+    expect(assignHtml).not.toHaveBeenCalled();
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "connected", url: adapter.frameUrl }),
+    );
     expect(result.error).toBeUndefined();
     expect(view.isConnected()).toBe(true);
     expect(manager.touchRecord).toHaveBeenCalledWith({ adapterPort: 42000 });
 
     persist.resolve(null);
     await Promise.resolve();
+    view.dispose();
   });
 
   it("measures each shell document once and ignores stale or duplicate ready messages", async () => {
