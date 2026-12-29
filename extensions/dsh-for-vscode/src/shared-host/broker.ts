@@ -93,19 +93,15 @@ function unavailable(response: http.ServerResponse): void {
 
 // Keep DSH bytes and execution order intact. A long loader callback includes
 // plugin evaluation; delaying or rewriting that script here can break startup.
-// RC1 loads at least nine plugin bundles in a repeatable order. Four entries
-// evicted the first scripts before the next reload. Allow more small scripts
-// within the original 8 MiB retained limit and four concurrent collectors.
+// Keep at most four complete gzip bodies per Host generation. The raw request
+// target, lease cookie and response headers never enter the table.
 const MAX_SCRIPT_BYTES = 2 * 1024 * 1024;
-const MAX_CACHED_BYTES = 8 * 1024 * 1024;
-const MAX_SCRIPTS = 16;
-const MAX_COLLECTORS = 4;
+const MAX_SCRIPTS = 4;
 const SCRIPT_RESULT = "x-ssn-script-reuse";
 
 export class PluginScripts {
   private readonly bodies = new Map<string, Buffer>();
   private collecting = 0;
-  private cachedBytes = 0;
 
   // Always ask the current Host first. Its fresh status, policy and headers
   // decide whether a previous representation of this immutable URL is usable.
@@ -154,7 +150,7 @@ export class PluginScripts {
       source.destroy();
       return true;
     }
-    if (this.collecting >= MAX_COLLECTORS) return false;
+    if (this.collecting >= MAX_SCRIPTS) return false;
     this.collecting += 1;
     headers[SCRIPT_RESULT] = "miss";
     const chunks: Buffer[] = [];
@@ -169,16 +165,11 @@ export class PluginScripts {
     });
     source.once("end", () => {
       if (!source.complete || !bytes || bytes > MAX_SCRIPT_BYTES) return;
-      // Two windows can finish collecting the same immutable revision.
-      if (this.bodies.has(key)) return;
-      while (this.bodies.size >= MAX_SCRIPTS || this.cachedBytes + bytes > MAX_CACHED_BYTES) {
-        const oldest = this.bodies.entries().next();
-        if (oldest.done) return;
-        this.bodies.delete(oldest.value[0]);
-        this.cachedBytes -= oldest.value[1].length;
+      if (this.bodies.size >= MAX_SCRIPTS) {
+        const oldest = this.bodies.keys().next().value;
+        if (oldest !== undefined) this.bodies.delete(oldest);
       }
       this.bodies.set(key, Buffer.concat(chunks, bytes));
-      this.cachedBytes += bytes;
     });
     return false;
   }

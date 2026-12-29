@@ -116,10 +116,7 @@ async function makeFakeBackend(
         "content-encoding": "gzip",
         vary: "Accept-Encoding",
       });
-      const large = request.url.includes("rev=large-");
-      response.write(
-        large ? gzipSync(Buffer.alloc(1_800_000), { level: 0 }) : gzipSync("/* test plugin */"),
-      );
+      response.write(gzipSync("/* test plugin */"));
       response.end();
       return;
     }
@@ -656,18 +653,9 @@ describe("SharedHostSupervisor production ownership", () => {
       });
       expect(result.status).toBe(status);
       const body = await result.text();
-      if (rev.startsWith("large-")) expect(body.length).toBe(1_800_000);
-      else if (status === 200) expect(body).toBe("/* test plugin */");
+      if (status === 200) expect(body).toBe("/* test plugin */");
       return result.headers.get("x-ssn-script-reuse");
     };
-    // Replay the RC1 access order. A four-entry FIFO missed every request.
-    const bundleIds = Array.from({ length: 9 }, (_, i) => `bundle-${i}`);
-    for (const id of bundleIds) expect(await script(id)).toBe("miss");
-    for (const id of bundleIds) expect(await script(id)).toBe("hit");
-    // The fifth incompressible 1.8 MB body crosses the 8 MiB budget.
-    for (let i = 0; i < 5; i++) expect(await script(`large-${i}`)).toBe("miss");
-    expect(await script("large-4")).toBe("hit");
-    expect(await script("large-0")).toBe("miss");
     expect(await script("1")).toBe("miss");
     expect(await script("1")).toBe("hit");
     expect(await script("1", "invalid=1", 503)).toBeNull();

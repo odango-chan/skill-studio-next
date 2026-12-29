@@ -1174,12 +1174,40 @@ async function openChat(port) {
   );
 }
 
+// Put the missing readiness conditions before long trace arrays. The console
+// truncates step details, and raw window facts include paths and Session IDs.
+function reportReadiness(facts, root, since, hostId, sessionId) {
+  const directory = path.join(acceptanceRoot, "user-data", "User", "globalStorage", extensionId);
+  const ws = facts?.workspaceSync;
+  const view = facts?.view;
+  const details = restoreFailureFacts(path.join(directory, "shared-host"), since, facts, view);
+  const summary = {
+    connected: view?.connected,
+    rendered: view?.rendered,
+    loaded: view?.frameLoaded,
+    status: details.status,
+    observed: details.observed,
+    workspace: ws?.state,
+    verified: ws?.verified,
+    ack: ws?.lastAck?.status,
+    pathMatches: samePathText(ws?.dshPath, root),
+    hostMatches: hostId ? facts?.record?.instanceId === hostId : undefined,
+    sessionMatches: sessionId ? facts?.record?.activeSessionId === sessionId : undefined,
+    syncMatches: Boolean(ws?.dshSessionId && ws.dshSessionId === facts?.record?.activeSessionId),
+  };
+  artifacts.failedReadiness = { summary, details };
+  console.log("READINESS", JSON.stringify(summary));
+  console.log("READINESS_HTTP", JSON.stringify(details.brokerErrors));
+  console.log("READINESS_REQUESTS", JSON.stringify(details.requests));
+}
+
 async function waitForChatReady(
   port,
   expectedRoot,
   timeoutMs = Number(process.env.SSN_ACCEPTANCE_CHAT_TIMEOUT_MS || 180_000),
 ) {
   const expected = canonicalPathText(expectedRoot);
+  const since = Date.now();
   let lastFacts = null;
   try {
     return await waitFor(
@@ -1207,7 +1235,8 @@ async function waitForChatReady(
       600,
     );
   } catch (error) {
-    throw new Error(`${String(error)}; lastFacts=${JSON.stringify(safe(lastFacts))}`);
+    reportReadiness(lastFacts, expectedRoot, since);
+    throw error;
   }
 }
 
@@ -2904,6 +2933,7 @@ async function main() {
       );
     }
     assert(Number.isInteger(crashServicePid), "no host service PID for crash test");
+    const crashAt = Date.now();
     process.kill(crashServicePid);
     const recoveredState = await waitForState(
       stateFile,
@@ -2930,7 +2960,12 @@ async function main() {
       120_000,
       "Window A automatic Session restore after Host crash",
       700,
-    );
+    ).catch(async (error) => {
+      const facts = await windowFacts(portA).catch(() => null);
+      const expected = beforeCrashA.record?.activeSessionId;
+      reportReadiness(facts, projectA2, crashAt, recoveredState.host.instanceId, expected);
+      throw error;
+    });
     const recoveredB = await waitFor(
       async () => {
         const facts = await windowFacts(portB);
@@ -2947,7 +2982,12 @@ async function main() {
       120_000,
       "Window B automatic Session restore after Host crash",
       700,
-    );
+    ).catch(async (error) => {
+      const facts = await windowFacts(portB).catch(() => null);
+      const expected = beforeCrashB.record?.activeSessionId;
+      reportReadiness(facts, projectB, crashAt, recoveredState.host.instanceId, expected);
+      throw error;
+    });
     const recoveryPassed =
       recoveredState.host.instanceId !== beforeCrashState.host.instanceId &&
       recoveredA.workspaceSync?.verified === true &&
