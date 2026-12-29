@@ -774,11 +774,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
             ? rememberedPort
             : undefined;
       adapter = await startLocalAdapter({
-        host: {
-          authority: authenticated.authority,
-          port: authenticated.port,
-          cookie: authenticated.cookie,
-        },
+        // Keep the live broker cookie accessor through lease recovery.
+        host: authenticated,
         token: randomBytes(12).toString("hex"),
         preferredPort,
         log: (event, data) => this.log(`adapter.${event}`, data),

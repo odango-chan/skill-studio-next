@@ -20,7 +20,6 @@ import {
   MANAGED_PROFILE,
   OWNER_ID,
   RECORD_SCHEMA,
-  type RedeemedHost,
   type StopResult,
 } from "../instance/contracts.js";
 import type { DshHostManager } from "../instance/host-manager.js";
@@ -35,6 +34,7 @@ import type {
 } from "../instance/manager.js";
 import { sessionStoreContains } from "../instance/session-store.js";
 import type { PluginStatus } from "../plugins/plugin-manager.js";
+import type { AuthenticatedHost } from "../transport/dsh-auth.js";
 import type { SharedHostChangeEvent, SharedHostClient } from "./client.js";
 import type {
   SharedHostPluginResult,
@@ -79,6 +79,7 @@ export class SharedHostWindowManager implements DshHostManager {
   private readonly now: () => number;
   private readonly windowState: SharedHostWindowStoredState;
   private readonly listeners = new Set<(event: SharedHostChangeEvent) => void>();
+  private attachment = 0;
   private validatedSessionId: string | null = null;
 
   constructor(options: SharedHostWindowManagerOptions) {
@@ -142,6 +143,7 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async ensureInstance(): Promise<ManagerHostInfo> {
+    const attachment = ++this.attachment;
     const startedAt = Date.now();
     this.lastError = null;
     try {
@@ -150,10 +152,20 @@ export class SharedHostWindowManager implements DshHostManager {
         fs: this.options.workspaceRootFs,
       });
       const usableRoot = inspection.state === "ACTIVE_ROOT_VALID" ? inspection.activeRoot : null;
+      const preferredSessionId = this.windowState.activeSessionId;
       const context = await this.client.ensureWindowContext({
-        preferredSessionId: this.windowState.activeSessionId,
+        preferredSessionId,
         workspacePath: usableRoot,
       });
+      // A successful reply may already be obsolete at the point of publication.
+      this.client.requireCurrentWindow(context);
+      if (
+        attachment !== this.attachment ||
+        activeRoot !== (this.options.getActiveWorkspaceRoot?.() ?? null) ||
+        preferredSessionId !== this.windowState.activeSessionId
+      ) {
+        throw new Error("window attachment superseded");
+      }
       const { host, session } = context;
       this.checkHostVersion(host);
       const broker = this.client.broker();
@@ -184,6 +196,7 @@ export class SharedHostWindowManager implements DshHostManager {
         started: previousInstanceId !== host.instanceId,
       };
     } catch (error) {
+      if (attachment !== this.attachment) throw error;
       const message = error instanceof Error ? error.message : String(error);
       this.lastError = message;
       this.lastEnsureElapsedMs = Math.max(0, Date.now() - startedAt);
@@ -195,18 +208,34 @@ export class SharedHostWindowManager implements DshHostManager {
     }
   }
 
-  async authenticate(): Promise<RedeemedHost | null> {
-    const broker = this.client.broker();
-    if (broker === null) return null;
+  async authenticate(): Promise<AuthenticatedHost | null> {
+    const client = this.client;
+    const broker = client.broker();
+    const owner = client.statusSnapshot();
+    if (broker === null || !owner?.host) return null;
+    const generation = owner.host.generation;
     return {
       port: broker.port,
       authority: broker.authority,
-      cookie: broker.cookie,
+      // A recovered lease rotates its cookie even when DSH never restarted.
+      // Follow the rotation without reloading Chat. Never forward credentials
+      // to an old endpoint after the supervisor or Host has changed.
+      get cookie() {
+        const current = client.broker();
+        const status = client.statusSnapshot();
+        return current?.authority === broker.authority &&
+          current.port === broker.port &&
+          status?.supervisorId === owner.supervisorId &&
+          status.host?.generation === generation
+          ? current.cookie
+          : "";
+      },
       source: "shared-host-broker",
     };
   }
 
   async stop(reason = "stop-command"): Promise<StopResult> {
+    this.attachment++;
     try {
       const result = await this.client.stopHost();
       if (result.exitConfirmed) {
@@ -245,10 +274,10 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async restart(): Promise<ManagerHostInfo> {
+    const attachment = ++this.attachment;
     const host = await this.client.restartHost();
     this.checkHostVersion(host);
-    const broker = this.client.broker();
-    if (broker === null) throw new Error("shared-host broker disappeared during restart");
+    const owner = this.client.statusSnapshot()?.supervisorId;
     const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
     const inspection = inspectActiveWorkspaceRoot(activeRoot, {
       fs: this.options.workspaceRootFs,
@@ -258,6 +287,17 @@ export class SharedHostWindowManager implements DshHostManager {
       preferredSessionId: this.windowState.activeSessionId,
       workspacePath: usableRoot,
     });
+    const broker = this.client.broker();
+    const status = this.client.statusSnapshot();
+    if (
+      !broker ||
+      attachment !== this.attachment ||
+      status?.supervisorId !== owner ||
+      status?.host?.generation !== host.generation ||
+      activeRoot !== (this.options.getActiveWorkspaceRoot?.() ?? null)
+    ) {
+      throw new Error("window restart superseded");
+    }
     this.validatedSessionId = session.sessionId;
     this.setWindowState({ activeSessionId: session.sessionId });
     this.record = this.buildRecord(host, broker, session.sessionId, usableRoot);
@@ -271,6 +311,7 @@ export class SharedHostWindowManager implements DshHostManager {
   }
 
   async dispose(): Promise<void> {
+    this.attachment++;
     this.ownsHost = false;
     // VS Code deactivates the extension both on reload and on real close.
     await this.client.release({ allowReload: true });

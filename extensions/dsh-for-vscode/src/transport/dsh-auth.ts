@@ -98,6 +98,12 @@ export function request(
         headers,
       },
       (response) => {
+        // A reset after headers is reported on the response. A stranded GET
+        // would block the supervisor tick as well as the adapter health check.
+        response.once("error", reject);
+        response.once("close", () => {
+          if (!response.complete) reject(new Error("incomplete DSH response"));
+        });
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
         response.on("end", () =>

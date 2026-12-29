@@ -25,7 +25,6 @@ import {
   hiddenForWorkspace,
   shouldRevealChatOnStartup,
 } from "./chat/startup-visibility.js";
-import type { DshHostManager } from "./instance/host-manager.js";
 import type { ManagedPluginAction } from "./instance/manager.js";
 import { deriveWindowIdentity } from "./instance/window-identity.js";
 import { LocaleSync } from "./locale/sync.js";
@@ -36,7 +35,6 @@ import { SharedHostClient } from "./shared-host/client.js";
 import { SharedHostWindowManager } from "./shared-host/window-manager.js";
 import { THEME_METRICS_REQUEST } from "./theme/protocol.js";
 import { ThemeSync } from "./theme/sync.js";
-import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { WorkspaceSync } from "./workspace/sync.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
 import { WorkspaceBinding } from "./workspace/workspace-binding.js";
@@ -199,7 +197,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowProcessId: process.pid,
     log,
   });
-  const manager: DshHostManager = new SharedHostWindowManager({
+  const manager = new SharedHostWindowManager({
     globalStoragePath: context.globalStorageUri.fsPath,
     windowId: windowIdentity.id,
     windowSessionId: windowIdentity.sessionId,
@@ -318,17 +316,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       previouslyHidden = hidden;
       saveVisibility();
     },
-    authenticate: async (): Promise<AuthenticatedHost | null> => {
-      const host = await manager.authenticate();
-      return host
-        ? {
-            port: host.port,
-            authority: host.authority,
-            cookie: host.cookie,
-            source: host.source ?? "launch-token",
-          }
-        : null;
-    },
+    authenticate: () => manager.authenticate(),
     getAdapterPort: () =>
       Number(vscode.workspace.getConfiguration("skillStudio.dshChat").get("adapterPort", 0)),
     themeSync,

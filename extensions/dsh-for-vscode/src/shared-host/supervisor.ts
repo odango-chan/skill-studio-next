@@ -1533,9 +1533,15 @@ export class SharedHostSupervisor {
           },
         },
         (response) => {
+          response.once("error", () => finish(false));
+          response.once("close", () => {
+            if (!response.complete) finish(false);
+          });
           response.resume();
           response.on("end", () =>
-            finish(response.statusCode === 202 || response.statusCode === 204),
+            finish(
+              response.complete && (response.statusCode === 202 || response.statusCode === 204),
+            ),
           );
         },
       );

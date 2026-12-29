@@ -3,7 +3,8 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DshChatView } from "../../src/chat/chat-view.js";
 import type { InstanceRecord, StopResult } from "../../src/instance/contracts.js";
 import type { ManagerHostInfo } from "../../src/instance/manager.js";
 import {
@@ -26,6 +27,13 @@ import { readSharedHostState, sharedHostStateFile } from "../../src/shared-host/
 import type { SharedHostHostBackend } from "../../src/shared-host/supervisor.js";
 import { SharedHostSupervisor } from "../../src/shared-host/supervisor.js";
 
+import { SharedHostWindowManager } from "../../src/shared-host/window-manager.js";
+import { startLocalAdapter } from "../../src/transport/local-adapter.js";
+
+vi.mock("vscode", () => ({
+  version: "1.0.0",
+  ExtensionMode: { Production: 1, Development: 2, Test: 3 },
+}));
 const tempRoots: string[] = [];
 const supervisors: SharedHostSupervisor[] = [];
 const servers: http.Server[] = [];
@@ -454,32 +462,148 @@ describe("Shared Host handoff and transport", () => {
     expect(stateFor(root).leases.map((lease) => lease.leaseId)).toEqual([current.leaseId]);
   });
 
-  it("releases a late registration reply without adopting it", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-late-reply-"));
+  it.each([true, false])(
+    "releases late registration with the requested reload policy (%s)",
+    async (allowReload) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-late-reply-"));
+      tempRoots.push(root);
+      await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
+      const client = new SharedHostClient({
+        ...configFor(root),
+        windowId: "late",
+        env: { VSCODE_PID: String(process.pid) },
+      });
+      if (allowReload) await client.ensureHost();
+      const other = allowReload ? null : await register(root, "other");
+      const hooks = client as unknown as {
+        callRegister(state: SharedHostState): Promise<SharedHostRegistration>;
+        scheduleRecovery(): Promise<void>;
+      };
+      const send = hooks.callRegister.bind(client);
+      const received = barrier();
+      const resume = barrier();
+      hooks.callRegister = async (state) => {
+        const response = await send(state);
+        received.open();
+        await resume.ready;
+        return response;
+      };
+      const pending = allowReload ? hooks.scheduleRecovery() : client.ensureRegistered();
+      await received.ready;
+      await client.release({ allowReload });
+      resume.open();
+      if (other) {
+        await expect(pending).rejects.toMatchObject({ code: "CLOSED" });
+        expect(stateFor(root).leases.map((l) => l.leaseId)).toEqual([other.leaseId]);
+      } else {
+        await pending;
+        expect(stateFor(root).leases).toHaveLength(0);
+        expect((await register(root, "late")).status.host?.instanceId).toBe("fake-host-1");
+      }
+      expect(client.debugLease()).toBeNull();
+    },
+  );
+
+  it.each(["host", "lease", "workspace"])(
+    "discards an old success after a %s handoff",
+    async (change) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-context-"));
+      tempRoots.push(root);
+      await startSupervisor(root, await makeFakeBackend(path.join(root, "home")), {
+        renewIntervalMs: 60_000,
+      });
+      const client = new SharedHostClient({ ...configFor(root), windowId: "context" });
+      let folder = root;
+      const manager = new SharedHostWindowManager({
+        ...configFor(root),
+        windowId: "context",
+        client,
+        workspaceFolders: [root],
+        getActiveWorkspaceRoot: () => folder,
+      });
+      const received = barrier();
+      const resume = barrier();
+      const hooks = client as unknown as {
+        callRpc(state: SharedHostState, method: string, ...args: unknown[]): Promise<unknown>;
+        scheduleRecovery(): Promise<void>;
+      };
+      const send = hooks.callRpc.bind(client);
+      let first = true;
+      hooks.callRpc = async (state, method, ...args) => {
+        const reply = await send(state, method, ...args);
+        if (first && method === "ensure-window") {
+          first = false;
+          received.open();
+          await resume.ready;
+        }
+        return reply;
+      };
+      try {
+        const pending = manager.ensureInstance();
+        await received.ready;
+        if (change === "host") await client.restartHost();
+        if (change === "lease") await hooks.scheduleRecovery();
+        if (change === "workspace") {
+          folder = path.join(root, "next");
+          fs.mkdirSync(folder);
+          await manager.ensureInstance();
+        }
+        resume.open();
+        await expect(pending).rejects.toThrow(/superseded|no longer current|lease changed/);
+        expect(client.statusSnapshot()?.host?.generation).toBe(stateFor(root).hostGeneration);
+        expect(client.statusSnapshot()?.leases[0]?.leaseId).toBe(client.debugLease()?.leaseId);
+        if (change === "workspace") expect(manager.record?.workspaceCwd).toBe(folder);
+        else expect(manager.record).toBeNull();
+      } finally {
+        resume.open();
+        await client.dispose();
+      }
+    },
+  );
+
+  it("settles truncated health probes and falls back after a truncated shutdown reply", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-health-"));
     tempRoots.push(root);
-    await startSupervisor(root, await makeFakeBackend(path.join(root, "home")));
-    const other = await register(root, "other");
-    const client = new SharedHostClient({ ...configFor(root), windowId: "late" });
-    const hooks = client as unknown as {
-      callRegister(state: SharedHostState): Promise<SharedHostRegistration>;
+    const fake = await makeFakeBackend(path.join(root, "home"));
+    const supervisor = await startSupervisor(root, fake, { healthIntervalMs: 60_000 });
+    const { leaseId } = await register(root);
+    await rpc(root, "ensure-host", { leaseId });
+    let shutdownRequests = 0;
+    const server = http.createServer((req, res) => {
+      if (req.method === "POST") shutdownRequests++;
+      res.writeHead(req.method === "POST" ? 202 : 200, { "content-length": 100 });
+      res.write("partial", () => setImmediate(() => res.destroy()));
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("no test port");
+    const hooks = supervisor as unknown as {
+      hostAuth: { port: number; authority: string; cookie: string };
+      nextHealthAt: number;
+      tick(): Promise<void>;
+      tickBusy: boolean;
     };
-    const send = hooks.callRegister.bind(client);
-    const received = barrier();
-    const resume = barrier();
-    hooks.callRegister = async (state) => {
-      const response = await send(state);
-      received.open();
-      await resume.ready;
-      return response;
+    hooks.hostAuth = {
+      ...hooks.hostAuth,
+      port: address.port,
+      authority: `127.0.0.1:${address.port}`,
     };
-    const pending = client.ensureRegistered();
-    await received.ready;
-    await client.dispose();
-    resume.open();
-    await expect(pending).rejects.toMatchObject({ code: "CLOSED" });
-    expect(client.debugLease()).toBeNull();
-    expect(stateFor(root).leases.map((l) => l.leaseId)).toEqual([other.leaseId]);
-  });
+    const adapter = await startLocalAdapter({ host: hooks.hostAuth, token: "health-test" });
+    try {
+      expect((await adapter.health({ fresh: true })).ok).toBe(false);
+      hooks.nextHealthAt = 0;
+      await hooks.tick();
+      expect(hooks.tickBusy).toBe(false);
+      await expect(rpc(root, "stop-host", { leaseId })).resolves.toMatchObject({
+        result: { exitConfirmed: true },
+      });
+      expect(shutdownRequests).toBe(1);
+      expect(fake.backend.stopCalls).toBe(1);
+    } finally {
+      adapter.dispose();
+    }
+  }, 10_000);
 
   it.each(["renew", "restart-host", "status"])(
     "handles interrupted %s without replaying mutations",
@@ -494,7 +618,7 @@ describe("Shared Host handoff and transport", () => {
         let body = "";
         for await (const chunk of req) body += chunk;
         calls.push(JSON.parse(body).method);
-        if (method === "renew") {
+        if (method !== "restart-host") {
           res.writeHead(200, { "content-length": 100 });
           res.write('{"ok":', () => setImmediate(() => res.destroy()));
         } else {
@@ -505,8 +629,25 @@ describe("Shared Host handoff and transport", () => {
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("no test port");
+      const manager = new SharedHostWindowManager({
+        ...configFor(root),
+        client,
+        windowId: "interrupted",
+        workspaceFolders: [root],
+        getActiveWorkspaceRoot: () => root,
+      });
+      const view = new DshChatView({
+        context: { extension: { packageJSON: { version: "0.1.0" } } } as never,
+        manager,
+        binding: { snapshot: () => ({}) } as never,
+        output: { appendLine: () => {} } as never,
+        log: () => {},
+        authenticate: () => manager.authenticate(),
+      });
       try {
-        await client.ensureRegistered();
+        if (method === "restart-host") await client.ensureRegistered();
+        else expect(await view.connect()).toHaveProperty("baseUrl");
+        const adapter = view.adapter;
         const before = client.debugLease()?.leaseId;
         const hooks = client as unknown as {
           lease: { broker: { port: number } };
@@ -524,9 +665,13 @@ describe("Shared Host handoff and transport", () => {
           }
           expect((await client.getStatus()).leases).toHaveLength(1);
           expect(client.debugLease()?.leaseId).not.toBe(before);
+          expect(view.adapter).toBe(adapter);
+          expect(await adapter?.health({ fresh: true })).toMatchObject({ ok: true, status: 200 });
+          expect(fake.backend.ensureCalls).toBe(1);
         }
         expect(calls).toEqual([method]);
       } finally {
+        view.dispose();
         await client.dispose();
       }
     },

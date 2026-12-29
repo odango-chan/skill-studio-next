@@ -150,6 +150,7 @@ export class SharedHostClient {
   private lastHostLifecycle: string | null = null;
   private hostRequested = false;
   private closed = false;
+  private releaseParams: Record<string, unknown> = {};
   private registerInFlight: Promise<void> | null = null;
   private lastRegistrationTransportTiming: RpcTransportTiming | null = null;
   private lastWindowContextTransportTiming: RpcTransportTiming | null = null;
@@ -583,9 +584,11 @@ export class SharedHostClient {
     if (this.closed) {
       // A register already sent at deactivation may still succeed. Retire only
       // that lease on its issuing supervisor. Never renew it or register again.
-      await this.callRpc(state, "release", registration.leaseId, {}, 5_000).catch((error) => {
-        this.log("late-release-failed", { error: String(error) });
-      });
+      await this.callRpc(state, "release", registration.leaseId, this.releaseParams, 5_000).catch(
+        (error) => {
+          this.log("late-release-failed", { error: String(error) });
+        },
+      );
       this.requireOpen();
     }
     this.lease = {
@@ -597,7 +600,7 @@ export class SharedHostClient {
     };
     this.recoveryFailures = 0;
     this.startRenewal(registration.renewIntervalMs);
-    this.observeStatus(registration.status, true);
+    this.observeStatus(registration.status, this.lastStatus === null);
     this.log("registered", {
       leaseId: registration.leaseId,
       supervisorGeneration: state.supervisorGeneration,
@@ -630,7 +633,6 @@ export class SharedHostClient {
         };
         if (this.lease === renewing) {
           this.lease.expiresAtMs = this.now() + this.lease.leaseTtlMs;
-          this.lastStatus = value.status;
           this.observeStatus(value.status, false);
         }
         this.recoveryFailures = 0;
@@ -665,6 +667,7 @@ export class SharedHostClient {
         await this.ensureRegistered();
         if (this.hostRequested) await this.ensureHost();
       } catch (error) {
+        if (this.closed) return;
         this.log("recovery-failed", { error: String(error) });
         setTimeout(() => void this.scheduleRecovery(), 1_000 * this.recoveryFailures).unref?.();
       }
@@ -682,6 +685,9 @@ export class SharedHostClient {
     const previousLifecycle = this.lastHostLifecycle;
     const generation = status.host?.generation ?? null;
     const lifecycle = status.host?.lifecycle ?? "stopped";
+    const replaced =
+      this.lastStatus !== null && this.lastStatus.supervisorId !== status.supervisorId;
+    if (!replaced && generation !== null && generation < (previousGeneration ?? 0)) return;
     if (status.host?.manualStop === true) {
       // An explicit Stop belongs to the Host, not to this client's background
       // recovery. A later user reconnect/ensure is what may start it again.
@@ -694,7 +700,7 @@ export class SharedHostClient {
     const restarted =
       generation !== null &&
       previousGeneration !== null &&
-      generation > previousGeneration &&
+      (replaced || generation > previousGeneration) &&
       lifecycle === "running";
     const becameReady = previousLifecycle !== "running" && lifecycle === "running";
     const becameUnavailable =
@@ -913,7 +919,13 @@ export class SharedHostClient {
         stoppedAt: null,
       };
       try {
-        return await this.callRpc(state, method, lease.leaseId, params, timeoutMs);
+        const reply = await this.callRpc(state, method, lease.leaseId, params, timeoutMs);
+        // The supervisor can finish before a handoff while its response arrives
+        // afterwards. Never publish that reply into the replacement lease.
+        if (this.lease !== lease) {
+          throw new SharedHostClientError("SUPERSEDED", "lease changed during shared-host RPC");
+        }
+        return reply;
       } catch (error) {
         const stale =
           error instanceof RpcError &&
@@ -955,6 +967,18 @@ export class SharedHostClient {
     return value.host;
   }
 
+  requireCurrentWindow(context: SharedHostWindowContext): void {
+    const { host, status } = context;
+    if (
+      status.supervisorId !== this.lease?.supervisorId ||
+      !status.leases.some((entry) => entry.leaseId === this.lease?.leaseId) ||
+      host.generation < (this.lastHostGeneration ?? 0) ||
+      (host.generation === this.lastHostGeneration && this.lastStatus?.host?.manualStop)
+    ) {
+      throw new SharedHostClientError("SUPERSEDED", "window attachment is no longer current");
+    }
+  }
+
   async ensureWindowContext(input: {
     preferredSessionId?: string | null;
     workspacePath?: string | null;
@@ -968,6 +992,7 @@ export class SharedHostClient {
       },
       SHARED_HOST_START_TIMEOUT_MS,
     )) as SharedHostWindowContext;
+    this.requireCurrentWindow(value);
     this.observeStatus(value.status, false);
     return value;
   }
@@ -1036,6 +1061,9 @@ export class SharedHostClient {
   async release(options: { allowReload?: boolean } = {}): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    if (options.allowReload) {
+      this.releaseParams = { allowReload: true, mainPid: Number(this.env.VSCODE_PID) || null };
+    }
     this.clearRenewal();
     const lease = this.lease;
     this.lease = null;
@@ -1044,10 +1072,7 @@ export class SharedHostClient {
       if (lease === null) return;
       const state = readSharedHostState(this.options.globalStoragePath);
       if (state.status === "ok" && state.value !== undefined) {
-        const params = options.allowReload
-          ? { allowReload: true, mainPid: Number(this.env.VSCODE_PID) || null }
-          : {};
-        await this.callRpc(state.value, "release", lease.leaseId, params, 5_000);
+        await this.callRpc(state.value, "release", lease.leaseId, this.releaseParams, 5_000);
       }
     } catch (error) {
       this.log("release-failed", { error: String(error) });
