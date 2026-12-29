@@ -784,10 +784,10 @@ async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
   }
 }
 
-async function windowFacts(port) {
+async function windowFacts(port, passive = false) {
   return await evaluateHost(
     port,
-    `const d=await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
+    `const v=h.view;const d=${passive} ? {connected:Boolean(v.adapter&&v.hostInfo),rendered:v.rendered,frameLoaded:v.frameLoaded,lastShellReadyAt:v.lastShellReadyAt,lastSessionRestoreStatus:v.lastSessionRestoreStatus} : await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
     20_000,
   );
 }
@@ -1189,7 +1189,7 @@ function findDshLauncher() {
 async function waitForShellReady(port, timeoutMs = 120_000) {
   return await waitFor(
     async () => {
-      const facts = await windowFacts(port);
+      const facts = await windowFacts(port, true);
       return typeof facts?.view?.lastShellReadyAt === "number" ? facts : null;
     },
     timeoutMs,
@@ -1201,8 +1201,10 @@ async function waitForShellReady(port, timeoutMs = 120_000) {
 async function waitForFrameVisible(port, timeoutMs = 120_000) {
   return await waitFor(
     async () => {
-      const facts = await windowFacts(port);
-      return facts?.view?.connected && facts.view.rendered && facts.view.frameLoaded ? facts : null;
+      const facts = await windowFacts(port, true);
+      return facts?.view?.connected && facts.view.rendered && facts.view.frameLoaded
+        ? await windowFacts(port)
+        : null;
     },
     timeoutMs,
     "Chat Webview frame visible",
@@ -1986,9 +1988,11 @@ async function main() {
       try {
         sessionFacts = await waitFor(
           async () => {
-            const facts = await windowFacts(portA);
+            const facts = await windowFacts(portA, true);
             lastSessionFacts = facts;
-            return facts?.view?.lastSessionRestoreStatus === "confirmed" ? facts : null;
+            return facts?.view?.lastSessionRestoreStatus === "confirmed"
+              ? await windowFacts(portA)
+              : null;
           },
           60_000,
           `warm reload ${cycle}: Session restore confirmed`,
