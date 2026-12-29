@@ -68,6 +68,27 @@ describe("DshInstanceManager", () => {
     for (const storage of storages.splice(0)) fs.rmSync(storage, { recursive: true, force: true });
   });
 
+  it("refuses obsolete or unknown DSH before launch and probes on retry", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const spawnProcess = vi.fn();
+    const probe = vi.fn().mockResolvedValueOnce("0.3.0").mockResolvedValueOnce(null);
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        probeDshVersion: probe,
+        spawnProcess: spawnProcess as never,
+      }),
+    );
+    managers.push(manager);
+    await expect(manager.ensureInstance()).rejects.toThrow("Found 0.3.0");
+    await expect(manager.ensureInstance()).rejects.toThrow("Found unknown");
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+
   it("starts one isolated instance and records a complete identity", async () => {
     const child = new FakeChildProcess(4242);
     const storage = tempDirectory();
@@ -102,6 +123,7 @@ describe("DshInstanceManager", () => {
     const record = manager.record;
     expect(record).toMatchObject({
       schema: 2,
+      dshVersion: "0.4.0-rc.1",
       owner: "odango-chan.skill-studio-dsh",
       windowId: "window-a",
       state: INSTANCE_STATE.RUNNING,
@@ -213,6 +235,7 @@ describe("DshInstanceManager", () => {
     const adopted = await manager.adopt();
     expect(adopted.status).toBe("adopted");
     expect(manager.record?.instanceId).toBe("adoptme");
+    expect(manager.record?.dshVersion).toBe(record.dshVersion);
     expect(manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
     expect(manager.ownsHost).toBe(true);
   });

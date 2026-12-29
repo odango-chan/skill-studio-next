@@ -5,9 +5,7 @@ import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  MINIMUM_DSH_VERSION,
-} from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
+import { MINIMUM_DSH_VERSION } from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
 import { detectDshVersion } from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
 import {
   isProbeFailed,

@@ -566,6 +566,12 @@ describe("SharedHostSupervisor production ownership", () => {
           res.writeHead(403).end();
           return;
         }
+        if (url === "/plugins/partial") {
+          res.writeHead(200, { "content-length": 100 });
+          res.write("incomplete", () => res.destroy());
+          return;
+        }
+        if (url === "/plugins/rotated" && active) active = { ...active, cookie: "test=rotated" };
         if (url === "/plugins/replaced" && active)
           active = { ...active, scripts: new PluginScripts() };
         if (url === "/plugins/revoked") active = null;
@@ -608,10 +614,22 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(await request("/plugins/denied")).toBe(403);
     expect(await request("/plugins/down")).toBe(502);
     expect(calls.get("/plugins/down")).toBe(2);
+    expect(await request("/api/status")).toBe(502);
+    const range = await fetch(`http://127.0.0.1:${front}/assets/range`, {
+      headers: { range: "bytes=0-5" },
+    });
+    expect(range.status).toBe(502);
+    await range.text();
+    await expect(request("/plugins/partial")).rejects.toThrow();
+    expect(await request("/plugins/rotated")).toBe(503);
     expect(await request("/plugins/replaced")).toBe(503);
     expect(await request("/plugins/revoked")).toBe(503);
     for (const key of [
       "/api/update",
+      "/api/status",
+      "/assets/range",
+      "/plugins/partial",
+      "/plugins/rotated",
       "/plugins/write",
       "/plugins/denied",
       "/plugins/replaced",

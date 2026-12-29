@@ -24,7 +24,7 @@ import {
   type StopResult,
 } from "../instance/contracts.js";
 import type { DshHostManager } from "../instance/host-manager.js";
-import { dshCompatibility, workspaceKey } from "../instance/identity.js";
+import { dshCompatibility, UnsupportedDshError, workspaceKey } from "../instance/identity.js";
 import type {
   AdoptResult,
   ManagedPluginAction,
@@ -155,6 +155,7 @@ export class SharedHostWindowManager implements DshHostManager {
         workspacePath: usableRoot,
       });
       const { host, session } = context;
+      this.checkHostVersion(host);
       const broker = this.client.broker();
       if (broker === null) {
         throw new Error("shared-host lease did not provide a broker endpoint");
@@ -164,8 +165,6 @@ export class SharedHostWindowManager implements DshHostManager {
       const previousInstanceId = this.record?.instanceId ?? null;
       this.record = this.buildRecord(host, broker, session.sessionId, usableRoot);
       this.ownsHost = true;
-      this.dshVersion = host.dshVersion;
-      this.compatibility = dshCompatibility(host.dshVersion, { source: "shared-host" });
       this.lastEnsureElapsedMs = Math.max(0, Date.now() - startedAt);
       this.log("instance-ready", {
         instanceId: host.instanceId,
@@ -239,8 +238,15 @@ export class SharedHostWindowManager implements DshHostManager {
     }
   }
 
+  private checkHostVersion(host: SharedHostPublicHost): void {
+    this.dshVersion = host.dshVersion;
+    this.compatibility = dshCompatibility(host.dshVersion, { source: "shared-host" });
+    if (!this.compatibility.ok) throw new UnsupportedDshError(this.compatibility);
+  }
+
   async restart(): Promise<ManagerHostInfo> {
     const host = await this.client.restartHost();
+    this.checkHostVersion(host);
     const broker = this.client.broker();
     if (broker === null) throw new Error("shared-host broker disappeared during restart");
     const activeRoot = this.options.getActiveWorkspaceRoot?.() ?? null;
@@ -256,8 +262,6 @@ export class SharedHostWindowManager implements DshHostManager {
     this.setWindowState({ activeSessionId: session.sessionId });
     this.record = this.buildRecord(host, broker, session.sessionId, usableRoot);
     this.ownsHost = true;
-    this.dshVersion = host.dshVersion;
-    this.compatibility = dshCompatibility(host.dshVersion, { source: "shared-host" });
     return {
       instanceId: host.instanceId,
       authority: broker.authority,

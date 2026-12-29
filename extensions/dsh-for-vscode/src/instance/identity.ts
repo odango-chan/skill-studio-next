@@ -964,6 +964,14 @@ export function dshCompatibility(
   };
 }
 
+export class UnsupportedDshError extends Error {
+  constructor(result: DshCompatibility) {
+    super(
+      `DSH ${result.supportedSeries} required. Found ${result.dshVersion ?? "unknown"}. Check the launcher and restart the managed Host.`,
+    );
+  }
+}
+
 /** A record already retired by a verified stop/reaper (never restorable). */
 function isRetiredState(record: InstanceRecord): boolean {
   return record.state === INSTANCE_STATE.STOPPED || record.state === INSTANCE_STATE.STALE;

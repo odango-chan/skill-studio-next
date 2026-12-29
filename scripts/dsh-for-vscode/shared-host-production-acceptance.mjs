@@ -24,15 +24,16 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 const require = createRequire(import.meta.url);
-const { detectDshVersion, DshHostProcess } = require(
-  "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js",
-);
-const { MINIMUM_DSH_VERSION } = require(
-  "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js",
-);
-const { dshCompatibility } = require(
-  "../../extensions/dsh-for-vscode/dist/src/instance/identity.js",
-);
+const {
+  detectDshVersion,
+  DshHostProcess,
+} = require("../../extensions/dsh-for-vscode/dist/src/instance/launcher.js");
+const {
+  MINIMUM_DSH_VERSION,
+} = require("../../extensions/dsh-for-vscode/dist/src/instance/contracts.js");
+const {
+  dshCompatibility,
+} = require("../../extensions/dsh-for-vscode/dist/src/instance/identity.js");
 let observedDshVersion = null;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -2086,7 +2087,11 @@ async function main() {
       launcher && fs.existsSync(launcher),
       "SSN_DSH_LAUNCHER does not point to an existing DSH launcher",
     );
-    observedDshVersion = await detectDshVersion({ command: launcher, args: [], label: "acceptance" });
+    observedDshVersion = await detectDshVersion({
+      command: launcher,
+      args: [],
+      label: "acceptance",
+    });
     const expected = process.env.SSN_ACCEPTANCE_DSH_VERSION?.trim() || MINIMUM_DSH_VERSION;
     assert(
       dshCompatibility(observedDshVersion).ok && observedDshVersion === expected,
@@ -2115,17 +2120,11 @@ async function main() {
         2,
       ),
     );
-    record(
-      "SETUP",
-      "Windows VS Code and pinned real DSH inputs are available",
-      true,
-      "PASS",
-      {
-        vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || "explicit/local executable",
-        dshVersion: observedDshVersion,
-        realModelRequested: modelMode,
-      },
-    );
+    record("SETUP", "Windows VS Code and pinned real DSH inputs are available", true, "PASS", {
+      vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || "explicit/local executable",
+      dshVersion: observedDshVersion,
+      realModelRequested: modelMode,
+    });
 
     if (process.env.SSN_ACCEPTANCE_EXTERNAL !== "0") {
       try {

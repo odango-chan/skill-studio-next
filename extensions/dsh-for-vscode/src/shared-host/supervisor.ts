@@ -27,6 +27,7 @@ import {
   type LogSink,
   type StopResult,
 } from "../instance/contracts.js";
+import { UnsupportedDshError } from "../instance/identity.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { DshInstanceManager } from "../instance/manager.js";
 import { isProbeFailed, platformProbes, probeProcessAlive } from "../instance/probes.js";
@@ -1196,6 +1197,16 @@ export class SharedHostSupervisor {
       return host;
     } catch (error) {
       this.hostLifecycle = this.hostAuth === null ? "failed" : "recovering";
+      if (error instanceof UnsupportedDshError) {
+        // A reconnect after a CLI upgrade may try again. Background recovery
+        // cannot change the installed version and must not respawn the probe.
+        this.hostExpected = false;
+        this.recovery.active = false;
+        this.recovery.nextRetryAt = null;
+        this.recovery.lastError = error.message;
+        this.persistState();
+        throw error;
+      }
       this.recovery.active = true;
       this.recovery.attempts += 1;
       if (trigger === "recovery" || trigger === "health-probe") {

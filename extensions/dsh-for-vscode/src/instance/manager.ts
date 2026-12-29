@@ -92,6 +92,7 @@ import {
   resolveStopTarget as resolveStopTargetIdentity,
   serviceRecordFields,
   stopVerified,
+  UnsupportedDshError,
   verifyInstance,
   windowIdMatches,
   workspaceKey,
@@ -1040,11 +1041,7 @@ export class DshInstanceManager {
         this.assertLifecycleFence(fence, "start:before-version-probe");
         const compatibility = await this.probeDshCompatibility(launcher);
         this.assertLifecycleFence(fence, "start:after-version-probe");
-        if (!compatibility.ok) {
-          throw new Error(
-            `DSH ${compatibility.supportedSeries} required. Found ${compatibility.dshVersion ?? "unknown"}. Check the DSH launcher.`,
-          );
-        }
+        if (!compatibility.ok) throw new UnsupportedDshError(compatibility);
         record = {
           ...record,
           dshVersion: this.dshVersion,
@@ -1425,6 +1422,9 @@ export class DshInstanceManager {
       record = {
         ...record,
         state: INSTANCE_STATE.RUNNING,
+        // Identity handoffs can reload the pre-probe intent. Publish the version
+        // actually measured for this launch when committing RUNNING.
+        dshVersion: this.dshVersion,
         heartbeatAt: new Date(this.now()).toISOString(),
       } as InstanceRecord;
       const runningSave = await this.persistReconciledRecord(
@@ -2662,6 +2662,8 @@ export class DshInstanceManager {
           "The DSH launch token was not returned by the verified service; refusing to adopt it.",
         );
       }
+      const compatibility = dshCompatibility(fresh.dshVersion, { source: "instance-record" });
+      if (!compatibility.ok) throw new UnsupportedDshError(compatibility);
       this.log("instance.restored", {
         instanceId: fresh.instanceId,
         authority: chosen.authority,
@@ -2710,11 +2712,8 @@ export class DshInstanceManager {
         host: verified.host,
         verifiedAt: Date.now(),
       };
-      this.dshVersion =
-        typeof persisted.dshVersion === "string" && persisted.dshVersion !== ""
-          ? persisted.dshVersion
-          : this.dshVersion;
-      this.compatibility = dshCompatibility(this.dshVersion, { source: "instance-record" });
+      this.dshVersion = compatibility.dshVersion;
+      this.compatibility = compatibility;
       verifiedHost = {
         instanceId: fresh.instanceId,
         authority: persisted.authority ?? chosen.authority ?? "",
