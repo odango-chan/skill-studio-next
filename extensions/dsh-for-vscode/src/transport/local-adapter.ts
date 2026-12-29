@@ -416,6 +416,9 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     : 0;
   const requestTraces: AdapterRequestTrace[] = [];
   let activeUpstreamRequests = 0;
+  // Reserve the full response size before allowing a script to span socket drains.
+  const scriptBudget = 4 * 1024 * 1024;
+  let reservedScriptBytes = 0;
   if (!/^[a-z0-9-]{8,64}$/u.test(token)) {
     throw new Error("adapter token must be 8-64 lowercase alphanumeric or dash characters");
   }
@@ -950,8 +953,43 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
           upstreamResponse.statusMessage,
           rewriteResponseHeaders(upstreamResponse.headers),
         );
-        upstreamResponse.pipe(response);
         upstreamResponse.on("error", () => response.destroy());
+        const size = Number(upstreamResponse.headers["content-length"]);
+        if (
+          timingBucket !== "plugin" ||
+          incoming.method !== "GET" ||
+          upstreamResponse.statusCode !== 200 ||
+          upstreamResponse.headers["x-ssn-script-reuse"] !== "hit" ||
+          !Number.isSafeInteger(size) ||
+          size <= 0 ||
+          size > 2 * 1024 * 1024 ||
+          reservedScriptBytes + size > scriptBudget ||
+          response.destroyed
+        ) {
+          upstreamResponse.pipe(response);
+          return;
+        }
+
+        // The broker has already verified this complete immutable script. Forward
+        // chunks immediately, allowing at most the reserved bytes to queue. A slow
+        // Webview cannot make unrelated responses abandon normal backpressure.
+        reservedScriptBytes += size;
+        response.once("close", () => {
+          reservedScriptBytes -= size;
+          if (!upstreamResponse.complete) upstreamResponse.destroy();
+        });
+        upstreamResponse.on("data", (chunk: Buffer) => {
+          if (responseBytes > size) {
+            upstreamResponse.destroy();
+            response.destroy();
+            return;
+          }
+          if (!response.destroyed) response.write(chunk);
+        });
+        upstreamResponse.once("end", () => {
+          if (upstreamResponse.complete && responseBytes === size) response.end();
+          else response.destroy();
+        });
       },
     );
     upstream.setTimeout(UPSTREAM_TIMEOUT_MS, () =>

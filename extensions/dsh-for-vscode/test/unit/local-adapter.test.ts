@@ -125,6 +125,16 @@ async function startFakeUpstream(): Promise<FakeUpstream> {
         );
         return;
       }
+      if (request.url === "/plugins/large.js") {
+        const body = "/* script */".repeat(32_768);
+        response.writeHead(200, {
+          "content-type": "text/javascript; charset=utf-8",
+          "content-length": Buffer.byteLength(body),
+          "x-ssn-script-reuse": "hit",
+        });
+        response.end(body);
+        return;
+      }
       response.writeHead(200, {
         "content-type": "application/json",
         "set-cookie": "upstream-session=must-be-stripped",
@@ -513,6 +523,22 @@ describe("access policy", () => {
     expect(response.status).toBe(200);
     const echoed = JSON.parse(response.body) as { url: string };
     expect(echoed.url).toBe(route);
+  });
+
+  it("streams a bounded script hit intact without exposing the broker header", async () => {
+    const upstream = await makeUpstream();
+    const adapter = await makeAdapter(upstream, { requestTraceLimit: 4 });
+    const response = await makeRequest(routeUrl(adapter, "/plugins/large.js"), {
+      headers: { ...BROWSER_FETCH_METADATA, "sec-fetch-dest": "script" },
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toBe("/* script */".repeat(32_768));
+    expect(response.headers["x-ssn-script-reuse"]).toBeUndefined();
+    expect(adapter.requestTraces()[0]).toMatchObject({
+      brokerScriptReuse: "hit",
+      responseBytes: Buffer.byteLength(response.body),
+      outcome: "complete",
+    });
   });
 
   it("answers 502 when the authenticated upstream is gone", async () => {
