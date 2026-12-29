@@ -465,7 +465,7 @@ async function extensionHostMarks(port) {
 
 // CPU samples are collected only in the separate diagnostic cycles. Keep
 // static module labels and counts, never script bodies, raw URLs or arguments.
-function summarizeSamples(profile, clock) {
+function summarizeSamples(profile, clock, batches) {
   const modules = new Map(clock.files.map((file) => [file.url, file.name]));
   const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
   const parents = new Map();
@@ -489,10 +489,13 @@ function summarizeSamples(profile, clock) {
     let owner = null;
     while (node && stack.length < 5) {
       const frame = node.callFrame;
-      const label = modules.get(frame.url);
-      if (label) {
+      const bundle = modules.get(frame.url);
+      if (bundle) {
+        const batch = batches.get(frame.url);
+        const index = batch?.lines?.findLastIndex((line) => line <= frame.lineNumber);
+        const label = batch?.entries[index] ?? bundle;
         owner ??= label;
-        ids.set(frame.scriptId, label);
+        ids.set(frame.scriptId, bundle);
         const fn = /^[a-zA-Z0-9_$. ]{1,60}$/u.test(frame.functionName) ? frame.functionName : "-";
         stack.push(`${label}:${fn}@${frame.lineNumber + 1}:${frame.columnNumber + 1}`);
       }
@@ -510,7 +513,67 @@ function summarizeSamples(profile, clock) {
   return { first, last, totals: Object.fromEntries(totals), top, ids };
 }
 
-async function stopChatProfile(client, sessionId) {
+// Combo scripts contain one factory registration per manifest entry. Resolve
+// the matching indexed source map only in the isolated diagnostic cycles.
+// Read offsets in the frame so authored sources never leave the browser.
+async function comboSections(send) {
+  const reply = await send("Runtime.evaluate", {
+    expression: `(async()=>{
+      const batches=globalThis.__DSH_BOOT__?.batches??[];
+      const results=await Promise.all(batches.slice(0,8).map(async batch=>{
+        const url=new URL(batch.url,document.baseURI);
+        const ids=batch.entries;
+        if(url.origin!==location.origin||!url.pathname.endsWith("/plugins/")||
+            !Array.isArray(ids)||!ids.length)return null;
+        const names=ids.map(id=>id+"/client.js").join(",");
+        if(!url.search.startsWith("??"+names+"&rev="))return null;
+        const script=url.href;
+        const entries=ids.map((id,index)=>/^(@deepseek-ai[/]dsh-|skill-studio-)[a-z0-9-]+$/.test(id)
+          ?id.replace("@deepseek-ai/dsh-",""):"entry-"+index);
+        const row={script,entries};
+        try {
+          url.search="??"+ids.map(id=>id+"/client.js.map").join(",")+url.search.slice(2+names.length);
+          const response=await fetch(url,{redirect:"error",signal:AbortSignal.timeout(3000)});
+          if(response.ok) {
+            const map=await response.json();
+            if(map.sections?.length===ids.length)row.lines=map.sections.map(s=>s.offset.line);
+          }
+        }catch{}
+        return row;
+      }));
+      return results.filter(Boolean);
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  return new Map((reply.result?.value ?? []).map((row) => [row.script, row]));
+}
+
+function sectionSizes(source, batch) {
+  if (!batch) return null;
+  const starts = [0];
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === "\n") starts.push(i + 1);
+  }
+  if (!batch.lines) {
+    // The pinned Host appends one standalone semicolon to each prepared file.
+    // Accept the fallback only when the count agrees with the boot manifest.
+    const lines = [0];
+    for (let i = 1; i < starts.length; i++) {
+      if (source.slice(starts[i - 1], starts[i]) === ";\n") lines.push(i);
+    }
+    if (lines.length !== batch.entries.length + 1) return null;
+    batch.lines = lines.slice(0, -1);
+    batch.fallback = true;
+  }
+  return batch.entries.map((name, i) => {
+    const begin = starts[batch.lines[i]];
+    const end = starts[batch.lines[i + 1]] ?? source.length;
+    return [name, Buffer.byteLength(source.slice(begin, end))];
+  });
+}
+
+async function stopChatProfile(client, sessionId, scripts) {
   const send = (method, params = {}) => client.send(method, params, 5_000, sessionId);
   const { result } = await send("Runtime.evaluate", {
     expression: `(()=>{
@@ -526,14 +589,26 @@ async function stopChatProfile(client, sessionId) {
   });
   const { profile } = await send("Profiler.stop");
   if (!result?.value) return null;
-  const { ids, ...summary } = summarizeSamples(profile, result.value);
+  const batches = await comboSections(send).catch(() => new Map());
+  const { ids } = summarizeSamples(profile, result.value, batches);
+  const packages = {};
   // Presence is not execution. These fixed markers help identify minified
   // bundles and are never used to allocate CPU time to a library.
   const features = {};
   try {
     await send("Debugger.enable");
+    for (const [scriptId, url] of scripts) {
+      const file = result.value.files.find((item) => item.url === url);
+      if (file && batches.has(url)) ids.set(scriptId, file.name);
+    }
     for (const [scriptId, label] of [...ids].slice(0, 8)) {
       const { scriptSource } = await send("Debugger.getScriptSource", { scriptId });
+      const file = result.value.files.find((item) => item.name === label);
+      const batch = batches.get(file?.url);
+      if (batch) {
+        const sizes = sectionSizes(scriptSource, batch);
+        packages[label] = { sizes, fallback: batch.fallback === true };
+      }
       const markers = [
         "skill-studio-ca-mode",
         "skill-studio-theme",
@@ -554,11 +629,21 @@ async function stopChatProfile(client, sessionId) {
       features[label] = markers.filter((name) => scriptSource.includes(name));
     }
   } catch {
-    summary.sourceUnavailable = true;
+    features.unavailable = true;
   } finally {
     await send("Debugger.disable").catch(() => {});
   }
-  return { ...summary, features };
+  const summary = summarizeSamples(profile, result.value, batches);
+  const mapped = [...batches.values()].filter((row) => row.lines).length;
+  return {
+    first: summary.first,
+    last: summary.last,
+    totals: summary.totals,
+    top: summary.top,
+    mapped,
+    packages,
+    features,
+  };
 }
 
 // Only use public static names below the resource root. Strip the adapter
@@ -727,6 +812,7 @@ class BrowserNetworkRecorder {
     this.eventCounts = {};
     this.droppedRequests = 0;
     this.childTargets = new Map();
+    this.bundleScripts = new Map();
     this.client.eventHandler = (method, params, sessionId) =>
       this.onEvent(method, params, sessionId);
   }
@@ -795,6 +881,10 @@ class BrowserNetworkRecorder {
   }
 
   onEvent(method, params, sessionId) {
+    if (method === "Debugger.scriptParsed") {
+      this.bundleScripts.get(sessionId)?.set(params.scriptId, params.url);
+      return;
+    }
     if (method === "Target.attachedToTarget") {
       const child = params.sessionId;
       const target = { type: params.targetInfo?.type ?? "unknown", enabled: false };
@@ -927,9 +1017,13 @@ class BrowserNetworkRecorder {
         if (!target.performanceEnabled) return;
         if (target.profiling) {
           try {
-            target.cpu = await stopChatProfile(this.client, sessionId);
+            const scripts = new Map();
+            this.bundleScripts.set(sessionId, scripts);
+            target.cpu = await stopChatProfile(this.client, sessionId, scripts);
           } catch {
             target.profileUnavailable = true;
+          } finally {
+            this.bundleScripts.delete(sessionId);
           }
         }
         try {
