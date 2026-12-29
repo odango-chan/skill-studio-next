@@ -9,6 +9,14 @@ function threadCpuUs(): number | null {
   }
 }
 
+// Keep ordinary transport timestamps cheap. High-frequency loop sampling is
+// opt-in, even for registration. A slow TCP connect is not slow RPC dispatch.
+export const rpcDiagnostics = process.env.SSN_SHARED_HOST_RPC_DIAGNOSTICS === "1";
+
+export function traceStartupRpc(method: string): boolean {
+  return method === "register" || method === "ensure-window";
+}
+
 // Include the first and last partial timer intervals even if no tick ran.
 // A pending timer gives a lower bound on lateness, not a completed sample.
 export function startRpcProbe() {

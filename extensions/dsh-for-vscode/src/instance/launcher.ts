@@ -37,8 +37,7 @@ import {
   isProbeFailed,
   killProcessTree,
   normalizeKillResult,
-  probeWindowsListener,
-  probeWindowsProcess,
+  platformProbes,
 } from "./probes.js";
 
 /** The one line `dsh web` prints on a successful boot. */
@@ -479,8 +478,9 @@ export class DshHostProcess {
     this.platform = options.platform ?? process.platform;
     this.env = options.env ?? process.env;
     const now = options.now ?? (() => Date.now());
-    this.probeProcess = options.probeProcess ?? probeWindowsProcess;
-    this.probeListener = options.probeListener ?? probeWindowsListener;
+    const probes = platformProbes(this.platform);
+    this.probeProcess = options.probeProcess ?? probes.process;
+    this.probeListener = options.probeListener ?? probes.listener;
     this.killProcess = options.killProcess ?? killProcessTree;
     this.ownerMarker = `${OWNER_VALUE}:${process.pid}:${now().toString(36)}`;
   }

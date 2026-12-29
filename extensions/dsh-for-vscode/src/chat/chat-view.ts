@@ -666,6 +666,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
     if (superseded()) return supersededResult();
     this.lastError = null;
 
+    // A startup reveal can race the initial connect. Check reuse BEFORE posting
+    // "connecting": showing the overlay again masks the first paint, and a
+    // same-URL frame will not emit another load event to clear it.
     if (!force && this.adapter && this.hostInfo) {
       const health = await this.adapter.health();
       if (superseded()) return supersededResult();

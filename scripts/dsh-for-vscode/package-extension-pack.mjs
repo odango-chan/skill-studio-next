@@ -56,7 +56,7 @@ const C_REQUIRED_ENTRIES = Object.freeze([
   "extension/dist/src/shared-host/keeper.js",
   ...(process.platform === "win32" ? ["extension/resources/windows-host.exe"] : []),
   "extension/resources/dsh-chat.svg",
-  "extension/resources/reap-instance.ps1",
+  "extension/dist/src/instance/reaper-worker.js",
 ]);
 
 const C_FORBIDDEN_PREFIXES = Object.freeze([
@@ -142,6 +142,7 @@ function validateThemeManifest(manifest, sourceManifest) {
 }
 
 function validateCEntries(entries, sourceManifest) {
+  assert(!entries.some((entry) => entry.endsWith(".ps1")), "unexpected runtime PowerShell file");
   for (const required of [...C_REQUIRED_ENTRIES, ...C_BUNDLED_PLUGIN_ENTRIES]) {
     assert(entries.includes(required), `C VSIX is missing required entry: ${required}`);
   }

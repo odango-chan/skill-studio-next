@@ -89,6 +89,7 @@ export async function probeProcessesMentioningPath(
     }
     return facts;
   }
+  if (platform !== "linux") return PROBE_FAILED;
   try {
     const wanted = normalizePathText(directory);
     const entries = fs.readdirSync("/proc");
@@ -102,27 +103,10 @@ export async function probeProcessesMentioningPath(
         const commandLine = raw.toString("utf8").split("\u0000").join(" ").trim();
         if (commandLine === "") continue;
         if (!normalizePathText(commandLine).includes(wanted)) continue;
-        const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
-        const closing = stat.lastIndexOf(")");
-        if (closing < 0) continue;
-        const rest = stat
-          .slice(closing + 2)
-          .trim()
-          .split(/\s+/u);
-        const starttime = rest[19];
-        if (!starttime) continue;
-        let executablePath = "";
-        try {
-          executablePath = fs.readlinkSync(`/proc/${pid}/exe`);
-        } catch {
-          executablePath = "";
+        const live = await probeLinuxProcess(pid, { includeCommandLine: true });
+        if (live && !isProbeFailed(live) && commandLineMentionsPath(live.commandLine, directory)) {
+          facts.push(live);
         }
-        facts.push({
-          pid,
-          creationTime: `proc-start:${starttime}`,
-          executablePath,
-          commandLine,
-        });
       } catch {}
     }
     return facts;
@@ -144,7 +128,7 @@ export function isProbeFailed(value: unknown): value is typeof PROBE_FAILED {
 // Vitest runs from src/instance, while installed extensions run from
 // dist/src/instance. Resolve the extension resource without consulting PATH.
 const base = path.resolve(__dirname, "../..");
-const helper = path.join(
+export const windowsHostPath = path.join(
   path.basename(base) === "dist" ? path.dirname(base) : base,
   "resources",
   "windows-host.exe",
@@ -158,7 +142,7 @@ function windowsQuery(
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return new Promise((resolve) => {
     execFile(
-      helper,
+      windowsHostPath,
       args,
       { windowsHide: true, timeout: options.timeoutMs ?? 8000, maxBuffer },
       (error, stdout) => resolve({ error: Boolean(error), stdout: String(stdout ?? "") }),
@@ -182,7 +166,7 @@ export async function probeWindowsProcess(
   options: CommandLineProbeOptions = {},
 ): Promise<ProcessProbeAnswer> {
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  if (options.platform && options.platform !== "win32") return null;
+  if ((options.platform ?? process.platform) !== "win32" && !options.execFile) return PROBE_FAILED;
   const includeCommandLine = options.includeCommandLine === true;
   const args = ["process", String(pid)];
   if (includeCommandLine) args.push("command");
@@ -228,7 +212,7 @@ export async function probeWindowsListener(
   options: ProbeOptions = {},
 ): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0) return null;
-  if ((options.platform ?? process.platform) !== "win32") return null;
+  if ((options.platform ?? process.platform) !== "win32") return PROBE_FAILED;
   const output = await windowsQuery(["listener", String(port)], options, 256 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
@@ -268,7 +252,7 @@ export async function probeProcessAlive(
   options: ProbeOptions = {},
 ): Promise<boolean | null> {
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  if ((options.platform ?? process.platform) !== "win32") return null;
+  if (options.platform && !["win32", "linux", "darwin"].includes(options.platform)) return null;
   // This probe answers only whether the previous Extension Host PID still
   // exists. A full CIM query is unnecessary here and costs hundreds of
   // milliseconds on Windows; process.kill(pid, 0) is the native existence check.
@@ -403,8 +387,51 @@ export function withCommandLine(
   return (pid, options) => probe(pid, { ...options, includeCommandLine: true });
 }
 
-/** Darwin has no procfs. Keep dates stable across locales and time zones. */
-async function darwinRead(file: string, args: string[], options: ProbeOptions) {
+// A process is gone only on ESRCH. Missing procfs or denied access is UNKNOWN.
+// Field 22 follows a parenthesized comm that can itself contain spaces and ")".
+async function probeLinuxProcess(
+  pid: number,
+  options: CommandLineProbeOptions = {},
+): Promise<ProcessProbeAnswer> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return PROBE_FAILED;
+  const dir = "/proc/" + pid;
+  const start = () => {
+    const stat = fs.readFileSync(path.join(dir, "stat"), "utf8");
+    const end = stat.lastIndexOf(")");
+    return end < 0 ? undefined : stat.slice(end + 2).split(/\s+/u)[19];
+  };
+  try {
+    const token = start();
+    if (!token || !/^\d+$/u.test(token)) return PROBE_FAILED;
+    const executablePath = fs.readlinkSync(path.join(dir, "exe"));
+    const commandLine = options.includeCommandLine
+      ? fs.readFileSync(path.join(dir, "cmdline"), "utf8").replaceAll("\u0000", " ").trim()
+      : undefined;
+    if (token !== start() || commandLine === "") return PROBE_FAILED;
+    return { pid, creationTime: "proc-start:" + token, executablePath, commandLine };
+  } catch {
+    return (await probeProcessAlive(pid)) === false ? null : PROBE_FAILED;
+  }
+}
+
+// Keep unsupported platforms out of the Windows launch and cleanup paths.
+// An unavailable listener probe cannot authorize cleanup.
+export function platformProbes(platform: Platform = process.platform) {
+  if (platform === "win32") {
+    return { process: probeWindowsProcess, listener: probeWindowsListener };
+  }
+  if (platform === "darwin") {
+    return { process: probeDarwinProcess, listener: probeDarwinListener };
+  }
+  if (platform === "linux") {
+    return { process: probeLinuxProcess, listener: probeLinuxListener };
+  }
+  const unknown = async (): Promise<typeof PROBE_FAILED> => PROBE_FAILED;
+  return { process: unknown, listener: unknown };
+}
+
+/** Keep ps dates stable across locales and time zones. */
+async function posixRead(file: string, args: string[], options: ProbeOptions) {
   const exec = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   const config = {
     timeout: options.timeoutMs ?? 8000,
@@ -425,7 +452,7 @@ export async function probeDarwinProcess(
 ): Promise<ProcessProbeAnswer> {
   if (!Number.isSafeInteger(pid) || pid <= 0) return null;
   const read = (field: string) =>
-    darwinRead(
+    posixRead(
       "/bin/ps",
       ["-ww", "-p", String(pid), ...field.split(",").flatMap((name) => ["-o", name])],
       options,
@@ -456,17 +483,30 @@ export async function probeDarwinListener(
   port: number,
   options: ProbeOptions = {},
 ): Promise<ListenerProbeAnswer> {
+  return probePosixListener(port, options, "/usr/sbin/lsof", probeDarwinProcess);
+}
+
+async function probeLinuxListener(port: number, options: ProbeOptions = {}) {
+  return probePosixListener(port, options, "/usr/bin/lsof", probeLinuxProcess);
+}
+
+async function probePosixListener(
+  port: number,
+  options: ProbeOptions,
+  lsof: string,
+  probe: typeof probeDarwinProcess,
+): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return PROBE_FAILED;
   const owners = () =>
-    darwinRead(
-      "/usr/sbin/lsof",
+    posixRead(
+      lsof,
       ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
       options,
     );
   const first = await owners();
   if (first.code === 1 && !first.text) return null;
   if (first.code !== 0 || !/^[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
-  const facts = await probeDarwinProcess(Number(first.text), {
+  const facts = await probe(Number(first.text), {
     ...options,
     includeCommandLine: true,
   });

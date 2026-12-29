@@ -3,7 +3,30 @@ import { createServer } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { PROBE_FAILED } from "../../src/instance/contracts.js";
 import type { ExecFileFn } from "../../src/instance/probes.js";
-import { probeProcessAlive, probeWindowsListener } from "../../src/instance/probes.js";
+import {
+  platformProbes,
+  probeProcessAlive,
+  probeWindowsListener,
+} from "../../src/instance/probes.js";
+
+describe("platform probes", () => {
+  it.runIf(process.platform === "linux")("reads Linux identity from procfs", async () => {
+    const probe = platformProbes().process;
+    const facts = await probe(process.pid, { includeCommandLine: true });
+    expect(facts).toMatchObject({
+      pid: process.pid,
+      creationTime: expect.stringMatching(/^proc-start:\d+$/u),
+      executablePath: expect.stringMatching(/.+/u),
+      commandLine: expect.stringMatching(/.+/u),
+    });
+  });
+
+  it("does not treat an unsupported platform as a missing process", async () => {
+    const probes = platformProbes("aix");
+    await expect(probes.process(process.pid)).resolves.toBe(PROBE_FAILED);
+    await expect(probes.listener(4321)).resolves.toBe(PROBE_FAILED);
+  });
+});
 
 describe("probeWindowsListener", () => {
   it("passes a port as data to the Windows helper and parses the service identity", async () => {

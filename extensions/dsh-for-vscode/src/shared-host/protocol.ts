@@ -15,6 +15,10 @@ export const SHARED_HOST_SCHEMA = 1;
 export const SHARED_HOST_PROTOCOL_VERSION = 1;
 export const SHARED_HOST_DIRECTORY = "shared-host";
 export const SHARED_HOST_STATE_FILE = "supervisor.json";
+// One control transport: authenticated RPC over loopback HTTP. Reloaded and
+// independently opened windows cannot rely on an inherited fork IPC channel.
+// DSH's browser HTTP/WebSocket traffic uses the separate per-lease broker.
+export const SHARED_HOST_RPC_ID_HEADER = "x-ssn-rpc-id";
 export const SHARED_HOST_RPC_PATH = "/__skill-studio/shared-host/v1/rpc";
 export const SHARED_HOST_AUTH_HEADER = "x-skill-studio-shared-auth";
 export const SHARED_HOST_BROKER_COOKIE = "ssn-shared-host-lease";
@@ -161,8 +165,22 @@ export interface SharedHostRegistration {
   status: SharedHostSupervisorStatus;
 }
 
+export type SharedHostRpcMethod =
+  | "register"
+  | "renew"
+  | "release"
+  | "status"
+  | "ensure-host"
+  | "ensure-window"
+  | "ensure-session"
+  | "restart-host"
+  | "stop-host"
+  | "plugin-statuses"
+  | "install-plugins"
+  | "manage-plugin";
+
 export interface SharedHostRpcRequest {
-  method: string;
+  method: SharedHostRpcMethod;
   leaseId?: string;
   params?: Record<string, unknown>;
 }

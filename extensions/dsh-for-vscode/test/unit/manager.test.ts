@@ -14,6 +14,8 @@ import { INSTANCE_STATE, PROBE_FAILED } from "../../src/instance/contracts.js";
 import { workspaceKey } from "../../src/instance/identity.js";
 import type { InstanceManagerOptions } from "../../src/instance/manager.js";
 import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/manager.js";
+import { reapDormant } from "../../src/instance/reaper-worker.js";
+import { InstanceRegistry } from "../../src/instance/registry.js";
 import {
   FakeChildProcess,
   MemorySecrets,
@@ -656,6 +658,24 @@ describe("DshInstanceManager", () => {
     expect(result.restartRequired).toBe(false);
   });
 
+  it("spares adopted instances and tombstones a proven-gone dormant service", async () => {
+    const directory = tempDirectory();
+    storages.push(directory);
+    const registry = new InstanceRegistry({ directory });
+    const record = makeRecord({ heartbeatAt: new Date(0).toISOString() });
+    registry.save(record);
+    await reapDormant(directory, record.instanceId, 0, 5);
+    expect(registry.get(record.instanceId)?.state).toBe(INSTANCE_STATE.RUNNING);
+    registry.save({
+      ...record,
+      state: INSTANCE_STATE.DORMANT,
+      pid: 2_147_483_647,
+      service: null,
+    });
+    await reapDormant(directory, record.instanceId, 0, 5);
+    expect(registry.get(record.instanceId)?.state).toBe(INSTANCE_STATE.STOPPED);
+  }, 20_000);
+
   it("marks the record dormant and spawns the detached reaper on shutdown", async () => {
     const storage = tempDirectory();
     storages.push(storage);
@@ -665,8 +685,8 @@ describe("DshInstanceManager", () => {
       windowId: "window-a",
       workspaceKey: "no-workspace",
     });
-    const reaperScript = path.join(storage, "fake-reap.ps1");
-    fs.writeFileSync(reaperScript, "# fake\n", "utf8");
+    const reaperScript = path.join(storage, "fake-reap.js");
+    fs.writeFileSync(reaperScript, "// fake\n", "utf8");
     const spawns: unknown[][] = [];
     const manager = new DshInstanceManager(
       baseOptions({
@@ -687,7 +707,7 @@ describe("DshInstanceManager", () => {
         reaperScriptPath: () => reaperScript,
         spawnProcess: ((file: string, args: string[]) => {
           spawns.push([file, ...args]);
-          return { unref: () => {}, pid: 999 } as never;
+          return { once: () => {}, unref: () => {}, pid: 999 } as never;
         }) as never,
       }),
     );
@@ -703,9 +723,12 @@ describe("DshInstanceManager", () => {
     const stored = manager.registry.get("dormant-me");
     expect(stored?.state).toBe(INSTANCE_STATE.DORMANT);
     expect(spawns).toHaveLength(1);
-    expect(String(spawns[0]?.[0]).toLowerCase()).toContain("powershell");
-    expect(spawns[0]?.some((value) => value === "-File")).toBe(true);
-    expect(spawns[0]?.some((value) => value === reaperScript)).toBe(true);
+    expect(spawns[0]?.slice(0, 4)).toEqual([
+      process.execPath,
+      reaperScript,
+      manager.registry.directory,
+      record.instanceId,
+    ]);
   });
 
   it("forgets the record without stopping the process when stopOnExit is disabled", async () => {

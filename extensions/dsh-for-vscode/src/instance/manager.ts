@@ -109,12 +109,9 @@ import {
   commandLineMentionsPath,
   isProbeFailed,
   killProcessTree,
-  probeDarwinListener,
-  probeDarwinProcess,
+  platformProbes,
   probeProcessAlive,
   probeProcessesMentioningPath,
-  probeWindowsListener,
-  probeWindowsProcess,
 } from "./probes.js";
 import { spawnReaper } from "./reaper.js";
 import { mergeInstanceRecords } from "./record-merge.js";
@@ -525,12 +522,9 @@ export class DshInstanceManager {
         : null;
     this.legacyWindowId =
       legacyWindowId !== null && legacyWindowId !== options.windowId ? legacyWindowId : null;
-    this.probeProcess =
-      options.probeProcess ??
-      (this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess);
-    this.probeListener =
-      options.probeListener ??
-      (this.platform === "darwin" ? probeDarwinListener : probeWindowsListener);
+    const probes = platformProbes(this.platform);
+    this.probeProcess = options.probeProcess ?? probes.process;
+    this.probeListener = options.probeListener ?? probes.listener;
     this.probeAlive =
       options.probeAlive ?? ((pid) => probeProcessAlive(pid, { platform: this.platform }));
     this.findProcessesByDirectory =
@@ -608,9 +602,6 @@ export class DshInstanceManager {
 
   /** Extension resource path inside the installed package (never the compiled `dist`). */
   private extensionResourcePath(name: string): string {
-    if (this.options.reaperScriptPath && name === "reap-instance.ps1") {
-      return this.options.reaperScriptPath(name);
-    }
     return path.join(this.options.extensionPath, "resources", name);
   }
 
@@ -2525,7 +2516,7 @@ export class DshInstanceManager {
         // For an ordinary RUNNING instance, the exact DSH-native launch-token
         // redemption below proves the service at its recorded loopback authority;
         // the same-window lifecycle fence and per-instance claim already serialize
-        // adoption. A PowerShell PID probe here only delays normal Reload takeover.
+        // adoption. A redundant PID probe here only delays normal Reload takeover.
         if (fresh.windowProcessId !== currentHostPid) {
           const ownerProbeStartedAt = Date.now();
           const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
@@ -4039,9 +4030,8 @@ export class DshInstanceManager {
     if (reaperNeeded) {
       spawnReaper({
         registryDirectory: this.registry.directory,
-        recordFile: this.registry.fileFor(instanceId),
         instanceId,
-        extensionResourcePath: (name) => this.extensionResourcePath(name),
+        script: this.options.reaperScriptPath?.("reaper-worker.js"),
         graceSeconds: this.options.reaperGraceSeconds,
         log: (event, data) => this.log(event, data),
         platform: this.platform,

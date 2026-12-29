@@ -91,6 +91,8 @@ function unavailable(response: http.ServerResponse): void {
   response.end("shared DSH Host is unavailable");
 }
 
+// Keep DSH bytes and execution order intact. A long loader callback includes
+// plugin evaluation; delaying or rewriting that script here can break startup.
 // Keep at most four complete gzip bodies per Host generation. The raw request
 // target, lease cookie and response headers never enter the table.
 const MAX_SCRIPT_BYTES = 2 * 1024 * 1024;

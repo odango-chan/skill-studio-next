@@ -1,6 +1,6 @@
 /**
  * Cross-process, per-instance claim shared by the Extension Host and the detached
- * PowerShell reaper.
+ * Node reaper.
  *
  * ## Why a kernel mutex and not a heartbeat/lock-file
  *
@@ -22,9 +22,9 @@
  *  - it cannot be "stolen" while held.
  *
  * Node cannot create a Windows named mutex directly, so the Extension Host holds it
- * through a child process (resources/windows-host.exe) whose
- * lifetime is exactly the critical section. The detached reaper acquires the same
- * named mutex directly in PowerShell.
+ * through a child process (resources/windows-host.exe) whose lifetime is the
+ * critical section. The detached Node reaper uses this same claim implementation.
+ * Keep the mutex name stable across upgrades while older windows may still run.
  *
  * ## Re-entrancy
  *

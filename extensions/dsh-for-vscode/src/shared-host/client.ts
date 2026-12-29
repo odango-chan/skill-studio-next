@@ -13,7 +13,7 @@ import http from "node:http";
 import path from "node:path";
 import type { LogSink, Platform, ProcessProbeAnswer, StopResult } from "../instance/contracts.js";
 import type { ManagedPluginAction } from "../instance/manager.js";
-import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
+import { isProbeFailed, platformProbes } from "../instance/probes.js";
 import type { PluginResourceMode } from "../plugins/bundled-plugin-path.js";
 import type { PluginDefinition, PluginStatus } from "../plugins/plugin-manager.js";
 import {
@@ -22,6 +22,7 @@ import {
   SHARED_HOST_MAX_BODY_BYTES,
   SHARED_HOST_PROTOCOL_VERSION,
   SHARED_HOST_RENEW_INTERVAL_MS,
+  SHARED_HOST_RPC_ID_HEADER,
   SHARED_HOST_RPC_PATH,
   SHARED_HOST_RPC_TIMEOUT_MS,
   SHARED_HOST_SCHEMA,
@@ -30,6 +31,7 @@ import {
   type SharedHostPluginResult,
   type SharedHostPublicHost,
   type SharedHostRegistration,
+  type SharedHostRpcMethod,
   type SharedHostRpcResult,
   type SharedHostState,
   type SharedHostSupervisorConfig,
@@ -37,7 +39,7 @@ import {
   type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
-import { type RpcLoopTiming, startRpcProbe } from "./rpc-probe.js";
+import { rpcDiagnostics, type RpcLoopTiming, startRpcProbe, traceStartupRpc } from "./rpc-probe.js";
 import { readSharedHostState, sharedHostDirectory, writeJsonAtomic } from "./storage.js";
 
 const CONFIG_SCHEMA = SHARED_HOST_SCHEMA;
@@ -319,10 +321,7 @@ export class SharedHostClient {
 
     const probe =
       this.options.probeSupervisorProcess ??
-      ((pid: number) =>
-        (this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess)(pid, {
-          platform: this.platform,
-        }));
+      ((pid: number) => platformProbes(this.platform).process(pid, { platform: this.platform }));
     const facts = await probe(owner.pid);
     if (facts === null) return true;
     if (
@@ -698,7 +697,7 @@ export class SharedHostClient {
 
   private async callRpc(
     state: SharedHostState,
-    method: string,
+    method: SharedHostRpcMethod,
     leaseId: string | undefined,
     params: Record<string, unknown>,
     timeoutMs: number,
@@ -710,8 +709,8 @@ export class SharedHostClient {
     const rpcStartedAt = process.hrtime.bigint();
     const requestStartedAtEpochMs = Date.now();
     const requestId = randomUUID();
-    const clientEventLoopDelay =
-      method === "register" || method === "ensure-window" ? startRpcProbe() : null;
+    const trace = traceStartupRpc(method);
+    const clientEventLoopDelay = trace && rpcDiagnostics ? startRpcProbe() : null;
     return await new Promise<unknown>((resolve, reject) => {
       let connectLoop: RpcLoopTiming | null = null;
       let socketAssignedMs: number | null = null;
@@ -725,6 +724,8 @@ export class SharedHostClient {
       let reusedSocket: boolean | null = null;
       const elapsedMs = (): number =>
         Math.round((Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000) * 10) / 10;
+      // Keep control traffic on the local agent. VS Code can wrap http.request
+      // with proxy resolution. That work showed up before socket assignment.
       const request = new http.ClientRequest(
         {
           agent: this.rpcAgent,
@@ -736,7 +737,7 @@ export class SharedHostClient {
             "content-type": "application/json",
             "content-length": Buffer.byteLength(body),
             [SHARED_HOST_AUTH_HEADER]: state.rpcToken,
-            "x-ssn-rpc-id": requestId,
+            [SHARED_HOST_RPC_ID_HEADER]: requestId,
           },
         },
         (response) => {
@@ -772,7 +773,7 @@ export class SharedHostClient {
               responseParseMs,
               reusedSocket,
             };
-            if (method === "register" || method === "ensure-window") {
+            if (trace) {
               this.log("rpc-transport-timing", { method, ...transportTiming });
             }
             if (method === "register") {
@@ -811,6 +812,7 @@ export class SharedHostClient {
           socketConnectMs = socketAssignedMs;
         }
       });
+      if (clientEventLoopDelay) request.once("close", clientEventLoopDelay.disable);
       request.on("finish", () => {
         requestFlushedMs = elapsedMs();
       });
@@ -826,7 +828,7 @@ export class SharedHostClient {
   }
 
   private async rpcWithLease(
-    method: string,
+    method: SharedHostRpcMethod,
     params: Record<string, unknown>,
     timeoutMs = SHARED_HOST_RPC_TIMEOUT_MS,
     options: { allowRecovery?: boolean } = {},

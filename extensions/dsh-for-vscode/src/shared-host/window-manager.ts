@@ -79,8 +79,7 @@ export class SharedHostWindowManager implements DshHostManager {
   private readonly now: () => number;
   private readonly windowState: SharedHostWindowStoredState;
   private readonly listeners = new Set<(event: SharedHostChangeEvent) => void>();
-  private newlyCreatedSessionId: string | null = null;
-  private hostGeneration: number | null = null;
+  private validatedSessionId: string | null = null;
 
   constructor(options: SharedHostWindowManagerOptions) {
     this.options = options;
@@ -97,6 +96,7 @@ export class SharedHostWindowManager implements DshHostManager {
       this.windowState = defaultWindowState(options.windowId);
     }
     this.client.onHostChange((event) => {
+      if (event.type !== "host-ready") this.validatedSessionId = null;
       if (event.type === "host-unavailable") this.ownsHost = false;
       if (event.type === "host-restarted" || event.type === "host-ready") {
         this.ownsHost = event.status.host?.lifecycle === "running";
@@ -155,21 +155,11 @@ export class SharedHostWindowManager implements DshHostManager {
         workspacePath: usableRoot,
       });
       const { host, session } = context;
-      if (this.hostGeneration !== null && this.hostGeneration !== host.generation) {
-        // A Host generation change means the previous in-memory Session
-        // allocation must be proven durable before it can be resumed again.
-        this.newlyCreatedSessionId = null;
-      }
-      this.hostGeneration = host.generation;
       const broker = this.client.broker();
       if (broker === null) {
         throw new Error("shared-host lease did not provide a broker endpoint");
       }
-      if (session.created) {
-        this.newlyCreatedSessionId = session.sessionId;
-      } else if (session.sessionId !== this.newlyCreatedSessionId) {
-        this.newlyCreatedSessionId = null;
-      }
+      this.validatedSessionId = session.sessionId;
       this.setWindowState({ activeSessionId: session.sessionId });
       const previousInstanceId = this.record?.instanceId ?? null;
       this.record = this.buildRecord(host, broker, session.sessionId, usableRoot);
@@ -220,7 +210,10 @@ export class SharedHostWindowManager implements DshHostManager {
   async stop(reason = "stop-command"): Promise<StopResult> {
     try {
       const result = await this.client.stopHost();
-      if (result.exitConfirmed) this.ownsHost = false;
+      if (result.exitConfirmed) {
+        this.ownsHost = false;
+        this.validatedSessionId = null;
+      }
       this.log("instance-stop", {
         reason,
         exitConfirmed: result.exitConfirmed,
@@ -259,6 +252,7 @@ export class SharedHostWindowManager implements DshHostManager {
       preferredSessionId: this.windowState.activeSessionId,
       workspacePath: usableRoot,
     });
+    this.validatedSessionId = session.sessionId;
     this.setWindowState({ activeSessionId: session.sessionId });
     this.record = this.buildRecord(host, broker, session.sessionId, usableRoot);
     this.ownsHost = true;
@@ -379,13 +373,12 @@ export class SharedHostWindowManager implements DshHostManager {
       return { sessionId: null, reason: "no-observed-session" };
     }
     if (!isSafeSessionId(active)) return { sessionId: null, reason: "invalid-session-id" };
-    if (active === this.newlyCreatedSessionId) {
-      // ensureWindowSession just created this real DSH Session and the adapter
-      // is about to pre-bind it. DSH may not have flushed a durable log yet, so a
-      // filesystem-only check here would incorrectly skip resumeUrl and let the
-      // DSH client pick a Host-global recent Session.
-      return { sessionId: active, reason: null };
-    }
+    // The authenticated supervisor already checked the durable session or
+    // created it for this window. A second disk read before frame navigation
+    // can race a log write and silently fall back to the Host's recent session.
+    // Never trust a persisted window preference alone. Invalidate on Host
+    // replacement or a change observed by the bridge.
+    if (active === this.validatedSessionId) return { sessionId: active, reason: null };
     const check = sessionStoreContains(record.dshHome, active);
     if (!check.exists) return { sessionId: null, reason: check.reason };
     return { sessionId: active, reason: null };
@@ -395,7 +388,7 @@ export class SharedHostWindowManager implements DshHostManager {
     if (!isSafeSessionId(sessionId)) return;
     if (this.windowState.activeSessionId === sessionId) return;
     this.setWindowState({ activeSessionId: sessionId });
-    if (this.newlyCreatedSessionId === sessionId) this.newlyCreatedSessionId = null;
+    this.validatedSessionId = null;
     if (this.record !== null) this.record = { ...this.record, activeSessionId: sessionId };
     this.log("session-remembered", {
       instanceId: this.record?.instanceId ?? null,
@@ -416,6 +409,7 @@ export class SharedHostWindowManager implements DshHostManager {
     }
     if (patch.activeSessionId === null || typeof patch.activeSessionId === "string") {
       if (patch.activeSessionId === null || isSafeSessionId(patch.activeSessionId)) {
+        if (patch.activeSessionId !== this.validatedSessionId) this.validatedSessionId = null;
         this.setWindowState({ activeSessionId: patch.activeSessionId });
         this.record = { ...this.record, activeSessionId: patch.activeSessionId };
       }

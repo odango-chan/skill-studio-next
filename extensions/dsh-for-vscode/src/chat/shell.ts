@@ -504,6 +504,9 @@ export function renderShell(options: ShellOptions): string {
       "",
       false
     );
+    // Let the real DSH frame paint through the initial overlay. Visibility is
+    // not readiness: only the load handler may report FRAME_LOADED, and session
+    // restoration is measured separately. Keep retry/error states visible.
     overlay.dataset.initialLoad = String(firstNavigation);
     frame.src = url;
   }

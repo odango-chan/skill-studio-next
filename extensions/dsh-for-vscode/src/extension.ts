@@ -11,7 +11,10 @@
  * renderer or an agent loop.
  */
 
-// The shipped CommonJS entry evaluates these imports synchronously.
+// The shipped CommonJS entry evaluates imports synchronously. Keep the instance
+// manager and launcher behind the supervisor boundary (type-only imports here).
+// VS Code starts the Extension Host before this mark. Do not charge that interval
+// to lease adoption or put extra process probes on the first render path.
 const entryStartedAt = Date.now();
 
 import * as vscode from "vscode";

@@ -29,7 +29,7 @@ import {
 } from "../instance/contracts.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { DshInstanceManager } from "../instance/manager.js";
-import { isProbeFailed, probeDarwinProcess, probeWindowsProcess } from "../instance/probes.js";
+import { isProbeFailed, platformProbes } from "../instance/probes.js";
 import { sessionStoreContains } from "../instance/session-store.js";
 import type { PluginStatus } from "../plugins/plugin-manager.js";
 import { authenticateWithLaunchUrl, request as dshRequest } from "../transport/dsh-auth.js";
@@ -49,6 +49,7 @@ import {
   SHARED_HOST_MAX_BODY_BYTES,
   SHARED_HOST_PROTOCOL_VERSION,
   SHARED_HOST_RENEW_INTERVAL_MS,
+  SHARED_HOST_RPC_ID_HEADER,
   SHARED_HOST_RPC_PATH,
   SHARED_HOST_SCHEMA,
   SHARED_HOST_SHUTDOWN_ENV,
@@ -71,7 +72,7 @@ import {
   type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
-import { startRpcProbe } from "./rpc-probe.js";
+import { rpcDiagnostics, startRpcProbe, traceStartupRpc } from "./rpc-probe.js";
 import {
   readSharedHostState,
   sharedHostClaimInstanceId,
@@ -177,7 +178,9 @@ export class SharedHostSupervisor {
     log: LogSink,
   ) => SharedHostHostBackend;
   private readonly onStopped?: () => void;
-  private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+  private readonly eventLoopDelay = rpcDiagnostics
+    ? monitorEventLoopDelay({ resolution: 20 })
+    : null;
 
   private readonly leases = new Map<string, LeaseRecord>();
   private readonly sessionOperations = new Map<string, Promise<SharedHostWindowSession>>();
@@ -246,7 +249,7 @@ export class SharedHostSupervisor {
     this.env = options.env ?? process.env;
     this.brokerDebug = this.env.SSN_SHARED_HOST_BROKER_DEBUG === "1";
     this.onStopped = options.onStopped;
-    this.eventLoopDelay.enable();
+    this.eventLoopDelay?.enable();
     this.createBackend =
       options.createBackend ?? ((config, log) => this.buildDefaultBackend(config, log));
     const logFile = path.join(sharedHostDirectory(this.config.globalStoragePath), "supervisor.log");
@@ -267,8 +270,9 @@ export class SharedHostSupervisor {
     meanMs: number | null;
     p99Ms: number | null;
     maxMs: number | null;
-  } {
+  } | null {
     const histogram = this.eventLoopDelay;
+    if (!histogram) return null;
     const toMs = (value: number): number | null =>
       Number.isFinite(value) ? Math.round((value / 1_000_000) * 10) / 10 : null;
     const snapshot = {
@@ -457,32 +461,15 @@ export class SharedHostSupervisor {
   }
 
   private async captureOwnerIdentity(): Promise<void> {
-    if (this.platform === "win32" || this.platform === "darwin") {
-      try {
-        const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
-        const facts = await probe(process.pid, { platform: this.platform });
-        if (facts !== null && !isProbeFailed(facts)) {
-          this.ownerProcessCreationTime = facts.creationTime;
-          this.ownerExecutablePath = facts.executablePath;
-        }
-      } catch {
-        // Identity diagnostics stay null; the kernel claim is the live-owner lock.
-      }
-      return;
-    }
     try {
-      const stat = fs.readFileSync("/proc/self/stat", "utf8");
-      const closing = stat.lastIndexOf(")");
-      const fields = stat
-        .slice(closing + 2)
-        .trim()
-        .split(/\s+/u);
-      const startTime = fields[19];
-      if (startTime !== undefined) this.ownerProcessCreationTime = `proc-start:${startTime}`;
-      try {
-        this.ownerExecutablePath = fs.readlinkSync("/proc/self/exe");
-      } catch {}
-    } catch {}
+      const facts = await platformProbes(this.platform).process(process.pid);
+      if (facts !== null && !isProbeFailed(facts)) {
+        this.ownerProcessCreationTime = facts.creationTime;
+        this.ownerExecutablePath = facts.executablePath;
+      }
+    } catch {
+      // Identity diagnostics stay null. The kernel claim is the live-owner lock.
+    }
   }
 
   /** Public supervisor status; never includes the RPC capability or broker tokens. */
@@ -831,7 +818,7 @@ export class SharedHostSupervisor {
   ): Promise<void> {
     const rpcStartedAt = process.hrtime.bigint();
     const requestArrivalEpochMs = Date.now();
-    const rawRequestId = request.headers["x-ssn-rpc-id"];
+    const rawRequestId = request.headers[SHARED_HOST_RPC_ID_HEADER];
     const requestId =
       typeof rawRequestId === "string" && /^[0-9a-f-]{36}$/iu.test(rawRequestId)
         ? rawRequestId
@@ -873,8 +860,9 @@ export class SharedHostSupervisor {
         : {};
     const bodyReadMs = Number(process.hrtime.bigint() - bodyReadStartedAt) / 1_000_000;
     const preDispatchMs = Number(process.hrtime.bigint() - rpcStartedAt) / 1_000_000;
-    const rpcEventLoopDelay =
-      body.method === "register" || body.method === "ensure-window" ? startRpcProbe() : null;
+    const trace = traceStartupRpc(body.method);
+    const rpcEventLoopDelay = trace && rpcDiagnostics ? startRpcProbe() : null;
+    if (rpcEventLoopDelay) response.once("close", rpcEventLoopDelay.disable);
     try {
       const dispatchStartedAt = process.hrtime.bigint();
       const value = await this.dispatchRpc(
@@ -883,16 +871,12 @@ export class SharedHostSupervisor {
         params,
       );
       const dispatchMs = Number(process.hrtime.bigint() - dispatchStartedAt) / 1_000_000;
-      if (
-        (body.method === "register" || body.method === "ensure-window") &&
-        typeof value === "object" &&
-        value !== null
-      ) {
+      if (trace && typeof value === "object" && value !== null) {
         const leaseId =
           body.method === "register" ? (value as { leaseId?: unknown }).leaseId : body.leaseId;
         if (typeof leaseId === "string") {
           const responseWriteStartedAt = process.hrtime.bigint();
-          if (requestId !== null) response.setHeader("x-ssn-rpc-id", requestId);
+          if (requestId !== null) response.setHeader(SHARED_HOST_RPC_ID_HEADER, requestId);
           response.once("finish", () => {
             rpcEventLoopDelay?.disable();
             this.log(
@@ -1453,7 +1437,7 @@ export class SharedHostSupervisor {
   }
 
   private clearTimers(): void {
-    this.eventLoopDelay.disable();
+    this.eventLoopDelay?.disable();
     if (this.leaseTimer) clearInterval(this.leaseTimer);
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.leaseTimer = null;
@@ -1540,7 +1524,7 @@ export class SharedHostSupervisor {
     if (!Number.isInteger(pid) || pid <= 0) return null;
     if (this.platform === "win32" || this.platform === "darwin") {
       try {
-        const probe = this.platform === "darwin" ? probeDarwinProcess : probeWindowsProcess;
+        const probe = platformProbes(this.platform).process;
         const facts = await probe(pid, { platform: this.platform });
         if (facts === null) return false;
         if (isProbeFailed(facts)) return null;

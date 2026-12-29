@@ -449,6 +449,9 @@ class InspectorClient {
 
 // The disposable VS Code host records its own wall-clock marks before our
 // module can run. Collect them after readiness without activating extra extensions.
+// In the Windows baseline (21b71f1), about 0.9 s elapsed before
+// willConnectToRenderer. This precedes extension entry and cannot be reduced
+// by moving register/ensure-window work around inside activate().
 async function extensionHostMarks(port) {
   try {
     return await evaluateHost(
@@ -1497,7 +1500,7 @@ async function startExternalDsh(launcher, externalHome) {
 }
 
 function startVscode(vscodeExecutable, args, modelMode) {
-  const env = { ...process.env };
+  const env = { ...process.env, SSN_SHARED_HOST_RPC_DIAGNOSTICS: "1" };
   delete env.ELECTRON_RUN_AS_NODE;
   if (!modelMode) {
     env.DEEPSEEK_API_KEY = "shared-host-acceptance-placeholder-not-a-real-key";
@@ -2179,7 +2182,13 @@ async function main() {
 
     const beforeSwitchA = await windowFacts(portA);
     const beforeSwitchB = await windowFacts(portB);
-    const hostBeforeSwitch = readState(stateFile)?.host;
+    // A transient sharing violation during an atomic state replacement is not
+    // a Host identity. Require real snapshots on both sides. Never retry a
+    // mismatched generation or accept two missing IDs as a match.
+    const hostSnapshot = (label) =>
+      waitForState(stateFile, (s) => Boolean(s.host?.instanceId), 3_000, label);
+    const beforeSwitchState = await hostSnapshot("Host before workspace switch");
+    const hostBeforeSwitch = beforeSwitchState.host;
     await switchWorkspace(portA, projectA2);
     const switchedWindows = await waitFor(
       async () => {
@@ -2196,8 +2205,12 @@ async function main() {
     await openChat(portA);
     const afterSwitchA = await waitForChatReady(portA, projectA2, 180_000);
     const afterSwitchB = await windowFacts(portB);
-    const afterSwitchState = readState(stateFile);
+    const afterSwitchState = await hostSnapshot("Host after workspace switch");
+    const sameSupervisor = beforeSwitchState.supervisorId === afterSwitchState.supervisorId;
+    const sameGeneration = hostBeforeSwitch.generation === afterSwitchState.host.generation;
     const switchPassed =
+      sameSupervisor &&
+      sameGeneration &&
       afterSwitchState?.host?.instanceId === hostBeforeSwitch?.instanceId &&
       afterSwitchA.record?.activeSessionId === beforeSwitchA.record?.activeSessionId &&
       afterSwitchA.workspaceSync?.state === "SYNCED" &&
@@ -2211,7 +2224,9 @@ async function main() {
       true,
       switchPassed ? "PASS" : "FAIL",
       {
-        hostStayed: afterSwitchState?.host?.instanceId === hostBeforeSwitch?.instanceId,
+        sameSupervisor,
+        sameGeneration,
+        hostStayed: afterSwitchState.host.instanceId === hostBeforeSwitch.instanceId,
         windowASessionPreserved:
           afterSwitchA.record?.activeSessionId === beforeSwitchA.record?.activeSessionId,
         windowACwd: afterSwitchA.workspaceSync?.dshPath,
@@ -2264,7 +2279,7 @@ async function main() {
 
     const beforeReloadA = await windowFacts(portA);
     const beforeReloadB = await windowFacts(portB);
-    const hostBeforeReload = readState(stateFile)?.host;
+    const hostBeforeReload = (await hostSnapshot("Host before reload")).host;
     const oldEHPid = windowEntry(switchedWindows, projectA2).pid;
     await reloadWindow(portA);
     const reloadedWindows = await waitFor(
@@ -2282,7 +2297,7 @@ async function main() {
     await openChat(portA);
     const afterReloadA = await waitForChatReady(portA, projectA2, 180_000);
     const afterReloadB = await windowFacts(portB);
-    const afterReloadState = readState(stateFile);
+    const afterReloadState = await hostSnapshot("Host after reload");
     const reloadPassed =
       afterReloadState?.host?.instanceId === hostBeforeReload?.instanceId &&
       afterReloadA.record?.activeSessionId === beforeReloadA.record?.activeSessionId &&
@@ -2310,6 +2325,9 @@ async function main() {
       1,
       Math.min(30, Number(process.env.SSN_ACCEPTANCE_WARM_RELOAD_CYCLES || 30)),
     );
+    // Keep profiler/CDP runs out of the 30-sample gate. A long animation frame
+    // attributes nested plugin work to the loader callback. Use CPU samples to
+    // locate self time and never add the inclusive and sampled durations.
     const diagnosticCycles = Math.max(
       0,
       Math.min(5, Number(process.env.SSN_ACCEPTANCE_CDP_CYCLES || 3) || 0),
@@ -2321,7 +2339,7 @@ async function main() {
     for (let cycle = 1; cycle <= warmReloadCycles + diagnosticCycles; cycle += 1) {
       const cycleBeforeA = await windowFacts(portA);
       const cycleBeforeB = await windowFacts(portB);
-      const cycleState = readState(stateFile);
+      const cycleState = await hostSnapshot("Host before warm reload");
       const cycleHostBefore = cycleState?.host;
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
       const oldLease = cycleState?.leases?.find((item) => item.windowProcessId === oldWindowPid);
@@ -2402,9 +2420,16 @@ async function main() {
           150,
         );
       } catch (error) {
-        throw new Error(
-          `${String(error)}; lastSessionFacts=${JSON.stringify(safe(lastSessionFacts))}`,
-        );
+        const full = await windowFacts(portA).catch(() => null);
+        const view = full?.view ?? lastSessionFacts?.view;
+        const restore = {
+          target: view?.sessionRestoreTarget,
+          status: view?.lastSessionRestoreStatus,
+          pending: view?.sessionRestorePending,
+          frameLoaded: view?.frameLoaded,
+          connected: view?.connected,
+        };
+        throw new Error(`${String(error)}; restore=${JSON.stringify(safe(restore))}`);
       }
       const readyFacts = await waitForChatReady(portA, projectA2, 120_000);
       const otherFacts = await windowFacts(portB);
@@ -2420,8 +2445,9 @@ async function main() {
         }
         warmWindows = verified;
       }
-      const currentState = readState(stateFile);
+      const currentState = await hostSnapshot("Host after warm reload");
       const sameHost =
+        currentState.supervisorId === cycleState.supervisorId &&
         currentState?.host?.instanceId === cycleHostBefore?.instanceId &&
         currentState?.host?.generation === cycleHostBefore?.generation;
       const sameSession =

@@ -69,6 +69,7 @@ import {
   killProcessTree,
   normalizeKillResult,
   normalizePathText,
+  platformProbes,
   probeWindowsListener,
   probeWindowsProcess,
   withCommandLine,
@@ -243,7 +244,7 @@ export async function inspectAuthority(
   process?: ProcessFacts;
   reason?: string;
 }> {
-  const probeListener = options.probeListener ?? probeWindowsListener;
+  const probeListener = options.probeListener ?? platformProbes(options.platform).listener;
   if (!record || !Number.isInteger(record.port) || record.port <= 0) return { status: "none" };
   let listener: ListenerProbeAnswer;
   try {
@@ -303,9 +304,8 @@ export async function probeRecordIdentity(
       return { status: PROCESS_IDENTITY.UNKNOWN, reason: "no-recorded-instance-directory" };
     }
   }
-  const probe = full
-    ? withCommandLine(options.probeProcess ?? probeWindowsProcess)
-    : (options.probeProcess ?? probeWindowsProcess);
+  const baseProbe = options.probeProcess ?? platformProbes(options.platform).process;
+  const probe = full ? withCommandLine(baseProbe) : baseProbe;
   let current: ProcessProbeAnswer;
   try {
     current = await probe(record.pid, options);
@@ -313,7 +313,7 @@ export async function probeRecordIdentity(
     return { status: PROCESS_IDENTITY.UNKNOWN, reason: "probe-error" };
   }
   // A failed probe is unknown, never "gone": cleanup/stop decisions must not act
-  // on it, or a transient PowerShell failure would drop a live instance's record.
+  // on it, or a transient OS probe failure would drop a live instance's record.
   if (isProbeFailed(current)) {
     return { status: PROCESS_IDENTITY.UNKNOWN, reason: "probe-error" };
   }
@@ -400,7 +400,7 @@ export async function waitForProcessGone(
     platform?: Platform;
   } = {},
 ): Promise<boolean> {
-  const probe = options.probeProcess ?? probeWindowsProcess;
+  const probe = options.probeProcess ?? platformProbes(options.platform).process;
   const deadline = Date.now() + (options.goneTimeoutMs ?? 5000);
   const intervalMs = options.gonePollMs ?? 150;
   for (;;) {
@@ -842,8 +842,8 @@ export async function verifyInstance(
 
   // The per-instance launch token is the primary proof that this exact DSH service
   // is alive at its recorded loopback authority. On the normal reload path, redeem
-  // it first and return immediately: spawning PowerShell to inspect the process
-  // table and listening socket adds seconds on Windows, but does not strengthen
+  // it first and return immediately. Probing the process table and listening socket
+  // adds work to every Windows reload without strengthening
   // the service proof. Those OS identity probes remain mandatory in the Stop path,
   // where they select a safe process to terminate. If redemption fails, retain the
   // slower probes below to distinguish a provably gone service from an unknown one.
