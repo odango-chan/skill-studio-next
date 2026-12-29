@@ -1946,7 +1946,11 @@ async function main() {
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
       const diagnostic = cycle > warmReloadCycles;
       const browserCapture = diagnostic
-        ? await BrowserNetworkRecorder.connect(remoteDebugPort, 5_000, path.basename(projectA2)).then(
+        ? await BrowserNetworkRecorder.connect(
+            remoteDebugPort,
+            5_000,
+            path.basename(projectA2),
+          ).then(
             (recorder) => ({ recorder, error: null }),
             (error) => ({ recorder: null, error: String(error).slice(0, 500) }),
           )
