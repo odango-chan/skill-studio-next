@@ -665,7 +665,6 @@ export class DshChatView implements vscode.WebviewViewProvider {
     }
     if (superseded()) return supersededResult();
     this.lastError = null;
-    this.postState({ status: "connecting", label: "Connecting to local DSH..." });
 
     if (!force && this.adapter && this.hostInfo) {
       const health = await this.adapter.health();
@@ -697,6 +696,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
       this.hostInfo = null;
     }
 
+    // Opening the view can race its automatic initial navigation. A healthy
+    // adapter only replays the URL and must not mask a frame already painting.
+    this.postState({ status: "connecting", label: "Connecting to local DSH..." });
     const replacingFrame = this.frameUrl !== null;
     this.disposeAdapter();
     let instance: ManagerHostInfo;

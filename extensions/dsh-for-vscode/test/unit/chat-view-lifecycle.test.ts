@@ -199,6 +199,17 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     expect(view.isConnected()).toBe(true);
     expect(manager.touchRecord).toHaveBeenCalledWith({ adapterPort: 42000 });
 
+    // An explicit Open during automatic navigation must not hide first paint.
+    postMessage.mockClear();
+    const replay = await view.connect({ reason: "command-open" });
+    expect(replay.reused).toBe(true);
+    expect(postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ status: "connecting" }));
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "connected", url: adapter.frameUrl }),
+    );
+    expect(assignHtml).not.toHaveBeenCalled();
+    expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
+
     persist.resolve(null);
     await Promise.resolve();
     view.dispose();
