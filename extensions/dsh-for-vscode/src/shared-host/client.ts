@@ -39,7 +39,7 @@ import {
   type SharedHostWindowContext,
   type SharedHostWindowSession,
 } from "./protocol.js";
-import { rpcDiagnostics, type RpcLoopTiming, startRpcProbe, traceStartupRpc } from "./rpc-probe.js";
+import { type RpcLoopTiming, rpcDiagnostics, startRpcProbe, traceStartupRpc } from "./rpc-probe.js";
 import { readSharedHostState, sharedHostDirectory, writeJsonAtomic } from "./storage.js";
 
 const CONFIG_SCHEMA = SHARED_HOST_SCHEMA;

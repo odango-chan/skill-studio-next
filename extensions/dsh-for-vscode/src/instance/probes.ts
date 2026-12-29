@@ -394,7 +394,7 @@ async function probeLinuxProcess(
   options: CommandLineProbeOptions = {},
 ): Promise<ProcessProbeAnswer> {
   if (!Number.isSafeInteger(pid) || pid <= 0) return PROBE_FAILED;
-  const dir = "/proc/" + pid;
+  const dir = `/proc/${pid}`;
   const start = () => {
     const stat = fs.readFileSync(path.join(dir, "stat"), "utf8");
     const end = stat.lastIndexOf(")");
@@ -408,7 +408,7 @@ async function probeLinuxProcess(
       ? fs.readFileSync(path.join(dir, "cmdline"), "utf8").replaceAll("\u0000", " ").trim()
       : undefined;
     if (token !== start() || commandLine === "") return PROBE_FAILED;
-    return { pid, creationTime: "proc-start:" + token, executablePath, commandLine };
+    return { pid, creationTime: `proc-start:${token}`, executablePath, commandLine };
   } catch {
     return (await probeProcessAlive(pid)) === false ? null : PROBE_FAILED;
   }
@@ -498,11 +498,7 @@ async function probePosixListener(
 ): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return PROBE_FAILED;
   const owners = () =>
-    posixRead(
-      lsof,
-      ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"],
-      options,
-    );
+    posixRead(lsof, ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], options);
   const first = await owners();
   if (first.code === 1 && !first.text) return null;
   if (first.code !== 0 || !/^[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
