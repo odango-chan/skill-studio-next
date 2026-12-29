@@ -2256,9 +2256,14 @@ async function main() {
       initialHost && Number.isInteger(initialHost.servicePid),
       "shared DSH Host has no owned service PID",
     );
+    assert(
+      initialHost.dshVersion === observedDshVersion,
+      `Shared Host reported DSH ${initialHost.dshVersion}, expected ${observedDshVersion}`,
+    );
     const initialFactsA = await waitForChatReady(portA, projectA, 180_000);
     const initialFactsB = await waitForChatReady(portB, projectB, 180_000);
     record("HOST.SHARED", "Two real Webviews share one supervisor-owned DSH Host", true, "PASS", {
+      dshVersion: initialHost.dshVersion,
       hostInstanceId: initialHost.instanceId,
       hostServicePid: initialHost.servicePid,
       hostGeneration: initialHost.generation,
@@ -2839,6 +2844,11 @@ async function main() {
         warmReloadSamples.map((sample) => sample.workspaceAckAfterShellMs),
       ),
     };
+    // The per-step console excerpt is truncated. Keep the timing distributions
+    // visible in CI without printing request paths or Session identifiers.
+    for (const [phase, distribution] of Object.entries(warmSummary)) {
+      console.log("WARM_SUMMARY", phase, JSON.stringify(distribution));
+    }
     const timingTargetsMet =
       warmSummary.leaseAdoptionMs.count === warmReloadCycles &&
       warmSummary.shellReadyMs.count === warmReloadCycles &&

@@ -87,6 +87,8 @@ try {
   const host = await a.ensureHost();
   const other = await b.ensureHost();
   assert.ok(host.servicePid && host.port);
+  assert.equal(host.dshVersion, cli, "Host uses the verified DSH CLI");
+  assert.equal(other.dshVersion, cli, "second lease reports the same DSH version");
   assert.equal(other.instanceId, host.instanceId);
   assert.equal(other.servicePid, host.servicePid);
   const facts = await probeDarwinListener(host.port);

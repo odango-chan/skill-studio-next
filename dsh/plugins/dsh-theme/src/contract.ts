@@ -39,7 +39,7 @@ export const CONTRACT_VERSION = "2.0";
 export const THEME_LAYER_SOURCE = "@skill-studio-next/dsh-theme";
 
 /** DSH release the token names were verified against. */
-export const VERIFIED_DSH_VERSION = "0.2.2-rc.5";
+export const VERIFIED_DSH_VERSION = "0.4.0-rc.1";
 
 /** One CSS colour pair for the light and dark DSH palettes. */
 export interface ColorPair {
@@ -849,7 +849,7 @@ export const CONTEXT_RULES: readonly TokenRule[] = [
     hc: ["editor.selectionBackground"],
     fallback: "raised",
   },
-  // Scrollbars: the real DSH 0.2.2-rc.5 names (the pre-0.4.0 mapping targeted
+  // Scrollbars: the real DSH 0.4.0-rc.1 names (the pre-0.4.0 mapping targeted
   // nonexistent `scrollbar-thumb-*` tokens and was silently inert).
   {
     token: "--dsw-alias-scrollbar-bg-l1",
@@ -885,9 +885,9 @@ export const TOKEN_RULES: readonly TokenRule[] = [
 ];
 
 /**
- * Every token name DSH 0.2.2-rc.5 actually defines (extracted from
- * `@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`; the
- * verified legacy evidence file is `docs/evidence/theme/dsh-0.2.2-rc.5-tokens.json`).
+ * The 155 supported names remain present in DSH 0.4.0-rc.1. Checked against
+ * `packages/client/ui-theme/src/styles/design-platform.css` at 4117f855ef92.
+ * Keep the legacy allow-list. New upstream tokens inherit the Host defaults.
  *
  * `overrideTokens` does not validate names, so this allow-list is the real
  * safety net: a name outside it is a typo or a token from another DSH version.
