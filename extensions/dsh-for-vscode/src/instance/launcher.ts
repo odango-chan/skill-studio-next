@@ -18,7 +18,7 @@
  *     line and never scrapes logs, never guesses a port, and never assumes a flag
  *     that the installed CLI does not document.
  *
- * `dsh web --help` on the installed 0.2.2-rc.5 documents `--host`, `--no-open`,
+ * `dsh web --help` on the installed 0.4.0-rc.1 documents `--host`, `--no-open`,
  * `--port`, `--public-url`, `--trusted-host`, `--tls-cert` and `--tls-key`; the
  * launcher additionally passes `--host 127.0.0.1` so the listener can never be a
  * LAN interface, and `--patch` overlays for the user's credentials/model config.
@@ -64,7 +64,7 @@ export interface LaunchOptions {
  * Build the argument list for a DSH Web host this extension starts.
  *
  * Every flag used here is documented by `dsh --help` / `dsh web --help` on the
- * installed 0.2.2-rc.5:
+ * installed 0.4.0-rc.1:
  *
  *  - `--profile <name>`: a profile under `$DSH_HOME/profiles`.
  *  - `--from-default-profile <template>`: create that profile from a shipped

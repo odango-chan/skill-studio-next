@@ -2,7 +2,7 @@
  * Real DSH managed-theme integration acceptance (B-line managed mode).
  *
  * This is not a unit test and not a mock. It:
- *   1. boots a REAL `@deepseek-ai/dsh` 0.2.2-rc.5 Web host on an isolated DSH_HOME;
+ *   1. boots a REAL `@deepseek-ai/dsh` 0.4.0-rc.1 Web host on an isolated DSH_HOME;
  *   2. installs the REAL `@skill-studio-next/dsh-theme` bundle and selects it;
  *   3. starts the REAL C Local Bridge (`dist/src/transport/local-adapter.js`) in
  *      front of that host, with a ThemeSync-shaped state/ack channel;

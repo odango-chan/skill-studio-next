@@ -7,7 +7,7 @@
  *    `odango-chan.skill-studio-dsh` VSIX was installed with the VS Code CLI;
  *  - `extensionDevelopmentPath` is only the test driver (`tests/fixtures/installed-plugin-driver`),
  *    never the C repository extension;
- *  - the managed DSH is the pinned 0.2.2-rc.5 launcher, in an isolated profile.
+ *  - the managed DSH is the pinned 0.4.0-rc.1 launcher, in an isolated profile.
  *
  * What this proves end to end:
  *  - the installed C extension ships its own `resources/b-plugins/dsh-theme`
@@ -526,7 +526,7 @@ export async function run(): Promise<void> {
   installedExtensionDirectory = requiredEnv("SSN_INSTALLED_EXTENSION_DIR");
   isolatedRoot = requiredEnv("SSN_INSTALLED_ISOLATED");
   launcher = requiredEnv("SSN_DSH_LAUNCHER");
-  expectedDshVersion = process.env.SSN_DSH_EXPECTED_VERSION ?? "0.2.2-rc.5";
+  expectedDshVersion = process.env.SSN_DSH_EXPECTED_VERSION ?? "0.4.0-rc.1";
   expectedPluginFiles = parseEnvJson<string[]>("SSN_INSTALLED_PLUGIN_FILES", []);
   const cVsix = parseEnvJson<Record<string, unknown> | null>("SSN_INSTALLED_VSIX", null);
   const evidenceOutput = requiredEnv("SSN_EVIDENCE_OUTPUT");
@@ -1119,7 +1119,7 @@ export async function run(): Promise<void> {
       kind: "installed-extension-plugin-acceptance",
       slice: "FD-C-01 / C4 installed-extension plugin resources (RV-02)",
       layer:
-        "real installed C VSIX in an isolated VS Code profile + managed DSH 0.2.2-rc.5 + native PluginManager",
+        "real installed C VSIX in an isolated VS Code profile + managed DSH 0.4.0-rc.1 + native PluginManager",
       at: new Date().toISOString(),
       command: provenance.command ?? "pnpm run test:extension-installed-plugins",
       recordedAt: provenance.recordedAt ?? null,
@@ -1136,7 +1136,7 @@ export async function run(): Promise<void> {
         isolatedProfile: "<temp-run>",
         dshVersion: dshVersionObserved,
         dshExpectedVersion: expectedDshVersion,
-        dshSupportedSeries: "0.2.2",
+        dshSupportedSeries: ">=0.4.0-rc.1",
         launcher: launcher,
         pinnedLauncher: true,
         repoDevFallbackPresent: true,

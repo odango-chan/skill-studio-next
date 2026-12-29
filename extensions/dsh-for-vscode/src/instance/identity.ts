@@ -50,6 +50,7 @@ import type {
 } from "./contracts.js";
 import {
   INSTANCE_STATE,
+  MINIMUM_DSH_VERSION,
   OWNER_ID,
   PROCESS_IDENTITY,
   RECORD_SCHEMA,
@@ -914,17 +915,42 @@ export async function verifyInstance(
   };
 }
 
-/**
- * Classify an instance record against the DSH series this build was verified
- * against. Pure so the restore path can re-validate a persisted version.
- */
+// Compare to the CLI floor, including the numeric RC component. Never compare
+// versions as prefixes (0.4.0-alpha.3 is too old, 0.4.1 is supported).
+function meetsDshMinimum(version: string): boolean {
+  const pattern =
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+  const value = pattern.exec(version);
+  if (!value) return false;
+  const pre = value[4]?.split(".") ?? [];
+  if (pre.some((id) => /^0\d+$/u.test(id))) return false;
+  const minimum = pattern.exec(MINIMUM_DSH_VERSION);
+  if (!minimum) return false;
+  for (const i of [1, 2, 3]) {
+    const delta = Number(value[i]) - Number(minimum[i]);
+    if (delta !== 0) return delta > 0;
+  }
+  if (pre.length === 0) return true;
+  const floor = minimum[4]?.split(".") ?? [];
+  for (const [i, part] of floor.entries()) {
+    const id = pre[i];
+    if (!id) return false;
+    if (id === part) continue;
+    const numeric = /^\d+$/u;
+    if (numeric.test(id) && numeric.test(part)) return BigInt(id) > BigInt(part);
+    if (numeric.test(id) !== numeric.test(part)) return numeric.test(part);
+    return id > part;
+  }
+  return true;
+}
+
 export function dshCompatibility(
   version: string | null | undefined,
-  options: { supportedSeries?: string; source?: string } = {},
+  options: { source?: string } = {},
 ): DshCompatibility {
   const dshVersion = typeof version === "string" && version.trim() !== "" ? version.trim() : null;
-  const supportedSeries = options.supportedSeries ?? SUPPORTED_DSH_SERIES;
-  const supported = dshVersion?.startsWith(supportedSeries) === true;
+  const supportedSeries = SUPPORTED_DSH_SERIES;
+  const supported = dshVersion !== null && meetsDshMinimum(dshVersion);
   return {
     ok: supported,
     reason: supported

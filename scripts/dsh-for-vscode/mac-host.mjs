@@ -6,6 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import {
+  MINIMUM_DSH_VERSION,
+} from "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js";
+import { detectDshVersion } from "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js";
+import {
   isProbeFailed,
   probeDarwinListener,
   probeDarwinProcess,
@@ -13,6 +17,9 @@ import {
 import { SharedHostClient } from "../../extensions/dsh-for-vscode/dist/src/shared-host/client.js";
 
 assert.equal(process.platform, "darwin");
+const cli = await detectDshVersion({ command: process.argv[2], args: [], label: "acceptance" });
+assert.equal(cli, MINIMUM_DSH_VERSION, "DSH CLI pin");
+console.log("DSH CLI", cli);
 const testServer = createServer();
 await new Promise((resolve) => testServer.listen(0, "127.0.0.1", resolve));
 try {

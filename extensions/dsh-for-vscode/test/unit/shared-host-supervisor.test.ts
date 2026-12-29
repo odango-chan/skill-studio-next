@@ -194,7 +194,7 @@ async function makeFakeBackend(
           heartbeatAt: now,
           state: "running",
           extensionVersion: "0.1.0",
-          dshVersion: "0.2.2-rc.5",
+          dshVersion: "0.4.0-rc.1",
         };
       }
       return {

@@ -194,7 +194,7 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Optional absolute path of the DSH launcher. Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it. The last owning window releases the shared Host. Skill Studio never adopts or stops a DSH you started yourself."
+          "markdownDescription": "Optional absolute path of the DSH launcher (requires `@deepseek-ai/dsh` 0.4.0-rc.1 or later). Leave empty to use the DSH Desktop launcher, then `dsh` on PATH. Machine scope: a workspace's `.vscode/settings.json` cannot set it. The last owning window releases the shared Host. Skill Studio never adopts or stops a DSH you started yourself."
         },
         "skillStudio.dshChat.autoStartTimeoutMs": {
           "type": "number",

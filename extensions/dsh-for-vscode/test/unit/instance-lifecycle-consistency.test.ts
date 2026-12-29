@@ -130,7 +130,7 @@ function createStartFixture(overrides: Partial<InstanceManagerOptions> = {}): St
     getAutoStartCommand: () => "",
     getAutoStartTimeoutMs: () => 10_000,
     findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeProcess: serviceProbe(registry, deadPids),
     probeListener: async () => null,
     killProcess: async (pid) => {

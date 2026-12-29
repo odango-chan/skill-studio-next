@@ -1038,8 +1038,13 @@ export class DshInstanceManager {
       if (this.hasCancelRequest(instanceId)) cancelledError = this.startCancelledError(instanceId);
       if (!cancelledError) {
         this.assertLifecycleFence(fence, "start:before-version-probe");
-        await this.probeDshCompatibility(launcher);
+        const compatibility = await this.probeDshCompatibility(launcher);
         this.assertLifecycleFence(fence, "start:after-version-probe");
+        if (!compatibility.ok) {
+          throw new Error(
+            `DSH ${compatibility.supportedSeries} required. Found ${compatibility.dshVersion ?? "unknown"}. Check the DSH launcher.`,
+          );
+        }
         record = {
           ...record,
           dshVersion: this.dshVersion,
@@ -2689,7 +2694,7 @@ export class DshInstanceManager {
         // keep the adopted DSH identity while recording the current folder facts.
         workspaceKey: this.workspaceKeyValue,
         workspaceFolders: [...this.options.workspaceFolders],
-        dshVersion: this.dshVersion,
+        dshVersion: fresh.dshVersion ?? null,
         lifecycleEpoch: fence.epoch,
       });
       if (!persisted || !claimHeld(acquired.claim)) {
@@ -4236,15 +4241,13 @@ export class DshInstanceManager {
 
   /** Read the installed DSH version and classify compatibility (fail closed). */
   private async probeDshCompatibility(launcher: LauncherCandidate): Promise<DshCompatibility> {
-    if (this.dshVersion === null) {
-      this.dshVersion = this.options.probeDshVersion
-        ? await this.options.probeDshVersion(launcher)
-        : await detectDshVersion(launcher, {
-            spawnProcess: this.options.spawnProcess,
-            log: (event, data) => this.log(event, data),
-            platform: this.platform,
-          });
-    }
+    this.dshVersion = this.options.probeDshVersion
+      ? await this.options.probeDshVersion(launcher)
+      : await detectDshVersion(launcher, {
+          spawnProcess: this.options.spawnProcess,
+          log: (event, data) => this.log(event, data),
+          platform: this.platform,
+        });
     this.compatibility = dshCompatibility(this.dshVersion, { source: "probe" });
     return this.compatibility;
   }

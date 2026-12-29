@@ -334,7 +334,6 @@ try {
   await step("C1.02 probe the installed DSH version and CLI compatibility", async () => {
     const probed = await detectDshVersion(launcher);
     evidence.environment.dshVersion = probed;
-    assert(probed === "0.2.2-rc.5", `expected 0.2.2-rc.5, got ${probed}`);
     const compat = dshCompatibility(probed, { source: "probe" });
     assert(compat.ok, `compatibility refused: ${compat.reason}`);
     return { dshVersion: probed };

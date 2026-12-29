@@ -8,7 +8,7 @@
  * refused before any file or command is touched.
  *
  * Everything below reuses the mechanism that was verified end-to-end against the
- * installed DSH 0.2.2-rc.5 on this machine, not a re-implementation of it:
+ * installed DSH 0.4.0-rc.1 on this machine, not a re-implementation of it:
  *
  *  - the launcher is a Windows `.cmd` shim, so a command is spawned through the
  *    shared `buildSpawnArgs` (`instance/launcher.ts`) `cmd.exe /d /s /c` shape;

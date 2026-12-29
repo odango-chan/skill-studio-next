@@ -44,7 +44,7 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     probeAlive: async () => false,
     getStopOnExit: () => true,
     getAutoStartCommand: () => "",
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     claimHelperScript: path.join(extensionPath, "resources", "windows-host.exe"),
     ...overrides,
   } as InstanceManagerOptions;

@@ -110,7 +110,7 @@ function managerOptions(overrides = {}) {
     isTrusted: () => true,
     getAutoStartCommand: () => "",
     findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeListener: async () => null,
     probeProcess: async () => null,
     spawnProcess: () => {
@@ -172,7 +172,7 @@ function realManagerOptions(overrides = {}) {
       args: config.launcherArgs ?? [],
       label: "slc-fixture",
     }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeProcess: undefined,
     probeListener: undefined,
     killProcess: undefined,

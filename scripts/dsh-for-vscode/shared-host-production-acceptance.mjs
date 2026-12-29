@@ -24,7 +24,16 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 const require = createRequire(import.meta.url);
-const { DshHostProcess } = require("../../extensions/dsh-for-vscode/dist/src/instance/launcher.js");
+const { detectDshVersion, DshHostProcess } = require(
+  "../../extensions/dsh-for-vscode/dist/src/instance/launcher.js",
+);
+const { MINIMUM_DSH_VERSION } = require(
+  "../../extensions/dsh-for-vscode/dist/src/instance/contracts.js",
+);
+const { dshCompatibility } = require(
+  "../../extensions/dsh-for-vscode/dist/src/instance/identity.js",
+);
+let observedDshVersion = null;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const extensionPath = path.join(root, "extensions", "dsh-for-vscode");
@@ -113,7 +122,7 @@ function writeEvidence() {
       platform: `${process.platform}-${process.arch}`,
       node: process.version,
       vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || null,
-      dshVersion: process.env.SSN_ACCEPTANCE_DSH_VERSION || "0.2.2-rc.5",
+      dshVersion: observedDshVersion,
       realModelRequested: modelMode,
       realModelRequired: modelMode,
       evidencePath: redact(evidencePath),
@@ -1478,7 +1487,7 @@ async function verifyPluginFailureImpact(port, root, expectedSession) {
     "SESSION.PLUGIN_INTERRUPTION",
     "A clean reconnect restores the same Session after three deliberately interrupted plugin GETs",
     true,
-    interrupted?.dropped === 3 && confirmed ? "PASS" : "FAIL",
+    reproduced && confirmed ? "PASS" : "FAIL",
     { interrupted, reproduced, confirmed },
   );
 }
@@ -1658,7 +1667,7 @@ function findDshLauncher() {
   if (configured) return configured;
   const cached = path.join(
     os.tmpdir(),
-    "dsh-0.2.2-rc.5",
+    `dsh-${MINIMUM_DSH_VERSION}`,
     "node_modules",
     ".bin",
     process.platform === "win32" ? "dsh.cmd" : "dsh",
@@ -2077,6 +2086,12 @@ async function main() {
       launcher && fs.existsSync(launcher),
       "SSN_DSH_LAUNCHER does not point to an existing DSH launcher",
     );
+    observedDshVersion = await detectDshVersion({ command: launcher, args: [], label: "acceptance" });
+    const expected = process.env.SSN_ACCEPTANCE_DSH_VERSION?.trim() || MINIMUM_DSH_VERSION;
+    assert(
+      dshCompatibility(observedDshVersion).ok && observedDshVersion === expected,
+      `Expected DSH ${expected} or configured supported pin, found ${observedDshVersion}`,
+    );
     const vscodeExecutable = await getVscodeExecutable();
     assert(fs.existsSync(vscodeExecutable), `VS Code executable not found: ${vscodeExecutable}`);
     const firstInspectorPort = startInspectorPort || (await freePort());
@@ -2102,12 +2117,12 @@ async function main() {
     );
     record(
       "SETUP",
-      "Windows VS Code and pinned real DSH 0.2.2-rc.5 inputs are available",
+      "Windows VS Code and pinned real DSH inputs are available",
       true,
       "PASS",
       {
         vsCodeVersion: process.env.SSN_ACCEPTANCE_VSCODE_VERSION || "explicit/local executable",
-        dshVersion: process.env.SSN_ACCEPTANCE_DSH_VERSION || "0.2.2-rc.5",
+        dshVersion: observedDshVersion,
         realModelRequested: modelMode,
       },
     );

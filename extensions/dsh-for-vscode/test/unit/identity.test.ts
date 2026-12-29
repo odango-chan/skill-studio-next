@@ -777,11 +777,15 @@ describe("logical-window adoption and janitor policy", () => {
 });
 
 describe("DSH compatibility", () => {
-  it("accepts the verified series and fails closed elsewhere", () => {
-    expect(dshCompatibility("0.2.2-rc.5").ok).toBe(true);
-    expect(dshCompatibility("0.2.1").ok).toBe(false);
+  it("compares the CLI version with the lower bound, including prerelease precedence", () => {
+    for (const version of ["0.4.0-rc.1", "0.4.0-rc.10", "0.4.0", "0.4.1", "0.10.0", "1.0.0"]) {
+      expect(dshCompatibility(version).ok, version).toBe(true);
+    }
+    for (const version of ["0.2.2-rc.5", "0.3.9", "0.4.0-alpha.3", "0.4.0-rc.0", "0.4.0-rc.01"]) {
+      expect(dshCompatibility(version).ok, version).toBe(false);
+    }
     expect(dshCompatibility(null)).toMatchObject({ ok: false, reason: "dsh-version-unknown" });
-    expect(dshCompatibility("").supportedSeries).toBe("0.2.2");
+    expect(dshCompatibility("").supportedSeries).toBe(">=0.4.0-rc.1");
   });
 });
 

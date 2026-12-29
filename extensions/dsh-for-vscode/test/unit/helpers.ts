@@ -57,7 +57,7 @@ export function makeRecord(overrides: RecordOverrides = {}): InstanceRecord {
     heartbeatAt: "2026-12-14T10:00:02.000Z",
     state: INSTANCE_STATE.RUNNING,
     extensionVersion: "0.1.0",
-    dshVersion: "0.2.2-rc.5",
+    dshVersion: "0.4.0-rc.1",
   };
   return { ...base, ...overrides } as InstanceRecord;
 }
