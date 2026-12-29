@@ -251,7 +251,7 @@ export interface LocalAdapter {
   resumeUrl(sessionId: string | null | undefined): string;
   statusUrl: string;
   secret: string;
-  health(): Promise<AdapterHealth>;
+  health(options?: { fresh?: boolean }): Promise<AdapterHealth>;
   stats(): AdapterStats;
   /** Sanitized, bounded per-request traces. Empty when collection is disabled. */
   requestTraces(): AdapterRequestTrace[];
@@ -483,8 +483,8 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
     counters[name] = Math.max(counters[name] ?? 0, value);
   };
 
-  async function health(): Promise<AdapterHealth> {
-    if (healthCache !== null && Date.now() - healthCache.at < STATUS_CACHE_MS) {
+  async function health(options?: { fresh?: boolean }): Promise<AdapterHealth> {
+    if (!options?.fresh && healthCache !== null && Date.now() - healthCache.at < STATUS_CACHE_MS) {
       return healthCache.value;
     }
     try {

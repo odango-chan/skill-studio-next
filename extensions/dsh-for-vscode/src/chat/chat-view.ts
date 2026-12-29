@@ -417,15 +417,8 @@ export class DshChatView implements vscode.WebviewViewProvider {
    */
   private chooseFrameUrl(adapter: LocalAdapter): string {
     if (this.frameUrl !== null && this.frameAdapter === adapter) return this.frameUrl;
-    this.clearSessionRestore();
-    this.frameLoaded = false;
+    this.resetFrameState();
     this.frameLoadStartedAt = Date.now();
-    this.lastFrameLoadMs = null;
-    this.lastFrameLoadedAt = null;
-    this.lastSessionRestoreMs = null;
-    this.lastSessionRestoreTotalMs = null;
-    this.lastSessionRestoreAt = null;
-    this.lastSessionRestoreStatus = null;
     const restorable = this.manager.restorableSession();
     this.lastSessionRestoreTarget = restorable;
     if (restorable.sessionId !== null) {
@@ -879,14 +872,25 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
     if (!adapter || this.adapter !== adapter || superseded()) return supersededResult();
     const adapterHealthStartedAt = Date.now();
-    const health = await adapter.health();
+    // A newly published Host can briefly fail its first bootstrap GET. The
+    // supervisor may already be healthy and never emit another ready event.
+    // Probe only this adapter, bypassing cached failures. Never restart DSH.
+    let health = await adapter.health();
+    for (const delayMs of [250, 500]) {
+      if (health.ok || ![0, 502, 503, 504].includes(health.status)) break;
+      if (superseded() || this.adapter !== adapter) return supersededResult();
+      this.log("dshChat.connect.probe-retry", { status: health.status, delayMs });
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (superseded() || this.adapter !== adapter) return supersededResult();
+      health = await adapter.health({ fresh: true });
+    }
     adapterHealthMs = Date.now() - adapterHealthStartedAt;
     this.log("dshChat.connect.health-checked", {
       ok: health.ok,
       status: health.status,
       elapsedMs: adapterHealthMs,
     });
-    if (superseded()) {
+    if (superseded() || this.adapter !== adapter) {
       // Stop won the race while this generation was checking its adapter. The
       // Stop path owns disposal of whatever adapter was installed; do not post a
       // connected state for the stale generation.
@@ -895,6 +899,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
     if (!health.ok) {
       const message = health.error || `HTTP ${health.status}`;
       this.log("dshChat.connect.unhealthy", { error: message });
+      this.disposeAdapter();
       this.fail(
         "DSH is not ready",
         "The managed DSH is running but its Web UI did not answer.",
@@ -1054,8 +1059,21 @@ export class DshChatView implements vscode.WebviewViewProvider {
     return this.adapter ? this.adapter.baseUrl : null;
   }
 
-  disposeAdapter(): void {
+  private resetFrameState(): void {
     this.clearSessionRestore();
+    this.frameLoaded = false;
+    this.frameLoadStartedAt = null;
+    this.lastFrameLoadMs = null;
+    this.lastFrameLoadedAt = null;
+    this.lastSessionRestoreMs = null;
+    this.lastSessionRestoreTotalMs = null;
+    this.lastSessionRestoreAt = null;
+    this.lastSessionRestoreStatus = null;
+    this.lastSessionRestoreTarget = null;
+  }
+
+  disposeAdapter(): void {
+    this.resetFrameState();
     this.frameUrl = null;
     this.frameAdapter = null;
     this.hostInfo = null;
@@ -1225,8 +1243,9 @@ export class DshChatView implements vscode.WebviewViewProvider {
 
   /** Full diagnostics record; contains no cookie or launch token. */
   async diagnostics(): Promise<Record<string, unknown>> {
-    const health = this.adapter
-      ? await this.adapter.health()
+    const adapter = this.adapter;
+    const health = adapter
+      ? await adapter.health()
       : { ok: false, status: 0, error: "adapter not started" };
     return {
       viewId: VIEW_ID,
@@ -1262,7 +1281,7 @@ export class DshChatView implements vscode.WebviewViewProvider {
       lastSessionRestoreAt: this.lastSessionRestoreAt,
       lastSessionRestoreStatus: this.lastSessionRestoreStatus,
       connectTiming: this.lastConnectTiming,
-      connected: Boolean(this.adapter) && health.ok,
+      connected: this.isConnected() && this.adapter === adapter && health.ok,
       upstream: this.hostInfo?.authority ?? null,
       adapterOrigin: this.adapter?.origin ?? null,
       adapterPort: this.adapter?.port ?? null,

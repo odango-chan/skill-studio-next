@@ -141,6 +141,68 @@ describe("SLC-12 ChatView Connect / Reconnect vs Stop", () => {
     expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
   });
 
+  function probeFixture(status: number) {
+    const manager = {
+      ensureInstance: vi.fn(async () => ({ instanceId: "replacement", started: false })),
+      record: { instanceId: "replacement" },
+      ownsHost: true,
+      diagnostics: async () => ({}),
+      restorableSession: () => ({ sessionId: null, reason: "no-observed-session" }),
+      touchRecord: async () => null,
+    };
+    const adapter = {
+      port: 42000,
+      baseUrl: "http://127.0.0.1:42000",
+      frameUrl: "http://127.0.0.1:42000/chat",
+      health: vi.fn(async (options?: { fresh?: boolean }) => {
+        return options?.fresh ? { ok: true, status: 200 } : { ok: false, status };
+      }),
+      dispose: vi.fn(),
+    };
+    vi.mocked(startLocalAdapter).mockResolvedValueOnce(adapter as never);
+    const view = new DshChatView({
+      context: { extension: { packageJSON: { version: "0.1.0" } } } as never,
+      manager: manager as never,
+      binding: { snapshot: () => ({}) } as never,
+      log: () => {},
+      output: { appendLine: () => {} } as never,
+      authenticate: async () => ({
+        port: 12345,
+        authority: "127.0.0.1:12345",
+        cookie: "dsh-session=1",
+        source: "dsh-native",
+      }),
+    });
+    view.frameLoaded = true;
+    return { manager, adapter, view };
+  }
+
+  it("recovers a transient startup probe without another Host start", async () => {
+    const { manager, adapter, view } = probeFixture(503);
+    const result = await view.reconnect();
+    expect(result.error).toBeUndefined();
+    expect(view.isConnected()).toBe(true);
+    expect(view.frameLoaded).toBe(false);
+    expect(manager.ensureInstance).toHaveBeenCalledTimes(1);
+    expect(adapter.health).toHaveBeenCalledTimes(2);
+    expect(adapter.health).toHaveBeenLastCalledWith({ fresh: true });
+    view.dispose();
+  });
+
+  it("discards the outgoing frame and failed adapter on access denial", async () => {
+    const { adapter, view } = probeFixture(403);
+    Object.assign(view, { lastSessionRestoreStatus: "confirmed" });
+    expect((await view.reconnect()).error).toBe("HTTP 403");
+    expect(adapter.health).toHaveBeenCalledTimes(1);
+    expect(adapter.dispose).toHaveBeenCalledTimes(1);
+    expect(await view.diagnostics()).toMatchObject({
+      connected: false,
+      frameLoaded: false,
+      lastSessionRestoreStatus: null,
+    });
+    view.dispose();
+  });
+
   it("does not wait for the optional adapter-port registry write before connecting Chat", async () => {
     const persist = deferred<null>();
     const manager = {
