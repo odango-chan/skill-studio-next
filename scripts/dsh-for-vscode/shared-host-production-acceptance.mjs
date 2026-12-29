@@ -2968,7 +2968,8 @@ async function main() {
       newLease: workspaceReplacement.leases[0].leaseId !== workspaceLease.leaseId,
       sameWindow: workspaceReplacement.leases[0].windowId === workspaceLease.windowId,
       sameSession: workspaceReady.record.activeSessionId === workspaceBefore.record.activeSessionId,
-      workspaceSynced: workspaceReady.workspaceSync?.state === "SYNCED" &&
+      workspaceSynced:
+        workspaceReady.workspaceSync?.state === "SYNCED" &&
         samePathText(workspaceReady.workspaceSync?.dshPath, projectA),
     };
     record(
