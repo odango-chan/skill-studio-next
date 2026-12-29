@@ -332,6 +332,35 @@ async function register(root: string, windowId = "test-window"): Promise<SharedH
 }
 
 describe("SharedHostSupervisor production ownership", () => {
+  it("revokes the last lease but allows the only window to reload before drain", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-single-reload-"));
+    tempRoots.push(root);
+    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    let now = Date.now();
+    const supervisor = await startSupervisor(root, fake, {}, () => now);
+    const first = await register(root);
+    await rpc(root, "ensure-host", { leaseId: first.leaseId });
+    const release = (leaseId: string) =>
+      rpc(root, "release", { leaseId, params: { allowReload: true, mainPid: process.pid } });
+    await release(first.leaseId);
+    expect(stateFor(root).leases).toHaveLength(0);
+    await expect(rpc(root, "renew", { leaseId: first.leaseId })).rejects.toMatchObject({
+      code: "LEASE_LOST",
+    });
+    now += 17_000;
+    await delay(400);
+    expect(fake.backend.stopCalls).toBe(0);
+    const second = await register(root);
+    expect(second.leaseId).not.toBe(first.leaseId);
+    expect(second.broker.cookie).not.toBe(first.broker.cookie);
+    expect(second.status.host?.instanceId).toBe("fake-host-1");
+    await release(second.leaseId);
+    now += 20_001;
+    await Promise.race([supervisor.waitForStop(), delay(5_000)]);
+    expect(stateFor(root).lifecycle).toBe("stopped");
+    expect(fake.backend.stopCalls).toBe(1);
+  });
+
   it("shares one registration and releases only the calling window's lease", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-local-rpc-"));
     tempRoots.push(root);

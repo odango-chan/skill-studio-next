@@ -1066,11 +1066,13 @@ export class DshInstanceManager {
         cancelledError = this.startCancelledError(instanceId);
       }
       if (!cancelledError && profileExists) {
-        const defaults = await pluginManager.ensureDefaultPlugins().catch((error: unknown) => ({
-          statuses: this.plugins,
-          chatUsable: true,
-          summary: `plugin setup failed: ${String(error)}`,
-        }));
+        const defaults = await pluginManager
+          .ensureDefaultPlugins({ reuseLinks: true })
+          .catch((error: unknown) => ({
+            statuses: this.plugins,
+            chatUsable: true,
+            summary: `plugin setup failed: ${String(error)}`,
+          }));
         this.plugins = defaults.statuses;
         this.log("plugins.first-instance.setup", {
           summary: defaults.summary,
@@ -1769,7 +1771,7 @@ export class DshInstanceManager {
       if (JSON.stringify(next) !== JSON.stringify(fresh)) {
         this.registry.save(next);
       }
-      this.log(input.event, { instanceId, saved: true, attemptId });
+      this.log(input.event.replace(/-failed$/u, "-saved"), { instanceId, saved: true, attemptId });
       return { saved: true, record: this.registry.get(instanceId) ?? next, reason: "saved" };
     } catch (error) {
       this.log(input.event, { instanceId, error: String(error) });

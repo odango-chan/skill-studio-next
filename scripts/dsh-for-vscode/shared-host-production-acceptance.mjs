@@ -2902,7 +2902,45 @@ async function main() {
       },
     );
 
-    const hostBeforeLastClose = oneLeaseState.host;
+    // Dual-window reloads always have a second lease. Exercise the zero-lease
+    // interval that used to shut down the Host on Reload Window in a single IDE.
+    const oldSingleLease = oneLeaseState.leases[0];
+    const singleStarted = await reloadWindow(portA);
+    const singleState = await waitForState(
+      stateFile,
+      (s) =>
+        s.leases.length === 1 &&
+        s.leases[0].windowProcessId !== oldSingleLease.windowProcessId &&
+        s.leases[0].windowId === oldSingleLease.windowId,
+      90_000,
+      "single-window replacement lease",
+    );
+    const singleWindow = await discoverWindows(userData, [projectA2]);
+    portA = windowEntry(singleWindow, projectA2).port;
+    await openChat(portA);
+    const singleReady = await waitForChatReady(portA, projectA2);
+    const singleAfter = await hostSnapshot("Host after single-window reload");
+    const singleFacts = {
+      oldLeaseReleased: releasedAt(sharedHostRoot, oldSingleLease.leaseId) !== null,
+      newLease: singleState.leases[0].leaseId !== oldSingleLease.leaseId,
+      sameSupervisor: singleAfter.supervisorId === oneLeaseState.supervisorId,
+      sameHost: singleAfter.host.instanceId === oneLeaseState.host.instanceId,
+      sameGeneration: singleAfter.host.generation === oneLeaseState.host.generation,
+      sameSession: singleReady.record.activeSessionId === afterCloseB.record.activeSessionId,
+    };
+    record(
+      "WINDOW.SINGLE_RELOAD",
+      "Reloading the only window revokes its old lease and reuses the running Host and Session",
+      true,
+      Object.values(singleFacts).every(Boolean) ? "PASS" : "FAIL",
+      {
+        ...singleFacts,
+        registerMs: singleReady.lease?.registrationTiming?.totalMs,
+        readyIncludingDiscoveryMs: Date.now() - singleStarted,
+      },
+    );
+
+    const hostBeforeLastClose = singleAfter.host;
     await closeWindow(portA);
     const stoppedState = await waitForState(
       stateFile,

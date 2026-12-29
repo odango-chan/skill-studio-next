@@ -268,7 +268,8 @@ export class SharedHostWindowManager implements DshHostManager {
 
   async dispose(): Promise<void> {
     this.ownsHost = false;
-    await this.client.release();
+    // VS Code deactivates the extension both on reload and on real close.
+    await this.client.release({ allowReload: true });
   }
 
   status(): ManagerStatus {

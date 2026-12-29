@@ -783,7 +783,7 @@ export class PluginManager {
    * reflects only whether the managed profile itself could be bootstrapped, because
    * these plugins are additive to the DSH chat surface.
    */
-  async ensureDefaultPlugins(): Promise<{
+  async ensureDefaultPlugins(options: { reuseLinks?: boolean } = {}): Promise<{
     statuses: PluginStatus[];
     chatUsable: boolean;
     summary: string;
@@ -809,13 +809,16 @@ export class PluginManager {
       if (definition.placeholder === true) continue;
       let status: PluginStatus;
       try {
-        status = profile.ok
-          ? await this.addOrUpgrade(definition.id, "install", false)
-          : this.failedStatus(
-              definition,
-              "ensure-default-plugins",
-              profile.error ?? "profile-bootstrap-failed",
-            );
+        if (!profile.ok) {
+          status = this.failedStatus(
+            definition,
+            "ensure-default-plugins",
+            profile.error ?? "profile-bootstrap-failed",
+          );
+        } else {
+          const linked = options.reuseLinks ? this.currentLink(definition) : null;
+          status = linked ?? (await this.addOrUpgrade(definition.id, "install", false));
+        }
       } catch (error) {
         status = this.failedStatus(
           definition,
@@ -856,6 +859,24 @@ export class PluginManager {
       statuses.length - failed - pending
     } installed; ${pending} pending-poc; ${failed} failed`;
     return { statuses, chatUsable: profile.ok, summary };
+  }
+
+  // Only startup may reuse a native link. Two redundant CLI installs cost
+  // 4.8 s on a Windows restart. A new extension path, missing bundle or changed
+  // selection must go through DSH again. Explicit install and upgrade always run.
+  private currentLink(definition: PluginDefinition): PluginStatus | null {
+    const source = definition.sourcePath;
+    if (!source || !path.isAbsolute(source)) return null;
+    const manifest = this.readManifest();
+    if (!manifest || !bundlesOf(manifest).includes(definition.packageName)) return null;
+    const spec = dependencySpecOf(manifest, definition.packageName);
+    if (!spec?.startsWith("link:") || !spec.slice(5)) return null;
+    const target = path.resolve(this.profileDirectory(), spec.slice(5));
+    if (target !== path.resolve(source)) return null;
+    if (!isBundleDirectory(source, definition.packageName)) return null;
+    this.log("pluginManager.plugin.reused", { pluginId: definition.id });
+    // Installation is confirmed here. Only the boot document can prove loading.
+    return pluginStatusFromManifest(manifest, definition);
   }
 
   /** Install or upgrade by re-running the native local `add`. */

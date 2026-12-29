@@ -699,6 +699,26 @@ describe("PluginManager unsupported / placeholder / refusal", () => {
 });
 
 describe("PluginManager.ensureDefaultPlugins", () => {
+  it("reuses current selected links only on startup and repairs a changed source", async () => {
+    const fixture = createFixture({ definitions: (dir) => [definition(dir)] });
+    const { manager, fake } = fixture;
+    const start = () => manager.ensureDefaultPlugins({ reuseLinks: true });
+    const adds = () => fake.state.calls.filter((call) => call.args[3] === "add");
+    await start();
+    expect(adds()).toHaveLength(1);
+    const warm = await start();
+    expect(adds()).toHaveLength(1);
+    expect(warm.statuses[0]?.state).toBe(PLUGIN_STATE.INSTALLED);
+    await manager.ensureDefaultPlugins();
+    expect(adds()).toHaveLength(2);
+    fake.write({ ...fake.read(), dependencies: { [THEME_BUNDLE]: "link:../old-extension" } });
+    await start();
+    expect(adds()).toHaveLength(3);
+    fs.rmSync(fixture.bundleDir, { recursive: true });
+    const missing = await start();
+    expect(missing.statuses[0]?.state).toBe(PLUGIN_STATE.FAILED);
+  });
+
   it("isolates a dsh-theme install failure from the ca-mode PENDING_POC report", async () => {
     const fixture = createFixture({
       seedManifest: (_home, dir) => seedProfile(dir),

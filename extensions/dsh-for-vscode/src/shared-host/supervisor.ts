@@ -29,7 +29,7 @@ import {
 } from "../instance/contracts.js";
 import type { ManagerHostInfo } from "../instance/manager.js";
 import { DshInstanceManager } from "../instance/manager.js";
-import { isProbeFailed, platformProbes } from "../instance/probes.js";
+import { isProbeFailed, platformProbes, probeProcessAlive } from "../instance/probes.js";
 import { sessionStoreContains } from "../instance/session-store.js";
 import type { PluginStatus } from "../plugins/plugin-manager.js";
 import { authenticateWithLaunchUrl, request as dshRequest } from "../transport/dsh-auth.js";
@@ -216,6 +216,7 @@ export class SharedHostSupervisor {
   private consecutiveHealthFailures = 0;
   private nextRecoveryAt = 0;
   private nextDrainAt = 0;
+  private reloadHold: { until: number; mainPid: number | null } | null = null;
   private tickBusy = false;
   private shuttingDown = false;
   private drainStarted = false;
@@ -629,6 +630,7 @@ export class SharedHostSupervisor {
       expiresAtMs: nowMs + ttl,
       brokerToken,
     };
+    this.reloadHold = null;
     this.leases.set(leaseId, lease);
     this.counts.leaseRegistrations += 1;
     const broker: SharedHostBrokerEndpoint = {
@@ -972,6 +974,24 @@ export class SharedHostSupervisor {
       }
       case "release": {
         this.leases.delete(lease.leaseId);
+        // The only window can lose its Extension Host for several seconds
+        // during Reload Window. Revoke its lease and broker token immediately.
+        // Keep just the running Host for a bounded handoff. Explicit stop,
+        // signal shutdown and crashed clients (lease expiry) never opt in.
+        if (
+          this.leases.size === 0 &&
+          params.allowReload === true &&
+          this.hostLifecycle === "running" &&
+          !this.manualStop &&
+          !this.drainStarted
+        ) {
+          const pid = params.mainPid;
+          const mainPid =
+            typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0 ? pid : null;
+          const graceMs = 20_000;
+          this.reloadHold = { until: this.now() + graceMs, mainPid };
+          this.log("sharedHost.reload.wait", { graceMs, hasMainPid: mainPid !== null });
+        }
         this.persistState();
         this.log("sharedHost.lease.released", {
           leaseId: lease.leaseId,
@@ -1231,6 +1251,13 @@ export class SharedHostSupervisor {
       const changed = this.expireLeases();
       if (this.leases.size === 0) {
         const nowMs = this.now();
+        const hold = this.reloadHold;
+        if (hold && nowMs < hold.until) {
+          // A PID is only a liveness hint. Never use it as a stop target.
+          if (hold.mainPid === null || (await probeProcessAlive(hold.mainPid)) !== false) return;
+          if (this.leases.size > 0 || this.reloadHold !== hold) return;
+        }
+        this.reloadHold = null;
         if (this.everHadLease || nowMs >= this.idleStartDeadlineMs) {
           this.hostExpected = false;
           if (this.explicitOperation === null && !this.drainStarted && nowMs >= this.nextDrainAt) {

@@ -155,6 +155,7 @@ export class SharedHostClient {
   private lastWindowContextTransportTiming: RpcTransportTiming | null = null;
   private lastRegistrationTiming: {
     upgradeWaitMs: number;
+    supervisorWaitMs: number;
     registerRpcMs: number | null;
     requestToLeaseMs?: number | null;
     rpcTransportTiming?: RpcTransportTiming | null;
@@ -388,6 +389,7 @@ export class SharedHostClient {
           this.adoptRegistration(registration, existing);
           this.lastRegistrationTiming = {
             upgradeWaitMs,
+            supervisorWaitMs: 0,
             registerRpcMs,
             requestToLeaseMs: createdAt === null ? null : createdAt - registerStartedAt,
             rpcTransportTiming: this.lastRegistrationTransportTiming,
@@ -406,6 +408,7 @@ export class SharedHostClient {
           });
         }
       }
+      const supervisorWaitStartedAt = this.now();
       try {
         await this.ensureSupervisorProcess();
       } catch (error) {
@@ -428,7 +431,10 @@ export class SharedHostClient {
             const registration = await this.callRegister(state.value);
             this.adoptRegistration(registration, state.value);
             this.lastRegistrationTiming = {
-              upgradeWaitMs: Math.max(0, this.now() - upgradeWaitStartedAt),
+              // Keep the RPC out of the startup wait. On a spawned supervisor
+              // the old upgradeWaitMs included the entire registration RPC.
+              upgradeWaitMs,
+              supervisorWaitMs: Math.max(0, registerStartedAt - supervisorWaitStartedAt),
               registerRpcMs: Math.max(0, this.now() - registerStartedAt),
               rpcTransportTiming: this.lastRegistrationTransportTiming,
               totalMs: Math.max(0, this.now() - upgradeWaitStartedAt),
@@ -986,7 +992,7 @@ export class SharedHostClient {
   }
 
   /** Release the lease. The supervisor stops the Host when this was the last one. */
-  async release(): Promise<void> {
+  async release(options: { allowReload?: boolean } = {}): Promise<void> {
     if (this.closed) return;
     this.closed = true;
     this.clearRenewal();
@@ -997,7 +1003,10 @@ export class SharedHostClient {
       if (lease === null) return;
       const state = readSharedHostState(this.options.globalStoragePath);
       if (state.status === "ok" && state.value !== undefined) {
-        await this.callRpc(state.value, "release", lease.leaseId, {}, 5_000);
+        const params = options.allowReload
+          ? { allowReload: true, mainPid: Number(this.env.VSCODE_PID) || null }
+          : {};
+        await this.callRpc(state.value, "release", lease.leaseId, params, 5_000);
       }
     } catch (error) {
       this.log("release-failed", { error: String(error) });
@@ -1018,6 +1027,7 @@ export class SharedHostClient {
     supervisorId: string;
     registrationTiming: {
       upgradeWaitMs: number;
+      supervisorWaitMs: number;
       registerRpcMs: number | null;
       requestToLeaseMs?: number | null;
       rpcTransportTiming?: RpcTransportTiming | null;
