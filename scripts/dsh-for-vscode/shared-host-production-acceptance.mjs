@@ -1974,8 +1974,8 @@ async function main() {
       const cycleBeforeB = await windowFacts(portB);
       const cycleState = readState(stateFile);
       const cycleHostBefore = cycleState?.host;
-      const previousPids = new Set(cycleState?.leases?.map((lease) => lease.windowProcessId));
       const oldWindowPid = windowEntry(warmWindows, projectA2).pid;
+      const oldLease = cycleState?.leases?.find((item) => item.windowProcessId === oldWindowPid);
       const diagnostic = cycle > warmReloadCycles;
       const browserCapture = diagnostic
         ? await BrowserNetworkRecorder.connect(
@@ -1989,13 +1989,29 @@ async function main() {
         : { recorder: null, error: "disabled for performance acceptance" };
       const reloadStartedAt = Date.now();
       await reloadWindow(portA);
+      let reusedInspector = false;
       warmWindows = await waitFor(
         async () => {
-          // Avoid launching PowerShell/CIM repeatedly while VS Code is starting.
-          // This hint never replaces the two verified roots and changed PID below.
-          if (previousPids.has(oldWindowPid) && Date.now() - reloadStartedAt < 5_000) {
-            const leases = readState(stateFile)?.leases ?? [];
-            if (!leases.some((lease) => !previousPids.has(lease.windowProcessId))) return null;
+          // A reload normally retains the inspector port. Check the new lease,
+          // PID and workspace before using it. Verify both processes via CIM
+          // after the measured interval, keeping full discovery as the fallback.
+          if (oldLease && Date.now() - reloadStartedAt < 5_000) {
+            const next = readState(stateFile)?.leases?.find(
+              (v) => v.windowId === oldLease.windowId && v.windowProcessId !== oldWindowPid,
+            );
+            if (!next) return null;
+            const facts = await windowFacts(portA, true);
+            if (
+              facts?.pid === next.windowProcessId &&
+              facts.root &&
+              canonicalPathText(facts.root) === canonicalPathText(projectA2)
+            ) {
+              reusedInspector = true;
+              return {
+                ...warmWindows,
+                [canonicalPathText(projectA2)]: { port: portA, pid: facts.pid },
+              };
+            }
           }
           const found = await discoverWindows(userData, [projectA2, projectB], 5_000);
           const entry = windowEntry(found, projectA2);
@@ -2043,6 +2059,18 @@ async function main() {
       }
       const readyFacts = await waitForChatReady(portA, projectA2, 120_000);
       const otherFacts = await windowFacts(portB);
+      if (reusedInspector) {
+        const verified = await discoverWindows(userData, [projectA2, projectB], 30_000);
+        for (const root of [projectA2, projectB]) {
+          const expected = windowEntry(warmWindows, root);
+          const actual = windowEntry(verified, root);
+          assert(
+            expected.pid === actual.pid && expected.port === actual.port,
+            `warm reload ${cycle}: inspector did not match the verified window`,
+          );
+        }
+        warmWindows = verified;
+      }
       const currentState = readState(stateFile);
       const sameHost =
         currentState?.host?.instanceId === cycleHostBefore?.instanceId &&
@@ -2127,6 +2155,7 @@ async function main() {
         shellReadyTotalMs,
         frameLoadMs: frameFacts.view.lastFrameLoadMs ?? null,
         framePoll: frameFacts.framePoll,
+        reusedInspector,
         frameVisibleMs,
         adapterTraffic: frameFacts.view.adapterTraffic ?? null,
         adapterRequestTraces: frameFacts.view.adapterRequestTraces ?? [],
