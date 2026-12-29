@@ -73,7 +73,10 @@ interface FakeBackendState {
   close(): Promise<void>;
 }
 
-async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
+async function makeFakeBackend(
+  dshHome: string,
+  beforeScript?: () => Promise<void>,
+): Promise<FakeBackendState> {
   const requests: Array<{ url?: string; cookie?: string; host?: string }> = [];
   let healthy = true;
   let transientHealthFailures = 0;
@@ -82,7 +85,7 @@ async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
   let record: InstanceRecord | null = null;
   let idCounter = 0;
   const realCookie = "dsh-auth-supervisor-test=real-dsh-cookie-never-for-window";
-  const server = http.createServer((request, response) => {
+  const server = http.createServer(async (request, response) => {
     requests.push({
       url: request.url,
       cookie: request.headers.cookie,
@@ -100,6 +103,7 @@ async function makeFakeBackend(dshHome: string): Promise<FakeBackendState> {
       return;
     }
     if (request.url?.startsWith("/plugins/")) {
+      await beforeScript?.();
       const privateScript = request.url.includes("private");
       response.writeHead(200, {
         "content-type": "text/javascript; charset=utf-8",
@@ -511,7 +515,8 @@ describe("SharedHostSupervisor production ownership", () => {
   it("rechecks live plugin access and isolates revisions, policy and plugin changes", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "ssn-script-reuse-"));
     tempRoots.push(root);
-    const fake = await makeFakeBackend(path.join(root, "host-home"));
+    let beforeScript = async () => {};
+    const fake = await makeFakeBackend(path.join(root, "host-home"), () => beforeScript());
     await startSupervisor(root, fake);
     const { leaseId, broker } = await register(root);
     await rpc(root, "ensure-host", { leaseId });
@@ -534,6 +539,14 @@ describe("SharedHostSupervisor production ownership", () => {
     expect(await script("private")).toBeNull();
     await rpc(root, "install-plugins", { leaseId });
     expect(await script("2")).toBe("miss");
+    // Revoke the generation between admission and the upstream response.
+    beforeScript = async () => {
+      await rpc(root, "manage-plugin", {
+        leaseId,
+        params: { pluginId: "fake", action: "disable" },
+      });
+    };
+    expect(await script("2", broker.cookie, 503)).toBeNull();
   });
 
   it("detects a dead host, single-flight recovers a new generation, and never restores without a lease", async () => {

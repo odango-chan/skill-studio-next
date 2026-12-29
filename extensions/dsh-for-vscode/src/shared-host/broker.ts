@@ -142,6 +142,7 @@ export class PluginScripts {
     const body = this.bodies.get(key);
     if (body) {
       headers[SCRIPT_RESULT] = "hit";
+      headers["content-length"] = body.length;
       response.writeHead(200, headers);
       response.end(body);
       source.destroy();
@@ -202,7 +203,16 @@ export function handleBrokerHttp(
     (upstreamResponse) => {
       const outgoing = responseHeaders(upstreamResponse.headers);
       delete outgoing[SCRIPT_RESULT];
-      if (target.scripts?.serve(incoming, upstreamResponse, response, outgoing)) return;
+      if (target.scripts && incoming.url?.startsWith("/plugins/")) {
+        // A lease, Host or plugin set can change while the Host prepares its reply.
+        // Never read a retired table or forward a script from a revoked generation.
+        if (lookup(incoming)?.scripts !== target.scripts) {
+          upstreamResponse.destroy();
+          unavailable(response);
+          return;
+        }
+        if (target.scripts.serve(incoming, upstreamResponse, response, outgoing)) return;
+      }
       response.writeHead(
         upstreamResponse.statusCode ?? 502,
         upstreamResponse.statusMessage,
