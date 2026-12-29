@@ -1051,6 +1051,7 @@ export async function startLocalAdapter(options: LocalAdapterOptions): Promise<L
       else lines.push(`${name}: ${value}`);
     }
     const upstream = net.connect(host.port, "127.0.0.1", () => {
+      upstream.setNoDelay(true);
       upstream.write(`${lines.join("\r\n")}\r\n\r\n`);
       if (head.length > 0) upstream.write(head);
       socket.pipe(upstream);

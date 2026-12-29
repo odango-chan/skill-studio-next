@@ -65,6 +65,8 @@ import {
   HEARTBEAT_INTERVAL_MS,
   INSTANCE_ENV,
   INSTANCE_STATE,
+  INSTANCE_UNVERIFIED,
+  InstanceUnverifiedError,
   isSafeSessionId,
   MANAGED_PROFILE,
   MANAGED_PROFILE_TEMPLATE,
@@ -278,17 +280,8 @@ interface LaunchIdentityHandoffResult {
   error?: string;
 }
 
-/** Error code for "an instance exists but could not be verified" (never a duplicate start). */
-export const INSTANCE_UNVERIFIED = "INSTANCE_UNVERIFIED";
-
-/** Raised when a live instance exists but its ownership cannot be proven. */
-export class InstanceUnverifiedError extends Error {
-  readonly code = INSTANCE_UNVERIFIED;
-  constructor(message: string) {
-    super(message);
-    this.name = "InstanceUnverifiedError";
-  }
-}
+// Preserve the public import for lifecycle callers and tests.
+export { INSTANCE_UNVERIFIED, InstanceUnverifiedError };
 
 /** The per-window lifecycle claim or its durable fencing token was superseded. */
 export class LifecycleClaimLostError extends InstanceUnverifiedError {

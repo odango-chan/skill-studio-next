@@ -31,8 +31,9 @@ import {
   EDITOR_OPEN_RESULT_MESSAGE,
   UNSUPPORTED_OPERATION_REASON,
 } from "../bridge/protocol.js";
+import { InstanceUnverifiedError } from "../instance/contracts.js";
 import type { DshHostManager } from "../instance/host-manager.js";
-import { InstanceUnverifiedError, type ManagerHostInfo } from "../instance/manager.js";
+import type { ManagerHostInfo } from "../instance/manager.js";
 import type { LocaleSync } from "../locale/sync.js";
 import {
   parseThemeMetrics,

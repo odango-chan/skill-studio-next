@@ -287,6 +287,7 @@ export function handleBrokerUpgrade(
     return;
   }
   const upstream = net.connect(target.port, hostname, () => {
+    upstream.setNoDelay(true);
     upstream.write(`${lines.join("\r\n")}\r\n\r\n`);
     if (head.length > 0) upstream.write(head);
     socket.pipe(upstream);

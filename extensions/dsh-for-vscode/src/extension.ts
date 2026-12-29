@@ -11,6 +11,9 @@
  * renderer or an agent loop.
  */
 
+// The shipped CommonJS entry evaluates these imports synchronously.
+const entryStartedAt = Date.now();
+
 import * as vscode from "vscode";
 import { DshChatView } from "./chat/chat-view.js";
 import type { ChatVisibilityPreference } from "./chat/startup-visibility.js";
@@ -34,6 +37,8 @@ import type { AuthenticatedHost } from "./transport/dsh-auth.js";
 import { WorkspaceSync } from "./workspace/sync.js";
 import type { WorkspaceRoot } from "./workspace/workspace-binding.js";
 import { WorkspaceBinding } from "./workspace/workspace-binding.js";
+
+const importsReadyAt = Date.now();
 
 /** Output channel name; all structured lifecycle events go here. */
 const OUTPUT_CHANNEL = "SKILL Studio DSH";
@@ -136,6 +141,7 @@ function bPluginDefinitions(extensionPath: string, mode: PluginResourceMode): Pl
 
 /** Extension activation. */
 export async function activate(context: vscode.ExtensionContext): Promise<Record<string, unknown>> {
+  const activateAt = Date.now();
   const output = vscode.window.createOutputChannel(OUTPUT_CHANNEL);
   context.subscriptions.push(output);
   const log = createLogger(output);
@@ -207,6 +213,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     windowId: windowIdentity.id,
     supervisorScript: "supervisor.js",
   });
+  // Activation adoption: an extension-host reload must re-adopt the live instance
+  // before the Chat view resolves. This never starts a host.
+  const activationStartedAt = Date.now();
+  const activationAdoption = manager
+    .adopt()
+    .then((result) => {
+      log("extension.activation-adoption", {
+        ...result,
+        elapsedMs: Date.now() - activationStartedAt,
+      });
+      return result;
+    })
+    .catch((error: unknown) => {
+      log("extension.activation-adoption-failed", { error: String(error) });
+      return { status: "error", reason: String(error) };
+    });
+
   // C3: the dynamic workspace channel. It never restarts the instance; it
   // serves the binding's current revision through the existing Local Bridge.
   const workspaceSync = new WorkspaceSync({
@@ -257,23 +280,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
       );
     }),
   );
-  // Activation adoption: an extension-host reload must re-adopt the live instance
-  // before the Chat view resolves. This never starts a host.
-  const activationStartedAt = Date.now();
-  const activationAdoption = manager
-    .adopt()
-    .then((result) => {
-      log("extension.activation-adoption", {
-        ...result,
-        elapsedMs: Date.now() - activationStartedAt,
-      });
-      return result;
-    })
-    .catch((error: unknown) => {
-      log("extension.activation-adoption-failed", { error: String(error) });
-      return { status: "error", reason: String(error) };
-    });
-
   // A hidden event can be emitted while Open Folder tears down the old window.
   // It belongs to the old workspace, not the destination. Only honor a saved
   // hidden preference when reloading the same workspace in this logical window.
@@ -750,6 +756,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Record
     binding,
     /** Test hooks consumed by the real Extension Host test suite. */
     __testHooks: {
+      startup: { entryStartedAt, importsReadyAt, activateAt, activationStartedAt },
       manager,
       view,
       binding,

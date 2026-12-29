@@ -447,6 +447,98 @@ class InspectorClient {
   }
 }
 
+// Query the completed documents after all timed gates. Persist only numeric
+// milestones, never frame URLs, content, request parameters or editor text.
+async function documentTiming(port, adapterPort, workspaceName) {
+  let socket;
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/json/version`, {
+      signal: AbortSignal.timeout(2_000),
+    });
+    const info = await res.json();
+    socket = new WebSocket(info.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("CDP timeout")), 2_000);
+      socket.addEventListener("open", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      socket.addEventListener("error", () => {
+        clearTimeout(timer);
+        reject(new Error("CDP unavailable"));
+      });
+    });
+    const client = new InspectorClient(socket);
+    const { targetInfos } = await client.send("Target.getTargets", {}, 2_000);
+    const frames = targetInfos.filter(
+      (t) => t.type === "iframe" && t.url.startsWith(`http://127.0.0.1:${adapterPort}/dsh-`),
+    );
+    const pages = targetInfos.filter(
+      (t) =>
+        t.type === "page" &&
+        t.url.includes("/workbench.html") &&
+        t.title.toLowerCase().includes(workspaceName.toLowerCase()),
+    );
+    const measure = async (targets, expression) => {
+      if (targets.length !== 1) return null;
+      const { sessionId } = await client.send(
+        "Target.attachToTarget",
+        { targetId: targets[0].targetId, flatten: true },
+        2_000,
+      );
+      const reply = await client.send(
+        "Runtime.evaluate",
+        { expression, returnByValue: true },
+        2_000,
+        sessionId,
+      );
+      return reply.result?.value ?? null;
+    };
+    const navigation = `const nav=performance.getEntriesByType("navigation")[0];
+      if(!nav)return null;
+      const ms=x=>Number.isFinite(x)?Math.round(x):null;
+      const paint=name=>ms(performance.getEntriesByName(name,"paint")[0]?.startTime);
+      const times={origin:ms(performance.timeOrigin),response:ms(nav.responseEnd),
+        interactive:ms(nav.domInteractive),domStart:ms(nav.domContentLoadedEventStart),
+        domEnd:ms(nav.domContentLoadedEventEnd),complete:ms(nav.domComplete),
+        load:ms(nav.loadEventStart),loadEnd:ms(nav.loadEventEnd),fcp:paint("first-contentful-paint")};`;
+    const workbench = await measure(pages, `(()=>{${navigation}return times;})()`);
+    const chat = await measure(
+      frames,
+      `(()=>{${navigation}
+        const rows=performance.getEntriesByType("resource")
+          .filter(r=>r.startTime<=nav.loadEventStart);
+        const byPath=segment=>rows.filter(r=>new URL(r.name,location.href).pathname.includes(segment));
+        const files=[...byPath("/assets/"),...byPath("/plugins/")]
+          .filter(r=>["script","link","css"].includes(r.initiatorType)&&r.responseEnd>0);
+        const api=byPath("/api/").sort((a,b)=>a.startTime-b.startTime);
+        return {...times,staticCount:files.length,
+          lastFile:files.length?ms(Math.max(...files.map(r=>r.responseEnd))):null,
+          firstApi:ms(api[0]?.startTime),firstApiEnd:ms(api[0]?.responseEnd),
+          apiCount:api.length,composerPresent:!!document.querySelector('[data-composer-input="true"]')};
+      })()`,
+    );
+    return { workbench, chat };
+  } catch {
+    return null;
+  } finally {
+    socket?.close();
+  }
+}
+
+function releasedAt(directory, leaseId) {
+  if (!leaseId) return null;
+  try {
+    const log = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8");
+    const line = log
+      .split("\n")
+      .reverse()
+      .find((entry) => entry.includes(" sharedHost.lease.released ") && entry.includes(leaseId));
+    if (line) return Date.parse(line.split(" ")[0]);
+  } catch {}
+  return null;
+}
+
 function safeCdpResourceUrl(rawUrl, resourceType) {
   let pathname = "";
   let isLoopback = false;
@@ -787,7 +879,7 @@ async function discoverWindows(userData, expectedRoots, timeoutMs = 90_000) {
 async function windowFacts(port, passive = false) {
   return await evaluateHost(
     port,
-    `const v=h.view;const d=${passive} ? {connected:Boolean(v.adapter&&v.hostInfo),rendered:v.rendered,frameLoaded:v.frameLoaded,lastShellReadyAt:v.lastShellReadyAt,lastSessionRestoreStatus:v.lastSessionRestoreStatus} : await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
+    `const v=h.view;const d=${passive} ? {connected:Boolean(v.adapter&&v.hostInfo),rendered:v.rendered,frameLoaded:v.frameLoaded,lastShellReadyAt:v.lastShellReadyAt,lastSessionRestoreStatus:v.lastSessionRestoreStatus} : await h.diagnostics();const r=h.manager.record;const ws=d.workspaceSync;const b=h.binding.snapshot();return {pid:process.pid,startup:{...h.startup,nodeOrigin:Math.round(globalThis.performance.timeOrigin),processAt:Math.round(Date.now()-process.uptime()*1000)},root:b.activeRoot&&b.activeRoot.fsPath,binding:b.state,record:r?{instanceId:r.instanceId,pid:r.pid,authority:r.authority,port:r.port,activeSessionId:r.activeSessionId,adapterPort:r.adapterPort,workspaceCwd:r.workspaceCwd,workspaceCwdSource:r.workspaceCwdSource}:null,lease:h.manager.client&&h.manager.client.debugLease?h.manager.client.debugLease():null,view:{connected:d.connected,rendered:d.rendered,frameLoaded:d.frameLoaded,lastError:d.lastError,adapterPort:d.adapterPort,adapterTraffic:d.adapterTraffic??null,adapterRequestTraces:d.adapterRequestTraces??[],connectTiming:d.connectTiming??null,shellReadyElapsedMs:d.shellReadyElapsedMs??null,lastShellReadyMs:d.lastShellReadyMs??null,lastShellReadyAt:d.lastShellReadyAt??null,frameLoadElapsedMs:d.frameLoadElapsedMs??null,lastFrameLoadMs:d.lastFrameLoadMs??null,frameLoadedAt:d.frameLoadedAt??null,sessionRestorePending:d.sessionRestorePending??null,sessionRestoreExpectedSessionId:d.sessionRestoreExpectedSessionId??null,sessionRestoreTarget:d.sessionRestoreTarget??null,sessionRestoreElapsedMs:d.sessionRestoreElapsedMs??null,lastSessionRestoreMs:d.lastSessionRestoreMs??null,lastSessionRestoreTotalMs:d.lastSessionRestoreTotalMs??null,lastSessionRestoreAt:d.lastSessionRestoreAt??null,lastSessionRestoreStatus:d.lastSessionRestoreStatus??null,leaseAdoptionMs:d.instance?.lastAdoptionElapsedMs??null,windowContextMs:d.instance?.lastEnsureElapsedMs??null},workspaceSync:ws?{state:ws.state,bindingState:ws.bindingState,targetPath:ws.targetPath,verified:ws.dshWorkspace.verified,dshPath:ws.dshWorkspace.path,dshSessionId:ws.dshWorkspace.sessionId,sessionObservation:ws.sessionObservation??null,lastResult:ws.lastResult,lastError:ws.lastError,lastAck:ws.lastAck?{status:ws.lastAck.status,verified:ws.lastAck.verified,sessionId:ws.lastAck.sessionId,cwd:ws.lastAck.cwd,receivedAt:ws.lastAck.receivedAt}:null,lastAckElapsedMs:ws.lastAckElapsedMs??null}:null,status:h.status()};`,
     20_000,
   );
 }
@@ -1240,9 +1332,9 @@ async function closeWindow(port) {
 }
 
 async function reloadWindow(port) {
-  await evaluateHost(
+  return await evaluateHost(
     port,
-    `setTimeout(()=>{void vscode.commands.executeCommand("workbench.action.reloadWindow");},150);return true;`,
+    `setTimeout(()=>{void vscode.commands.executeCommand("workbench.action.reloadWindow");},150);return Date.now();`,
     15_000,
   );
 }
@@ -1988,7 +2080,7 @@ async function main() {
           )
         : { recorder: null, error: "disabled for performance acceptance" };
       const reloadStartedAt = Date.now();
-      await reloadWindow(portA);
+      const scheduledAt = await reloadWindow(portA);
       let reusedInspector = false;
       warmWindows = await waitFor(
         async () => {
@@ -2139,8 +2231,23 @@ async function main() {
         windowContextTransportTiming,
         supervisorWindowContext?.rpcServer,
       );
+      const documents = await documentTiming(
+        remoteDebugPort,
+        frameFacts.view.adapterPort,
+        path.basename(projectA2),
+      );
       const sample = {
         cycle,
+        startup: {
+          reloadStartedAt,
+          scheduledAt,
+          timerMs: 150,
+          oldLeaseReleasedAt: releasedAt(sharedHostRoot, cycleBeforeA.lease?.leaseId),
+          ...frameFacts.startup,
+          registerAt: registrationTransportTiming?.requestStartedAtEpochMs ?? null,
+          frameLoadedAt,
+        },
+        documents,
         leaseRegistrationTiming: frameFacts.lease?.registrationTiming ?? null,
         supervisorRegistration,
         registrationRpcCorrelation,
