@@ -2940,7 +2940,46 @@ async function main() {
       },
     );
 
-    const hostBeforeLastClose = singleAfter.host;
+    // Open Folder can replace the Extension Host even when it is the only
+    // window. This is NOT a request to restart DSH. The supervisor and Host
+    // identity must remain stable, while cwd follows the new Workspace and
+    // the existing window Session remains attached. Dual-window coverage
+    // alone cannot detect an accidental last-lease shutdown here.
+    const workspaceBefore = await windowFacts(portA);
+    const workspaceLease = (await hostSnapshot("Host before sole-window Open Folder")).leases[0];
+    await switchWorkspace(portA, projectA);
+    const workspaceReplacement = await waitForState(
+      stateFile,
+      (state) =>
+        state.leases.length === 1 &&
+        state.leases[0].windowProcessId !== workspaceLease.windowProcessId,
+      90_000,
+      "single-window Open Folder replacement lease",
+    );
+    const workspaceWindows = await discoverWindows(userData, [projectA]);
+    portA = windowEntry(workspaceWindows, projectA).port;
+    await openChat(portA);
+    const workspaceReady = await waitForChatReady(portA, projectA);
+    const workspaceAfter = await hostSnapshot("Host after sole-window Open Folder");
+    const workspaceFacts = {
+      sameSupervisor: workspaceAfter.supervisorId === singleAfter.supervisorId,
+      sameHost: workspaceAfter.host.instanceId === singleAfter.host.instanceId,
+      sameGeneration: workspaceAfter.host.generation === singleAfter.host.generation,
+      newLease: workspaceReplacement.leases[0].leaseId !== workspaceLease.leaseId,
+      sameWindow: workspaceReplacement.leases[0].windowId === workspaceLease.windowId,
+      sameSession: workspaceReady.record.activeSessionId === workspaceBefore.record.activeSessionId,
+      workspaceSynced: workspaceReady.workspaceSync?.state === "SYNCED" &&
+        samePathText(workspaceReady.workspaceSync?.dshPath, projectA),
+    };
+    record(
+      "WORKSPACE.SINGLE_SWITCH",
+      "Open Folder in the only window changes Workspace without restarting the shared Host or losing Session",
+      true,
+      Object.values(workspaceFacts).every(Boolean) ? "PASS" : "FAIL",
+      workspaceFacts,
+    );
+
+    const hostBeforeLastClose = workspaceAfter.host;
     await closeWindow(portA);
     const stoppedState = await waitForState(
       stateFile,
