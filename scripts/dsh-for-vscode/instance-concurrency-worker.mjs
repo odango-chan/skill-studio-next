@@ -218,10 +218,12 @@ async function staleMergeRole() {
       config.stale,
       "verify.concurrency.worker-a",
     );
+    // Keep native error categories in CI without publishing raw OS paths.
+    const code = outcome.error?.match(/\b(?:EPERM|EBUSY|EACCES|ENOSPC|ENOENT|EIO|EMFILE)\b/u)?.[0];
     writeResult({
       ok: true,
       saved: outcome.saved,
-      reason: outcome.reason ?? null,
+      reason: code ? `${outcome.reason} (${code})` : (outcome.reason ?? null),
       durationMs: Date.now() - startedAt,
       record: pickRecord(outcome.record),
     });

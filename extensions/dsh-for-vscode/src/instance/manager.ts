@@ -1729,6 +1729,46 @@ export class DshInstanceManager {
   }
 
   /**
+   * A Windows reader can briefly deny replacement even after the writer owns
+   * the mutex. This affects coordinator merges as well as STOPPING signals.
+   * Never release and reacquire to retry an old snapshot. A missing, unreadable
+   * or changed record invalidates it, as does loss of either fence. Brand-new
+   * intents use the separate create-only path.
+   */
+  private async replaceClaimedRecord(
+    previous: InstanceRecord,
+    next: InstanceRecord,
+    claim: InstanceClaim,
+    fence?: LifecycleFence,
+  ): Promise<void> {
+    const { instanceId } = previous;
+    for (let retry = 0; ; retry++) {
+      try {
+        this.registry.save(next);
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException)?.code;
+        if (
+          (claim.backend !== "win32-mutex" && this.platform !== "win32") ||
+          retry >= 2 ||
+          (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")
+        )
+          throw error;
+        this.log("instance.registry.replace-retry", { instanceId, code, retry: retry + 1 });
+        await new Promise((resolve) => setTimeout(resolve, 20 * (retry + 1)));
+        const current = this.registry.read(instanceId);
+        if (
+          current.status !== "ok" ||
+          JSON.stringify(current.record) !== JSON.stringify(previous) ||
+          !claimHeld(claim)
+        )
+          throw error;
+        this.assertLifecycleFence(fence, "registry:replace-retry");
+      }
+    }
+  }
+
+  /**
    * Persist process-identity facts for one Start attempt, even after the manager's
    * lifecycle fence was lost.
    *
@@ -1809,7 +1849,7 @@ export class DshInstanceManager {
         return { saved: false, record: null, reason: "claim-lost" };
       }
       if (JSON.stringify(next) !== JSON.stringify(fresh)) {
-        this.registry.save(next);
+        await this.replaceClaimedRecord(fresh, next, acquired.claim);
       }
       this.log(input.event.replace(/-failed$/u, "-saved"), { instanceId, saved: true, attemptId });
       return { saved: true, record: this.registry.get(instanceId) ?? next, reason: "saved" };
@@ -1972,7 +2012,7 @@ export class DshInstanceManager {
       if (options.lifecycleFence) {
         merged = { ...merged, lifecycleEpoch: options.lifecycleFence.epoch } as InstanceRecord;
       }
-      this.registry.save(merged);
+      await this.replaceClaimedRecord(latest, merged, acquired.claim, options.lifecycleFence);
       return { record: this.registry.get(instanceId) ?? merged, saved: true };
     } catch (error) {
       if (error instanceof LifecycleClaimLostError) throw error;
@@ -2132,31 +2172,7 @@ export class DshInstanceManager {
         this.log(event, { instanceId, error: "claim-lost" });
         return { record: fresh, saved: false, reason: "claim-lost" };
       }
-      // Windows readers can briefly deny the atomic replace. Keep the same
-      // claim and never retry a STOPPING write over changed recovery material.
-      for (let retry = 0; ; retry++) {
-        try {
-          this.registry.save(next);
-          break;
-        } catch (error) {
-          const code = (error as NodeJS.ErrnoException)?.code;
-          if (
-            this.platform !== "win32" ||
-            fresh.state !== INSTANCE_STATE.STARTING ||
-            next.state !== INSTANCE_STATE.STOPPING ||
-            retry >= 2 ||
-            (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")
-          )
-            throw error;
-          this.log("instance.stop.signal-retry", { instanceId, code, retry: retry + 1 });
-          await new Promise((resolve) => setTimeout(resolve, 20 * (retry + 1)));
-          if (
-            JSON.stringify(this.registry.get(instanceId)) !== JSON.stringify(fresh) ||
-            !claimHeld(acquired.claim)
-          )
-            throw error;
-        }
-      }
+      await this.replaceClaimedRecord(fresh, next, acquired.claim);
       return { record: this.registry.get(instanceId) ?? next, saved: true };
     } catch (error) {
       this.log(event, { instanceId, error: String(error) });
@@ -2253,7 +2269,7 @@ export class DshInstanceManager {
         return next;
       }
       this.assertLifecycleFence(fence, "cleanup-pending:write");
-      this.registry.save(next);
+      await this.replaceClaimedRecord(latest, next, acquired.claim, fence);
       this.record = next;
       this.log("instance.cleanup-pending", { instanceId, reason });
       return next;

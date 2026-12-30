@@ -1527,10 +1527,10 @@ async function verifyPluginFailureImpact(port, root, expectedSession) {
 function recoveryFacts(directory, since = 0) {
   const facts = [];
   try {
-    const lines = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8").split("\n");
+    const lines = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8").split(/\r?\n/u);
     for (const line of lines) {
       const match = line.match(
-        /^(\S+) (sharedHost\.(?:supervisor\.previous-host-stop|host\.ensure-failed)|dshChat\.instance\.(?:claim\.refused|owner\.pid-reused|restore\.owner-alive|ensure\.unresolved-context|stop\.(?:registry-untrusted|owner-alive|signal-retry|lifecycle-claim-blocked))) (.+)$/u,
+        /^(\S+) (sharedHost\.(?:supervisor\.previous-host-stop|host\.ensure-failed)|dshChat\.instance\.(?:claim\.refused|registry\.replace-retry|owner\.pid-reused|restore\.owner-alive|ensure\.unresolved-context|stop\.(?:registry-untrusted|owner-alive|lifecycle-claim-blocked))) (.+)$/u,
       );
       if (!match || Date.parse(match[1]) < since) continue;
       try {

@@ -226,6 +226,55 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
     },
   );
 
+  it.each(["unchanged", "deleted", "superseded", "released"] as const)(
+    "rechecks the claim and original record after a Windows merge collision (%s)",
+    async (duringRetry) => {
+      const storage = tempDirectory("ssn-merge-retry-");
+      const manager = track(
+        new DshInstanceManager(managerOptions(storage, new MemorySecrets(), { platform: "win32" })),
+        storage,
+      );
+      const stale = makeRecord({ launcherPid: 7777, heartbeatAt: "2026-12-15T12:05:00.000Z" });
+      const latest = makeRecord({
+        instanceId: stale.instanceId,
+        state: INSTANCE_STATE.CLEANUP_PENDING,
+        cleanupReason: "process-still-alive",
+        lifecycleEpoch: 1,
+      });
+      manager.registry.save(latest);
+      const control = internals(manager);
+      const acquired = await control.acquireClaim(latest.instanceId);
+      if (!acquired.ok) throw new Error(acquired.reason);
+      const save = manager.registry.save.bind(manager.registry);
+      const spy = vi.spyOn(manager.registry, "save").mockImplementationOnce(() => {
+        if (duringRetry === "deleted") manager.registry.remove(latest.instanceId);
+        if (duringRetry === "superseded") save({ ...latest, lifecycleEpoch: 2 });
+        if (duringRetry === "released") acquired.claim.held = false;
+        throw Object.assign(new Error("atomic replace denied"), { code: "EPERM" });
+      });
+      try {
+        const outcome = await control.persistReconciledRecord(stale, "test.merge", {
+          claim: acquired.claim,
+          claimAlreadyHeld: true,
+        });
+        expect(outcome.saved).toBe(duringRetry === "unchanged");
+        expect(spy).toHaveBeenCalledTimes(duringRetry === "unchanged" ? 2 : 1);
+        const result = manager.registry.get(latest.instanceId);
+        if (duringRetry === "deleted") expect(result).toBeNull();
+        else
+          expect(result).toMatchObject({
+            state: INSTANCE_STATE.CLEANUP_PENDING,
+            cleanupReason: "process-still-alive",
+            lifecycleEpoch: duringRetry === "superseded" ? 2 : 1,
+            launcherPid: duringRetry === "unchanged" ? 7777 : latest.launcherPid,
+          });
+      } finally {
+        acquired.claim.held = true;
+        await releaseInstanceClaim(acquired.claim);
+      }
+    },
+  );
+
   it("Test A: Manager A's stale merge does not overwrite Manager B's CLEANUP_PENDING update", async () => {
     const storage = tempDirectory("ssn-concurrency-a-");
     const secrets = new MemorySecrets();
