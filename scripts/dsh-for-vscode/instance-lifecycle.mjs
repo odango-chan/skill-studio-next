@@ -260,25 +260,16 @@ async function waitForValue(producer, timeoutMs, intervalMs = 250) {
 }
 
 async function holdClaimFromOtherProcess(directory, instanceId) {
-  const helper = path.join(extensionPath, "resources", "claim-instance.ps1");
+  const helper = path.join(extensionPath, "resources", "windows-host.exe");
   const releaseFile = path.join(directory, `.external-release.${instanceId}`);
   const holder = spawn(
-    "powershell.exe",
+    helper,
     [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      helper,
-      "-Name",
+      "claim",
       `Local\\skill-studio-instance-claim-${instanceId}`,
-      "-ReleaseFile",
       releaseFile,
-      "-ParentPid",
       String(process.pid),
-      "-WaitSeconds",
-      "10",
+      "10000",
     ],
     { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] },
   );
@@ -343,7 +334,6 @@ try {
   await step("C1.02 probe the installed DSH version and CLI compatibility", async () => {
     const probed = await detectDshVersion(launcher);
     evidence.environment.dshVersion = probed;
-    assert(probed === "0.2.2-rc.5", `expected 0.2.2-rc.5, got ${probed}`);
     const compat = dshCompatibility(probed, { source: "probe" });
     assert(compat.ok, `compatibility refused: ${compat.reason}`);
     return { dshVersion: probed };

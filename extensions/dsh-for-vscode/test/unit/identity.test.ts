@@ -496,19 +496,24 @@ describe("verifyInstance (adoption)", () => {
     expect(result).toMatchObject({ ok: false, reason: "no-redeemer" });
   });
 
-  it("adopts a live instance whose launch token still redeems at the recorded authority", async () => {
+  it("adopts from the launch-token proof without blocking on Windows process/listener probes", async () => {
+    const probeProcess = vi.fn(alive);
+    const probeListener = vi.fn(async () => ({
+      pid: 4242,
+      creationTime: record.processCreationTime ?? "",
+      executablePath: record.executablePath ?? "",
+      commandLine: record.serviceCommandLine ?? "",
+    }));
     const result = await verifyInstance(makeRecord(), {
-      probeProcess: alive,
-      probeListener: async () => ({
-        pid: 4242,
-        creationTime: record.processCreationTime ?? "",
-        executablePath: record.executablePath ?? "",
-        commandLine: record.serviceCommandLine ?? "",
-      }),
+      probeProcess,
+      probeListener,
       redeem,
       platform: "win32",
     });
-    expect(result).toMatchObject({ ok: true, state: "alive" });
+    expect(result).toMatchObject({ ok: true, state: "alive", reason: "token-verified" });
+    expect(result.host).toMatchObject({ authority: record.authority, cookie: "dsh-auth=1" });
+    expect(probeProcess).not.toHaveBeenCalled();
+    expect(probeListener).not.toHaveBeenCalled();
   });
 
   it("refuses when the launch token does not redeem but does not report GONE", async () => {
@@ -772,11 +777,15 @@ describe("logical-window adoption and janitor policy", () => {
 });
 
 describe("DSH compatibility", () => {
-  it("accepts the verified series and fails closed elsewhere", () => {
-    expect(dshCompatibility("0.2.2-rc.5").ok).toBe(true);
-    expect(dshCompatibility("0.2.1").ok).toBe(false);
+  it("compares the CLI version with the lower bound, including prerelease precedence", () => {
+    for (const version of ["0.4.0-rc.1", "0.4.0-rc.10", "0.4.0", "0.4.1", "0.10.0", "1.0.0"]) {
+      expect(dshCompatibility(version).ok, version).toBe(true);
+    }
+    for (const version of ["0.2.2-rc.5", "0.3.9", "0.4.0-alpha.3", "0.4.0-rc.0", "0.4.0-rc.01"]) {
+      expect(dshCompatibility(version).ok, version).toBe(false);
+    }
     expect(dshCompatibility(null)).toMatchObject({ ok: false, reason: "dsh-version-unknown" });
-    expect(dshCompatibility("").supportedSeries).toBe("0.2.2");
+    expect(dshCompatibility("").supportedSeries).toBe(">=0.4.0-rc.1");
   });
 });
 

@@ -141,6 +141,17 @@ describe("renderShell iframe", () => {
 });
 
 describe("renderShell overlay", () => {
+  it("only reveals progressive rendering on the first navigation to a real frame", () => {
+    expect(render()).toContain('data-initial-load="false"');
+    const html = render({ frameUrl: FRAME_URL });
+    expect(html).toContain('data-initial-load="true"');
+    expect(html).toContain('const firstNavigation = currentUrl === "";');
+    expect(html).toContain("overlay.dataset.initialLoad = String(firstNavigation)");
+    expect(html).toContain('overlay.dataset.initialLoad = "false"');
+    expect(render({ frameUrl: FRAME_URL, error: "down" })).toContain('data-initial-load="false"');
+    expect(render({ frameUrl: FRAME_URL, retryable: true })).toContain('data-initial-load="false"');
+  });
+
   it("starts visible in the connecting state with the spinner and no retry button", () => {
     const html = render({ frameUrl: FRAME_URL });
     expect(html).toContain('id="overlay" data-visible="true"');
@@ -218,8 +229,10 @@ describe("renderShell page protocol", () => {
     ]) {
       expect(html).toContain(`"${type}"`);
     }
-    expect(html).toContain('vscode.postMessage({ type: "shell-ready", version: "0.1.0" })');
-    expect(html).toContain('vscode.postMessage({ type: "retry" })');
+    expect(html).toContain(
+      `vscode.postMessage({ type: "shell-ready", version: "0.1.0", renderId: "${NONCE}" })`,
+    );
+    expect(html).toContain(`vscode.postMessage({ type: "retry", renderId: "${NONCE}" })`);
   });
 
   it("drives the overlay and the frame from host state messages with textContent only", () => {

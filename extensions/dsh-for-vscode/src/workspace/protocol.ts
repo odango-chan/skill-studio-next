@@ -21,6 +21,8 @@ export const WORKSPACE_ACK_SOURCE = "ca-mode";
 export const WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
 /** Path (relative to the adapter prefix) receiving the acknowledgement. */
 export const WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+/** Path receiving an early DSH main-view Session observation, independent of Workspace ACK. */
+export const WORKSPACE_SESSION_OBSERVED_PATH = "__skill-studio/workspace-session-observed";
 
 /** Stable C-facing states; a mode and a sync result are both represented. */
 export const WORKSPACE_SYNC_STATE = Object.freeze({

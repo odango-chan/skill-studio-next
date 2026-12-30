@@ -47,8 +47,8 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     getStopOnExit: () => true,
     isTrusted: () => true,
     getAutoStartCommand: () => "",
-    probeDshVersion: async () => "0.2.2-rc.5",
-    claimHelperScript: path.join(extensionPath, "resources", "claim-instance.ps1"),
+    probeDshVersion: async () => "0.4.0-rc.1",
+    claimHelperScript: path.join(extensionPath, "resources", "windows-host.exe"),
     stopGoneTimeoutMs: 20,
     stopGonePollMs: 5,
     pluginDefinitions: [],
@@ -279,7 +279,7 @@ describe("IR-07-F05 Manager.stop claim lifecycle", () => {
           directory: fixture.manager.registry.directory,
           instanceId: fixture.record.instanceId,
           waitMs: 5000,
-          helperScript: path.join(extensionPath, "resources", "claim-instance.ps1"),
+          helperScript: path.join(extensionPath, "resources", "windows-host.exe"),
           log: silentLog,
         });
         otherAcquired = other.ok;

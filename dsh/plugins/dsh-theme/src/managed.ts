@@ -413,7 +413,7 @@ export interface FontRoleSpec {
 }
 
 /**
- * The verified DSH 0.2.2-rc.5 typography consumer variables.
+ * The verified DSH 0.4.0-rc.1 typography consumer variables.
  *
  * These are the same properties DSH's own presenter writes on `<body>`; managed
  * mode writes the same names and restores the previous inline value.

@@ -2,20 +2,15 @@
  * Instance identity, ownership verification, verified stops and the adoption /
  * janitor decisions.
  *
- * A PID or a port alone is not an identity: both are reused by the OS, and a port
- * can be taken by any process. An owned instance is therefore described by a
- * record that carries several independent facts, and it counts as owned only when
- * all of them still agree:
+ * A PID or a port alone is not an identity: both are reused by the OS. For
+ * adoption, the durable owner/window record plus the per-start launch token is the
+ * service proof: the token is stored only in SecretStorage and redeems only at the
+ * loopback authority printed by the DSH process this extension started.
  *
- *  - the record was written by this extension (`owner`);
- *  - the process is alive and its **creation time** matches the recorded one, so a
- *    recycled PID cannot pass;
- *  - the executable path matches;
- *  - the command fingerprint (launcher + argument list) matches;
- *  - the recorded loopback authority is the one the process still serves;
- *  - the per-start launch token, stored only in SecretStorage, still redeems at
- *    that authority. That is the strongest proof: the token is printed once by the
- *    child this process started and is bound to that exact authority.
+ * Process creation time, executable path and command fingerprint are retained as
+ * kill-target evidence. They are re-probed when Stop needs to identify a safe
+ * process to terminate; they are deliberately not part of the healthy Chat
+ * re-attachment critical path.
  *
  * ## Stopping is always identity-verified
  *
@@ -55,6 +50,7 @@ import type {
 } from "./contracts.js";
 import {
   INSTANCE_STATE,
+  MINIMUM_DSH_VERSION,
   OWNER_ID,
   PROCESS_IDENTITY,
   RECORD_SCHEMA,
@@ -74,6 +70,7 @@ import {
   killProcessTree,
   normalizeKillResult,
   normalizePathText,
+  platformProbes,
   probeWindowsListener,
   probeWindowsProcess,
   withCommandLine,
@@ -248,7 +245,7 @@ export async function inspectAuthority(
   process?: ProcessFacts;
   reason?: string;
 }> {
-  const probeListener = options.probeListener ?? probeWindowsListener;
+  const probeListener = options.probeListener ?? platformProbes(options.platform).listener;
   if (!record || !Number.isInteger(record.port) || record.port <= 0) return { status: "none" };
   let listener: ListenerProbeAnswer;
   try {
@@ -308,9 +305,8 @@ export async function probeRecordIdentity(
       return { status: PROCESS_IDENTITY.UNKNOWN, reason: "no-recorded-instance-directory" };
     }
   }
-  const probe = full
-    ? withCommandLine(options.probeProcess ?? probeWindowsProcess)
-    : (options.probeProcess ?? probeWindowsProcess);
+  const baseProbe = options.probeProcess ?? platformProbes(options.platform).process;
+  const probe = full ? withCommandLine(baseProbe) : baseProbe;
   let current: ProcessProbeAnswer;
   try {
     current = await probe(record.pid, options);
@@ -318,7 +314,7 @@ export async function probeRecordIdentity(
     return { status: PROCESS_IDENTITY.UNKNOWN, reason: "probe-error" };
   }
   // A failed probe is unknown, never "gone": cleanup/stop decisions must not act
-  // on it, or a transient PowerShell failure would drop a live instance's record.
+  // on it, or a transient OS probe failure would drop a live instance's record.
   if (isProbeFailed(current)) {
     return { status: PROCESS_IDENTITY.UNKNOWN, reason: "probe-error" };
   }
@@ -405,7 +401,7 @@ export async function waitForProcessGone(
     platform?: Platform;
   } = {},
 ): Promise<boolean> {
-  const probe = options.probeProcess ?? probeWindowsProcess;
+  const probe = options.probeProcess ?? platformProbes(options.platform).process;
   const deadline = Date.now() + (options.goneTimeoutMs ?? 5000);
   const intervalMs = options.gonePollMs ?? 150;
   for (;;) {
@@ -837,15 +833,6 @@ export async function verifyInstance(
       }
     : record;
 
-  // Adoption's proof is the launch token bound to this authority, not the process
-  // table: the recorded PID may legitimately be the vanished `cmd.exe` wrapper, or
-  // have been recycled. The full schema-v2 process identity is therefore required
-  // by the STOP path only (a kill needs the strongest possible target proof), never
-  // silently imposed here.
-  const identity = await probeRecordIdentity(target, { ...options, requireFullIdentity: false });
-  if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
-    return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
-  }
   if (!record.authority || !record.port) {
     return { ok: false, state: "unverified", reason: "no-authority" };
   }
@@ -854,20 +841,39 @@ export async function verifyInstance(
     return { ok: false, state: "unverified", reason: "no-redeemer" };
   }
 
-  const canInspectAuthority =
-    typeof options.probeListener === "function" &&
-    (options.platform ?? process.platform) === "win32";
-  const authority = canInspectAuthority ? await inspectAuthority(record, options) : null;
-  const authorityDead =
-    authority !== null && (authority.status === "none" || authority.status === "foreign");
-
-  let host = null;
+  // The per-instance launch token is the primary proof that this exact DSH service
+  // is alive at its recorded loopback authority. On the normal reload path, redeem
+  // it first and return immediately. Probing the process table and listening socket
+  // adds work to every Windows reload without strengthening
+  // the service proof. Those OS identity probes remain mandatory in the Stop path,
+  // where they select a safe process to terminate. If redemption fails, retain the
+  // slower probes below to distinguish a provably gone service from an unknown one.
+  let host: RedeemedHost | null = null;
   let redeemError: unknown = null;
   try {
     host = await redeem(record.authority);
   } catch (error) {
     redeemError = error;
   }
+  if (host) {
+    if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
+      return { ok: false, state: "unverified", reason: "authority-mismatch" };
+    }
+    return { ok: true, state: "alive", reason: "token-verified", host };
+  }
+
+  // Token redemption failed. Only now pay for the OS probes needed to establish
+  // that the old service is definitely gone; UNKNOWN still fails closed.
+  const identity = await probeRecordIdentity(target, { ...options, requireFullIdentity: false });
+  if (identity.status === PROCESS_IDENTITY.UNKNOWN) {
+    return { ok: false, state: "unverified", reason: "process-unknown", process: identity.process };
+  }
+  const canInspectAuthority =
+    typeof options.probeListener === "function" &&
+    (options.platform ?? process.platform) === "win32";
+  const authority = canInspectAuthority ? await inspectAuthority(record, options) : null;
+  const authorityDead =
+    authority !== null && (authority.status === "none" || authority.status === "foreign");
   if (redeemError) {
     // A transport failure on a provably gone process/listener is the ordinary "the
     // service died" case: the caller may clean the record and start a new instance.
@@ -899,82 +905,52 @@ export async function verifyInstance(
       process: identity.process,
     };
   }
-  if (Number(host.port) !== Number(record.port) || host.authority !== record.authority) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "authority-mismatch",
-      process: identity.process,
-    };
-  }
-
-  // The token proves the service at this authority. Resolve the process that
-  // actually owns the socket so the record can be repaired and so a later stop has
-  // a verified target. Tests that do not inject a listener probe keep the
-  // historical behaviour; a non-Windows host has no `cmd.exe` wrapper to resolve.
-  if (!canInspectAuthority || !authority) {
-    return { ok: true, state: "alive", reason: "verified", process: identity.process, host };
-  }
-  if (authority.status === "unknown") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "none") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-listener-missing",
-      process: identity.process,
-    };
-  }
-  if (authority.status === "foreign") {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "service-authority-foreign",
-      process: identity.process,
-    };
-  }
-  const listener = authority.process;
-  if (!listener) {
-    return {
-      ok: false,
-      state: "unverified",
-      reason: "listener-unknown",
-      process: identity.process,
-    };
-  }
-  const recordPatch = serviceRecordFields(listener, {
-    port: record.port,
-    authority: record.authority,
-    instanceDirectory: record.instanceDirectory ?? "",
-  });
-  const sameProcess = identity.status === PROCESS_IDENTITY.VERIFIED && listener.pid === target.pid;
+  // Defensive exhaustiveness: successful redemption returns above; this branch
+  // should be unreachable, but never let an incomplete proof authorize adoption.
   return {
-    ok: true,
-    state: "alive",
-    reason: sameProcess ? "verified" : "service-reidentified",
-    process: listener,
-    host,
-    recordPatch,
+    ok: false,
+    state: "unverified",
+    reason: "launch-token-rejected",
+    process: identity.process,
   };
 }
 
-/**
- * Classify an instance record against the DSH series this build was verified
- * against. Pure so the restore path can re-validate a persisted version.
- */
+// Compare to the CLI floor, including the numeric RC component. Never compare
+// versions as prefixes (0.4.0-alpha.3 is too old, 0.4.1 is supported).
+function meetsDshMinimum(version: string): boolean {
+  const pattern =
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+  const value = pattern.exec(version);
+  if (!value) return false;
+  const pre = value[4]?.split(".") ?? [];
+  if (pre.some((id) => /^0\d+$/u.test(id))) return false;
+  const minimum = pattern.exec(MINIMUM_DSH_VERSION);
+  if (!minimum) return false;
+  for (const i of [1, 2, 3]) {
+    const delta = Number(value[i]) - Number(minimum[i]);
+    if (delta !== 0) return delta > 0;
+  }
+  if (pre.length === 0) return true;
+  const floor = minimum[4]?.split(".") ?? [];
+  for (const [i, part] of floor.entries()) {
+    const id = pre[i];
+    if (!id) return false;
+    if (id === part) continue;
+    const numeric = /^\d+$/u;
+    if (numeric.test(id) && numeric.test(part)) return BigInt(id) > BigInt(part);
+    if (numeric.test(id) !== numeric.test(part)) return numeric.test(part);
+    return id > part;
+  }
+  return true;
+}
+
 export function dshCompatibility(
   version: string | null | undefined,
-  options: { supportedSeries?: string; source?: string } = {},
+  options: { source?: string } = {},
 ): DshCompatibility {
   const dshVersion = typeof version === "string" && version.trim() !== "" ? version.trim() : null;
-  const supportedSeries = options.supportedSeries ?? SUPPORTED_DSH_SERIES;
-  const supported = dshVersion?.startsWith(supportedSeries) === true;
+  const supportedSeries = SUPPORTED_DSH_SERIES;
+  const supported = dshVersion !== null && meetsDshMinimum(dshVersion);
   return {
     ok: supported,
     reason: supported
@@ -986,6 +962,14 @@ export function dshCompatibility(
     supportedSeries,
     source: options.source ?? "probe",
   };
+}
+
+export class UnsupportedDshError extends Error {
+  constructor(result: DshCompatibility) {
+    super(
+      `DSH ${result.supportedSeries} required. Found ${result.dshVersion ?? "unknown"}. Check the launcher and restart the managed Host.`,
+    );
+  }
 }
 
 /** A record already retired by a verified stop/reaper (never restorable). */

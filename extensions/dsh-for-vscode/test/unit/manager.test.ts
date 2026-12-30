@@ -14,6 +14,8 @@ import { INSTANCE_STATE, PROBE_FAILED } from "../../src/instance/contracts.js";
 import { workspaceKey } from "../../src/instance/identity.js";
 import type { InstanceManagerOptions } from "../../src/instance/manager.js";
 import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/manager.js";
+import { reapDormant } from "../../src/instance/reaper-worker.js";
+import { InstanceRegistry } from "../../src/instance/registry.js";
 import {
   FakeChildProcess,
   MemorySecrets,
@@ -41,10 +43,9 @@ function baseOptions(overrides: Partial<InstanceManagerOptions> = {}): InstanceM
     // Windows PID probe is unavailable, so declare the previous host dead.
     probeAlive: async () => false,
     getStopOnExit: () => true,
-    isTrusted: () => true,
     getAutoStartCommand: () => "",
-    probeDshVersion: async () => "0.2.2-rc.5",
-    claimHelperScript: path.join(extensionPath, "resources", "claim-instance.ps1"),
+    probeDshVersion: async () => "0.4.0-rc.1",
+    claimHelperScript: path.join(extensionPath, "resources", "windows-host.exe"),
     ...overrides,
   } as InstanceManagerOptions;
 }
@@ -65,6 +66,27 @@ describe("DshInstanceManager", () => {
       }
     }
     for (const storage of storages.splice(0)) fs.rmSync(storage, { recursive: true, force: true });
+  });
+
+  it("refuses obsolete or unknown DSH before launch and probes on retry", async () => {
+    const storage = tempDirectory();
+    storages.push(storage);
+    const spawnProcess = vi.fn();
+    const probe = vi.fn().mockResolvedValueOnce("0.3.0").mockResolvedValueOnce(null);
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        probeDshVersion: probe,
+        spawnProcess: spawnProcess as never,
+      }),
+    );
+    managers.push(manager);
+    await expect(manager.ensureInstance()).rejects.toThrow("Found 0.3.0");
+    await expect(manager.ensureInstance()).rejects.toThrow("Found unknown");
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(spawnProcess).not.toHaveBeenCalled();
   });
 
   it("starts one isolated instance and records a complete identity", async () => {
@@ -101,6 +123,7 @@ describe("DshInstanceManager", () => {
     const record = manager.record;
     expect(record).toMatchObject({
       schema: 2,
+      dshVersion: "0.4.0-rc.1",
       owner: "odango-chan.skill-studio-dsh",
       windowId: "window-a",
       state: INSTANCE_STATE.RUNNING,
@@ -121,6 +144,57 @@ describe("DshInstanceManager", () => {
 
     // The status never exposes the launch token.
     expect(JSON.stringify(manager.status())).not.toContain("token");
+  });
+
+  it("returns the new host before probing stale records from other windows", async () => {
+    const child = new FakeChildProcess(4242);
+    const storage = tempDirectory();
+    storages.push(storage);
+    const facts: ProcessFacts = {
+      pid: 4242,
+      creationTime: "CT-A",
+      executablePath: "C:\\fake\\dsh.exe",
+      commandLine: "dsh --profile skillstudio",
+    };
+    const probeAlive = vi.fn(async () => false);
+    const logs: Array<{ event: string; data: Record<string, unknown> | undefined }> = [];
+    const manager = new DshInstanceManager(
+      baseOptions({
+        globalStoragePath: storage,
+        platform: "linux",
+        findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
+        spawnProcess: (() => {
+          setImmediate(() => child.emitLaunch(54321));
+          return child;
+        }) as never,
+        probeProcess: async () => facts,
+        probeAlive,
+        log: (event, data) => logs.push({ event, data }),
+      }),
+    );
+    managers.push(manager);
+    await manager.registry.ensure();
+    manager.registry.save(
+      makeRecord({
+        instanceId: "old-window-instance",
+        windowId: "window-old",
+        windowProcessId: 1111,
+        state: INSTANCE_STATE.DORMANT,
+        heartbeatAt: new Date().toISOString(),
+      }),
+    );
+
+    const host = await manager.ensureInstance();
+
+    expect(host.started).toBe(true);
+    expect(manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
+    // The old implementation awaited the stale-record probe before spawning the
+    // current window's DSH. The new path returns first and schedules that janitor
+    // work after the current instance has become available.
+    expect(probeAlive).not.toHaveBeenCalled();
+    expect(
+      logs.some((entry) => entry.event === "dshChat.instance.stale.background-scheduled"),
+    ).toBe(true);
   });
 
   it("adopts this window's own record instead of starting a second instance", async () => {
@@ -161,6 +235,7 @@ describe("DshInstanceManager", () => {
     const adopted = await manager.adopt();
     expect(adopted.status).toBe("adopted");
     expect(manager.record?.instanceId).toBe("adoptme");
+    expect(manager.record?.dshVersion).toBe(record.dshVersion);
     expect(manager.record?.state).toBe(INSTANCE_STATE.RUNNING);
     expect(manager.ownsHost).toBe(true);
   });
@@ -606,6 +681,24 @@ describe("DshInstanceManager", () => {
     expect(result.restartRequired).toBe(false);
   });
 
+  it("spares adopted instances and tombstones a proven-gone dormant service", async () => {
+    const directory = tempDirectory();
+    storages.push(directory);
+    const registry = new InstanceRegistry({ directory });
+    const record = makeRecord({ heartbeatAt: new Date(0).toISOString() });
+    registry.save(record);
+    await reapDormant(directory, record.instanceId, 0, 5);
+    expect(registry.get(record.instanceId)?.state).toBe(INSTANCE_STATE.RUNNING);
+    registry.save({
+      ...record,
+      state: INSTANCE_STATE.DORMANT,
+      pid: 2_147_483_647,
+      service: null,
+    });
+    await reapDormant(directory, record.instanceId, 0, 5);
+    expect(registry.get(record.instanceId)?.state).toBe(INSTANCE_STATE.STOPPED);
+  }, 20_000);
+
   it("marks the record dormant and spawns the detached reaper on shutdown", async () => {
     const storage = tempDirectory();
     storages.push(storage);
@@ -615,8 +708,8 @@ describe("DshInstanceManager", () => {
       windowId: "window-a",
       workspaceKey: "no-workspace",
     });
-    const reaperScript = path.join(storage, "fake-reap.ps1");
-    fs.writeFileSync(reaperScript, "# fake\n", "utf8");
+    const reaperScript = path.join(storage, "fake-reap.js");
+    fs.writeFileSync(reaperScript, "// fake\n", "utf8");
     const spawns: unknown[][] = [];
     const manager = new DshInstanceManager(
       baseOptions({
@@ -637,7 +730,7 @@ describe("DshInstanceManager", () => {
         reaperScriptPath: () => reaperScript,
         spawnProcess: ((file: string, args: string[]) => {
           spawns.push([file, ...args]);
-          return { unref: () => {}, pid: 999 } as never;
+          return { once: () => {}, unref: () => {}, pid: 999 } as never;
         }) as never,
       }),
     );
@@ -653,9 +746,12 @@ describe("DshInstanceManager", () => {
     const stored = manager.registry.get("dormant-me");
     expect(stored?.state).toBe(INSTANCE_STATE.DORMANT);
     expect(spawns).toHaveLength(1);
-    expect(String(spawns[0]?.[0]).toLowerCase()).toContain("powershell");
-    expect(spawns[0]?.some((value) => value === "-File")).toBe(true);
-    expect(spawns[0]?.some((value) => value === reaperScript)).toBe(true);
+    expect(spawns[0]?.slice(0, 4)).toEqual([
+      process.execPath,
+      reaperScript,
+      manager.registry.directory,
+      record.instanceId,
+    ]);
   });
 
   it("forgets the record without stopping the process when stopOnExit is disabled", async () => {

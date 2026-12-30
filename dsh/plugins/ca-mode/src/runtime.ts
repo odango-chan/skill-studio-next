@@ -57,6 +57,7 @@ export interface WorkspaceRuntimeEnvironment {
   readonly hostSetUrl: string;
   readonly hostStatusUrl: string;
   readonly hostFenceUrl: string;
+  readonly sessionObservedUrl?: string;
   readonly fetch: (url: string, init?: FetchInitLike) => Promise<FetchResponseLike>;
   /** The current DSH main-view Session id, or null when no Session is selected. */
   getCurrentSessionId(): string | null;
@@ -122,6 +123,8 @@ export class WorkspaceRuntime {
   private readonly sessionManualStates = new Map<string, SessionManualState>();
   private lastSentSignature: string | null = null;
   private previousSessionId: string | null = null;
+  private lastReportedSessionId: string | null = null;
+  private readonly inFlightSessionReports = new Set<string>();
   private lastResumeEpoch: number | null = null;
   private lastInstanceId: string | null = null;
   private lastBridgeGeneration: string | null = null;
@@ -178,6 +181,10 @@ export class WorkspaceRuntime {
   }
 
   private async pollInner(): Promise<void> {
+    // Session observation is independent of the Workspace state endpoint. Send
+    // it before the state read so a missing/slow Workspace route cannot delay
+    // confirmation of the DSH Session selected by the resume URL.
+    let currentSessionId = this.observeCurrentSession();
     const state = await this.readState();
     if (this.stopped || state === null) return;
     if (state === "absent") {
@@ -195,7 +202,7 @@ export class WorkspaceRuntime {
     this.lastError = null;
     if (!this.observeState(state)) return;
     this.lastState = state;
-    const currentSessionId = this.env.getCurrentSessionId();
+    currentSessionId = this.observeCurrentSession();
     this.resetForState(state, currentSessionId);
 
     // Leaving a Session must fence it before touching the new Session. The
@@ -917,6 +924,51 @@ export class WorkspaceRuntime {
       return "failure";
     }
     return parsed;
+  }
+
+  /**
+   * Report the DSH main-view Session as soon as its store exposes it. This is
+   * deliberately fire-and-forget: Session restore confirmation must not wait
+   * for workingDirectory.set or the Workspace read-back ACK.
+   */
+  private observeCurrentSession(): string | null {
+    const sessionId = this.env.getCurrentSessionId();
+    if (sessionId === null) this.lastReportedSessionId = null;
+    else this.notifySessionObserved(sessionId);
+    return sessionId;
+  }
+
+  private notifySessionObserved(sessionId: string): void {
+    const url = this.env.sessionObservedUrl;
+    if (
+      url === undefined ||
+      url === "" ||
+      this.stopped ||
+      this.lastReportedSessionId === sessionId ||
+      this.inFlightSessionReports.has(sessionId)
+    ) {
+      return;
+    }
+    this.inFlightSessionReports.add(sessionId);
+    void this.http(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source: WORKSPACE_ACK_SOURCE, sessionId }),
+    })
+      .then((result) => {
+        if (result.ok && this.env.getCurrentSessionId() === sessionId) {
+          this.lastReportedSessionId = sessionId;
+          this.log("caMode.session.observed", { status: result.status });
+        } else if (!result.ok) {
+          this.log("caMode.session.observe-failed", { status: result.status });
+        }
+      })
+      .catch((error: unknown) => {
+        this.log("caMode.session.observe-failed", {
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      })
+      .finally(() => this.inFlightSessionReports.delete(sessionId));
   }
 
   private async sendAck(ack: WorkspaceAckPayload): Promise<void> {

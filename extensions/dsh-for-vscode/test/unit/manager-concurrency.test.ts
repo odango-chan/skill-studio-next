@@ -17,7 +17,7 @@ import { DshInstanceManager, InstanceUnverifiedError } from "../../src/instance/
 import { MemorySecrets, makeRecord, matchingFacts, silentLog, tempDirectory } from "./helpers.js";
 
 const extensionPath = path.resolve(__dirname, "../..");
-const claimHelperScript = path.join(extensionPath, "resources", "claim-instance.ps1");
+const claimHelperScript = path.join(extensionPath, "resources", "windows-host.exe");
 const NOW = Date.parse("2026-12-15T12:00:00.000Z");
 
 type AcquireResult = Awaited<ReturnType<typeof acquireInstanceClaim>>;
@@ -41,6 +41,11 @@ interface ManagerInternals {
     fallback?: InstanceRecord | null,
   ): Promise<InstanceRecord | null>;
   heartbeatOnce(): Promise<void>;
+  writeLaunchDecision(id: string, attempt: { attemptId: string; lifecycleEpoch: number }): boolean;
+  hasCancelRequest(id: string, attempt: string): boolean;
+  signalStopToOwnedRecords(
+    reason: string,
+  ): Promise<{ requiresLifecycleStop: boolean; preLaunchIds: string[] }>;
 }
 
 function internals(manager: DshInstanceManager): ManagerInternals {
@@ -68,7 +73,7 @@ function managerOptions(
     isTrusted: () => true,
     getAutoStartCommand: () => "",
     findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeProcess: async () => null,
     probeListener: async () => null,
     spawnProcess: vi.fn(() => {
@@ -115,6 +120,160 @@ describe("IR-07-F01 claim-protected lifecycle coordination", () => {
       fs.rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    ["EBUSY", 1, 2, true],
+    ["EPERM", 5, 3, false],
+    ["EACCES", 1, 1, false],
+    ["ENOSPC", 1, 1, false],
+  ] as const)(
+    "preserves cancellation across a post-decision %s on Windows",
+    async (code, failures, attempts, persisted) => {
+      const storage = tempDirectory("ssn-stop-decision-");
+      const manager = track(
+        new DshInstanceManager(managerOptions(storage, new MemorySecrets(), { platform: "win32" })),
+        storage,
+      );
+      const record = makeRecord({
+        state: INSTANCE_STATE.STARTING,
+        pid: 0,
+        processCreationTime: null,
+        executablePath: null,
+        service: null,
+        launcherPid: null,
+        authority: null,
+        port: 0,
+        launchAttemptId: "attempt-a",
+        lifecycleEpoch: 1,
+      });
+      manager.registry.save(record);
+      const control = internals(manager);
+      expect(
+        control.writeLaunchDecision(record.instanceId, {
+          attemptId: "attempt-a",
+          lifecycleEpoch: 1,
+        }),
+      ).toBe(true);
+      const save = manager.registry.save.bind(manager.registry);
+      let calls = 0;
+      const spy = vi.spyOn(manager.registry, "save").mockImplementation((next) => {
+        if (++calls <= failures) {
+          // A replaced attempt invalidates the retry, even for a transient error.
+          if (code === "EACCES")
+            save({ ...record, launchAttemptId: "attempt-b", lifecycleEpoch: 2 });
+          throw Object.assign(new Error("interrupted atomic replace"), { code });
+        }
+        return save(next);
+      });
+      const signal = await control.signalStopToOwnedRecords("stop-command");
+      expect(signal.requiresLifecycleStop).toBe(true);
+      expect(signal.preLaunchIds).toEqual([]);
+      expect(control.hasCancelRequest(record.instanceId, "attempt-a")).toBe(true);
+      expect(control.hasCancelRequest(record.instanceId, "attempt-b")).toBe(false);
+      expect(spy).toHaveBeenCalledTimes(attempts);
+      if (code === "EACCES")
+        expect(manager.registry.get(record.instanceId)?.launchAttemptId).toBe("attempt-b");
+      expect(manager.registry.get(record.instanceId)?.state).toBe(
+        persisted ? INSTANCE_STATE.STOPPING : INSTANCE_STATE.STARTING,
+      );
+    },
+  );
+
+  it.each([
+    ["recycled PID", "supervisor-old", "2026-12-15T11:00:00.0000000Z", true],
+    ["same process", "supervisor-old", "2026-12-15T10:00:00.0000000Z", false],
+    ["unknown process", "supervisor-old", null, false],
+    ["different owner session", "supervisor-other", "2026-12-15T11:00:00.0000000Z", false],
+    ["invalid timestamp", "supervisor-old", "bad", false],
+  ] as const)(
+    "handles a previous Windows supervisor with %s",
+    async (_, session, creationTime, canRecover) => {
+      const storage = tempDirectory("ssn-tree-restart-");
+      const record = makeRecord({
+        windowIdentitySource: "shared-host-supervisor",
+        windowSessionId: session,
+        windowProcessId: 2222,
+      });
+      const killProcess = vi.fn(async () => ({ ok: true, exitCode: 0 }));
+      const probeProcess = vi.fn(async (pid: number) => {
+        if (pid !== 2222) return null; // The old service exited with the tree.
+        if (!creationTime) throw new Error("access denied");
+        return { pid, creationTime, executablePath: "other.exe" };
+      });
+      const manager = track(
+        new DshInstanceManager(
+          managerOptions(storage, new MemorySecrets(), {
+            platform: "win32",
+            previousWindowOwner: {
+              sessionId: "supervisor-old",
+              pid: 2222,
+              creationTime: "2026-12-15T10:00:00.0000000Z",
+            },
+            probeAlive: async () => true,
+            probeProcess,
+            killProcess,
+          }),
+        ),
+        storage,
+      );
+      manager.registry.save(record);
+      const outcome = await manager.stop("stale-supervisor");
+      expect(outcome.exitConfirmed).toBe(canRecover);
+      expect(manager.registry.get(record.instanceId) === null).toBe(canRecover);
+      if (!canRecover) expect(outcome.reason).toBe("owner-alive");
+      if (session !== "supervisor-old") expect(probeProcess).not.toHaveBeenCalled();
+      expect(killProcess).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["unchanged", "deleted", "superseded", "released"] as const)(
+    "rechecks the claim and original record after a Windows merge collision (%s)",
+    async (duringRetry) => {
+      const storage = tempDirectory("ssn-merge-retry-");
+      const manager = track(
+        new DshInstanceManager(managerOptions(storage, new MemorySecrets(), { platform: "win32" })),
+        storage,
+      );
+      const stale = makeRecord({ launcherPid: 7777, heartbeatAt: "2026-12-15T12:05:00.000Z" });
+      const latest = makeRecord({
+        instanceId: stale.instanceId,
+        state: INSTANCE_STATE.CLEANUP_PENDING,
+        cleanupReason: "process-still-alive",
+        lifecycleEpoch: 1,
+      });
+      manager.registry.save(latest);
+      const control = internals(manager);
+      const acquired = await control.acquireClaim(latest.instanceId);
+      if (!acquired.ok) throw new Error(acquired.reason);
+      const save = manager.registry.save.bind(manager.registry);
+      const spy = vi.spyOn(manager.registry, "save").mockImplementationOnce(() => {
+        if (duringRetry === "deleted") manager.registry.remove(latest.instanceId);
+        if (duringRetry === "superseded") save({ ...latest, lifecycleEpoch: 2 });
+        if (duringRetry === "released") acquired.claim.held = false;
+        throw Object.assign(new Error("atomic replace denied"), { code: "EPERM" });
+      });
+      try {
+        const outcome = await control.persistReconciledRecord(stale, "test.merge", {
+          claim: acquired.claim,
+          claimAlreadyHeld: true,
+        });
+        expect(outcome.saved).toBe(duringRetry === "unchanged");
+        expect(spy).toHaveBeenCalledTimes(duringRetry === "unchanged" ? 2 : 1);
+        const result = manager.registry.get(latest.instanceId);
+        if (duringRetry === "deleted") expect(result).toBeNull();
+        else
+          expect(result).toMatchObject({
+            state: INSTANCE_STATE.CLEANUP_PENDING,
+            cleanupReason: "process-still-alive",
+            lifecycleEpoch: duringRetry === "superseded" ? 2 : 1,
+            launcherPid: duringRetry === "unchanged" ? 7777 : latest.launcherPid,
+          });
+      } finally {
+        acquired.claim.held = true;
+        await releaseInstanceClaim(acquired.claim);
+      }
+    },
+  );
 
   it("Test A: Manager A's stale merge does not overwrite Manager B's CLEANUP_PENDING update", async () => {
     const storage = tempDirectory("ssn-concurrency-a-");

@@ -3,7 +3,7 @@
  * FD-C-01 / C4 real-process verification of the native DSH plugin manager (Windows).
  *
  * This is not a unit test: every step runs the compiled `PluginManager` from
- * `extensions/dsh-for-vscode/dist` against the **real** DSH 0.2.2-rc.5 installation,
+ * `extensions/dsh-for-vscode/dist` against the **real** DSH 0.4.0-rc.1 installation,
  * a temporary managed `DSH_HOME`, and real booted DSH Web hosts. The user's own
  * `~/.dsh` is never used, read from or written: a separate temporary directory
  * stands in for the "user's DSH home", and every native command asserts that its

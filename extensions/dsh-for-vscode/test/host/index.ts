@@ -1394,7 +1394,7 @@ export async function run(): Promise<void> {
       node: process.version,
       extensionPath: "<extension>",
       dshVersion: finalDiagnostics?.instance.dshVersion ?? null,
-      dshSupportedSeries: "0.2.2",
+      dshSupportedSeries: ">=0.4.0-rc.1",
       pinnedLauncher: (process.env.SSN_DSH_LAUNCHER ?? "") !== "",
     },
     summary: { ...summary, ms: Date.now() - startedAt },

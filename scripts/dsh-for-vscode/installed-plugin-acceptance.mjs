@@ -15,7 +15,7 @@
  *      the test-only driver (`tests/fixtures/installed-plugin-driver`); the C
  *      extension under test is the INSTALLED one from `--extensions-dir`;
  *   4. the driver test (extensions/dsh-for-vscode/test/installed/index.ts) starts the
- *      managed DSH with the pinned 0.2.2-rc.5 launcher, asserts the installed
+ *      managed DSH with the pinned 0.4.0-rc.1 launcher, asserts the installed
  *      extension's resolver selects its own resources (and never the repo), opens
  *      Chat, installs/loads `dsh-theme` through the native PluginManager, proves the
  *      controlled profile's `link:` dependency points at the installed resources and
@@ -23,8 +23,8 @@
  *      the managed DSH, and finally uninstalls it while keeping Chat usable;
  *   5. uninstall the C VSIX through the VS Code CLI and verify the profile is clean.
  *
- * Requirements: the pinned DSH 0.2.2-rc.5 launcher (SSN_DSH_LAUNCHER or the
- * documented `%TEMP%\dsh-0.2.2-rc.5\node_modules\.bin\dsh.cmd`), VS Code 1.150.0 in
+ * Requirements: the pinned DSH 0.4.0-rc.1 launcher (SSN_DSH_LAUNCHER or the
+ * documented `%TEMP%\dsh-0.4.0-rc.1\node_modules\.bin\dsh.cmd`), VS Code 1.150.0 in
  * the shared cache, and a built extension with prepared resources
  * (`pnpm run build:extension`, which `pnpm run test:extension-installed-plugins` runs).
  *
@@ -66,10 +66,10 @@ const extensionManifest = JSON.parse(
 const EXTENSION_ID = "odango-chan.skill-studio-dsh";
 const DRIVER_RELATIVE = "tests/fixtures/installed-plugin-driver";
 const VSCODE_VERSION = "1.150.0";
-const EXPECTED_DSH_VERSION = "0.2.2-rc.5";
+const EXPECTED_DSH_VERSION = "0.4.0-rc.1";
 const DEFAULT_LAUNCHER =
   process.platform === "win32"
-    ? path.join(os.tmpdir(), "dsh-0.2.2-rc.5", "node_modules", ".bin", "dsh.cmd")
+    ? path.join(os.tmpdir(), "dsh-0.4.0-rc.1", "node_modules", ".bin", "dsh.cmd")
     : "";
 
 // Inherited from DSH/Electron shells; makes Code.exe behave as Node and reject the
@@ -365,7 +365,7 @@ try {
       launcher = configured !== "" ? configured : DEFAULT_LAUNCHER;
       assert(
         launcher !== "",
-        "no pinned DSH 0.2.2-rc.5 launcher is available; set SSN_DSH_LAUNCHER",
+        "no pinned DSH 0.4.0-rc.1 launcher is available; set SSN_DSH_LAUNCHER",
       );
       assert(
         fs.existsSync(launcher),
@@ -635,7 +635,7 @@ try {
       kind: "installed-extension-plugin-acceptance",
       slice: "FD-C-01 / C4 installed-extension plugin resources (RV-02)",
       layer:
-        "installed C VSIX in an isolated VS Code profile + managed DSH 0.2.2-rc.5 + native PluginManager",
+        "installed C VSIX in an isolated VS Code profile + managed DSH 0.4.0-rc.1 + native PluginManager",
       at: new Date().toISOString(),
       steps: [],
       note: "the installed-extension driver did not write its evidence",

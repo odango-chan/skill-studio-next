@@ -25,7 +25,7 @@ import {
 } from "./helpers.js";
 
 const extensionPath = path.resolve(__dirname, "../..");
-const claimHelperScript = path.join(extensionPath, "resources", "claim-instance.ps1");
+const claimHelperScript = path.join(extensionPath, "resources", "windows-host.exe");
 
 interface Deferred<T = void> {
   promise: Promise<T>;
@@ -173,7 +173,7 @@ function createFixture(overrides: Partial<InstanceManagerOptions> = {}): Round2F
     getAutoStartCommand: () => "",
     getAutoStartTimeoutMs: () => 10_000,
     findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeProcess: async (pid) => {
       if (deadPids.has(pid)) return null;
       const record = registry

@@ -7,6 +7,18 @@
  * of a PID or a port, both of which the OS reuses.
  */
 
+/** Error code for "an instance exists but could not be verified" (never a duplicate start). */
+export const INSTANCE_UNVERIFIED = "INSTANCE_UNVERIFIED";
+
+/** Raised when a live instance exists but its ownership cannot be proven. */
+export class InstanceUnverifiedError extends Error {
+  readonly code = INSTANCE_UNVERIFIED;
+  constructor(message: string) {
+    super(message);
+    this.name = "InstanceUnverifiedError";
+  }
+}
+
 export type Platform = NodeJS.Platform;
 
 /** Structured log sink; consumed by the extension's output channel. */
@@ -39,8 +51,9 @@ export const RECORD_SCHEMA = 2;
 export const MANAGED_PROFILE = "skillstudio";
 /** Profile used as the template when a managed home has no profile yet. */
 export const MANAGED_PROFILE_TEMPLATE = "web";
-/** DSH series this build was verified against; other series fail closed. */
-export const SUPPORTED_DSH_SERIES = "0.2.2";
+/** Minimum supported CLI. Both real-host CI jobs install this exact version. */
+export const MINIMUM_DSH_VERSION = "0.4.0-rc.1";
+export const SUPPORTED_DSH_SERIES = `>=${MINIMUM_DSH_VERSION}`;
 /** A heartbeat older than this means the owning window is gone (default 90 s). */
 export const STALE_HEARTBEAT_MS = 90_000;
 /** How often a live owner refreshes its heartbeat. */
@@ -341,7 +354,7 @@ export interface VerifyInstanceResult {
   recordPatch?: Partial<InstanceRecord>;
 }
 
-/** Classification of a DSH version against the series this build was verified on. */
+/** Classification of a DSH version against the minimum supported version. */
 export interface DshCompatibility {
   ok: boolean;
   reason: string;

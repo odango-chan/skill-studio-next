@@ -110,20 +110,35 @@ function managerOptions(overrides = {}) {
     isTrusted: () => true,
     getAutoStartCommand: () => "",
     findLauncher: () => ({ command: "/fake/dsh", args: [], label: "fake" }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeListener: async () => null,
     probeProcess: async () => null,
     spawnProcess: () => {
       spawnCalls += 1;
       throw new Error("the concurrency worker must not spawn a DSH host");
     },
-    claimHelperScript: path.join(config.extensionPath, "resources", "claim-instance.ps1"),
+    claimHelperScript: path.join(config.extensionPath, "resources", "windows-host.exe"),
     claimWaitMs: config.claimWaitMs ?? 15_000,
     stopGoneTimeoutMs: 20,
     stopGonePollMs: 5,
     pluginDefinitions: [],
     ...overrides,
   };
+}
+
+// These scenarios model different windows whose previous extension hosts have
+// exited. Never pass a fixture label such as 1111 to the live OS liveness probe.
+function inactiveWindowPid(label) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const pid = 1_000_000_000 + label * 100 + attempt * 4;
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if (error.code === "ESRCH") return pid;
+      if (error.code !== "EPERM") throw error;
+    }
+  }
+  throw new Error("No confirmed inactive window PID for real concurrency fixture");
 }
 
 /**
@@ -157,7 +172,7 @@ function realManagerOptions(overrides = {}) {
       args: config.launcherArgs ?? [],
       label: "slc-fixture",
     }),
-    probeDshVersion: async () => "0.2.2-rc.5",
+    probeDshVersion: async () => "0.4.0-rc.1",
     probeProcess: undefined,
     probeListener: undefined,
     killProcess: undefined,
@@ -186,7 +201,9 @@ function realManagerOptions(overrides = {}) {
     stopGoneTimeoutMs: 10_000,
     stopGonePollMs: 100,
   });
-  return { ...base, ...overrides };
+  const options = { ...base, ...overrides };
+  options.windowProcessId = inactiveWindowPid(options.windowProcessId);
+  return options;
 }
 
 async function staleMergeRole() {
@@ -201,10 +218,12 @@ async function staleMergeRole() {
       config.stale,
       "verify.concurrency.worker-a",
     );
+    // Keep native error categories in CI without publishing raw OS paths.
+    const code = outcome.error?.match(/\b(?:EPERM|EBUSY|EACCES|ENOSPC|ENOENT|EIO|EMFILE)\b/u)?.[0];
     writeResult({
       ok: true,
       saved: outcome.saved,
-      reason: outcome.reason ?? null,
+      reason: code ? `${outcome.reason} (${code})` : (outcome.reason ?? null),
       durationMs: Date.now() - startedAt,
       record: pickRecord(outcome.record),
     });
@@ -539,6 +558,41 @@ async function realStopRole() {
     recordFiles: manager.registry
       .scan()
       .records.map((entry) => ({ instanceId: entry.instanceId, state: entry.state })),
+    logEvents: fs.existsSync(path.join(config.gatesDir, `${config.role}.log`))
+      ? fs
+          .readFileSync(path.join(config.gatesDir, `${config.role}.log`), "utf8")
+          .split(/\r?\n/u)
+          .filter(Boolean)
+          .map((line) => {
+            try {
+              const parsed = JSON.parse(line);
+              // Distinguish the window fence from launch and record claims.
+              // The parent includes this in CI errors. Never copy raw log data.
+              const { event, data } = parsed;
+              const id = String(data?.instanceId ?? "");
+              const reason = String(data?.reason ?? data?.code ?? data?.error ?? "");
+              return {
+                event,
+                claim:
+                  event.endsWith("instance.claim.acquired") ||
+                  event.endsWith("instance.claim.refused")
+                    ? id.startsWith("window-")
+                      ? "window"
+                      : id.endsWith("#launch")
+                        ? "launch"
+                        : "instance"
+                    : undefined,
+                elapsedMs: Number.isFinite(data?.elapsedMs) ? data.elapsedMs : undefined,
+                reason: reason.match(
+                  /claim-(?:busy|unavailable|unknown|io-error|lost)|record-(?:missing|corrupt|unreadable)|registry-untrusted|attempt-mismatch|epoch-mismatch|EBUSY|EPERM|EACCES|ENOSPC/u,
+                )?.[0],
+              };
+            } catch {
+              return { event: "unparsed-log", data: null };
+            }
+          })
+          .slice(-80)
+      : [],
   });
 }
 

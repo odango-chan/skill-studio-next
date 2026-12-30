@@ -274,7 +274,22 @@ const plugin: CaModeClientPlugin = {
           log: () => {},
         };
         const runtime = new WorkspaceRuntime(environment);
-        return runtime.start();
+        const stop = runtime.start();
+        // The main view can select the restored Session just after the first poll.
+        // Wake the existing reconciliation once, without changing steady-state polling.
+        const list = ctx.sessions?.list;
+        if (!list || currentSessionId(ctx) !== null) return stop;
+        let pending = true;
+        const unsubscribe = list.subscribe(() => {
+          if (!pending || currentSessionId(ctx) === null) return;
+          pending = false;
+          void runtime.poll();
+        });
+        return () => {
+          pending = false;
+          unsubscribe();
+          stop();
+        };
       }, "ca-mode: workspace binding bridge");
     }
 

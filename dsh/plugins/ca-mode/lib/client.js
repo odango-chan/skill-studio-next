@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
        * not implement an editor hook, a theme, a Session manager or a second port.
        */
       Object.defineProperty(exports, "__esModule", { value: true });
-      exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
+      exports.SHARED_HOST_SHUTDOWN_ENV = exports.SHARED_HOST_SHUTDOWN_HEADER = exports.SHARED_HOST_SHUTDOWN_PATH = exports.WORKSPACE_HOST_FENCE_PATH = exports.WORKSPACE_HOST_STATUS_PATH = exports.WORKSPACE_HOST_SET_PATH = exports.WORKSPACE_SESSION_OBSERVED_PATH = exports.WORKSPACE_ACK_PATH = exports.WORKSPACE_STATE_PATH = exports.CLIENT_PLUGIN_VERSION = exports.WORKSPACE_ACK_SOURCE = exports.WORKSPACE_BRIDGE_SOURCE = exports.WORKSPACE_BRIDGE_PROTOCOL_VERSION = void 0;
       exports.parseWorkspaceState = parseWorkspaceState;
       exports.parseHostStatus = parseHostStatus;
       exports.parseHostSetResult = parseHostSetResult;
@@ -40,6 +40,8 @@ window.__ModuleLoader__.load({
       /** Paths relative to the adapter prefix. */
       exports.WORKSPACE_STATE_PATH = "__skill-studio/workspace-state";
       exports.WORKSPACE_ACK_PATH = "__skill-studio/workspace-state/ack";
+      /** Session observation is separate from the Workspace read-back acknowledgement. */
+      exports.WORKSPACE_SESSION_OBSERVED_PATH = "__skill-studio/workspace-session-observed";
       /** Host routes; the adapter strips its `/dsh-<token>` prefix before proxying. */
       exports.WORKSPACE_HOST_SET_PATH = "/__skill-studio/ca/workspace/set";
       exports.WORKSPACE_HOST_STATUS_PATH = "/__skill-studio/ca/workspace/status";
@@ -50,6 +52,18 @@ window.__ModuleLoader__.load({
        * in-flight set.
        */
       exports.WORKSPACE_HOST_FENCE_PATH = "/__skill-studio/ca/workspace/fence";
+      /**
+       * Internal, opt-in graceful-stop route for the Skill Studio shared Host.
+       *
+       * The route exists only when the shared-host supervisor injects a random token
+       * into the Host environment. It is authenticated by both the normal DSH Host
+       * session and that process-lifetime token; ordinary per-window DSH Hosts never
+       * register it. It calls DSH's official `appExit` service, so the Host disposes its
+       * own runtime instead of being force-killed.
+       */
+      exports.SHARED_HOST_SHUTDOWN_PATH = "/__skill-studio/shared-host/shutdown/v1";
+      exports.SHARED_HOST_SHUTDOWN_HEADER = "x-skill-studio-shared-shutdown";
+      exports.SHARED_HOST_SHUTDOWN_ENV = "DSH_SKILL_STUDIO_SHARED_SHUTDOWN_TOKEN";
       function isRecord(value) {
           return typeof value === "object" && value !== null && !Array.isArray(value);
       }
@@ -321,6 +335,7 @@ window.__ModuleLoader__.load({
               hostSetUrl: `${prefix}${exports.WORKSPACE_HOST_SET_PATH}`,
               hostStatusUrl: `${prefix}${exports.WORKSPACE_HOST_STATUS_PATH}`,
               hostFenceUrl: `${prefix}${exports.WORKSPACE_HOST_FENCE_PATH}`,
+              sessionObservedUrl: `${prefix}/${exports.WORKSPACE_SESSION_OBSERVED_PATH}`,
           };
       }
 
@@ -372,6 +387,8 @@ window.__ModuleLoader__.load({
           sessionManualStates = new Map();
           lastSentSignature = null;
           previousSessionId = null;
+          lastReportedSessionId = null;
+          inFlightSessionReports = new Set();
           lastResumeEpoch = null;
           lastInstanceId = null;
           lastBridgeGeneration = null;
@@ -427,6 +444,10 @@ window.__ModuleLoader__.load({
               }
           }
           async pollInner() {
+              // Session observation is independent of the Workspace state endpoint. Send
+              // it before the state read so a missing/slow Workspace route cannot delay
+              // confirmation of the DSH Session selected by the resume URL.
+              let currentSessionId = this.observeCurrentSession();
               const state = await this.readState();
               if (this.stopped || state === null)
                   return;
@@ -446,7 +467,7 @@ window.__ModuleLoader__.load({
               if (!this.observeState(state))
                   return;
               this.lastState = state;
-              const currentSessionId = this.env.getCurrentSessionId();
+              currentSessionId = this.observeCurrentSession();
               this.resetForState(state, currentSessionId);
               // Leaving a Session must fence it before touching the new Session. The
               // old identity stays in previousSessionId until that fence is settled;
@@ -1109,6 +1130,50 @@ window.__ModuleLoader__.load({
               }
               return parsed;
           }
+          /**
+           * Report the DSH main-view Session as soon as its store exposes it. This is
+           * deliberately fire-and-forget: Session restore confirmation must not wait
+           * for workingDirectory.set or the Workspace read-back ACK.
+           */
+          observeCurrentSession() {
+              const sessionId = this.env.getCurrentSessionId();
+              if (sessionId === null)
+                  this.lastReportedSessionId = null;
+              else
+                  this.notifySessionObserved(sessionId);
+              return sessionId;
+          }
+          notifySessionObserved(sessionId) {
+              const url = this.env.sessionObservedUrl;
+              if (url === undefined ||
+                  url === "" ||
+                  this.stopped ||
+                  this.lastReportedSessionId === sessionId ||
+                  this.inFlightSessionReports.has(sessionId)) {
+                  return;
+              }
+              this.inFlightSessionReports.add(sessionId);
+              void this.http(url, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ source: contract_js_1.WORKSPACE_ACK_SOURCE, sessionId }),
+              })
+                  .then((result) => {
+                  if (result.ok && this.env.getCurrentSessionId() === sessionId) {
+                      this.lastReportedSessionId = sessionId;
+                      this.log("caMode.session.observed", { status: result.status });
+                  }
+                  else if (!result.ok) {
+                      this.log("caMode.session.observe-failed", { status: result.status });
+                  }
+              })
+                  .catch((error) => {
+                  this.log("caMode.session.observe-failed", {
+                      reason: error instanceof Error ? error.message : String(error),
+                  });
+              })
+                  .finally(() => this.inFlightSessionReports.delete(sessionId));
+          }
           async sendAck(ack) {
               // Never let an older poll acknowledge a revision that a newer poll (or a
               // bridge reconnect) has already superseded. `ack` carries the revision it
@@ -1715,7 +1780,24 @@ window.__ModuleLoader__.load({
                           log: () => { },
                       };
                       const runtime = new runtime_js_1.WorkspaceRuntime(environment);
-                      return runtime.start();
+                      const stop = runtime.start();
+                      // The main view can select the restored Session just after the first poll.
+                      // Wake the existing reconciliation once, without changing steady-state polling.
+                      const list = ctx.sessions?.list;
+                      if (!list || currentSessionId(ctx) !== null)
+                          return stop;
+                      let pending = true;
+                      const unsubscribe = list.subscribe(() => {
+                          if (!pending || currentSessionId(ctx) === null)
+                              return;
+                          pending = false;
+                          void runtime.poll();
+                      });
+                      return () => {
+                          pending = false;
+                          unsubscribe();
+                          stop();
+                      };
                   }, "ca-mode: workspace binding bridge");
               }
               // Managed display-language synchronization. A standalone page never

@@ -1049,7 +1049,7 @@ async function main() {
         mappedTokens: 88,
         appliedStandaloneTokens: 45,
         contractVersion: "2.0",
-        verifiedDshVersion: "0.2.2-rc.5",
+        verifiedDshVersion: "0.4.0-rc.1",
       },
       previewNotice: firstRunUi.previewNotice,
       signInDialog: firstRunUi.signInDialog,

@@ -143,19 +143,9 @@ describe("launcher discovery", () => {
   });
 });
 
-describe("configured launcher trust gate", () => {
-  it("refuses a configured executable in a restricted workspace", () => {
-    expect(
-      resolveAutoStartCommand({
-        configured: "C:\\evil\\dsh.exe",
-        trusted: false,
-        platform: "win32",
-      }),
-    ).toEqual({ command: null, source: "configured", refusedReason: "workspace-restricted" });
-  });
-
-  it("accepts a configured executable only when the workspace is trusted", () => {
-    expect(resolveAutoStartCommand({ configured: " C:\\dsh\\dsh.exe ", trusted: true })).toEqual({
+describe("configured launcher", () => {
+  it("uses the configured machine launcher without a workspace-trust check", () => {
+    expect(resolveAutoStartCommand({ configured: " C:\\dsh\\dsh.exe " })).toEqual({
       command: "C:\\dsh\\dsh.exe",
       source: "configured",
       refusedReason: null,
@@ -163,7 +153,7 @@ describe("configured launcher trust gate", () => {
   });
 
   it("falls back to the default launcher when nothing is configured", () => {
-    expect(resolveAutoStartCommand({ configured: "  ", trusted: false })).toEqual({
+    expect(resolveAutoStartCommand({ configured: "  " })).toEqual({
       command: null,
       source: "default",
       refusedReason: null,

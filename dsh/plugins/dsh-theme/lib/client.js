@@ -58,7 +58,7 @@ window.__ModuleLoader__.load({
        */
       exports.THEME_LAYER_SOURCE = "@skill-studio-next/dsh-theme";
       /** DSH release the token names were verified against. */
-      exports.VERIFIED_DSH_VERSION = "0.2.2-rc.5";
+      exports.VERIFIED_DSH_VERSION = "0.4.0-rc.1";
       /**
        * SKILL Studio brand palette.
        *
@@ -753,7 +753,7 @@ window.__ModuleLoader__.load({
               hc: ["editor.selectionBackground"],
               fallback: "raised",
           },
-          // Scrollbars: the real DSH 0.2.2-rc.5 names (the pre-0.4.0 mapping targeted
+          // Scrollbars: the real DSH 0.4.0-rc.1 names (the pre-0.4.0 mapping targeted
           // nonexistent `scrollbar-thumb-*` tokens and was silently inert).
           {
               token: "--dsw-alias-scrollbar-bg-l1",
@@ -787,9 +787,9 @@ window.__ModuleLoader__.load({
           ...exports.CONTEXT_RULES,
       ];
       /**
-       * Every token name DSH 0.2.2-rc.5 actually defines (extracted from
-       * `@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css`; the
-       * verified legacy evidence file is `docs/evidence/theme/dsh-0.2.2-rc.5-tokens.json`).
+       * The 155 supported names remain present in DSH 0.4.0-rc.1. Checked against
+       * `packages/client/ui-theme/src/styles/design-platform.css` at 4117f855ef92.
+       * Keep the legacy allow-list. New upstream tokens inherit the Host defaults.
        *
        * `overrideTokens` does not validate names, so this allow-list is the real
        * safety net: a name outside it is a typo or a token from another DSH version.
@@ -1603,7 +1603,7 @@ window.__ModuleLoader__.load({
           return result;
       }
       /**
-       * The verified DSH 0.2.2-rc.5 typography consumer variables.
+       * The verified DSH 0.4.0-rc.1 typography consumer variables.
        *
        * These are the same properties DSH's own presenter writes on `<body>`; managed
        * mode writes the same names and restores the previous inline value.
@@ -1791,7 +1791,6 @@ window.__ModuleLoader__.load({
           writingPreference = false;
           clamped = [];
           tokensApplied = 0;
-          lastState = null;
           appliedEvidence = null;
           lastAckPayload = null;
           ackDelivered = false;
@@ -2125,7 +2124,6 @@ window.__ModuleLoader__.load({
               this.enabled = state.enabled;
               this.instanceId = state.instanceId;
               this.revision = state.revision;
-              this.lastState = state;
               if (!state.enabled) {
                   this.clearManagedWrites();
                   this.applyStandaloneLayer();

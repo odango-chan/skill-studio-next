@@ -1,5 +1,5 @@
 /**
- * DSH launch-URL authentication (C2 transport, ported from the verified demo).
+ * DSH native launch-URL Session Cookie bootstrap (C2 transport, ported from the verified demo).
  *
  * The DSH Web UI mints a one-shot signed browser-session cookie for its own
  * launch URL (`dsh web: http://127.0.0.1:<port>/?token=…`). A VS Code Webview
@@ -98,6 +98,12 @@ export function request(
         headers,
       },
       (response) => {
+        // A reset after headers is reported on the response. A stranded GET
+        // would block the supervisor tick as well as the adapter health check.
+        response.once("error", reject);
+        response.once("close", () => {
+          if (!response.complete) reject(new Error("incomplete DSH response"));
+        });
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
         response.on("end", () =>
@@ -119,7 +125,8 @@ export function request(
  * Redeem a launch URL (`dsh web: http://127.0.0.1:<port>/?token=…`) for the
  * browser-session cookie it mints.
  *
- * This is the only authentication path. It is DSH's own supported local-client
+ * This is DSH's native local-client Session Cookie bootstrap, not a Studio-owned
+ * authentication system. It is DSH's own supported local-client
  * handshake: the `?token=` is bound to the exact authority that printed it, so it
  * proves both the process identity and the authority, and it needs no access to
  * the user's credential document. The returned authority is the URL's authority;

@@ -2,7 +2,7 @@
  * OS probes and the single process-tree kill primitive.
  *
  * Windows' `wmic` is removed from current builds and `tasklist` exposes no
- * creation time, so the probes use the PowerShell CIM API. Every probe keeps the
+ * creation time. The Windows child reads CIM and the TCP owner table. Keep the
  * three outcomes distinct — process facts / `null` (definitely gone) /
  * `PROBE_FAILED` (the probe itself failed, therefore UNKNOWN) — because only
  * `null` may authorise cleanup and only complete facts may authorise a kill.
@@ -10,6 +10,7 @@
 
 import { execFile as nodeExecFile } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import type {
   ListenerFacts,
   ListenerProbeAnswer,
@@ -62,15 +63,7 @@ export async function probeProcessesMentioningPath(
   if (typeof directory !== "string" || directory.trim() === "") return [];
   const platform = options.platform ?? process.platform;
   if (platform === "win32") {
-    const escapedDirectory = String(directory).replaceAll("'", "''");
-    const script =
-      PS_UTF8_STDOUT +
-      "$ErrorActionPreference='Stop'; " +
-      `$dir='${escapedDirectory}'; ` +
-      "Get-CimInstance Win32_Process | " +
-      "Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($dir,[System.StringComparison]::OrdinalIgnoreCase) -ge 0 } | " +
-      "ForEach-Object { Write-Output ([string]$_.ProcessId+'||'+$_.CreationDate.ToUniversalTime().ToString('o')+'||'+$_.ExecutablePath+'||'+$_.CommandLine) }";
-    const output = await runPowerShell(script, options, 4 * 1024 * 1024);
+    const output = await windowsQuery(["scan", directory], options, 4 * 1024 * 1024);
     if (output.error) return PROBE_FAILED;
     const facts: ProcessFacts[] = [];
     for (const line of output.stdout.split(/\r?\n/u)) {
@@ -96,6 +89,7 @@ export async function probeProcessesMentioningPath(
     }
     return facts;
   }
+  if (platform !== "linux") return PROBE_FAILED;
   try {
     const wanted = normalizePathText(directory);
     const entries = fs.readdirSync("/proc");
@@ -109,27 +103,10 @@ export async function probeProcessesMentioningPath(
         const commandLine = raw.toString("utf8").split("\u0000").join(" ").trim();
         if (commandLine === "") continue;
         if (!normalizePathText(commandLine).includes(wanted)) continue;
-        const stat = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
-        const closing = stat.lastIndexOf(")");
-        if (closing < 0) continue;
-        const rest = stat
-          .slice(closing + 2)
-          .trim()
-          .split(/\s+/u);
-        const starttime = rest[19];
-        if (!starttime) continue;
-        let executablePath = "";
-        try {
-          executablePath = fs.readlinkSync(`/proc/${pid}/exe`);
-        } catch {
-          executablePath = "";
+        const live = await probeLinuxProcess(pid, { includeCommandLine: true });
+        if (live && !isProbeFailed(live) && commandLineMentionsPath(live.commandLine, directory)) {
+          facts.push(live);
         }
-        facts.push({
-          pid,
-          creationTime: `proc-start:${starttime}`,
-          executablePath,
-          commandLine,
-        });
       } catch {}
     }
     return facts;
@@ -137,18 +114,6 @@ export async function probeProcessesMentioningPath(
     return PROBE_FAILED;
   }
 }
-
-/**
- * Prefix for every PowerShell probe script.
- *
- * Windows PowerShell 5.1 encodes redirected stdout with the system ANSI/OEM code
- * page, while Node decodes it as UTF-8. A non-ASCII path or command line (for
- * example a CJK user profile under `%LOCALAPPDATA%`) would be mojibake, and every
- * identity comparison (listener ownership, command-line containment, executable
- * path) would fail on such machines. Forcing the probe's stdout to UTF-8 makes the
- * bytes and the decoder agree; it does not change any parsed field.
- */
-const PS_UTF8_STDOUT = "[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); ";
 
 export type ListenerProbeFn = (
   port: number,
@@ -160,16 +125,25 @@ export function isProbeFailed(value: unknown): value is typeof PROBE_FAILED {
   return Boolean(value && (value as { probeFailed?: unknown }).probeFailed === true);
 }
 
-function runPowerShell(
-  script: string,
+// Vitest runs from src/instance, while installed extensions run from
+// dist/src/instance. Resolve the extension resource without consulting PATH.
+const base = path.resolve(__dirname, "../..");
+export const windowsHostPath = path.join(
+  path.basename(base) === "dist" ? path.dirname(base) : base,
+  "resources",
+  "windows-host.exe",
+);
+
+function windowsQuery(
+  args: string[],
   options: ProbeOptions,
   maxBuffer: number,
 ): Promise<{ error: boolean; stdout: string }> {
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return new Promise((resolve) => {
     execFile(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", script],
+      windowsHostPath,
+      args,
       { windowsHide: true, timeout: options.timeoutMs ?? 8000, maxBuffer },
       (error, stdout) => resolve({ error: Boolean(error), stdout: String(stdout ?? "") }),
     );
@@ -192,34 +166,30 @@ export async function probeWindowsProcess(
   options: CommandLineProbeOptions = {},
 ): Promise<ProcessProbeAnswer> {
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  if (options.platform && options.platform !== "win32") return null;
+  if ((options.platform ?? process.platform) !== "win32" && !options.execFile) return PROBE_FAILED;
   const includeCommandLine = options.includeCommandLine === true;
-  const fields = includeCommandLine
-    ? "$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine"
-    : "$p.CreationDate.ToUniversalTime().ToString('o')+'|'+$p.ExecutablePath";
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    `$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; ` +
-    `if($p){ Write-Output (${fields}) } else { Write-Output 'MISSING' }`;
-  const output = await runPowerShell(script, options, 64 * 1024);
+  const args = ["process", String(pid)];
+  if (includeCommandLine) args.push("command");
+  const output = await windowsQuery(args, options, 64 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
   if (text === "MISSING") return null;
   if (includeCommandLine) {
     const parts = text.split("||");
-    const creationTime = parts[0];
-    const executablePath = parts[1];
-    if (creationTime === undefined || executablePath === undefined) return PROBE_FAILED;
+    const creationTime = parts[1];
+    const executablePath = parts[2];
+    if (parts[0] !== String(pid) || !creationTime || !executablePath || !parts[3]) {
+      return PROBE_FAILED;
+    }
     return {
       pid,
       creationTime,
       executablePath,
-      commandLine: parts.slice(2).join("||"),
+      commandLine: parts.slice(3).join("||"),
     };
   }
   const separator = text.lastIndexOf("|");
-  if (separator < 0) return PROBE_FAILED;
+  if (separator < 1 || separator === text.length - 1) return PROBE_FAILED;
   return { pid, creationTime: text.slice(0, separator), executablePath: text.slice(separator + 1) };
 }
 
@@ -242,21 +212,11 @@ export async function probeWindowsListener(
   options: ProbeOptions = {},
 ): Promise<ListenerProbeAnswer> {
   if (!Number.isInteger(port) || port <= 0) return null;
-  if ((options.platform ?? process.platform) !== "win32") return null;
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    // Port-only: DSH is launched with `--host 127.0.0.1`, but a forced/legacy
-    // wildcard bind must still be found instead of silently looking "gone".
-    `$c=Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object -First 1; ` +
-    "if($c){ " +
-    "  $p=Get-CimInstance Win32_Process -Filter ('ProcessId='+$c.OwningProcess); " +
-    "  if($p){ Write-Output ([string]$p.ProcessId+'||'+$p.CreationDate.ToUniversalTime().ToString('o')+'||'+$p.ExecutablePath+'||'+$p.CommandLine) } " +
-    "  else { Write-Output 'MISSING' } " +
-    "} else { Write-Output 'MISSING' }";
-  const output = await runPowerShell(script, options, 256 * 1024);
+  if ((options.platform ?? process.platform) !== "win32") return PROBE_FAILED;
+  const output = await windowsQuery(["listener", String(port)], options, 256 * 1024);
   if (output.error) return PROBE_FAILED;
   const text = output.stdout.trim();
+  if (text === "PROBE_FAILED") return PROBE_FAILED;
   if (text === "MISSING") return null;
   const parts = text.split("||");
   const pid = Number.parseInt(parts[0] ?? "", 10);
@@ -292,18 +252,21 @@ export async function probeProcessAlive(
   options: ProbeOptions = {},
 ): Promise<boolean | null> {
   if (!Number.isInteger(pid) || pid <= 0) return null;
-  if ((options.platform ?? process.platform) !== "win32") return null;
-  const script =
-    PS_UTF8_STDOUT +
-    "$ErrorActionPreference='Stop'; " +
-    `$p=Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}'; ` +
-    "if($p){ Write-Output 'ALIVE' } else { Write-Output 'MISSING' }";
-  const output = await runPowerShell(script, options, 64 * 1024);
-  if (output.error) return null;
-  const text = output.stdout.trim();
-  if (text === "ALIVE") return true;
-  if (text === "MISSING") return false;
-  return null;
+  if (options.platform && !["win32", "linux", "darwin"].includes(options.platform)) return null;
+  // This probe answers only whether the previous Extension Host PID still
+  // exists. A full CIM query is unnecessary here and costs hundreds of
+  // milliseconds on Windows; process.kill(pid, 0) is the native existence check.
+  // Full creation-time / executable / command-line identity remains in the
+  // separate probes used before destructive Stop operations.
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
+    return null;
+  }
 }
 
 export interface KillResult {
@@ -365,6 +328,18 @@ export async function killProcessTree(
 ): Promise<KillResult> {
   if (!Number.isInteger(pid) || pid <= 0)
     return { ok: false, exitCode: null, error: "invalid-pid" };
+  const platform = options.platform ?? process.platform;
+  if (platform === "darwin" || platform === "linux") {
+    // The caller has already verified this exact service. Never signal a whole
+    // process group here: it may contain the shared supervisor.
+    try {
+      process.kill(pid, "SIGTERM");
+      return { ok: true, exitCode: 0 };
+    } catch (error) {
+      return { ok: false, exitCode: null, error: String(error) };
+    }
+  }
+  if (platform !== "win32") return { ok: false, exitCode: null, error: "unsupported-platform" };
   const execFile = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
   return await new Promise((resolve) => {
     execFile(
@@ -410,4 +385,129 @@ export function withCommandLine(
   probe: (pid: number, options?: CommandLineProbeOptions) => Promise<ProcessProbeAnswer>,
 ): (pid: number, options?: CommandLineProbeOptions) => Promise<ProcessProbeAnswer> {
   return (pid, options) => probe(pid, { ...options, includeCommandLine: true });
+}
+
+// A process is gone only on ESRCH. Missing procfs or denied access is UNKNOWN.
+// Field 22 follows a parenthesized comm that can itself contain spaces and ")".
+async function probeLinuxProcess(
+  pid: number,
+  options: CommandLineProbeOptions = {},
+): Promise<ProcessProbeAnswer> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return PROBE_FAILED;
+  const dir = `/proc/${pid}`;
+  const start = () => {
+    const stat = fs.readFileSync(path.join(dir, "stat"), "utf8");
+    const end = stat.lastIndexOf(")");
+    return end < 0 ? undefined : stat.slice(end + 2).split(/\s+/u)[19];
+  };
+  try {
+    const token = start();
+    if (!token || !/^\d+$/u.test(token)) return PROBE_FAILED;
+    const executablePath = fs.readlinkSync(path.join(dir, "exe"));
+    const commandLine = options.includeCommandLine
+      ? fs.readFileSync(path.join(dir, "cmdline"), "utf8").replaceAll("\u0000", " ").trim()
+      : undefined;
+    if (token !== start() || commandLine === "") return PROBE_FAILED;
+    return { pid, creationTime: `proc-start:${token}`, executablePath, commandLine };
+  } catch {
+    return (await probeProcessAlive(pid)) === false ? null : PROBE_FAILED;
+  }
+}
+
+// Keep unsupported platforms out of the Windows launch and cleanup paths.
+// An unavailable listener probe cannot authorize cleanup.
+export function platformProbes(platform: Platform = process.platform) {
+  if (platform === "win32") {
+    return { process: probeWindowsProcess, listener: probeWindowsListener };
+  }
+  if (platform === "darwin") {
+    return { process: probeDarwinProcess, listener: probeDarwinListener };
+  }
+  if (platform === "linux") {
+    return { process: probeLinuxProcess, listener: probeLinuxListener };
+  }
+  const unknown = async (): Promise<typeof PROBE_FAILED> => PROBE_FAILED;
+  return { process: unknown, listener: unknown };
+}
+
+/** Keep ps dates stable across locales and time zones. */
+async function posixRead(file: string, args: string[], options: ProbeOptions) {
+  const exec = options.execFile ?? (nodeExecFile as unknown as ExecFileFn);
+  const config = {
+    timeout: options.timeoutMs ?? 8000,
+    maxBuffer: 1024 * 1024,
+    env: { ...process.env, LC_ALL: "en_US.UTF-8", TZ: "UTC" },
+  };
+  return await new Promise<{ text: string; code: number | string | null }>((resolve) => {
+    exec(file, args, config, (error, stdout, stderr) => {
+      const code = error ? (error.code ?? null) : 0;
+      resolve({ text: String(stdout).trim(), code: String(stderr).trim() ? null : code });
+    });
+  });
+}
+
+export async function probeDarwinProcess(
+  pid: number,
+  options: CommandLineProbeOptions = {},
+): Promise<ProcessProbeAnswer> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  const read = (field: string) =>
+    posixRead(
+      "/bin/ps",
+      ["-ww", "-p", String(pid), ...field.split(",").flatMap((name) => ["-o", name])],
+      options,
+    );
+  const first = await read("lstart=,comm=");
+  if (first.code !== 0 || !first.text) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ESRCH") return null;
+    }
+    return PROBE_FAILED;
+  }
+  const match = /^([A-Za-z]{3}\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+)$/u.exec(
+    first.text,
+  );
+  if (!match?.[1] || !match[2]) return PROBE_FAILED;
+  const facts = { pid, creationTime: `darwin-start:${match[1]}`, executablePath: match[2] };
+  if (!options.includeCommandLine) return facts;
+  const args = await read("command=");
+  const last = await read("lstart=,comm=");
+  if (args.code !== 0 || !args.text || last.code !== 0 || first.text !== last.text)
+    return PROBE_FAILED;
+  return { ...facts, commandLine: args.text };
+}
+
+export async function probeDarwinListener(
+  port: number,
+  options: ProbeOptions = {},
+): Promise<ListenerProbeAnswer> {
+  return probePosixListener(port, options, "/usr/sbin/lsof", probeDarwinProcess);
+}
+
+async function probeLinuxListener(port: number, options: ProbeOptions = {}) {
+  return probePosixListener(port, options, "/usr/bin/lsof", probeLinuxProcess);
+}
+
+async function probePosixListener(
+  port: number,
+  options: ProbeOptions,
+  lsof: string,
+  probe: typeof probeDarwinProcess,
+): Promise<ListenerProbeAnswer> {
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) return PROBE_FAILED;
+  const owners = () =>
+    posixRead(lsof, ["-nP", "-w", "-a", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], options);
+  const first = await owners();
+  if (first.code === 1 && !first.text) return null;
+  if (first.code !== 0 || !/^[1-9]\d*$/u.test(first.text)) return PROBE_FAILED;
+  const facts = await probe(Number(first.text), {
+    ...options,
+    includeCommandLine: true,
+  });
+  if (!facts || isProbeFailed(facts) || !facts.commandLine) return PROBE_FAILED;
+  const last = await owners();
+  if (last.code !== 0 || first.text !== last.text) return PROBE_FAILED;
+  return { ...facts, commandLine: facts.commandLine };
 }

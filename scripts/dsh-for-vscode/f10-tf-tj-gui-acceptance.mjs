@@ -66,7 +66,7 @@ const scenarioSelection = process.env.SSN_F10_TF_TJ_SCENARIO?.trim() || "both";
  */
 const extensionVsixPath = process.env.SSN_F10_EXTENSION_VSIX?.trim() || "";
 const extensionVsixEntrySha256 = process.env.SSN_F10_VSIX_ENTRY_SHA256?.trim() || "";
-/** Optional pinned DSH launcher (the supported 0.2.2 baseline) for the managed instance. */
+/** Optional pinned DSH launcher (the supported 0.4.0-rc.1 baseline) for the managed instance. */
 const pinnedDshLauncher = process.env.SSN_DSH_LAUNCHER?.trim() || "";
 /** Exact DSH package version measured by the evidence runner, when available. */
 const measuredDshVersion = process.env.SSN_DSH_VERSION?.trim() || "";
