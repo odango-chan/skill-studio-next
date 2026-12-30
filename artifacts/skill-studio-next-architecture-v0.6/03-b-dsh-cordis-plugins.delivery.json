@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "83d18655-ddc6-48d4-b85c-32012e5082ef",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
+  "specification": {
+    "sha256": "2902b6a893399656295f57488e2d187125260adbb5e04db4c85c3d9eaccf4398",
+    "bytes": 7721
+  },
+  "artifact": {
+    "sha256": "68f8cb89477dcd028517a8daea1706d6d456b517910796a7d7e3c27c11e04ab0",
+    "bytes": 859216
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "diagram_type": "tree",
+  "meta": {
+    "title": "图 6 · 工程架构与代码组织",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "direction": "right",
+    "gapX": 52,
+    "gapY": 24,
+    "nodeW": 220,
+    "nodeMaxW": 280
+  },
+  "nodes": [
+    {
+      "id": "repo",
+      "label": "skill-studio-next/",
+      "sublabel": "pnpm Workspaces Monorepo · TypeScript Strict"
+    },
+    {
+      "id": "extensions",
+      "label": "extensions/",
+      "sublabel": "A · VS Code Extensions 与 C",
+      "parent": "repo"
+    },
+    {
+      "id": "package_explorer",
+      "label": "package-explorer/",
+      "sublabel": "A · 独立只读浏览 + 公开扩展接口",
+      "parent": "extensions"
+    },
+    {
+      "id": "skill_python",
+      "label": "skill-python/",
+      "sublabel": "A · SKILL 专用编辑能力",
+      "parent": "extensions"
+    },
+    {
+      "id": "theme_vscode",
+      "label": "theme-vscode/",
+      "sublabel": "A · 独立 VS Code 主题扩展",
+      "parent": "extensions"
+    },
+    {
+      "id": "dsh_for_vscode",
+      "label": "dsh-for-vscode/",
+      "sublabel": "C · DSH for VS Code",
+      "parent": "extensions"
+    },
+    {
+      "id": "extension_pack",
+      "label": "extension-pack/",
+      "sublabel": "完整安装入口 · 只组合 A + C",
+      "parent": "extensions"
+    },
+    {
+      "id": "dsh",
+      "label": "dsh/",
+      "sublabel": "B · DSH 原生 Cordis Plugins",
+      "parent": "repo"
+    },
+    {
+      "id": "plugins",
+      "label": "plugins/",
+      "sublabel": "仅两个独立 Plugin Package",
+      "parent": "dsh"
+    },
+    {
+      "id": "ca_mode",
+      "label": "ca-mode/",
+      "sublabel": "B · 独立 DSH Cordis Plugin",
+      "parent": "plugins"
+    },
+    {
+      "id": "ca_host",
+      "label": "host/",
+      "sublabel": "Host Half · DSH 侧集成接口",
+      "parent": "ca_mode"
+    },
+    {
+      "id": "ca_client",
+      "label": "client/",
+      "sublabel": "Client Half · Studio UI",
+      "parent": "ca_mode"
+    },
+    {
+      "id": "ca_agent",
+      "label": "agent/",
+      "sublabel": "Agent Preset / Authoring Skills / Knowledge",
+      "parent": "ca_mode"
+    },
+    {
+      "id": "dsh_theme",
+      "label": "dsh-theme/",
+      "sublabel": "B · 独立 DSH 原生主题 Plugin",
+      "parent": "plugins"
+    },
+    {
+      "id": "packages",
+      "label": "packages/",
+      "sublabel": "仅真实需要共享的内部代码",
+      "parent": "repo"
+    },
+    {
+      "id": "release",
+      "label": "release/",
+      "sublabel": "发行组合与原生安装产物记录",
+      "parent": "repo"
+    },
+    {
+      "id": "scripts",
+      "label": "scripts/",
+      "sublabel": "根级构建 / 检查 / 打包编排",
+      "parent": "repo"
+    },
+    {
+      "id": "tests",
+      "label": "tests/",
+      "sublabel": "跨 Package 测试",
+      "parent": "repo"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "TypeScript Strict + pnpm Workspaces",
+      "items": [
+        "程序代码默认 TypeScript，并启用 TypeScript Strict",
+        "pnpm Workspaces / Monorepo 统一源码管理与构建编排",
+        "SKILL Markdown / Python / JSON 保留原生格式，不参与 TypeScript 编译"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "三条发布边界，没有第四种组合包",
+      "items": [
+        "extensions/ 下每个 Extension 独立打包为 VSIX：A 的三个 Extension 与 C（dsh-for-vscode）各自独立",
+        "extension-pack/ 只组合 A 侧 Extensions + C，不组合 B，也不承担运行时逻辑",
+        "dsh/plugins/ 下 ca-mode 与 dsh-theme 各自独立安装；不存在 dsh-studio / companion 目录，也不存在 B 侧组合发行 Bundle",
+        "A、B、C 均可独立构建与发布，不强制绑定版本"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "packages/ 的克制原则",
+      "items": [
+        "packages/ 只放实际需要共享的内部代码，不预建 common / utils / framework 大包",
+        "不建立独立的跨宿主契约 Package 或消息总线",
+        "跨进程消息的运行时校验在 C 与 ca-mode 内部实现，不抽出新的契约包"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "目录边界示意，不是实现清单",
+      "items": [
+        "本图是总体目录边界示意，不要求创建尚未存在的目录或代码",
+        "旧 JavaScript Demo 只保留已验证行为与证据，不追加新实现",
+        "Demo First：不做旧版兼容，不增加不必要的 DFX"
+      ]
+    }
+  ]
+}

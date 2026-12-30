@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 2 · A · VS Code Extensions",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/02-a-vscode-extensions.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "frontend": {
+          "label": "A · VS Code Extension"
+        },
+        "external": {
+          "label": "VS Code 宿主 / 原生 API"
+        },
+        "database": {
+          "label": "Package / Resource 文件"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [40, 110],
+    "cols": 4,
+    "cellW": 200,
+    "cellH": 72,
+    "gapX": 80,
+    "gapY": 70
+  },
+  "components": [
+    {
+      "id": "pe",
+      "type": "frontend",
+      "label": "Package Explorer",
+      "sublabel": "独立只读浏览 Package / Resource",
+      "tag": "提供公开扩展接口",
+      "pos": [40, 130],
+      "size": [230, 84]
+    },
+    {
+      "id": "py",
+      "type": "frontend",
+      "label": "Skill Python",
+      "sublabel": "SKILL 专用编辑能力",
+      "tag": "通过 Package Explorer 公开接口协作",
+      "pos": [450, 130],
+      "size": [250, 94]
+    },
+    {
+      "id": "vtheme",
+      "type": "frontend",
+      "label": "VS Code Theme",
+      "sublabel": "独立 VS Code 主题扩展",
+      "tag": "独立安装 / 启用",
+      "pos": [780, 130],
+      "size": [230, 84]
+    },
+    {
+      "id": "vs_api",
+      "type": "external",
+      "label": "VS Code 原生 API",
+      "sublabel": "Extension Host · Workspace / Editor / View",
+      "pos": [280, 400],
+      "size": [340, 80]
+    },
+    {
+      "id": "theme_api",
+      "type": "external",
+      "label": "Theme Contribution",
+      "sublabel": "VS Code 原生主题贡献机制",
+      "pos": [720, 400],
+      "size": [280, 80]
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Package / Resource 文件",
+      "sublabel": "本地工作区中的 SKILL 包与资源",
+      "tag": "只读浏览",
+      "pos": [40, 400],
+      "size": [200, 80]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "A · VS Code Extensions（三个独立 Extension · 各自独立安装 / 启用 / 卸载）",
+      "wraps": ["pe", "py", "vtheme"],
+      "pad": 28
+    },
+    {
+      "kind": "region",
+      "label": "VS Code 宿主（Extension Host · 原生 API）",
+      "wraps": ["vs_api", "theme_api"],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "本地工作区文件（唯一事实来源）",
+      "wraps": ["files"],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "id": "py-to-pe",
+      "from": "py",
+      "to": "pe",
+      "label": "通过公开接口协作",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "pe-to-files",
+      "from": "pe",
+      "to": "files",
+      "label": "只读浏览",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "pe-to-api",
+      "from": "pe",
+      "to": "vs_api",
+      "label": "Workspace / View API"
+    },
+    {
+      "id": "py-to-api",
+      "from": "py",
+      "to": "vs_api",
+      "label": "Editor API"
+    },
+    {
+      "id": "theme-to-contribution",
+      "from": "vtheme",
+      "to": "theme_api",
+      "label": "Theme Contribution"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "A 是三个独立扩展，没有总括插件",
+      "items": [
+        "A 由 Package Explorer、Skill Python、VS Code Theme 三个独立 VS Code Extension 组成",
+        "三者各自独立发布、独立安装、独立启用、独立卸载，不存在一个总括的 A 插件或 A 组合包",
+        "Extension Pack 只属于完整安装入口（见图 1 / 图 5），不是 A 内部的运行时组件"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "唯一确定的运行时协作：公开扩展接口",
+      "items": [
+        "Package Explorer 对外提供公开扩展接口，用于浏览与导航 Package / Resource",
+        "Skill Python 通过该公开接口协作，方向不可反转：Package Explorer 不依赖 Skill Python",
+        "不安装 Skill Python 时，Package Explorer 仍可独立只读使用"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "A 不依赖 DSH，也不依赖 C",
+      "items": [
+        "三个 Extension 都不依赖 DSH Host、DSH Cordis Plugin 或 DSH for VS Code（C）",
+        "本图不出现任何 DSH / C 组件；A 可脱离 DSH 独立安装、独立运行",
+        "Skill Python 是 SKILL 专用编辑能力，不是通用 Python IDE，也不承担 Python Runtime / Procedure 执行"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "两套主题引擎不合并",
+      "items": [
+        "VS Code Theme 是独立主题扩展，使用 VS Code 原生 Theme Contribution 注册与启用",
+        "VS Code Theme 不承担 DSH 主题注册，也不与 DSH 主题引擎合并",
+        "DSH 原生主题由 B 侧的 dsh-theme 独立负责（见图 3）"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7f7bc648-bd30-4928-b765-501d4b953e6f",
+  "status": "current",
+  "command": "deliver",
+  "type": "tree",
+  "input": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.json",
+  "output": "/Users/xiaotuanzi/ConnectionAgent/skill-studio-next/artifacts/skill-studio-next-architecture-v0.6/06-engineering-and-code-organization.html",
+  "specification": {
+    "sha256": "0311f3eefb8668bf44dc40c2f0bde323566172753662ec412fb32b0d7dafead7",
+    "bytes": 4811
+  },
+  "artifact": {
+    "sha256": "6190c92924087cdcef762d7b1ff901683c4d957232e894d8dc0b61eca88429c2",
+    "bytes": 857583
+  }
+}

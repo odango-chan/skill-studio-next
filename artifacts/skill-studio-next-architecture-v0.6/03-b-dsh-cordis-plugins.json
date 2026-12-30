@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "图 3 · B · DSH Cordis Plugins",
+    "subtitle": "v0.6 目标架构（2026-12-11 设计基线，非实现快照）",
+    "locale": "zh-CN",
+    "output": "artifacts/skill-studio-next-architecture-v0.6/03-b-dsh-cordis-plugins.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "backend": {
+          "label": "B · DSH Cordis Plugin"
+        },
+        "external": {
+          "label": "DSH Host 原生能力"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [40, 110],
+    "cols": 4,
+    "cellW": 220,
+    "cellH": 84,
+    "gapX": 50,
+    "gapY": 76
+  },
+  "components": [
+    {
+      "id": "client_half",
+      "type": "backend",
+      "label": "Client Half",
+      "sublabel": "Studio UI 执行面",
+      "pos": [60, 140],
+      "size": [240, 84]
+    },
+    {
+      "id": "host_half",
+      "type": "backend",
+      "label": "Host Half",
+      "sublabel": "DSH 侧可选集成接口",
+      "tag": "注册 / 生命周期",
+      "pos": [330, 140],
+      "size": [220, 84]
+    },
+    {
+      "id": "studio_ui",
+      "type": "backend",
+      "label": "DSH Studio UI",
+      "sublabel": "Studio 主界面 · 源码与预览入口",
+      "pos": [60, 320],
+      "size": [490, 84]
+    },
+    {
+      "id": "source_wb",
+      "type": "backend",
+      "label": "Source Workbench",
+      "sublabel": "源码编辑与变更查看",
+      "pos": [60, 500],
+      "size": [230, 84]
+    },
+    {
+      "id": "preview",
+      "type": "backend",
+      "label": "Preview / Inspector",
+      "sublabel": "预览 / 检查视图",
+      "pos": [330, 500],
+      "size": [220, 84]
+    },
+    {
+      "id": "author_skills",
+      "type": "backend",
+      "label": "Authoring Skills",
+      "sublabel": "ca-skill-author 等作者技能",
+      "pos": [60, 630],
+      "size": [220, 84]
+    },
+    {
+      "id": "agent_preset",
+      "type": "backend",
+      "label": "Agent Preset",
+      "sublabel": "CA Mode 作者 Agent 预设",
+      "pos": [350, 630],
+      "size": [220, 84]
+    },
+    {
+      "id": "knowledge",
+      "type": "backend",
+      "label": "Knowledge",
+      "sublabel": "公共规范 / 参考资料",
+      "pos": [60, 800],
+      "size": [220, 84]
+    },
+    {
+      "id": "dsh_theme",
+      "type": "backend",
+      "label": "dsh-theme",
+      "sublabel": "DSH 原生主题注册与应用",
+      "tag": "独立安装 / 升级 / 启用 / 卸载",
+      "pos": [600, 780],
+      "size": [220, 90]
+    },
+    {
+      "id": "plugin_api",
+      "type": "external",
+      "label": "Cordis Plugin API",
+      "sublabel": "插件注册与生命周期",
+      "pos": [920, 150],
+      "size": [220, 76]
+    },
+    {
+      "id": "workspace",
+      "type": "external",
+      "label": "Workspace / File",
+      "sublabel": "DSH 原生工作区与文件能力",
+      "pos": [920, 270],
+      "size": [220, 76]
+    },
+    {
+      "id": "agent",
+      "type": "external",
+      "label": "Agent / Session",
+      "sublabel": "DSH 原生 Agent 能力",
+      "pos": [920, 390],
+      "size": [220, 76]
+    },
+    {
+      "id": "theme_api",
+      "type": "external",
+      "label": "Theme Capability",
+      "sublabel": "DSH 原生主题能力",
+      "pos": [920, 510],
+      "size": [220, 76]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "ca-mode（独立 DSH Cordis Plugin · 可独立安装 / 升级 / 启用 / 卸载）",
+      "wraps": ["client_half", "host_half", "studio_ui", "source_wb", "preview", "agent_preset", "author_skills", "knowledge"],
+      "pad": 32
+    },
+    {
+      "kind": "region",
+      "label": "dsh-theme（独立 DSH Cordis Plugin）",
+      "wraps": ["dsh_theme"],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "B · DSH Cordis Plugins（仅两个独立 Plugin · 不强制绑定版本、不要求组合发行）",
+      "wraps": ["client_half", "host_half", "studio_ui", "source_wb", "preview", "agent_preset", "author_skills", "knowledge", "dsh_theme"],
+      "pad": 56
+    },
+    {
+      "kind": "region",
+      "label": "DSH Host（DSH 原生能力 · 由用户自己的 DSH 实例提供）",
+      "wraps": ["plugin_api", "workspace", "agent", "theme_api"],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-studio",
+      "from": "client_half",
+      "to": "studio_ui",
+      "label": "承载",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "emphasis"
+    },
+    {
+      "id": "studio-to-source",
+      "from": "studio_ui",
+      "to": "source_wb",
+      "label": "源码编辑",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "studio-to-preview",
+      "from": "studio_ui",
+      "to": "preview",
+      "label": "预览视图",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "preset-to-skills",
+      "from": "agent_preset",
+      "to": "author_skills",
+      "label": "使用",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "skills-to-knowledge",
+      "from": "author_skills",
+      "to": "knowledge",
+      "label": "引用规范"
+    },
+    {
+      "id": "host-to-plugin-api",
+      "from": "host_half",
+      "to": "plugin_api",
+      "label": "注册 / 生命周期",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "studio-to-workspace",
+      "from": "studio_ui",
+      "to": "workspace",
+      "label": "读取 / 编辑源文件",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "preset-to-agent",
+      "from": "agent_preset",
+      "to": "agent",
+      "label": "使用 Agent / Session"
+    },
+    {
+      "id": "theme-to-capability",
+      "from": "dsh_theme",
+      "to": "theme_api",
+      "label": "注册 / 应用主题"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "B 只有两个独立 Plugin",
+      "items": [
+        "B 只包含 ca-mode 与 dsh-theme 两个独立 DSH Cordis Plugin",
+        "两者可独立安装、独立升级、独立启用、独立卸载，不强制绑定版本，也不要求组合发行",
+        "不创建 dsh-studio Plugin、独立 Companion Plugin 或 B 侧组合发行 Bundle",
+        "DSH 原生构建工具所需的技术封装，不等于面向用户的组合发行单元"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "ca-mode 的内容与两个执行面",
+      "items": [
+        "ca-mode 包含 DSH Studio UI、Source Workbench、Preview / Inspector、Agent Preset、Authoring Skills、Knowledge",
+        "Host Half 提供 DSH 侧可选集成接口，负责注册与生命周期；Client Half 承载 Studio UI 执行面",
+        "Host Half 与 Client Half 属于同一个 ca-mode Plugin，不是两个 Plugin",
+        "Studio 侧能力全部由 ca-mode 提供，没有第二个 Studio Plugin"
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "dsh-theme 的独立边界",
+      "items": [
+        "dsh-theme 独立负责 DSH 原生主题的注册和应用",
+        "dsh-theme 与 ca-mode 分开安装、分开启用，不互相依赖",
+        "dsh-theme 不承担 VS Code 主题，也不与 VS Code 主题引擎合并（见图 2）"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "依赖的是 DSH 原生能力，不是 C",
+      "items": [
+        "ca-mode 与 dsh-theme 只依赖 DSH Host 原生能力：Cordis 插件生命周期、Workspace / File、Agent / Session、Theme Capability",
+        "两个 Plugin 不依赖 VS Code，也不依赖 DSH for VS Code（C）",
+        "每个 Plugin 使用 DSH 原生 Cordis Plugin API 与生命周期"
+      ]
+    }
+  ]
+}
