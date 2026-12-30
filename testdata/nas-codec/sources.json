@@ -1,0 +1,29 @@
+{
+  "sources": [
+    {
+      "name": "OxiRush",
+      "rows": 238,
+      "repository": "linouxis9/oxirush-nas",
+      "commit": "6736583957cdc9d2f3feb3bc2d59eb74e58d620d",
+      "license": "Apache-2.0",
+      "license_file": "licenses/oxirush-LICENSE.txt"
+    },
+    {
+      "name": "free5gc",
+      "rows": 151,
+      "repository": "free5gc/nas",
+      "commit": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "license": "Apache-2.0",
+      "license_file": "licenses/free5gc-LICENSE.txt"
+    },
+    {
+      "name": "hzane",
+      "rows": 19,
+      "repository": "hzane/nas-5gs",
+      "commit": "2b84467b3954a2abdee802984e4f788162b16ca2",
+      "license": "GPL-3.0",
+      "license_file": "licenses/hzane-LICENSE.txt",
+      "redistribution_clearance": "historically marked pending; Owner explicitly instructed publication in public repository on 2026-12-28"
+    }
+  ]
+}

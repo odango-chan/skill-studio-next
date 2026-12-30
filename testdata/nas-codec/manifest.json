@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "archived_at": "2026-12-28",
+  "recovery": {
+    "kind": "restored_original",
+    "regenerated": false,
+    "filtered": false,
+    "source_archive": "NAS_R4_Corpus_20261228.zip"
+  },
+  "files": {
+    "samples.csv": {
+      "bytes": 125674,
+      "sha256": "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb",
+      "rows": 408,
+      "candidate_rows": 391,
+      "check_rows": 17,
+      "unique_plain_sha256": 299,
+      "candidate_unique": 283,
+      "check_unique": 16,
+      "line_endings": "CRLF"
+    },
+    "contexts.csv": {
+      "bytes": 177987,
+      "sha256": "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95",
+      "rows": 848,
+      "nonempty_hypothesis_rows": 440,
+      "classification": "historical Boolean hypotheses; not observed UE state",
+      "line_endings": "LF"
+    }
+  },
+  "sources": [
+    {
+      "name": "OxiRush",
+      "rows": 238,
+      "repository": "linouxis9/oxirush-nas",
+      "commit": "6736583957cdc9d2f3feb3bc2d59eb74e58d620d",
+      "license": "Apache-2.0",
+      "license_file": "licenses/oxirush-LICENSE.txt"
+    },
+    {
+      "name": "free5gc",
+      "rows": 151,
+      "repository": "free5gc/nas",
+      "commit": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "license": "Apache-2.0",
+      "license_file": "licenses/free5gc-LICENSE.txt"
+    },
+    {
+      "name": "hzane",
+      "rows": 19,
+      "repository": "hzane/nas-5gs",
+      "commit": "2b84467b3954a2abdee802984e4f788162b16ca2",
+      "license": "GPL-3.0",
+      "license_file": "licenses/hzane-LICENSE.txt",
+      "redistribution_clearance": "historically marked pending in source manifest; public publication explicitly instructed by repository owner on 2026-12-28"
+    }
+  ],
+  "third_party_relicensed_by_0bsd": false,
+  "replay_evidence": {
+    "descriptor_snapshots": 3,
+    "old_new_summaries_committed": 6,
+    "full_jsonl_sets": "committed_byte_exact",
+    "source_archive_contains_full_jsonl": true,
+    "summary_files_committed": 6,
+    "summary_files_are_transcribed_reconstructions": true,
+    "old_new_runs": 6,
+    "jsonl_files": 24,
+    "jsonl_total_uncompressed_bytes": 8196868,
+    "jsonl_checksum_inventory": "replay/JSONL_SHA256SUMS.txt",
+    "jsonl_contents": "committed_as_raw_git_blobs_no_filters",
+    "jsonl_commit": "d3048d22d10bc7a1074a26a4e9c120ed7769f37e",
+    "git_line_conversion": "disabled_for_replay_jsonl_via_nested_.gitattributes_and_hash_object_no_filters",
+    "github_sha256_sample_verification": {
+      "verified_files": 4,
+      "method": "fetch GitHub blob as base64, decode raw bytes, compute SHA-256",
+      "result": "PASS"
+    }
+  },
+  "recovered_archive": {
+    "file": "NAS_R4_Corpus_20261228.zip",
+    "sha256": "594a6d029689fccfe940cd3ad4757be1b544990249e965f4ebaba351d1a84753",
+    "bytes": 740484,
+    "extracted_file_count": 37
+  }
+}
