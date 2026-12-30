@@ -11,17 +11,17 @@ export const CA_MODE_LOCALE_NAMESPACE = "skillStudio.caMode";
 
 /** English (also the fallback for every unsupported DSH locale). */
 export const en = {
-  "home.subtitle": "From Business Intent to Deterministic Execution",
+  "home.subtitle": "From Intent to Execution",
   "home.tagline": "Agentic Core · Skill Authoring · Execution Verification",
   "home.guide":
-    "Describe your core network requirements. CA Agent helps you design, implement, and validate Skills.",
+    "Describe your core network requirements…",
 } as const;
 
 /** Simplified Chinese. */
 export const zh = {
-  "home.subtitle": "从业务意图，到确定性执行",
+  "home.subtitle": "从意图到执行",
   "home.tagline": "智能核心网 · 技能开发 · 执行验证",
-  "home.guide": "描述你的核心网业务需求，CA Agent 将帮助你完成 Skill 的设计、实现与验证。",
+  "home.guide": "描述你的核心网业务需求…",
 } as const;
 
 /** Complete dictionary key set owned by this namespace. */
