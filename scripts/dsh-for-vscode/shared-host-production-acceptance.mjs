@@ -1522,6 +1522,46 @@ async function verifyPluginFailureImpact(port, root, expectedSession) {
   );
 }
 
+// Capture the first refusal as well as the retry loop. Publish only known
+// categories, never the supervisor error text, paths, command lines or tokens.
+function recoveryFacts(directory, since = 0) {
+  const facts = [];
+  try {
+    const lines = fs.readFileSync(path.join(directory, "supervisor.log"), "utf8").split("\n");
+    for (const line of lines) {
+      const match = line.match(
+        /^(\S+) (sharedHost\.(?:supervisor\.previous-host-stop|host\.ensure-failed)|dshChat\.instance\.(?:claim\.refused|owner\.pid-reused|restore\.owner-alive|ensure\.unresolved-context|stop\.(?:registry-untrusted|owner-alive|signal-retry|lifecycle-claim-blocked))) (.+)$/u,
+      );
+      if (!match || Date.parse(match[1]) < since) continue;
+      try {
+        const data = JSON.parse(match[3]);
+        const detail = String(data.reason ?? data.error ?? data.code ?? "");
+        const reason =
+          detail.match(
+            /claim-(?:busy|unavailable|lost|unknown|io-error)|registry-(?:unreadable|read-error|invalid-record|parse-error)|owner-alive|creation-time-mismatch|identity-unverified|probe-failed|EBUSY|EACCES|EPERM/u,
+          )?.[0] ?? (/unfinished or unconfirmed/u.test(detail) ? "unresolved-context" : undefined);
+        const event = match[2];
+        const id = String(data.instanceId ?? "");
+        const claim = event.endsWith("claim.refused")
+          ? id.startsWith("window-")
+            ? "window"
+            : id.endsWith("#launch")
+              ? "launch"
+              : "instance"
+          : undefined;
+        const exitConfirmed =
+          typeof data.exitConfirmed === "boolean" ? data.exitConfirmed : undefined;
+        facts.push({ event, reason, claim, exitConfirmed });
+      } catch {
+        // A partially flushed log line cannot invalidate the actual test.
+      }
+    }
+  } catch {
+    return [];
+  }
+  return facts.length > 20 ? [...facts.slice(0, 5), ...facts.slice(-15)] : facts;
+}
+
 function lifecycleFailureFacts(directory) {
   const state = readState(path.join(directory, "supervisor.json"));
   const tail = (file, pattern) => {
@@ -1536,6 +1576,10 @@ function lifecycleFailureFacts(directory) {
     lifecycle: state?.lifecycle,
     host: state?.host?.lifecycle,
     leases: state?.leases?.length,
+    recovery: recoveryFacts(
+      directory,
+      Date.parse(state?.startedAt ?? state?.owner?.startedAt) || 0,
+    ),
     events: tail("supervisor.log", /^\S+ (sharedHost\.[\w.-]+)/u),
     keeper: tail("keeper-stdio.log", /^sharedHost\.keeper (armed pid=\d+|exit code=-?\d+)/u),
   };
@@ -3210,6 +3254,7 @@ async function main() {
     for (let cycle = 0; cycle <= repeatCycles; cycle += 1) {
       const cycleInspectorPort = await freePort();
       const cycleDebugPort = await freePort();
+      const cycleStartedAt = Date.now();
       const cycleFirst = startVscode(
         vscodeExecutable,
         [
@@ -3238,6 +3283,7 @@ async function main() {
         90_000,
         `repeat cycle ${cycle} first window lease and Host`,
       );
+      const firstWindowReadyMs = Date.now() - cycleStartedAt;
       const cycleHostInstanceId = cycleOneLease.host?.instanceId ?? null;
       assert(cycleHostInstanceId, `repeat cycle ${cycle} has no Host instance identity`);
       assert(
@@ -3290,6 +3336,8 @@ async function main() {
           : "FAIL",
         {
           hostInstanceId: cycleHostInstanceId,
+          firstWindowReadyMs,
+          recovery: recoveryFacts(sharedHostRoot, cycleStartedAt),
           previousHostInstanceId,
           hostGeneration: cycleTwoLeases.host?.generation,
           leaseCount: cycleTwoLeases.leases.length,

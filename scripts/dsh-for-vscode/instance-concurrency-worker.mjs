@@ -559,12 +559,32 @@ async function realStopRole() {
     logEvents: fs.existsSync(path.join(config.gatesDir, `${config.role}.log`))
       ? fs
           .readFileSync(path.join(config.gatesDir, `${config.role}.log`), "utf8")
-          .split(/\\r?\\n/u)
+          .split(/\r?\n/u)
           .filter(Boolean)
           .map((line) => {
             try {
               const parsed = JSON.parse(line);
-              return { event: parsed.event, data: parsed.data ?? null };
+              // Distinguish the window fence from launch and record claims.
+              // The parent includes this in CI errors. Never copy raw log data.
+              const { event, data } = parsed;
+              const id = String(data?.instanceId ?? "");
+              const reason = String(data?.reason ?? data?.code ?? data?.error ?? "");
+              return {
+                event,
+                claim:
+                  event.endsWith("instance.claim.acquired") ||
+                  event.endsWith("instance.claim.refused")
+                    ? id.startsWith("window-")
+                      ? "window"
+                      : id.endsWith("#launch")
+                        ? "launch"
+                        : "instance"
+                    : undefined,
+                elapsedMs: Number.isFinite(data?.elapsedMs) ? data.elapsedMs : undefined,
+                reason: reason.match(
+                  /claim-(?:busy|unavailable|unknown|io-error|lost)|record-(?:missing|corrupt|unreadable)|registry-untrusted|attempt-mismatch|epoch-mismatch|EBUSY|EPERM|EACCES|ENOSPC/u,
+                )?.[0],
+              };
             } catch {
               return { event: "unparsed-log", data: null };
             }

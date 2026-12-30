@@ -174,10 +174,7 @@ export class SharedHostSupervisor {
   private readonly env: NodeJS.ProcessEnv;
   private readonly platform: NodeJS.Platform;
   private readonly brokerDebug: boolean;
-  private readonly createBackend: (
-    config: SharedHostSupervisorConfig,
-    log: LogSink,
-  ) => SharedHostHostBackend;
+  private readonly createBackend: SharedHostSupervisorOptions["createBackend"];
   private readonly onStopped?: () => void;
   private readonly eventLoopDelay = rpcDiagnostics
     ? monitorEventLoopDelay({ resolution: 20 })
@@ -254,8 +251,7 @@ export class SharedHostSupervisor {
     this.brokerDebug = this.env.SSN_SHARED_HOST_BROKER_DEBUG === "1";
     this.onStopped = options.onStopped;
     this.eventLoopDelay?.enable();
-    this.createBackend =
-      options.createBackend ?? ((config, log) => this.buildDefaultBackend(config, log));
+    this.createBackend = options.createBackend;
     const logFile = path.join(sharedHostDirectory(this.config.globalStoragePath), "supervisor.log");
     this.logSink =
       options.log ??
@@ -298,6 +294,7 @@ export class SharedHostSupervisor {
   private buildDefaultBackend(
     config: SharedHostSupervisorConfig,
     log: LogSink,
+    previous: SharedHostState | null,
   ): SharedHostHostBackend {
     const secrets = new Map<string, string>();
     const stableHome = path.join(sharedHostDirectory(config.globalStoragePath), "host-home");
@@ -314,6 +311,13 @@ export class SharedHostSupervisor {
       windowSessionId: `supervisor-${this.supervisorId}`,
       windowIdentitySource: "shared-host-supervisor",
       windowProcessId: process.pid,
+      previousWindowOwner: previous?.owner?.processCreationTime
+        ? {
+            sessionId: `supervisor-${previous.supervisorId}`,
+            pid: previous.owner.pid,
+            creationTime: previous.owner.processCreationTime,
+          }
+        : undefined,
       workspaceFolders: [],
       getActiveWorkspaceRoot: () => null,
       extensionVersion: config.extensionVersion,
@@ -369,11 +373,14 @@ export class SharedHostSupervisor {
       await this.captureOwnerIdentity();
       this.supervisorLifecycle = "starting";
       this.state = this.buildState(0);
-      this.backend = this.createBackend(this.config, (event, data) => this.log(event, data));
-      await this.backend.initialize?.();
-
       const previousState =
         previous.status === "ok" && previous.value !== undefined ? previous.value : null;
+      const log: LogSink = (event, data) => this.log(event, data);
+      this.backend =
+        this.createBackend?.(this.config, log) ??
+        this.buildDefaultBackend(this.config, log, previousState);
+      await this.backend.initialize?.();
+
       if (
         previousState !== null &&
         previousState.lifecycle !== "stopped" &&

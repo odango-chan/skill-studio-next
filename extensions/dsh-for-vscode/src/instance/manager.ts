@@ -306,6 +306,8 @@ export interface InstanceManagerOptions {
    */
   legacyWindowId?: string;
   windowProcessId?: number;
+  /** From the predecessor state read while holding the supervisor ownership claim. */
+  previousWindowOwner?: { sessionId: string; pid: number; creationTime: string };
   workspaceFolders: readonly string[];
   /**
    * The bound active workspace root (`file:` fsPath) the DSH cwd must follow, or
@@ -587,8 +589,41 @@ export class DshInstanceManager {
     if (record.state === INSTANCE_STATE.DORMANT) return false;
     const currentHostPid = this.options.windowProcessId ?? process.pid;
     if (record.windowProcessId === currentHostPid) return false;
-    const ownerAlive = await this.probeAlive(record.windowProcessId).catch(() => null);
+    const ownerAlive = await this.probeWindowOwner(record);
     return ownerAlive !== false;
+  }
+
+  private async probeWindowOwner(record: InstanceRecord): Promise<boolean | null> {
+    const pid = record.windowProcessId;
+    const alive = await this.probeAlive(pid).catch(() => null);
+    const previous = this.options.previousWindowOwner;
+    // After taskkill /T the next VS Code tree can reuse the supervisor PID.
+    // Only the exact predecessor session has a trusted creation time. A PID
+    // match alone must neither pin that stale record forever nor authorize a kill.
+    if (
+      alive !== true ||
+      this.platform !== "win32" ||
+      !previous ||
+      previous.pid !== pid ||
+      record.windowIdentitySource !== "shared-host-supervisor" ||
+      record.windowSessionId !== previous.sessionId ||
+      !this.ownsWindowId(record.windowId)
+    )
+      return alive;
+    try {
+      const current = await this.probeProcess(pid, { platform: this.platform });
+      if (current === null) return false;
+      if (isProbeFailed(current) || current.pid !== pid) return null;
+      const utc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3,7}Z$/u;
+      if (!utc.test(previous.creationTime) || !utc.test(current.creationTime)) return null;
+      if (Date.parse(current.creationTime) > Date.parse(previous.creationTime)) {
+        this.log("instance.owner.pid-reused", { pid });
+        return false;
+      }
+      return true;
+    } catch {
+      return null;
+    }
   }
 
   /** Current logical window identity fields for record writes/diagnostics. */
@@ -2097,7 +2132,31 @@ export class DshInstanceManager {
         this.log(event, { instanceId, error: "claim-lost" });
         return { record: fresh, saved: false, reason: "claim-lost" };
       }
-      this.registry.save(next);
+      // Windows readers can briefly deny the atomic replace. Keep the same
+      // claim and never retry a STOPPING write over changed recovery material.
+      for (let retry = 0; ; retry++) {
+        try {
+          this.registry.save(next);
+          break;
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException)?.code;
+          if (
+            this.platform !== "win32" ||
+            fresh.state !== INSTANCE_STATE.STARTING ||
+            next.state !== INSTANCE_STATE.STOPPING ||
+            retry >= 2 ||
+            (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")
+          )
+            throw error;
+          this.log("instance.stop.signal-retry", { instanceId, code, retry: retry + 1 });
+          await new Promise((resolve) => setTimeout(resolve, 20 * (retry + 1)));
+          if (
+            JSON.stringify(this.registry.get(instanceId)) !== JSON.stringify(fresh) ||
+            !claimHeld(acquired.claim)
+          )
+            throw error;
+        }
+      }
       return { record: this.registry.get(instanceId) ?? next, saved: true };
     } catch (error) {
       this.log(event, { instanceId, error: String(error) });
@@ -2486,11 +2545,10 @@ export class DshInstanceManager {
       // A same-window record can be adopted only after its previous Extension
       // Host is gone (or has explicitly handed off as DORMANT). This also prevents
       // two overlapping Extension Hosts from both adopting the same DSH process.
-      // The probe is intentionally a cheap native PID existence check; full OS
-      // process identity is reserved for destructive Stop operations.
+      // The normal reload path needs only the cheap native PID existence check.
       if (fresh.state !== INSTANCE_STATE.DORMANT && fresh.windowProcessId !== currentHostPid) {
         const ownerProbeStartedAt = Date.now();
-        const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
+        const ownerAlive = await this.probeWindowOwner(fresh);
         this.assertLifecycleFence(fence, "restore:owner-liveness");
         this.log("instance.restore.owner-liveness", {
           instanceId: fresh.instanceId,
@@ -2518,32 +2576,6 @@ export class DshInstanceManager {
         fresh.state === INSTANCE_STATE.STOPPING ||
         fresh.state === INSTANCE_STATE.CLEANUP_PENDING
       ) {
-        // Only interrupted launch/stop recovery needs to wait for the previous
-        // Extension Host to disappear before reconciling an unfinished process.
-        // For an ordinary RUNNING instance, the exact DSH-native launch-token
-        // redemption below proves the service at its recorded loopback authority;
-        // the same-window lifecycle fence and per-instance claim already serialize
-        // adoption. A redundant PID probe here only delays normal Reload takeover.
-        if (fresh.windowProcessId !== currentHostPid) {
-          const ownerProbeStartedAt = Date.now();
-          const ownerAlive = await this.probeAlive(fresh.windowProcessId).catch(() => null);
-          this.assertLifecycleFence(fence, "restore:owner-liveness");
-          this.log("instance.restore.owner-liveness", {
-            instanceId: fresh.instanceId,
-            ownerPid: fresh.windowProcessId,
-            ownerAlive,
-            elapsedMs: Date.now() - ownerProbeStartedAt,
-          });
-          if (ownerAlive !== false) {
-            this.log("instance.restore.owner-alive", {
-              instanceId: fresh.instanceId,
-              ownerPid: fresh.windowProcessId,
-              ownerAlive,
-              state: fresh.state,
-            });
-            return null;
-          }
-        }
         this.log("instance.restore.unfinished-start", {
           instanceId: fresh.instanceId,
           state: fresh.state,
@@ -2828,14 +2860,30 @@ export class DshInstanceManager {
               fresh.status === "ok" &&
               fresh.record.owner === OWNER_ID &&
               this.ownsWindowId(fresh.record.windowId) &&
-              this.isPreLaunchIntent(fresh.record)
+              fresh.record.windowProcessId === record.windowProcessId &&
+              fresh.record.windowSessionId === record.windowSessionId &&
+              fresh.record.launchAttemptId === record.launchAttemptId &&
+              fresh.record.lifecycleEpoch === record.lifecycleEpoch &&
+              fresh.record.state === INSTANCE_STATE.STARTING &&
+              claimHeld(guard.claim)
             ) {
-              preLaunch = this.writeCancelRequest(
-                record.instanceId,
-                reason,
-                fresh.record.launchAttemptId,
-                fresh.record.lifecycleEpoch,
-              );
+              // The decision file can exist before the spawn callback takes this
+              // guard. Preserve cancellation even if the registry replace fails.
+              // After a decision a child may exist, so still join the lifecycle
+              // claim and verify its identity before declaring the stop complete.
+              const beforeDecision = this.isPreLaunchIntent(fresh.record);
+              const cancelled =
+                (beforeDecision || Boolean(fresh.record.launchAttemptId)) &&
+                this.writeCancelRequest(
+                  record.instanceId,
+                  reason,
+                  fresh.record.launchAttemptId,
+                  fresh.record.lifecycleEpoch,
+                );
+              preLaunch = beforeDecision && cancelled;
+              if (cancelled && !beforeDecision) {
+                this.log("instance.stop.cancel-after-decision", { instanceId: record.instanceId });
+              }
               if (preLaunch) {
                 result.preLaunchIds.push(record.instanceId);
                 this.log("instance.stop.cancel-request", {
@@ -2859,7 +2907,11 @@ export class DshInstanceManager {
                       heartbeatAt: at,
                     } as InstanceRecord;
                   },
-                  Math.min(3_000, this.lifecycleClaimWaitMs()),
+                  {
+                    waitMs: Math.min(3_000, this.lifecycleClaimWaitMs()),
+                    expectedAttemptId: record.launchAttemptId,
+                    expectedLifecycleEpoch: record.lifecycleEpoch,
+                  },
                 );
                 if (updated.saved && updated.record) {
                   if (this.record?.instanceId === record.instanceId) {
@@ -2901,7 +2953,11 @@ export class DshInstanceManager {
         // its intent/identity. Wait as long as the lifecycle operation itself is
         // allowed to run so Stop cannot miss the STARTING record merely because
         // a slow Windows helper release was still completing.
-        this.lifecycleClaimWaitMs(),
+        {
+          waitMs: this.lifecycleClaimWaitMs(),
+          expectedAttemptId: record.launchAttemptId,
+          expectedLifecycleEpoch: record.lifecycleEpoch,
+        },
       );
       if (updated.saved && updated.record) {
         if (this.record?.instanceId === record.instanceId) this.record = updated.record;
