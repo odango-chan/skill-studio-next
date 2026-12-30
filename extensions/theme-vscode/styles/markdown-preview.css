@@ -1,0 +1,381 @@
+/* SKILL Studio Markdown Preview skin.
+ * VS Code's built-in Markdown extension owns rendering and interactions.
+ * This static stylesheet is contributed through markdown.previewStyles.
+ * Colors always come from the active host theme; no palette is duplicated.
+ * Keep this file free of scripts, imports, fonts, and external resources.
+ */
+html {
+  padding-left: 0;
+  padding-right: 0;
+  background-color: var(--vscode-editor-background);
+}
+
+body {
+  box-sizing: border-box;
+  max-width: 980px;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 28px clamp(18px, 4vw, 52px) 64px;
+  color: var(--vscode-editor-foreground);
+  background-color: var(--vscode-editor-background);
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--vscode-editor-foreground);
+  font-weight: 600;
+}
+
+h1,
+h2 {
+  color: var(--vscode-textLink-foreground, var(--vscode-editor-foreground));
+  border-bottom-color: var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
+}
+
+h1 {
+  margin-top: 0.2em;
+  padding-bottom: 0.4em;
+}
+
+h2 {
+  padding-bottom: 0.32em;
+}
+
+h3 {
+  padding-left: 0.65em;
+  border-left: 2px solid var(--vscode-focusBorder);
+}
+
+p {
+  margin: 0.65em 0 1em;
+}
+
+ul,
+ol {
+  margin: 0.5em 0 1.1em;
+  padding-left: 1.7em;
+}
+
+li {
+  margin: 0.22em 0;
+}
+
+blockquote {
+  margin: 1.1em 0;
+  padding: 0.25em 1em;
+  border-left-color: var(--vscode-textBlockQuote-border, var(--vscode-focusBorder));
+  color: var(--vscode-editor-foreground);
+  background-color: var(--vscode-textBlockQuote-background, var(--vscode-editorWidget-background));
+  border-radius: 0 6px 6px 0;
+}
+
+a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+code {
+  color: var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground));
+  background-color: var(--vscode-textCodeBlock-background, var(--vscode-editorWidget-background));
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  max-width: 100%;
+  margin: 1.1em 0 1.4em;
+  padding: 13px 16px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  background-color: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
+}
+
+pre code {
+  color: var(--vscode-editor-foreground);
+  font-size: inherit;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/*
+ * VS Code's built-in Markdown Renderer uses highlight.js for fenced code.
+ * Its bundled highlight.css contains fixed Visual Studio colors, independent
+ * of the editor's TextMate tokenColors. Map hljs roles to active-host semantic
+ * ANSI/text tokens so Preview code follows the current theme without changing
+ * the editor's existing tokenColors or semanticTokenColors.
+ */
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-keyword,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-literal,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-symbol,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-variable,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-template-variable {
+  color: var(--vscode-terminal-ansiMagenta, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-string,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta-string,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-regexp,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-template-tag {
+  color: var(--vscode-terminal-ansiGreen, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-number,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-bullet,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-section,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-tag,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-id,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-class,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-attr,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-selector-pseudo {
+  color: var(--vscode-terminal-ansiYellow, var(--vscode-textLink-activeForeground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-built_in,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-type,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-class,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-function,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-title {
+  color: var(--vscode-terminal-ansiBlue, var(--vscode-textLink-activeForeground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-name,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-tag,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-meta-keyword,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-attr,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-attribute,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-builtin-name {
+  color: var(--vscode-terminal-ansiCyan, var(--vscode-textLink-foreground, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-comment,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-quote {
+  color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground, var(--vscode-editor-foreground)));
+  font-style: italic;
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-doctag {
+  color: var(--vscode-descriptionForeground, var(--vscode-editor-foreground));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-subst,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-params,
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-formula {
+  color: var(--vscode-editor-foreground);
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-link {
+  color: var(--vscode-textLink-foreground, var(--vscode-editor-foreground));
+  text-decoration: underline;
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-addition {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--vscode-terminal-ansiGreen, var(--vscode-editor-foreground)));
+}
+
+:is(.vscode-light, .vscode-dark, .vscode-high-contrast) .hljs-deletion {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--vscode-terminal-ansiRed, var(--vscode-editor-foreground)));
+}
+
+/*
+ * Use one shared CSS Grid column model for the table, its row groups and rows.
+ * Subgrid keeps every header/body cell on the same column lines. Every
+ * column uses the same intrinsic sizing policy: short values (including status
+ * indicators) stay compact relative to long prose or identifiers, regardless
+ * of their column position. Auto tracks stretch only after intrinsic sizing.
+ * Wide tables overflow only this grid container, never the Preview page.
+ */
+table:not(.frontmatter) {
+  --md-table-column-count: 1;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--md-table-column-count), minmax(84px, auto));
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  overscroll-behavior-x: contain;
+  margin: 1.2em 0 1.5em;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 8px;
+  background-color: var(--vscode-editor-background);
+  row-gap: 0;
+  column-gap: 0;
+}
+
+table:not(.frontmatter):has(> thead > tr > th:nth-child(2)) {
+  --md-table-column-count: 2;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(3)) {
+  --md-table-column-count: 3;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(4)) {
+  --md-table-column-count: 4;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(5)) {
+  --md-table-column-count: 5;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(6)) {
+  --md-table-column-count: 6;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(7)) {
+  --md-table-column-count: 7;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(8)) {
+  --md-table-column-count: 8;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(9)) {
+  --md-table-column-count: 9;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(10)) {
+  --md-table-column-count: 10;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(11)) {
+  --md-table-column-count: 11;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(12)) {
+  --md-table-column-count: 12;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(13)) {
+  --md-table-column-count: 13;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(14)) {
+  --md-table-column-count: 14;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(15)) {
+  --md-table-column-count: 15;
+}
+table:not(.frontmatter):has(> thead > tr > th:nth-child(16)) {
+  --md-table-column-count: 16;
+}
+
+/*
+ * Row groups and rows are nested subgrids. This preserves native table
+ * semantics while sharing the parent column tracks across header and body.
+ */
+table:not(.frontmatter) > thead,
+table:not(.frontmatter) > tbody,
+table:not(.frontmatter) > tfoot {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 0;
+  column-gap: 0;
+}
+
+table:not(.frontmatter) > thead > tr,
+table:not(.frontmatter) > tbody > tr,
+table:not(.frontmatter) > tfoot > tr {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  row-gap: 0;
+  column-gap: 0;
+}
+
+table:not(.frontmatter) th,
+table:not(.frontmatter) td {
+  box-sizing: border-box;
+  min-width: 84px;
+  padding: 10px 14px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  border: 0;
+  border-bottom: 1px solid var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
+}
+
+table:not(.frontmatter) thead th {
+  background-color: var(--vscode-sideBarSectionHeader-background, var(--vscode-editorWidget-background));
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-focusBorder) 6%,
+    var(--vscode-agentsChatInput-background, var(--vscode-input-background, var(--vscode-editor-background)))
+  );
+  color: var(--vscode-editor-foreground);
+  font-weight: 600;
+  border-bottom-color: var(--vscode-panel-border);
+}
+
+.vscode-high-contrast table:not(.frontmatter) thead th {
+  background-color: var(--vscode-editor-background);
+  border-bottom-color: var(--vscode-contrastBorder, var(--vscode-panel-border));
+}
+
+@media (forced-colors: active) {
+  table:not(.frontmatter) thead th {
+    background-color: Canvas;
+    color: CanvasText;
+    border-bottom-color: CanvasText;
+  }
+}
+
+table:not(.frontmatter) tbody tr:hover td {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+table:not(.frontmatter) th[align="left"],
+table:not(.frontmatter) td[align="left"] {
+  text-align: left;
+}
+
+table:not(.frontmatter) th[align="center"],
+table:not(.frontmatter) td[align="center"] {
+  text-align: center;
+}
+
+table:not(.frontmatter) th[align="right"],
+table:not(.frontmatter) td[align="right"] {
+  text-align: right;
+}
+
+table:not(.frontmatter) td code {
+  white-space: normal;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--vscode-textSeparator-foreground, var(--vscode-panel-border));
+  margin: 1.6em 0;
+}
+
+img,
+video {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+@media (max-width: 680px) {
+  body {
+    padding: 22px 16px 48px;
+  }
+
+  table:not(.frontmatter) th,
+  table:not(.frontmatter) td {
+    padding: 8px 10px;
+  }
+}

@@ -5,8 +5,8 @@
 //   - the archive is a valid ZIP with a central directory,
 //   - the extension manifest, theme JSON, README and LICENSE are inside it,
 //   - the packaged theme JSON is byte-identical to the repository source,
-//   - the packaged manifest keeps the native contributes.themes declaration and
-//     still has no main/browser entry point,
+//   - the packaged manifest keeps its native theme and Markdown Preview CSS contributions,
+//     and still has no main/browser entry point,
 //   - evidence files and other non-product assets are excluded.
 //
 // CLI: node scripts/theme-vscode/package-theme.mjs [--root <dir>] [--out <file>] [--keep]
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
 export const EXTENSION_REL = "extensions/theme-vscode";
-export const VSIX_REL = "artifacts/theme-vscode/skill-studio-theme-0.1.0.vsix";
+export const VSIX_REL = "artifacts/theme-vscode/skill-studio-theme-0.1.7.vsix";
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
@@ -90,7 +90,7 @@ function findEntry(entries, predicate, description) {
   throw new Error(`VSIX is missing ${description}`);
 }
 
-export function validateVsix(buffer, sourceThemeText) {
+export function validateVsix(buffer, sourceThemeText, sourcePreviewCss) {
   const entries = readZipEntries(buffer);
   const names = [...entries.keys()];
   const required = [
@@ -100,6 +100,10 @@ export function validateVsix(buffer, sourceThemeText) {
     {
       test: (name) => name === "extension/themes/skill-studio-light-color-theme.json",
       description: "the theme JSON",
+    },
+    {
+      test: (name) => name === "extension/styles/markdown-preview.css",
+      description: "the native Markdown Preview stylesheet",
     },
     {
       test: (name) => /^extension\/readme(\.md)?$/i.test(name),
@@ -126,7 +130,7 @@ export function validateVsix(buffer, sourceThemeText) {
   );
   assert(packagedManifest.publisher === "odango-chan", "packaged publisher changed");
   assert(packagedManifest.name === "skill-studio-theme", "packaged extension name changed");
-  assert(packagedManifest.version === "0.1.0", "packaged version changed");
+  assert(packagedManifest.version === "0.1.7", "packaged version changed");
   assert(packagedManifest.main === undefined, "packaged manifest must not declare main");
   assert(packagedManifest.browser === undefined, "packaged manifest must not declare browser");
   const themes = packagedManifest.contributes?.themes;
@@ -136,6 +140,13 @@ export function validateVsix(buffer, sourceThemeText) {
   assert(
     themes[0].path === "./themes/skill-studio-light-color-theme.json",
     "packaged theme path changed",
+  );
+  const previewStyles = packagedManifest.contributes?.["markdown.previewStyles"];
+  assert(
+    Array.isArray(previewStyles) &&
+      previewStyles.length === 1 &&
+      previewStyles[0] === "./styles/markdown-preview.css",
+    "packaged manifest must contribute the native Markdown Preview stylesheet",
   );
 
   const packagedTheme = extractZipEntry(
@@ -156,6 +167,19 @@ export function validateVsix(buffer, sourceThemeText) {
     "packaged theme is invalid",
   );
 
+  const packagedPreviewCss = extractZipEntry(
+    buffer,
+    findEntry(
+      entries,
+      (name) => name === "extension/styles/markdown-preview.css",
+      "Markdown Preview stylesheet",
+    ).entry,
+  );
+  assert(
+    packagedPreviewCss.equals(Buffer.from(sourcePreviewCss, "utf8")),
+    "packaged Markdown Preview CSS is not byte-identical to the repository source",
+  );
+
   const vsixManifest = extractZipEntry(
     buffer,
     findEntry(entries, (name) => name === "extension.vsixmanifest", "vsixmanifest").entry,
@@ -163,7 +187,7 @@ export function validateVsix(buffer, sourceThemeText) {
   for (const fragment of [
     'Id="skill-studio-theme"',
     'Publisher="odango-chan"',
-    'Version="0.1.0"',
+    'Version="0.1.7"',
     "Themes",
   ]) {
     assert(vsixManifest.includes(fragment), `extension.vsixmanifest is missing ${fragment}`);
@@ -181,6 +205,7 @@ export function validateVsix(buffer, sourceThemeText) {
     entries: names.sort(),
     entryCount: names.length,
     packagedThemeBytes: packagedTheme.length,
+    packagedPreviewCssBytes: packagedPreviewCss.length,
   };
 }
 
@@ -193,11 +218,13 @@ export function packageThemeExtension(options = {}) {
   const extensionDir = path.join(root, EXTENSION_REL);
   const outFile = path.resolve(options.outFile ?? path.join(root, VSIX_REL));
   const themeSource = path.join(extensionDir, "themes", "skill-studio-light-color-theme.json");
+  const previewStyleSource = path.join(extensionDir, "styles", "markdown-preview.css");
   assert(
     existsSync(path.join(extensionDir, "package.json")),
     "theme extension manifest is missing",
   );
   assert(existsSync(themeSource), "theme JSON source is missing");
+  assert(existsSync(previewStyleSource), "Markdown Preview CSS source is missing");
   mkdirSync(path.dirname(outFile), { recursive: true });
 
   const vsceCli = resolveVsceCli();
@@ -218,7 +245,11 @@ export function packageThemeExtension(options = {}) {
   const buffer = readFileSync(outFile);
   assert(buffer.length > 1024, "VSIX is unexpectedly small");
   assert(buffer.length < 1024 * 1024, "VSIX is unexpectedly large for a declarative theme");
-  const validation = validateVsix(buffer, readFileSync(themeSource, "utf8"));
+  const validation = validateVsix(
+    buffer,
+    readFileSync(themeSource, "utf8"),
+    readFileSync(previewStyleSource, "utf8"),
+  );
   return {
     ok: true,
     vsix: outFile,

@@ -4,9 +4,9 @@
 // This check is intentionally dependency-free: a color theme is declarative
 // JSON, so the product itself needs no TypeScript module. The check validates
 // the real delivery form instead of a synthetic build:
-//   - the VS Code extension manifest and its contributes.themes declaration,
+//   - the VS Code extension manifest and its native theme/Markdown Preview contributions,
 //   - the referenced theme JSON, colors, token colors and semantic token colors,
-//   - every referenced asset path (missing files and escaping paths fail),
+//   - the static Preview stylesheet, host-token usage and safe local asset path,
 //   - the migrated legacy palette/provenance contract,
 //   - independence from DSH and every other SKILL Studio extension.
 //
@@ -28,6 +28,7 @@ export const EXPECTED_THEME_LABEL = "SKILL Studio Light";
 export const EXPECTED_THEME_TYPE = "light";
 export const EXPECTED_UI_THEME = "vs";
 export const EXPECTED_THEME_PATH = "./themes/skill-studio-light-color-theme.json";
+export const EXPECTED_PREVIEW_STYLE_PATH = "./styles/markdown-preview.css";
 
 // The provenance fixture must stay byte-identical to the legacy theme blob.
 // Old repository: odango-chan/ca-skill-studio-demo@9505e9f9
@@ -37,8 +38,8 @@ export const LEGACY_THEME_BLOB = "0d9a6e1bffb20f7422056338a68fa3ffc86b4b58";
 export const LEGACY_THEME_SHA256 =
   "aca5efbf13615f682abfa1398ca21237bfb3cf458ca702b1a5fb505d78126084";
 
-// Seven native preview/text tokens added while adapting the legacy theme.
-// They come from the legacy Markdown preview CSS fallbacks, not from new design.
+// Seven native Preview/text tokens adapted from legacy Markdown Preview fallbacks.
+// Eight additional bright ANSI foreground tokens complete the Light terminal palette.
 export const ADAPTED_COLOR_KEYS = Object.freeze([
   "textBlockQuote.background",
   "textBlockQuote.border",
@@ -49,17 +50,63 @@ export const ADAPTED_COLOR_KEYS = Object.freeze([
   "textSeparator.foreground",
 ]);
 
-// Validated legacy tokens that must survive the migration unchanged.
+// Explicit legacy value changes approved from 0.1.6 real-host visual evidence.
+export const APPROVED_LEGACY_COLOR_OVERRIDES = Object.freeze({
+  descriptionForeground: "#596F84",
+  "activityBar.inactiveForeground": "#667788",
+  focusBorder: "#1E8172",
+  "editorLineNumber.foreground": "#596F84",
+  "tab.inactiveForeground": "#596F84",
+  "input.placeholderForeground": "#596F84",
+  "sideBarSectionHeader.foreground": "#596F84",
+  "panelTitle.inactiveForeground": "#596F84",
+  "breadcrumb.foreground": "#596F84",
+  "terminal.ansiRed": "#B04D4F",
+  "terminal.ansiBlue": "#286CA8",
+  "terminal.ansiCyan": "#247987",
+  "terminal.ansiWhite": "#596F84",
+});
+
+export const APPROVED_ADAPTED_COLOR_OVERRIDES = Object.freeze({
+  "textLink.activeForeground": "#286CA8",
+});
+
+export const BRIGHT_ANSI_COLOR_KEYS = Object.freeze([
+  "terminal.ansiBrightBlack",
+  "terminal.ansiBrightRed",
+  "terminal.ansiBrightGreen",
+  "terminal.ansiBrightYellow",
+  "terminal.ansiBrightBlue",
+  "terminal.ansiBrightMagenta",
+  "terminal.ansiBrightCyan",
+  "terminal.ansiBrightWhite",
+]);
+
+export const APPROVED_LEGACY_TOKEN_OVERRIDES = Object.freeze({
+  comment: "#596F84",
+  "entity.name.type": "#27699F",
+  punctuation: "#5D7287",
+});
+
+export const APPROVED_LEGACY_SEMANTIC_OVERRIDES = Object.freeze({
+  comment: "#596F84",
+  namespace: "#27699F",
+  type: "#27699F",
+  class: "#27699F",
+  property: "#27699F",
+});
+
+// Validated legacy tokens that must survive with only the explicit overrides above.
 export const PROVENANCE_COLORS = Object.freeze({
   "activityBar.activeBorder": "#0C8E7B",
-  descriptionForeground: "#697E97",
+  descriptionForeground: "#596F84",
   "editor.background": "#FFFFFF",
   "editor.foreground": "#223851",
   "editor.selectionBackground": "#CDEDE2",
   "editorCursor.foreground": "#087E72",
   "editorError.foreground": "#C65D5D",
   "editorWarning.foreground": "#AD6517",
-  focusBorder: "#31A795",
+  focusBorder: "#1E8172",
   "list.inactiveSelectionBackground": "#F0F6F4",
   "sideBar.background": "#FFFFFF",
   "statusBar.background": "#F5F7FB",
@@ -231,12 +278,16 @@ function validateIndependence(manifest, errors) {
   }
   const contributes = manifest.contributes;
   const keys = contributes && typeof contributes === "object" ? Object.keys(contributes) : [];
-  if (keys.length !== 1 || keys[0] !== "themes") {
+  const allowedContributions = ["themes", "markdown.previewStyles"];
+  if (
+    keys.length !== allowedContributions.length ||
+    allowedContributions.some((key) => !keys.includes(key))
+  ) {
     errors.push(
       finding(
         "THM-009",
         "package.json",
-        `contributes must contain only "themes" (found: ${keys.length ? keys.join(", ") : "nothing"})`,
+        `contributes must contain only "themes" and "markdown.previewStyles" (found: ${keys.length ? keys.join(", ") : "nothing"})`,
       ),
     );
   }
@@ -292,6 +343,154 @@ function safeThemePath(extensionDir, themePath, errors, label) {
     return undefined;
   }
   return resolved;
+}
+
+function safePreviewStylePath(extensionDir, stylePath, errors) {
+  if (typeof stylePath !== "string" || stylePath.trim() === "") {
+    errors.push(finding("THM-022", "package.json", "Markdown Preview stylesheet path is missing"));
+    return undefined;
+  }
+  if (!stylePath.startsWith("./")) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet path must start with "./" (found "${stylePath}")`,
+      ),
+    );
+    return undefined;
+  }
+  if (path.isAbsolute(stylePath) || stylePath.split(/[\\/]+/).includes("..")) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        "Markdown Preview stylesheet path must stay inside the extension",
+      ),
+    );
+    return undefined;
+  }
+  const resolved = path.resolve(extensionDir, stylePath);
+  const relative = path.relative(extensionDir, resolved);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    errors.push(
+      finding("THM-022", "package.json", "Markdown Preview stylesheet path escapes the extension"),
+    );
+    return undefined;
+  }
+  if (!existsSync(resolved) || !statSync(resolved).isFile()) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet does not resolve to a file: ${stylePath}`,
+      ),
+    );
+    return undefined;
+  }
+  return resolved;
+}
+
+function validatePreviewStyles(manifest, extensionDir, errors) {
+  const styles = manifest.contributes?.["markdown.previewStyles"];
+  if (!Array.isArray(styles) || styles.length !== 1) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        'contributes["markdown.previewStyles"] must contain exactly one stylesheet',
+      ),
+    );
+    return [];
+  }
+  if (styles[0] !== EXPECTED_PREVIEW_STYLE_PATH) {
+    errors.push(
+      finding(
+        "THM-022",
+        "package.json",
+        `Markdown Preview stylesheet must be "${EXPECTED_PREVIEW_STYLE_PATH}" (found "${styles[0]}")`,
+      ),
+    );
+  }
+  const resolved = safePreviewStylePath(extensionDir, styles[0], errors);
+  if (!resolved) return [];
+  const { text, bom } = readText(resolved);
+  if (bom) {
+    errors.push(finding("THM-022", styles[0], "Markdown Preview CSS must not start with a BOM"));
+  }
+  if (text.includes("\r\n")) {
+    errors.push(finding("THM-022", styles[0], "Markdown Preview CSS must use LF line endings"));
+  }
+  if (/@import\b|url\s*\(|@font-face\b/i.test(text)) {
+    errors.push(
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must not import or reference external resources",
+      ),
+    );
+  }
+  if (/#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})\b/i.test(text)) {
+    errors.push(
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must consume host theme tokens instead of hard-coded hex colors",
+      ),
+    );
+  }
+  if (/!important\b/i.test(text)) {
+    errors.push(
+      finding(
+        "THM-022",
+        styles[0],
+        "Markdown Preview CSS must not block user markdown.styles overrides with !important",
+      ),
+    );
+  }
+  const bodyRule = text.match(/(?:^|})\s*body\s*\{([^}]*)\}/i);
+  if (bodyRule && /\b(?:font-family|font-size|line-height)\s*:/i.test(bodyRule[1])) {
+    errors.push(
+      finding(
+        "THM-022",
+        styles[0],
+        "body must inherit VS Code Markdown Preview font family, size and line height settings",
+      ),
+    );
+  }
+  const requiredTokens = [
+    "--vscode-editor-background",
+    "--vscode-editor-foreground",
+    "--vscode-textLink-foreground",
+    "--vscode-textLink-activeForeground",
+    "--vscode-focusBorder",
+    "--vscode-textBlockQuote-background",
+    "--vscode-textBlockQuote-border",
+    "--vscode-textPreformat-foreground",
+    "--vscode-textCodeBlock-background",
+    "--vscode-panel-border",
+    "--vscode-textSeparator-foreground",
+    "--vscode-sideBarSectionHeader-background",
+    "--vscode-list-hoverBackground",
+    "--vscode-terminal-ansiMagenta",
+    "--vscode-terminal-ansiGreen",
+    "--vscode-terminal-ansiYellow",
+    "--vscode-terminal-ansiBlue",
+    "--vscode-terminal-ansiCyan",
+    "--vscode-disabledForeground",
+    "--vscode-descriptionForeground",
+    "--vscode-gitDecoration-addedResourceForeground",
+    "--vscode-gitDecoration-deletedResourceForeground",
+    "--vscode-contrastBorder",
+  ];
+  for (const token of requiredTokens) {
+    if (!text.includes(token)) {
+      errors.push(
+        finding("THM-022", styles[0], `Markdown Preview CSS is missing host token ${token}`),
+      );
+    }
+  }
+  return [{ path: styles[0], resolved }];
 }
 
 function validateContributions(manifest, extensionDir, errors, warnings) {
@@ -548,37 +747,72 @@ function validateProvenance(theme, legacy, errors) {
   for (const [key, value] of Object.entries(legacyColors)) {
     if (!Object.hasOwn(currentColors, key)) {
       errors.push(finding("THM-020", "theme", `legacy color token was dropped: ${key}`));
-    } else if (currentColors[key] !== value) {
+      continue;
+    }
+    const expected = APPROVED_LEGACY_COLOR_OVERRIDES[key] ?? value;
+    if (currentColors[key] !== expected) {
       errors.push(
         finding(
           "THM-020",
           "theme",
-          `legacy color "${key}" changed from ${value} to ${currentColors[key]}`,
+          `legacy color "${key}" must be "${expected}" after approved contrast remediation (found "${currentColors[key]}")`,
+        ),
+      );
+    }
+  }
+  for (const [key, value] of Object.entries(APPROVED_ADAPTED_COLOR_OVERRIDES)) {
+    if (currentColors[key] !== value) {
+      errors.push(
+        finding(
+          "THM-020",
+          "theme",
+          `adapted color "${key}" must be "${value}" after contrast remediation`,
         ),
       );
     }
   }
   const added = Object.keys(currentColors).filter((key) => !Object.hasOwn(legacyColors, key));
-  const expectedAdapted = [...ADAPTED_COLOR_KEYS].sort();
+  const expectedAdded = [...ADAPTED_COLOR_KEYS, ...BRIGHT_ANSI_COLOR_KEYS].sort();
   const actualAdded = [...added].sort();
-  if (JSON.stringify(actualAdded) !== JSON.stringify(expectedAdapted)) {
+  if (JSON.stringify(actualAdded) !== JSON.stringify(expectedAdded)) {
     errors.push(
       finding(
         "THM-021",
         "theme",
-        `added color tokens must equal the documented ADAPT set; expected [${expectedAdapted.join(", ")}], found [${actualAdded.join(", ")}]`,
+        `added color tokens must equal the documented Preview ADAPT + Bright ANSI set; expected [${expectedAdded.join(", ")}], found [${actualAdded.join(", ")}]`,
       ),
     );
   }
-  if (JSON.stringify(legacy.tokenColors) !== JSON.stringify(theme.tokenColors)) {
-    errors.push(finding("THM-020", "theme", "legacy tokenColors rules were changed or reordered"));
+  const expectedTokenColors = JSON.parse(JSON.stringify(legacy.tokenColors));
+  for (const rule of expectedTokenColors) {
+    const scopes = Array.isArray(rule.scope) ? rule.scope : [rule.scope];
+    for (const [scope, foreground] of Object.entries(APPROVED_LEGACY_TOKEN_OVERRIDES)) {
+      if (scopes.includes(scope)) rule.settings.foreground = foreground;
+    }
   }
-  if (JSON.stringify(legacy.semanticTokenColors) !== JSON.stringify(theme.semanticTokenColors)) {
+  if (JSON.stringify(expectedTokenColors) !== JSON.stringify(theme.tokenColors)) {
     errors.push(
       finding(
         "THM-020",
         "theme",
-        "legacy semanticTokenColors were changed; keep the validated mapping",
+        "legacy tokenColors changed outside approved contrast overrides or were reordered",
+      ),
+    );
+  }
+  const expectedSemantic = JSON.parse(JSON.stringify(legacy.semanticTokenColors));
+  for (const [selector, foreground] of Object.entries(APPROVED_LEGACY_SEMANTIC_OVERRIDES)) {
+    if (selector === "comment" && typeof expectedSemantic.comment === "object") {
+      expectedSemantic.comment.foreground = foreground;
+    } else {
+      expectedSemantic[selector] = foreground;
+    }
+  }
+  if (JSON.stringify(expectedSemantic) !== JSON.stringify(theme.semanticTokenColors)) {
+    errors.push(
+      finding(
+        "THM-020",
+        "theme",
+        "legacy semanticTokenColors changed outside approved contrast overrides",
       ),
     );
   }
@@ -659,6 +893,8 @@ export function validateThemeExtension(options = {}) {
 
   const themes = validateContributions(manifest, extensionDir, errors, warnings);
   facts.themeLabels = themes.map((theme) => theme.label);
+  const previewStyles = validatePreviewStyles(manifest, extensionDir, errors);
+  facts.previewStylePaths = previewStyles.map((style) => style.path);
 
   if (themes.length === 1) {
     const themeRead = readJson(themes[0].resolved);
@@ -712,6 +948,9 @@ export function validateThemeExtension(options = {}) {
       facts.legacyThemeBlob = LEGACY_THEME_BLOB;
       facts.legacyThemeSha256 = LEGACY_THEME_SHA256;
       facts.adaptedColorKeys = [...ADAPTED_COLOR_KEYS];
+      facts.brightAnsiColorKeys = [...BRIGHT_ANSI_COLOR_KEYS];
+      facts.approvedLegacyColorOverrides = { ...APPROVED_LEGACY_COLOR_OVERRIDES };
+      facts.approvedAdaptedColorOverrides = { ...APPROVED_ADAPTED_COLOR_OVERRIDES };
       validateFileIntegrity(extensionDir, themes[0].resolved, errors);
     }
   }

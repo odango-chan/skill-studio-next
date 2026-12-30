@@ -9,6 +9,7 @@ const vscode = require("vscode");
 
 const EXTENSION_ID = "odango-chan.skill-studio-theme";
 const THEME_LABEL = "SKILL Studio Light";
+const PREVIEW_STYLE_PATH = "./styles/markdown-preview.css";
 // VS Code 1.150 ships the "Dark 2026" theme as its default dark theme.
 const DARK_THEME = "Dark 2026";
 
@@ -61,6 +62,59 @@ exports.run = async function run() {
   assert.equal(themes[0].label, THEME_LABEL);
   assert.equal(themes[0].uiTheme, "vs");
   assert.equal(themes[0].path, "./themes/skill-studio-light-color-theme.json");
+  const previewStyles = extension.packageJSON.contributes?.["markdown.previewStyles"] ?? [];
+  assert.deepEqual(previewStyles, [PREVIEW_STYLE_PATH]);
+
+  const previewStyleFile = path.join(extension.extensionPath, PREVIEW_STYLE_PATH);
+  assert.ok(
+    fs.existsSync(previewStyleFile),
+    "the installed VSIX must contain its Preview stylesheet",
+  );
+  const previewCss = fs.readFileSync(previewStyleFile, "utf8");
+  for (const token of [
+    "--vscode-editor-background",
+    "--vscode-editor-foreground",
+    "--vscode-textLink-foreground",
+    "--vscode-textBlockQuote-background",
+    "--vscode-textCodeBlock-background",
+    "--vscode-list-hoverBackground",
+    "--vscode-terminal-ansiMagenta",
+    "--vscode-terminal-ansiGreen",
+    "--vscode-terminal-ansiYellow",
+    "--vscode-terminal-ansiBlue",
+    "--vscode-terminal-ansiCyan",
+  ]) {
+    assert.ok(previewCss.includes(token), `Preview CSS must consume ${token}`);
+  }
+  const tableHeaderRule =
+    previewCss.match(/table:not\(\.frontmatter\)\s+thead th\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(
+    tableHeaderRule,
+    /var\(--vscode-focusBorder\) 6%/,
+    "table header must use the native chat information notice accent tint",
+  );
+  assert.match(tableHeaderRule, /--vscode-agentsChatInput-background/);
+  assert.match(tableHeaderRule, /--vscode-input-background/);
+  assert.ok(previewCss.includes(".hljs-keyword"), "Preview must theme highlight.js token classes");
+  const fixtureContent = fs.readFileSync(
+    path.resolve(__dirname, "../../fixtures/theme-vscode-demo/skill.md"),
+    "utf8",
+  );
+  const fence = String.fromCharCode(96).repeat(3);
+  assert.ok(fixtureContent.includes(`${fence}yaml`), "Preview fixture must include YAML code");
+  assert.ok(fixtureContent.includes(`${fence}python`), "Preview fixture must include Python code");
+
+  for (const layoutRule of [
+    "grid-template-columns: repeat(var(--md-table-column-count), minmax(84px, auto))",
+    "grid-template-columns: subgrid",
+    "grid-column: 1 / -1",
+    "--md-table-column-count: 8",
+  ]) {
+    assert.ok(
+      previewCss.includes(layoutRule),
+      `Preview CSS must include table layout rule: ${layoutRule}`,
+    );
+  }
 
   const installedThemeFile = path.join(extension.extensionPath, themes[0].path);
   assert.ok(
@@ -76,6 +130,23 @@ exports.run = async function run() {
   );
   assert.ok(Array.isArray(theme.tokenColors) && theme.tokenColors.length > 0);
   assert.equal(theme.semanticHighlighting, true);
+
+  const previewFile = path.resolve(__dirname, "../../fixtures/theme-vscode-demo/skill.md");
+  assert.ok(fs.existsSync(previewFile), "the Markdown Preview host fixture must exist");
+  const previewDocument = await vscode.workspace.openTextDocument(previewFile);
+  await vscode.commands.executeCommand("markdown.showPreview", previewDocument.uri);
+  const previewViewTypes = new Set([
+    "mainThreadWebview-markdown.preview",
+    "vscode.markdown.preview.editor",
+  ]);
+  await waitFor(
+    () =>
+      vscode.window.tabGroups.all.some((group) =>
+        group.tabs.some((tab) => previewViewTypes.has(tab.input?.viewType)),
+      ),
+    15000,
+    "the built-in Markdown Preview webview to open",
+  );
 
   const configuration = vscode.workspace.getConfiguration();
   const previousGlobalValue = selectedTheme(configuration);

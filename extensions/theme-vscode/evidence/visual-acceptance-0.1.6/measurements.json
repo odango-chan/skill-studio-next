@@ -1,0 +1,801 @@
+[
+    {
+        "name":  "display",
+        "theme":  "all",
+        "value":  [
+                      {
+                          "device":  "\\\\.\\DISPLAY1",
+                          "bounds":  "1920x1200",
+                          "workingArea":  "1920x1140",
+                          "primary":  true
+                      },
+                      {
+                          "device":  "\\\\.\\DISPLAY2",
+                          "bounds":  "3200x1800",
+                          "workingArea":  "3200x1740",
+                          "primary":  false
+                      }
+                  ],
+        "notes":  "DPI-aware display bounds"
+    },
+    {
+        "name":  "extension-details-version-0.1.6",
+        "theme":  "SKILL Studio Light",
+        "value":  true,
+        "notes":  "Extension details page exposes Version 0.1.6"
+    },
+    {
+        "name":  "python-hover-widget",
+        "theme":  "SKILL Studio Light",
+        "value":  true,
+        "notes":  "Pylance class hover tooltip present"
+    },
+    {
+        "name":  "python-completion-widget",
+        "theme":  "SKILL Studio Light",
+        "value":  true,
+        "notes":  "native Suggest list present"
+    },
+    {
+        "name":  "explorer-focus-visible",
+        "theme":  "SKILL Studio Light",
+        "value":  "added-during-acceptance.md",
+        "notes":  "Focused element after Click + DOWN in Explorer"
+    },
+    {
+        "name":  "h1-height-default",
+        "theme":  "SKILL Studio Light",
+        "value":  60,
+        "notes":  "H1 bounding height before user font test"
+    },
+    {
+        "name":  "table0-rects",
+        "theme":  "SKILL Studio Light",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  398,
+                          "width":  1112,
+                          "height":  381
+                      },
+                      {
+                          "x":  590,
+                          "y":  872,
+                          "width":  1112,
+                          "height":  329
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table0-alignment",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "rows":  7,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  370
+                                     },
+                                     {
+                                         "x":  960,
+                                         "width":  376
+                                     },
+                                     {
+                                         "x":  1335,
+                                         "width":  366
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table1-rects",
+        "theme":  "SKILL Studio Light",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  424,
+                          "width":  1112,
+                          "height":  329
+                      },
+                      {
+                          "x":  590,
+                          "y":  845,
+                          "width":  1112,
+                          "height":  525
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table1-alignment",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "rows":  5,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  696,
+                                         "width":  431
+                                     },
+                                     {
+                                         "x":  1126,
+                                         "width":  575
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table2-rects",
+        "theme":  "SKILL Studio Light",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  326,
+                          "width":  1112,
+                          "height":  525
+                      },
+                      {
+                          "x":  590,
+                          "y":  943,
+                          "width":  1112,
+                          "height":  413
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table2-alignment",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "rows":  5,
+                      "columns":  4,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  199
+                                     },
+                                     {
+                                         "x":  789,
+                                         "width":  305
+                                     },
+                                     {
+                                         "x":  1093,
+                                         "width":  304
+                                     },
+                                     {
+                                         "x":  1396,
+                                         "width":  305
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table3-rects",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "x":  590,
+                      "y":  382,
+                      "width":  1112,
+                      "height":  413
+                  },
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table3-alignment",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "rows":  5,
+                      "columns":  8,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  143
+                                     },
+                                     {
+                                         "x":  733,
+                                         "width":  118
+                                     },
+                                     {
+                                         "x":  850,
+                                         "width":  125
+                                     },
+                                     {
+                                         "x":  974,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1079,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1184,
+                                         "width":  121
+                                     },
+                                     {
+                                         "x":  1305,
+                                         "width":  114
+                                     },
+                                     {
+                                         "x":  1418,
+                                         "width":  283
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "h1-height-user-font",
+        "theme":  "SKILL Studio Light",
+        "value":  147,
+        "notes":  "H1 bounding height with Consolas 20"
+    },
+    {
+        "name":  "narrow-eight-column-table",
+        "theme":  "SKILL Studio Light",
+        "value":  {
+                      "window":  "1200x900",
+                      "document":  {
+                                       "x":  444,
+                                       "width":  748
+                                   },
+                      "table":  {
+                                    "x":  464,
+                                    "width":  689,
+                                    "height":  911
+                                },
+                      "maxDataItemRight":  1305
+                  },
+        "notes":  "Narrow Preview table container and widest exposed cell"
+    },
+    {
+        "name":  "code-copy-clipboard",
+        "theme":  "SKILL Studio Light",
+        "value":  true,
+        "notes":  "Clipboard contains the Python fenced code after clicking Copy code block; clipboardCleared=True"
+    },
+    {
+        "name":  "link-navigation",
+        "theme":  "SKILL Studio Light",
+        "value":  true,
+        "notes":  "A table is visible after clicking the internal anchor link"
+    },
+    {
+        "name":  "preview-link-focus",
+        "theme":  "SKILL Studio Light",
+        "value":  "VS Code Markdown extension guide",
+        "notes":  "Keyboard-focused visible Preview link"
+    },
+    {
+        "name":  "python-hover-widget",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  true,
+        "notes":  "Pylance class hover tooltip present"
+    },
+    {
+        "name":  "python-completion-widget",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  true,
+        "notes":  "native Suggest list present"
+    },
+    {
+        "name":  "explorer-focus-visible",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  "added-during-acceptance.md",
+        "notes":  "Focused element after Click + DOWN in Explorer"
+    },
+    {
+        "name":  "h1-height-default",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  60,
+        "notes":  "H1 bounding height before user font test"
+    },
+    {
+        "name":  "table0-rects",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  398,
+                          "width":  1112,
+                          "height":  381
+                      },
+                      {
+                          "x":  590,
+                          "y":  872,
+                          "width":  1112,
+                          "height":  329
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table0-alignment",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "rows":  7,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  370
+                                     },
+                                     {
+                                         "x":  960,
+                                         "width":  376
+                                     },
+                                     {
+                                         "x":  1335,
+                                         "width":  366
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table1-rects",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  424,
+                          "width":  1112,
+                          "height":  329
+                      },
+                      {
+                          "x":  590,
+                          "y":  845,
+                          "width":  1112,
+                          "height":  525
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table1-alignment",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  696,
+                                         "width":  431
+                                     },
+                                     {
+                                         "x":  1126,
+                                         "width":  575
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table2-rects",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  326,
+                          "width":  1112,
+                          "height":  525
+                      },
+                      {
+                          "x":  590,
+                          "y":  943,
+                          "width":  1112,
+                          "height":  413
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table2-alignment",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  4,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  199
+                                     },
+                                     {
+                                         "x":  789,
+                                         "width":  305
+                                     },
+                                     {
+                                         "x":  1093,
+                                         "width":  304
+                                     },
+                                     {
+                                         "x":  1396,
+                                         "width":  305
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table3-rects",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "x":  590,
+                      "y":  382,
+                      "width":  1112,
+                      "height":  413
+                  },
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table3-alignment",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  8,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  143
+                                     },
+                                     {
+                                         "x":  733,
+                                         "width":  118
+                                     },
+                                     {
+                                         "x":  850,
+                                         "width":  125
+                                     },
+                                     {
+                                         "x":  974,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1079,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1184,
+                                         "width":  121
+                                     },
+                                     {
+                                         "x":  1305,
+                                         "width":  114
+                                     },
+                                     {
+                                         "x":  1418,
+                                         "width":  283
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "h1-height-user-font",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  147,
+        "notes":  "H1 bounding height with Consolas 20"
+    },
+    {
+        "name":  "narrow-eight-column-table",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  {
+                      "window":  "1200x900",
+                      "document":  {
+                                       "x":  444,
+                                       "width":  748
+                                   },
+                      "table":  {
+                                    "x":  464,
+                                    "width":  689,
+                                    "height":  911
+                                },
+                      "maxDataItemRight":  1305
+                  },
+        "notes":  "Narrow Preview table container and widest exposed cell"
+    },
+    {
+        "name":  "code-copy-clipboard",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  true,
+        "notes":  "Clipboard contains the Python fenced code after clicking Copy code block; clipboardCleared=True"
+    },
+    {
+        "name":  "link-navigation",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  true,
+        "notes":  "A table is visible after clicking the internal anchor link"
+    },
+    {
+        "name":  "preview-link-focus",
+        "theme":  "Dark 2026 (built-in host theme)",
+        "value":  "VS Code Markdown extension guide",
+        "notes":  "Keyboard-focused visible Preview link"
+    },
+    {
+        "name":  "python-hover-widget",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  true,
+        "notes":  "Pylance class hover tooltip present"
+    },
+    {
+        "name":  "python-completion-widget",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  true,
+        "notes":  "native Suggest list present"
+    },
+    {
+        "name":  "explorer-focus-visible",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  "added-during-acceptance.md",
+        "notes":  "Focused element after Click + DOWN in Explorer"
+    },
+    {
+        "name":  "h1-height-default",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  60,
+        "notes":  "H1 bounding height before user font test"
+    },
+    {
+        "name":  "table0-rects",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  398,
+                          "width":  1112,
+                          "height":  381
+                      },
+                      {
+                          "x":  590,
+                          "y":  872,
+                          "width":  1112,
+                          "height":  329
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table0-alignment",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "rows":  7,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  370
+                                     },
+                                     {
+                                         "x":  960,
+                                         "width":  376
+                                     },
+                                     {
+                                         "x":  1335,
+                                         "width":  366
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table1-rects",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  424,
+                          "width":  1112,
+                          "height":  329
+                      },
+                      {
+                          "x":  590,
+                          "y":  845,
+                          "width":  1112,
+                          "height":  525
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table1-alignment",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  3,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  696,
+                                         "width":  431
+                                     },
+                                     {
+                                         "x":  1126,
+                                         "width":  575
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table2-rects",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  [
+                      {
+                          "x":  590,
+                          "y":  326,
+                          "width":  1112,
+                          "height":  525
+                      },
+                      {
+                          "x":  590,
+                          "y":  943,
+                          "width":  1112,
+                          "height":  413
+                      }
+                  ],
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table2-alignment",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  4,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  199
+                                     },
+                                     {
+                                         "x":  789,
+                                         "width":  305
+                                     },
+                                     {
+                                         "x":  1093,
+                                         "width":  304
+                                     },
+                                     {
+                                         "x":  1396,
+                                         "width":  305
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "table3-rects",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "x":  590,
+                      "y":  382,
+                      "width":  1112,
+                      "height":  413
+                  },
+        "notes":  "Table rectangles at default 1875x1125 viewport"
+    },
+    {
+        "name":  "table3-alignment",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "rows":  5,
+                      "columns":  8,
+                      "header":  [
+                                     {
+                                         "x":  591,
+                                         "width":  143
+                                     },
+                                     {
+                                         "x":  733,
+                                         "width":  118
+                                     },
+                                     {
+                                         "x":  850,
+                                         "width":  125
+                                     },
+                                     {
+                                         "x":  974,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1079,
+                                         "width":  106
+                                     },
+                                     {
+                                         "x":  1184,
+                                         "width":  121
+                                     },
+                                     {
+                                         "x":  1305,
+                                         "width":  114
+                                     },
+                                     {
+                                         "x":  1418,
+                                         "width":  283
+                                     }
+                                 ],
+                      "mismatches":  0,
+                      "aligned":  true
+                  },
+        "notes":  "Header/body shared column X and width check from the accessibility tree"
+    },
+    {
+        "name":  "h1-height-user-font",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  147,
+        "notes":  "H1 bounding height with Consolas 20"
+    },
+    {
+        "name":  "narrow-eight-column-table",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  {
+                      "window":  "1200x900",
+                      "document":  {
+                                       "x":  444,
+                                       "width":  748
+                                   },
+                      "table":  {
+                                    "x":  464,
+                                    "width":  689,
+                                    "height":  911
+                                },
+                      "maxDataItemRight":  1305
+                  },
+        "notes":  "Narrow Preview table container and widest exposed cell"
+    },
+    {
+        "name":  "code-copy-clipboard",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  true,
+        "notes":  "Clipboard contains the Python fenced code after clicking Copy code block; clipboardCleared=True"
+    },
+    {
+        "name":  "link-navigation",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  true,
+        "notes":  "A table is visible after clicking the internal anchor link"
+    },
+    {
+        "name":  "preview-link-focus",
+        "theme":  "Default High Contrast (built-in host theme)",
+        "value":  "VS Code Markdown extension guide",
+        "notes":  "Keyboard-focused visible Preview link"
+    }
+]

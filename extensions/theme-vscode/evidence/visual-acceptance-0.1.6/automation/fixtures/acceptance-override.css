@@ -1,0 +1,16 @@
+/*
+ * User stylesheet for the markdown.styles override check.
+ * These deliberately unusual colors must override the extension preview skin
+ * if VS Code loads user Markdown styles after contributed preview styles.
+ */
+h1 {
+  color: #b00020;
+}
+
+h2 {
+  color: #0057b8;
+}
+
+blockquote {
+  background-color: #fff3cd;
+}
