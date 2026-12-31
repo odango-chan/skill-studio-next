@@ -768,13 +768,35 @@ describe("Explorer API v1 · R4 real declaration/Lock read to public projection"
       id: "mismatch-demo",
       source: { type: "upload", upload: "a-different-source" },
     };
+    const unlockedDeclaration = {
+      id: "unlocked-demo",
+      kind: "tool-catalog",
+      source: { type: "upload", upload: "unlocked-demo" },
+    };
+    const kindDeclaration = {
+      id: "kind-demo",
+      kind: "tool-catalog",
+      source: { type: "upload", upload: "kind-demo" },
+    };
+    const kindEntry = {
+      ...readyEntry,
+      id: "kind-demo",
+      kind: "schema-bundle",
+      source: kindDeclaration.source,
+    };
 
     const report = await readDependencies({
       projectPath,
-      dependencies: [...declarations, gitDeclaration, mismatchDeclaration],
+      dependencies: [
+        ...declarations,
+        gitDeclaration,
+        mismatchDeclaration,
+        unlockedDeclaration,
+        kindDeclaration,
+      ],
       dependencyLock: {
         ...lock,
-        entries: [...lock.entries, gitEntry, mismatchEntry],
+        entries: [...lock.entries, gitEntry, mismatchEntry, kindEntry],
       },
     });
     expect(report.configInvalid).toBe(false);
@@ -801,6 +823,12 @@ describe("Explorer API v1 · R4 real declaration/Lock read to public projection"
     expect(byAlias.get("mismatch-demo")?.status).toBe("INVALID_PROJECT");
     expect(byAlias.get("mismatch-demo")?.diagnosticCode).toBe("LOCK_SOURCE_MISMATCH");
     expect(byAlias.get("mismatch-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("unlocked-demo")?.status).toBe("BLOCKED");
+    expect(byAlias.get("unlocked-demo")?.diagnosticCode).toBe("DEPENDENCY_UNLOCKED");
+    expect(byAlias.get("unlocked-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("kind-demo")?.status).toBe("INVALID_PROJECT");
+    expect(byAlias.get("kind-demo")?.diagnosticCode).toBe("LOCK_SOURCE_MISMATCH");
+    expect(byAlias.get("kind-demo")?.snapshotUri).toBeUndefined();
     expect(byAlias.get("ready-demo")?.diagnosticCode).toBeUndefined();
   });
 
