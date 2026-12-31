@@ -91,6 +91,29 @@ exports.run = async function run() {
     undefined,
     "A1 must not declare an extensionPack",
   );
+  const itemMenus = contributes.menus?.["view/item/context"] ?? [];
+  assert.equal(
+    itemMenus.some((entry) => String(entry.when).includes("viewItem =~")),
+    false,
+    "A1 menus must use exact context values, not broad prefix regexes",
+  );
+  assert.ok(
+    itemMenus.some(
+      (entry) =>
+        entry.command === "skillPackageExplorer.open" &&
+        entry.when === "view == skillPackageExplorer.skills && viewItem == packageResourceFile",
+    ),
+    "Open must be contributed only for packageResourceFile",
+  );
+  assert.ok(
+    itemMenus.some(
+      (entry) =>
+        entry.command === "skillPackageExplorer.inspectSkill" &&
+        String(entry.when).includes("viewItem == skillPackage") &&
+        String(entry.when).includes("viewItem == diagnosticLink"),
+    ),
+    "Inspect Skill must be contributed for exact skillPackage/diagnosticLink nodes",
+  );
   facts.views = viewIds;
   facts.activityBarContainer = "skillPackageExplorer";
 
@@ -442,6 +465,7 @@ exports.run = async function run() {
 
   await settle();
   assert.equal(skillsProvider.getChildren().length, 1);
+  assert.equal(packageRootItem().contextValue, "projectRoot");
   assert.equal(
     packageRootItem().collapsibleState,
     vscode.TreeItemCollapsibleState.Expanded,
@@ -459,8 +483,28 @@ exports.run = async function run() {
   assert.equal(alphaLabels.includes("Other"), false, "the synthetic Other group must be gone");
   const alphaChildren = skillChildren();
   assert.equal(
+    firstSkillItem().contextValue,
+    "skillPackage",
+    "a READY Skill node must use the exact skillPackage context value",
+  );
+  assert.ok(firstSkillItem().resourceUri, "a Skill node must expose a TreeItem.resourceUri");
+  assert.equal(
+    path.relative(
+      path.join(fs.realpathSync.native(folder.uri.fsPath), "skills", "alpha"),
+      firstSkillItem().resourceUri.fsPath,
+    ),
+    "",
+    "the READY Skill resourceUri must be the real Skill directory",
+  );
+  const resolvedSkillDirectory = await api.resolveResource(firstSkillItem().resourceUri);
+  assert.equal(resolvedSkillDirectory?.isDirectory, true);
+  assert.equal(resolvedSkillDirectory?.kind, "Other");
+  assert.equal(resolvedSkillDirectory?.relativePath, "skills/alpha");
+  assert.equal(resolvedSkillDirectory?.packageUri.toString(), folder.uri.toString());
+  assert.equal(
     requireChild(alphaChildren, "SKILL.md", "alpha").contextValue,
-    "skillPackageExplorer.skillEntry",
+    "packageResourceFile",
+    "SKILL.md is an ordinary openable package resource file",
   );
   for (const label of ["other", "references", "schemas", "scripts", "tests"]) {
     const item = requireChild(alphaChildren, label, "alpha");
@@ -468,7 +512,7 @@ exports.run = async function run() {
     assert.equal(item.payload.isDirectory, true, `${label} must be a directory resource`);
     assert.equal(
       item.contextValue,
-      "skillPackageExplorer.directory",
+      "packageDirectory",
       `${label} must use the directory context value`,
     );
     assert.equal(
@@ -483,7 +527,7 @@ exports.run = async function run() {
     ["guide.md", "linked-internal", "linked-unverifiable"],
     "links must attach to the closest rendered directory",
   );
-  assert.equal(linkItem().contextValue, "skillPackageExplorer.link");
+  assert.equal(linkItem().contextValue, "diagnosticLink");
   assert.equal(requireChild(referenceItems(), "guide.md", "references").payload.type, "resource");
   assert.deepEqual(
     labelsOf(skillsProvider.getChildren(requireChild(alphaChildren, "other", "alpha"))),
@@ -546,7 +590,7 @@ exports.run = async function run() {
   ]) {
     assert.equal(item.payload.type, "resource", `${label} must be a resource node`);
     assert.equal(item.payload.isDirectory, true, `${label} must be a directory resource`);
-    assert.equal(item.contextValue, "skillPackageExplorer.directory");
+    assert.equal(item.contextValue, "packageDirectory");
     assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   }
   assert.deepEqual(labelsOf(skillsProvider.getChildren(libItem)), ["generated", "project_util.py"]);
@@ -562,7 +606,7 @@ exports.run = async function run() {
   // linked-skill stays a Project-level diagnostic link, not a resource/Skill.
   const linkedSkillItem = requireChild(packageChildren(), "linked-skill", "Project");
   assert.equal(linkedSkillItem.payload.type, "link");
-  assert.equal(linkedSkillItem.contextValue, "skillPackageExplorer.link");
+  assert.equal(linkedSkillItem.contextValue, "diagnosticLink");
   facts.treeShape = {
     projectChildren: projectLabels.length,
     alphaChildren: alphaLabels.length,

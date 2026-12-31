@@ -225,6 +225,20 @@ export class PackageExplorerService implements vscode.Disposable {
     return await this.coordinator.ensureSnapshot(folder);
   }
 
+  /**
+   * Re-read this Project's current Folder-scoped dependency configuration and
+   * verify every declared snapshot on disk without publishing a tree snapshot.
+   * Navigation and resolution use this to authorise against current bytes
+   * instead of trusting a cached tree projection.
+   */
+  async readDependenciesForFolder(
+    folder: vscode.WorkspaceFolder,
+  ): Promise<ScannedDependencyReport | undefined> {
+    if (this.disposed || !isLocalFileWorkspaceFolder(folder)) return undefined;
+    if (this.findFolderByKey(folder.uri.toString()) !== folder) return undefined;
+    return await this.readDependenciesSafe(folder, readFolderConfiguration(folder));
+  }
+
   /** Rescan every open folder and wait for every final valid snapshot. */
   async refreshAll(): Promise<void> {
     await Promise.all(this.listFolders().map((folder) => this.refreshFolder(folder)));

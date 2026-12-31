@@ -242,11 +242,25 @@ exports.run = async function run() {
   assert.equal(skillsRoots.length, EXPECTED_FOLDER_COUNT);
   const rootCSkillsRoot = skillsRoots.find((item) => String(item.label) === "root-c-standalone");
   assert.ok(rootCSkillsRoot);
+  assert.equal(rootCSkillsRoot.contextValue, "projectRoot");
   const rootCProjectChildren = skillsProvider.getChildren(rootCSkillsRoot);
   assert.deepEqual(
     labelsOf(rootCProjectChildren),
     ["root-c-standalone"],
     "a standalone-root Project must not duplicate lib/output at the Project root",
+  );
+  const rootCSkill = rootCProjectChildren[0];
+  assert.equal(rootCSkill.contextValue, "skillPackage");
+  assert.ok(rootCSkill.resourceUri, "the standalone-root Skill must expose its public URI");
+  assert.equal(
+    rootCSkill.resourceUri.toString(),
+    rootCFolder.uri.toString(),
+    "standalone-root Skill URI must be the current Folder URI",
+  );
+  assert.equal(
+    await api.resolveResource(rootCFolder.uri),
+    undefined,
+    "the Project root must not be fabricated as an ordinary ResourceInfo",
   );
   const rootCSkillChildren = skillsProvider.getChildren(rootCProjectChildren[0]);
   assert.deepEqual(
@@ -257,7 +271,7 @@ exports.run = async function run() {
   for (const label of ["lib", "output"]) {
     assert.equal(
       requireChild(rootCSkillChildren, label, "root-c Skill").contextValue,
-      "skillPackageExplorer.directory",
+      "packageDirectory",
     );
   }
   facts.standaloneDiscovery = {
@@ -343,7 +357,7 @@ exports.run = async function run() {
   for (const item of [rootNLib, rootNOutput]) {
     assert.equal(item.payload.type, "resource", "root-n lib/output must be resource nodes");
     assert.equal(item.payload.isDirectory, true, "root-n lib/output must be directories");
-    assert.equal(item.contextValue, "skillPackageExplorer.directory");
+    assert.equal(item.contextValue, "packageDirectory");
     assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
   }
   assert.deepEqual(labelsOf(skillsProvider.getChildren(rootNLib)), [
@@ -398,6 +412,36 @@ exports.run = async function run() {
     6,
     "every incomplete Skill directory is still a directory resource",
   );
+  const incompleteProjectTree = skillsRoots.find(
+    (item) => String(item.label) === "root-e-incomplete",
+  );
+  assert.ok(incompleteProjectTree, "root-e must be present in the Skills view");
+  const incompleteSkillItems = skillsProvider.getChildren(incompleteProjectTree);
+  assert.equal(
+    incompleteSkillItems.length,
+    6,
+    "each incomplete configured-root Skill must be displayed",
+  );
+  for (const item of incompleteSkillItems) {
+    assert.equal(
+      item.contextValue,
+      "skillPackage",
+      "READY and INCOMPLETE Skills must both use skillPackage",
+    );
+    assert.ok(item.resourceUri, "every INCOMPLETE Skill must expose its directory URI");
+    assert.equal(
+      path.relative(
+        path.join(
+          fs.realpathSync.native(incompleteFolder.uri.fsPath),
+          "skills",
+          String(item.label),
+        ),
+        item.resourceUri.fsPath,
+      ),
+      "",
+      "an INCOMPLETE Skill URI must be its real directory",
+    );
+  }
   facts.incompleteSkillCount = incompleteSnapshot?.package.skills.length;
   facts.incompleteResourceCount = incompleteResources.length;
 
@@ -669,7 +713,7 @@ exports.run = async function run() {
     );
     const diagnosticItem = rootChildren[0];
     assert.equal(diagnosticItem.payload.type, "status");
-    assert.equal(diagnosticItem.contextValue, "skillPackageExplorer.status");
+    assert.equal(diagnosticItem.contextValue, "status");
     assert.ok(
       String(diagnosticItem.label).includes(expectedDiagnostic),
       `${name} diagnostic must include ${expectedDiagnostic}, got ${String(diagnosticItem.label)}`,
@@ -688,6 +732,7 @@ exports.run = async function run() {
 
   // root-h stays a normal alias list with READY/BLOCKED/CORRUPT states.
   const rootHItem = requireChild(dependencyRoots, "root-h-dependencies", "Dependencies view");
+  assert.equal(rootHItem.contextValue, "projectRoot");
   assert.equal(String(rootHItem.description).includes("INVALID_PROJECT"), false);
   assert.equal(String(rootHItem.description).includes("PARTIAL"), true);
   const rootHDependencyItems = dependenciesProvider.getChildren(rootHItem);
@@ -696,18 +741,136 @@ exports.run = async function run() {
     ["ready-demo", "blocked-demo", "corrupt-demo"],
     "root-h must show its three declared dependency aliases only",
   );
-  for (const item of rootHDependencyItems) {
-    assert.equal(String(item.description), "schema-bundle", "alias description is the kind");
-  }
+  const blockedItem = requireChild(rootHDependencyItems, "blocked-demo", "root-h dependencies");
+  const corruptItem = requireChild(rootHDependencyItems, "corrupt-demo", "root-h dependencies");
   const readyItem = requireChild(rootHDependencyItems, "ready-demo", "root-h dependencies");
+  assert.equal(readyItem.contextValue, "dependencyReady");
+  assert.equal(blockedItem.contextValue, "dependencyBlocked");
+  assert.equal(corruptItem.contextValue, "dependencyCorrupt");
+  assert.equal(String(readyItem.description), "READY · schema-bundle");
+  assert.equal(String(blockedItem.description), "BLOCKED · schema-bundle");
+  assert.equal(String(corruptItem.description), "CORRUPT · schema-bundle");
+  assert.deepEqual(dependenciesProvider.getChildren(blockedItem), []);
+  assert.deepEqual(dependenciesProvider.getChildren(corruptItem), []);
   const readyChildren = dependenciesProvider.getChildren(readyItem);
-  assert.equal(String(readyChildren[0].label), "READY");
-  const snapshotFiles = readyChildren.filter((item) => item.payload.type === "dependencyFile");
-  assert.deepEqual(labelsOf(snapshotFiles), ["schemas/a.json", "schemas/z.json"]);
+  const snapshotRootRelative = `.skill-studio/dependencies/${GOLDEN_DIGEST.slice("sha256:".length)}`;
+  assert.equal(readyChildren.length, 1);
+  const snapshotRootItem = readyChildren[0];
+  assert.equal(String(snapshotRootItem.label), snapshotRootRelative);
+  assert.equal(snapshotRootItem.contextValue, "dependencySnapshotDirectory");
+  assert.equal(snapshotRootItem.payload.type, "dependencySnapshotDirectory");
+  const snapshotSchemas = requireChild(
+    dependenciesProvider.getChildren(snapshotRootItem),
+    "schemas",
+    "READY snapshot root",
+  );
+  assert.equal(snapshotSchemas.contextValue, "dependencySnapshotDirectory");
+  const snapshotFiles = dependenciesProvider.getChildren(snapshotSchemas);
+  assert.deepEqual(labelsOf(snapshotFiles), ["a.json", "z.json"]);
+  for (const fileItem of snapshotFiles) {
+    assert.equal(fileItem.contextValue, "dependencySnapshotFile");
+    assert.equal(fileItem.payload.type, "dependencySnapshotFile");
+    assert.ok(fileItem.resourceUri, "snapshot file nodes must expose their real resourceUri");
+  }
+  const snapshotFileItem = requireChild(snapshotFiles, "a.json", "READY snapshot schemas");
+  const snapshotOldItem = requireChild(snapshotFiles, "z.json", "READY snapshot schemas");
+  const resolvedSnapshotFile = await api.resolveResource(snapshotFileItem.resourceUri);
+  assert.equal(resolvedSnapshotFile?.kind, "Other");
+  assert.equal(resolvedSnapshotFile?.isDirectory, false);
+  assert.equal(
+    resolvedSnapshotFile?.relativePath,
+    `${snapshotRootRelative}/schemas/a.json`,
+    "resolveResource must return the Project-relative snapshot file path",
+  );
+  assert.equal(
+    resolvedSnapshotFile?.packageUri.toString(),
+    byName.get("root-h-dependencies").packageUri.toString(),
+  );
+  assert.equal(
+    await api.resolveResource(snapshotRootItem.resourceUri),
+    undefined,
+    "a snapshot directory is not a public snapshot file ResourceInfo",
+  );
+
+  await vscode.commands.executeCommand("skillPackageExplorer.open", snapshotFileItem);
+  const snapshotFileAbsolute = snapshotFileItem.resourceUri.fsPath;
+  await waitFor(
+    () => vscode.window.activeTextEditor?.document.uri.fsPath === snapshotFileAbsolute,
+    15000,
+    "the READY snapshot file to open in the native editor",
+  );
+  await vscode.commands.executeCommand("skillPackageExplorer.open", snapshotRootItem);
+  assert.equal(
+    vscode.window.activeTextEditor?.document.uri.fsPath,
+    snapshotFileAbsolute,
+    "a snapshot directory must not call showTextDocument",
+  );
+  assert.equal(
+    await vscode.commands.executeCommand("skillPackageExplorer.copyRelativePath", snapshotRootItem),
+    snapshotRootRelative,
+    "Copy Relative Path on a snapshot directory must use the Workspace Folder root",
+  );
+  assert.equal(
+    await vscode.commands.executeCommand("skillPackageExplorer.copyRelativePath", snapshotSchemas),
+    `${snapshotRootRelative}/schemas`,
+    "Copy Relative Path on a nested snapshot directory must keep the full path",
+  );
+  assert.equal(
+    await vscode.commands.executeCommand("skillPackageExplorer.copyRelativePath", snapshotFileItem),
+    `${snapshotRootRelative}/schemas/a.json`,
+    "Copy Relative Path on a snapshot file must keep the full path",
+  );
+  await vscode.commands.executeCommand("skillPackageExplorer.reveal", snapshotRootItem);
+  await vscode.commands.executeCommand("skillPackageExplorer.reveal", snapshotFileItem);
+
+  const originalSnapshotBytes = fs.readFileSync(snapshotFileAbsolute);
+  const clipboardSentinel = "snapshot-revalidation-sentinel";
+  await vscode.env.clipboard.writeText(clipboardSentinel);
+  try {
+    fs.appendFileSync(snapshotFileAbsolute, "tampered", "utf8");
+    await vscode.commands.executeCommand("skillPackageExplorer.open", snapshotOldItem);
+    assert.equal(
+      vscode.window.activeTextEditor?.document.uri.fsPath,
+      snapshotFileAbsolute,
+      "a tampered snapshot must not open through an old tree node",
+    );
+    assert.equal(
+      await vscode.commands.executeCommand(
+        "skillPackageExplorer.copyRelativePath",
+        snapshotOldItem,
+      ),
+      undefined,
+      "a tampered snapshot must not write Clipboard through an old tree node",
+    );
+    assert.equal(await vscode.env.clipboard.readText(), clipboardSentinel);
+    const tamperedDependency = (
+      await api.getDependencies(byName.get("root-h-dependencies").packageUri)
+    ).find((entry) => entry.alias === "ready-demo");
+    assert.equal(tamperedDependency?.status, "CORRUPT");
+    assert.equal(tamperedDependency?.diagnosticCode, "LOCKED_SNAPSHOT_CORRUPT");
+    assert.equal(tamperedDependency?.snapshotUri, undefined);
+  } finally {
+    fs.writeFileSync(snapshotFileAbsolute, originalSnapshotBytes);
+    await api.refresh();
+    await waitFor(
+      () =>
+        integration.service
+          .getSnapshot(rootHFolder.uri.toString())
+          ?.dependencies.dependencies.find((entry) => entry.alias === "ready-demo")?.status ===
+        "READY",
+      15000,
+      "the restored READY snapshot to verify again",
+    );
+  }
   // root-m has no alias nodes at all; root-i/j roots are handled above.
   facts.dependencyTreeNodes = {
     rootHAliases: labelsOf(rootHDependencyItems),
-    rootHSnapshotFiles: labelsOf(snapshotFiles),
+    rootHSnapshotFiles: snapshotFiles.map((item) => item.resourceUri.fsPath),
+    snapshotCopies: [
+      snapshotRootRelative,
+      `${snapshotRootRelative}/schemas`,
+      `${snapshotRootRelative}/schemas/a.json`,
+    ],
     invalidProjectRoots: invalidProjectRoots.map(([name]) => name),
   };
 
@@ -721,8 +884,17 @@ exports.run = async function run() {
     originalAppendLine(line);
   };
   try {
-    await vscode.commands.executeCommand("skillPackageExplorer.inspectDependency", readyItem);
-    await vscode.commands.executeCommand("skillPackageExplorer.inspectDependency", rootHItem);
+    const freshRootHItem = requireChild(
+      dependenciesProvider.getChildren(),
+      "root-h-dependencies",
+      "Dependencies view after snapshot restore",
+    );
+    const freshReadyItem = requireChild(
+      dependenciesProvider.getChildren(freshRootHItem),
+      "ready-demo",
+      "root-h dependencies after snapshot restore",
+    );
+    await vscode.commands.executeCommand("skillPackageExplorer.inspectDependency", freshReadyItem);
   } finally {
     channel.appendLine = originalAppendLine;
   }

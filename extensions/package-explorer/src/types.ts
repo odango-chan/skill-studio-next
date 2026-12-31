@@ -51,17 +51,25 @@ export type ResourceKind = "SkillEntry" | "Reference" | "Script" | "Schema" | "O
 /** Read-only dependency state. */
 export type DependencyStatus = "READY" | "BLOCKED" | "CORRUPT" | "INVALID_PROJECT";
 
+/** Single runtime vocabulary of public API error codes. */
+export const EXPLORER_ERROR_CODES = [
+  "NO_WORKSPACE",
+  "OUTSIDE_WORKSPACE",
+  "UNSUPPORTED_SCHEME",
+  "NOT_FOUND",
+  "NOT_READABLE",
+  "INVALID_PACKAGE",
+  "PROJECT_CONFIG_INVALID",
+  "LOCKED_SNAPSHOT_MISSING",
+  "LOCKED_SNAPSHOT_CORRUPT",
+] as const;
+
 /** Public error codes of the versioned API. */
-export type ExplorerErrorCode =
-  | "NO_WORKSPACE"
-  | "OUTSIDE_WORKSPACE"
-  | "UNSUPPORTED_SCHEME"
-  | "NOT_FOUND"
-  | "NOT_READABLE"
-  | "INVALID_PACKAGE"
-  | "PROJECT_CONFIG_INVALID"
-  | "LOCKED_SNAPSHOT_MISSING"
-  | "LOCKED_SNAPSHOT_CORRUPT";
+export type ExplorerErrorCode = (typeof EXPLORER_ERROR_CODES)[number];
+
+export function isExplorerErrorCode(value: string): value is ExplorerErrorCode {
+  return (EXPLORER_ERROR_CODES as readonly string[]).includes(value);
+}
 
 /**
  * Dependency diagnostics use the old Studio resolver vocabulary so the
@@ -76,16 +84,23 @@ export type ExplorerErrorCode =
  * decision in the round-2 report; the public field remains optional and is
  * omitted when no diagnostic applies.
  */
-export type DependencyDiagnosticCode =
-  | "DEPENDENCY_UNLOCKED"
-  | "GIT_REVISION_NOT_PINNED"
-  | "LOCKED_SNAPSHOT_MISSING"
-  | "LOCKED_SNAPSHOT_CORRUPT"
-  | "LOCK_SOURCE_MISMATCH"
-  | "ORPHAN_LOCK"
-  | "DUPLICATE_DEPENDENCY_ID"
-  | "DEPENDENCY_LOCK_INVALID"
-  | "PROJECT_CONFIG_INVALID";
+export const DEPENDENCY_DIAGNOSTIC_CODES = [
+  "DEPENDENCY_UNLOCKED",
+  "GIT_REVISION_NOT_PINNED",
+  "LOCKED_SNAPSHOT_MISSING",
+  "LOCKED_SNAPSHOT_CORRUPT",
+  "LOCK_SOURCE_MISMATCH",
+  "ORPHAN_LOCK",
+  "DUPLICATE_DEPENDENCY_ID",
+  "DEPENDENCY_LOCK_INVALID",
+  "PROJECT_CONFIG_INVALID",
+] as const;
+
+export type DependencyDiagnosticCode = (typeof DEPENDENCY_DIAGNOSTIC_CODES)[number];
+
+export function isDependencyDiagnosticCode(value: string): value is DependencyDiagnosticCode {
+  return (DEPENDENCY_DIAGNOSTIC_CODES as readonly string[]).includes(value);
+}
 
 /**
  * Package level state shown by the Skills view (FD-A-01 §3.6).

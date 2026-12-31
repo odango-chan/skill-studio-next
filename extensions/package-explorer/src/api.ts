@@ -24,8 +24,12 @@ import {
   walkControlledPath,
 } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
+import {
+  findSnapshotTarget,
+  isSnapshotStorePath,
+  snapshotRootRelativePath,
+} from "./snapshot-targets";
 import type {
-  DependencyDiagnosticCode,
   DependencyInfo,
   ExplorerApiV1,
   ExplorerChange,
@@ -37,35 +41,14 @@ import type {
   ScannedDependency,
   ScannedResource,
 } from "./types";
-import { API_VERSION, ExplorerError, isExplorerErrorValue } from "./types";
+import {
+  API_VERSION,
+  ExplorerError,
+  isDependencyDiagnosticCode,
+  isExplorerErrorCode,
+  isExplorerErrorValue,
+} from "./types";
 import { localFileWorkspaceFolders } from "./workspace-scope";
-
-const EXPLORER_ERROR_CODES: ReadonlySet<string> = new Set<ExplorerErrorCode>([
-  "NO_WORKSPACE",
-  "OUTSIDE_WORKSPACE",
-  "UNSUPPORTED_SCHEME",
-  "NOT_FOUND",
-  "NOT_READABLE",
-  "INVALID_PACKAGE",
-  "PROJECT_CONFIG_INVALID",
-  "LOCKED_SNAPSHOT_MISSING",
-  "LOCKED_SNAPSHOT_CORRUPT",
-]);
-
-const DEPENDENCY_DIAGNOSTIC_CODES: ReadonlySet<string> = new Set<DependencyDiagnosticCode>([
-  "DEPENDENCY_UNLOCKED",
-  "GIT_REVISION_NOT_PINNED",
-  "LOCKED_SNAPSHOT_MISSING",
-  "LOCKED_SNAPSHOT_CORRUPT",
-  "LOCK_SOURCE_MISMATCH",
-  "ORPHAN_LOCK",
-  "DUPLICATE_DEPENDENCY_ID",
-  "DEPENDENCY_LOCK_INVALID",
-  "PROJECT_CONFIG_INVALID",
-]);
-
-const SNAPSHOT_DIRECTORY_NAME = ".skill-studio";
-const SNAPSHOT_STORE_DIRECTORY = "dependencies";
 
 interface FolderMatch {
   readonly folder: vscode.WorkspaceFolder;
@@ -153,13 +136,11 @@ async function resolveProjectFolder(
 }
 
 function toExplorerErrorCode(code: string): ExplorerErrorCode {
-  return EXPLORER_ERROR_CODES.has(code) ? (code as ExplorerErrorCode) : "INVALID_PACKAGE";
+  return isExplorerErrorCode(code) ? code : "INVALID_PACKAGE";
 }
 
-function toDependencyDiagnosticCode(code: string): DependencyDiagnosticCode {
-  return DEPENDENCY_DIAGNOSTIC_CODES.has(code)
-    ? (code as DependencyDiagnosticCode)
-    : "DEPENDENCY_LOCK_INVALID";
+function toDependencyDiagnosticCode(code: string) {
+  return isDependencyDiagnosticCode(code) ? code : "DEPENDENCY_LOCK_INVALID";
 }
 
 function toErrorShape(diagnostic: ScanDiagnostic | null): ExplorerErrorShape | null {
@@ -240,12 +221,7 @@ export function toResourceInfo(snapshot: FolderSnapshot, resource: ScannedResour
 
 function snapshotDirectoryUri(snapshot: FolderSnapshot, digest: string): vscode.Uri {
   return vscode.Uri.file(
-    path.join(
-      snapshot.package.physicalRoot,
-      SNAPSHOT_DIRECTORY_NAME,
-      SNAPSHOT_STORE_DIRECTORY,
-      digest.slice("sha256:".length),
-    ),
+    path.join(snapshot.package.physicalRoot, ...snapshotRootRelativePath(digest).split("/")),
   );
 }
 
@@ -266,37 +242,6 @@ function toDependencyInfo(snapshot: FolderSnapshot, dependency: ScannedDependenc
     ...(diagnosticCode === undefined ? {} : { diagnosticCode }),
     ...(diagnostic === null ? {} : { diagnosticMessage: diagnostic.message }),
   };
-}
-
-function findReadySnapshotResource(
-  snapshot: FolderSnapshot,
-  relativePath: string,
-): ResourceInfo | undefined {
-  for (const dependency of snapshot.dependencies.dependencies) {
-    if (dependency.status !== "READY" || dependency.snapshotDigest === null) continue;
-    const digest = dependency.snapshotDigest.slice("sha256:".length);
-    const base = `${SNAPSHOT_DIRECTORY_NAME}/${SNAPSHOT_STORE_DIRECTORY}/${digest}`;
-    for (const file of dependency.files) {
-      if (`${base}/${file.path}` !== relativePath) continue;
-      return {
-        uri: vscode.Uri.file(
-          path.join(
-            snapshot.package.physicalRoot,
-            SNAPSHOT_DIRECTORY_NAME,
-            SNAPSHOT_STORE_DIRECTORY,
-            digest,
-            ...file.path.split("/"),
-          ),
-        ),
-        packageUri: snapshot.folder.uri,
-        workspaceUri: snapshot.folder.uri,
-        relativePath,
-        kind: "Other",
-        isDirectory: false,
-      };
-    }
-  }
-  return undefined;
 }
 
 function unsupportedScheme(uri: vscode.Uri): ExplorerError {
@@ -421,7 +366,10 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
         const error = toErrorShape(snapshot.package.error);
         if (error !== null) throw toExplorerError(error);
       }
-      const report = snapshot.dependencies;
+      const report = await service.readDependenciesForFolder(folder);
+      if (report === undefined) {
+        throw outsideWorkspace(projectUri, "The Project is no longer open in the workspace");
+      }
       if (report.configInvalid) {
         throw new ExplorerError(
           "PROJECT_CONFIG_INVALID",
@@ -500,8 +448,26 @@ export function createExplorerApi(service: PackageExplorerService): ExplorerApiV
           candidate.relativePath === relativePath && candidate.isDirectory === isDirectory,
       );
       if (resource !== undefined) return toResourceInfo(snapshot, resource);
-      if (isDirectory) return undefined;
-      return findReadySnapshotResource(snapshot, relativePath);
+      if (!isSnapshotStorePath(relativePath) || isDirectory) return undefined;
+      const freshReport = await service.readDependenciesForFolder(owner.folder);
+      if (freshReport === undefined || freshReport.configInvalid) return undefined;
+      const target = findSnapshotTarget(freshReport, relativePath);
+      if (target === undefined || target.isDirectory) return undefined;
+      // Re-walk the actual file after the fresh digest verification. A link or
+      // removal observed during the check fails closed.
+      const verified = await walkControlledPath(owner.physicalRoot, owner.relativeSegments, {
+        expect: "file",
+        allowMissingFinal: true,
+      });
+      if (!verified.ok || verified.kind !== "file") return undefined;
+      return {
+        uri: vscode.Uri.file(verified.path),
+        packageUri: owner.folder.uri,
+        workspaceUri: owner.folder.uri,
+        relativePath,
+        kind: "Other",
+        isDirectory: false,
+      };
     },
 
     async refresh(): Promise<void> {

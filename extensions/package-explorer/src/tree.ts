@@ -70,17 +70,20 @@ export type ExplorerNodePayload =
       readonly alias: string;
     }
   | {
-      readonly type: "dependencyStatus";
+      readonly type: "dependencySnapshotDirectory";
       readonly folderKey: string;
       readonly generation: number;
       readonly alias: string;
+      readonly snapshotDigest: string;
+      readonly relativePath: string;
     }
   | {
-      readonly type: "dependencyFile";
+      readonly type: "dependencySnapshotFile";
       readonly folderKey: string;
       readonly generation: number;
       readonly alias: string;
-      readonly path: string;
+      readonly snapshotDigest: string;
+      readonly relativePath: string;
     };
 
 /** Tree item that keeps the identity payload used by the commands. */
@@ -162,7 +165,7 @@ function createPackageItem(
   });
   item.id = `${view}:package:${key}`;
   item.iconPath = new vscode.ThemeIcon("package");
-  item.contextValue = "skillPackageExplorer.package";
+  item.contextValue = "projectRoot";
   item.tooltip = new vscode.MarkdownString(
     [
       `**Project** \`${folder.name}\``,
@@ -203,7 +206,7 @@ function createStatusItem(
     generation,
     message,
   });
-  item.contextValue = "skillPackageExplorer.status";
+  item.contextValue = "status";
   item.iconPath =
     severity === "error"
       ? new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"))
@@ -220,7 +223,7 @@ function createLinkItem(folderKey: string, generation: number, link: ScannedLink
     relativePath: link.relativePath,
   });
   item.id = `link:${folderKey}:${link.relativePath}`;
-  item.contextValue = "skillPackageExplorer.link";
+  item.contextValue = "diagnosticLink";
   item.description = `${link.error.code} (not followed)`;
   item.iconPath = new vscode.ThemeIcon("link", new vscode.ThemeColor("errorForeground"));
   item.tooltip = new vscode.MarkdownString(
@@ -250,11 +253,7 @@ function createResourceItem(
     isDirectory: resource.isDirectory,
   });
   item.id = `resource:${folderKey}:${resource.relativePath}`;
-  item.contextValue = resource.isDirectory
-    ? "skillPackageExplorer.directory"
-    : resource.kind === "SkillEntry"
-      ? "skillPackageExplorer.skillEntry"
-      : "skillPackageExplorer.resource";
+  item.contextValue = resource.isDirectory ? "packageDirectory" : "packageResourceFile";
   item.iconPath = resourceIcon(resource.kind, resource.isDirectory);
   item.resourceUri = vscode.Uri.file(resource.path);
   item.description = resource.relativePath;
@@ -358,7 +357,7 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
     const generation = snapshot.generation;
     const items: ExplorerItem[] = [];
     for (const skill of snapshot.package.skills) {
-      items.push(this.skillItem(folderKey, generation, skill));
+      items.push(this.skillItem(snapshot, generation, skill));
     }
     const directoryPaths = directoryPathsOf(snapshot);
     for (const resource of snapshot.package.resources) {
@@ -395,10 +394,11 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
   }
 
   private skillItem(
-    folderKey: string,
+    snapshot: FolderSnapshot,
     generation: number,
     skill: FolderSnapshot["package"]["skills"][number],
   ): ExplorerItem {
+    const folderKey = snapshot.key;
     const item = new ExplorerItem(skill.name, vscode.TreeItemCollapsibleState.Collapsed, {
       type: "skill",
       folderKey,
@@ -406,7 +406,11 @@ export class SkillsTreeProvider implements vscode.TreeDataProvider<ExplorerItem>
       skillName: skill.name,
     });
     item.id = `skill:${folderKey}:${skill.name}`;
-    item.contextValue = "skillPackageExplorer.skill";
+    item.contextValue = "skillPackage";
+    item.resourceUri =
+      snapshot.package.rootMode === "standalone-root"
+        ? snapshot.folder.uri
+        : vscode.Uri.file(skill.path);
     item.iconPath =
       skill.status === "INCOMPLETE"
         ? new vscode.ThemeIcon("warning", new vscode.ThemeColor("problemsWarningIcon.foreground"))
@@ -542,58 +546,134 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
           (candidate) => candidate.alias === payload.alias,
         );
         if (dependency === undefined) return [];
-        const items: ExplorerItem[] = [];
-        const statusItem = new ExplorerItem(
-          dependency.status,
-          vscode.TreeItemCollapsibleState.None,
-          {
-            type: "dependencyStatus",
-            folderKey: snapshot.key,
-            generation: snapshot.generation,
-            alias: payload.alias,
-          },
+        if (dependency.status !== "READY" || dependency.snapshotDigest === null) return [];
+        return [
+          this.snapshotDirectoryItem(
+            snapshot,
+            dependency,
+            snapshotRootRelative(dependency.snapshotDigest),
+            true,
+          ),
+        ];
+      }
+      case "dependencySnapshotDirectory": {
+        const dependency = snapshot.dependencies.dependencies.find(
+          (candidate) =>
+            candidate.alias === payload.alias &&
+            candidate.status === "READY" &&
+            candidate.snapshotDigest === payload.snapshotDigest,
         );
-        statusItem.id = `dependencyStatus:${snapshot.key}:${payload.alias}`;
-        statusItem.contextValue = "skillPackageExplorer.dependencyStatus";
-        statusItem.iconPath = dependencyStatusIcon(dependency.status);
-        statusItem.description = dependency.diagnostic?.code ?? dependency.kind;
-        statusItem.tooltip = new vscode.MarkdownString(
-          [
-            `**${payload.alias}** — ${dependency.status}`,
-            "",
-            dependency.diagnostic === null
-              ? "- Declaration, lock, manifest, files and digest are consistent"
-              : `- ${dependency.diagnostic.code}: ${dependency.diagnostic.message}`,
-          ].join("\n"),
-        );
-        items.push(statusItem);
-        for (const file of dependency.files) {
-          const fileItem = new ExplorerItem(file.path, vscode.TreeItemCollapsibleState.None, {
-            type: "dependencyFile",
-            folderKey: snapshot.key,
-            generation: snapshot.generation,
-            alias: payload.alias,
-            path: file.path,
-          });
-          fileItem.id = `dependencyFile:${snapshot.key}:${payload.alias}:${file.path}`;
-          fileItem.contextValue = "skillPackageExplorer.dependencyFile";
-          fileItem.iconPath = new vscode.ThemeIcon("lock");
-          fileItem.description = `${file.size} B`;
-          fileItem.tooltip = new vscode.MarkdownString(
-            [
-              `**${file.path}**`,
-              "",
-              `- Size: ${file.size} B`,
-              `- SHA-256: \`${file.sha256}\``,
-            ].join("\n"),
-          );
-          items.push(fileItem);
-        }
-        return items;
+        if (dependency === undefined || dependency.snapshotDigest === null) return [];
+        return this.snapshotDirectoryChildren(snapshot, dependency, payload.relativePath);
       }
       default:
         return [];
     }
+  }
+
+  private snapshotDirectoryItem(
+    snapshot: FolderSnapshot,
+    dependency: FolderSnapshot["dependencies"]["dependencies"][number],
+    relativePath: string,
+    isRoot: boolean,
+  ): ExplorerItem {
+    const digest = dependency.snapshotDigest;
+    if (digest === null) throw new Error("A READY dependency must have a snapshot digest");
+    const item = new ExplorerItem(
+      isRoot ? relativePath : path.posix.basename(relativePath),
+      vscode.TreeItemCollapsibleState.Collapsed,
+      {
+        type: "dependencySnapshotDirectory",
+        folderKey: snapshot.key,
+        generation: snapshot.generation,
+        alias: dependency.alias,
+        snapshotDigest: digest,
+        relativePath,
+      },
+    );
+    item.id = `dependencySnapshotDirectory:${snapshot.key}:${relativePath}`;
+    item.contextValue = "dependencySnapshotDirectory";
+    item.resourceUri = vscode.Uri.file(
+      path.join(snapshot.package.physicalRoot, ...relativePath.split("/")),
+    );
+    item.iconPath = new vscode.ThemeIcon("folder");
+    if (isRoot)
+      item.description = `${dependency.files.length} file${dependency.files.length === 1 ? "" : "s"}`;
+    item.tooltip = new vscode.MarkdownString(
+      [`**Snapshot directory**`, "", `- Path: \`${relativePath}\``].join("\n"),
+    );
+    return item;
+  }
+
+  private snapshotDirectoryChildren(
+    snapshot: FolderSnapshot,
+    dependency: FolderSnapshot["dependencies"]["dependencies"][number],
+    relativePath: string,
+  ): ExplorerItem[] {
+    const digest = dependency.snapshotDigest;
+    if (digest === null) return [];
+    const rootRelative = snapshotRootRelative(digest);
+    if (relativePath !== rootRelative && !relativePath.startsWith(`${rootRelative}/`)) return [];
+    const innerPrefix =
+      relativePath === rootRelative ? "" : `${relativePath.slice(rootRelative.length + 1)}/`;
+    const directories = new Set<string>();
+    const directFiles: Array<
+      FolderSnapshot["dependencies"]["dependencies"][number]["files"][number]
+    > = [];
+    for (const file of dependency.files) {
+      if (innerPrefix !== "" && !file.path.startsWith(innerPrefix)) continue;
+      const remainder = file.path.slice(innerPrefix.length);
+      if (remainder === "") continue;
+      const slash = remainder.indexOf("/");
+      if (slash >= 0) directories.add(remainder.slice(0, slash));
+      else directFiles.push(file);
+    }
+    const items: ExplorerItem[] = [];
+    for (const directory of [...directories].sort()) {
+      items.push(
+        this.snapshotDirectoryItem(
+          snapshot,
+          dependency,
+          `${rootRelative}/${innerPrefix}${directory}`,
+          false,
+        ),
+      );
+    }
+    for (const file of directFiles.sort((left, right) =>
+      left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+    )) {
+      const fileRelative = `${rootRelative}/${file.path}`;
+      const item = new ExplorerItem(
+        file.path.slice(innerPrefix.length),
+        vscode.TreeItemCollapsibleState.None,
+        {
+          type: "dependencySnapshotFile",
+          folderKey: snapshot.key,
+          generation: snapshot.generation,
+          alias: dependency.alias,
+          snapshotDigest: digest,
+          relativePath: fileRelative,
+        },
+      );
+      item.id = `dependencySnapshotFile:${snapshot.key}:${fileRelative}`;
+      item.contextValue = "dependencySnapshotFile";
+      item.resourceUri = vscode.Uri.file(
+        path.join(snapshot.package.physicalRoot, ...fileRelative.split("/")),
+      );
+      item.iconPath = new vscode.ThemeIcon("lock");
+      item.description = `${file.size} B`;
+      item.tooltip = new vscode.MarkdownString(
+        [
+          `**${file.path}**`,
+          "",
+          `- Path: \`${fileRelative}\``,
+          `- Size: ${file.size} B`,
+          `- SHA-256: \`${file.sha256}\``,
+        ].join("\n"),
+      );
+      items.push(item);
+    }
+    return items;
   }
 
   private packageChildren(snapshot: FolderSnapshot): ExplorerItem[] {
@@ -628,16 +708,22 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
     }
     const items: ExplorerItem[] = [];
     for (const dependency of dependencies) {
-      const item = new ExplorerItem(dependency.alias, vscode.TreeItemCollapsibleState.Collapsed, {
-        type: "dependency",
-        folderKey,
-        generation,
-        alias: dependency.alias,
-      });
+      const item = new ExplorerItem(
+        dependency.alias,
+        dependency.status === "READY" && dependency.files.length > 0
+          ? vscode.TreeItemCollapsibleState.Collapsed
+          : vscode.TreeItemCollapsibleState.None,
+        {
+          type: "dependency",
+          folderKey,
+          generation,
+          alias: dependency.alias,
+        },
+      );
       item.id = `dependency:${folderKey}:${dependency.alias}`;
-      item.contextValue = "skillPackageExplorer.dependency";
+      item.contextValue = dependencyContextValue(dependency.status);
       item.iconPath = dependencyStatusIcon(dependency.status);
-      item.description = dependency.kind;
+      item.description = `${dependency.status} · ${dependency.kind}`;
       item.tooltip = new vscode.MarkdownString(
         [
           `**Dependency** \`${dependency.alias}\``,
@@ -660,5 +746,22 @@ export class DependenciesTreeProvider implements vscode.TreeDataProvider<Explore
       );
     }
     return items;
+  }
+}
+
+function snapshotRootRelative(snapshotDigest: string): string {
+  return `.skill-studio/dependencies/${snapshotDigest.slice("sha256:".length)}`;
+}
+
+function dependencyContextValue(status: DependencyStatus): string {
+  switch (status) {
+    case "READY":
+      return "dependencyReady";
+    case "BLOCKED":
+      return "dependencyBlocked";
+    case "CORRUPT":
+      return "dependencyCorrupt";
+    default:
+      return "dependencyInvalid";
   }
 }

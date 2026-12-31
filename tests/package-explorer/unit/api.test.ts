@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
 
 import { createExplorerApi } from "../../../extensions/package-explorer/src/api";
+import { readDependencies } from "../../../extensions/package-explorer/src/dependencies";
 import { scanPackage } from "../../../extensions/package-explorer/src/discovery";
 import type {
   FolderSnapshot,
@@ -19,6 +20,11 @@ import type {
   ScannedDependencyReport,
 } from "../../../extensions/package-explorer/src/types";
 import { ExplorerError } from "../../../extensions/package-explorer/src/types";
+import {
+  FIXTURE_WORKSPACES,
+  readFixtureDependencies,
+  readFixtureSettings,
+} from "./snapshot-fixtures";
 
 const FIXTURES = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -83,6 +89,10 @@ interface FakeFolderSpec {
 interface FakeServiceOptions {
   readonly folders: readonly FakeFolderSpec[];
   readonly dependencies?: ScannedDependencyReport;
+  readonly dependenciesByFolder?: ReadonlyMap<string, ScannedDependencyReport>;
+  readonly readDependencies?: (
+    folder: vscode.WorkspaceFolder,
+  ) => Promise<ScannedDependencyReport | undefined>;
 }
 
 type FakeService = PackageExplorerService & {
@@ -128,6 +138,27 @@ function createFakeService(options: FakeServiceOptions): FakeService {
         },
         configFingerprint: "unit-test",
       };
+    },
+    async readDependenciesForFolder(
+      folder: vscode.WorkspaceFolder,
+    ): Promise<ScannedDependencyReport | undefined> {
+      if (options.readDependencies !== undefined) {
+        return await options.readDependencies(folder);
+      }
+      const key = folder.uri.toString();
+      if (!buildFolders().some((candidate) => candidate.uri.toString() === key)) {
+        return undefined;
+      }
+      return (
+        options.dependenciesByFolder?.get(key) ??
+        options.dependencies ?? {
+          projectPath: folder.uri.fsPath,
+          status: "READY",
+          configInvalid: false,
+          dependencies: [],
+          diagnostics: [],
+        }
+      );
     },
     onDidChange: (() => ({ dispose: () => undefined })) as unknown as vscode.Event<ExplorerChange>,
     refreshAll: async () => undefined,
@@ -540,5 +571,256 @@ describe("Explorer API v1 · dependency projection failures", () => {
     await expectErrorCode(() => api.getDependencies(projectUri), "PROJECT_CONFIG_INVALID");
     const resources = await api.listResources(projectUri);
     expect(resources.length).toBe(10);
+  });
+});
+
+describe("Explorer API v1 · R2 Skill directory identity", () => {
+  it("resolves a configured-root Skill directory through the public API", async () => {
+    const workspace = await temporaryDirectory("pkgx-configured-skill-");
+    const projectPath = path.join(workspace, "project");
+    await cp(path.join(FIXTURE_WORKSPACES, "root-a-skills-root"), projectPath, {
+      recursive: true,
+    });
+    const fixturePath = realpathSync.native(projectPath);
+    const service = createFakeService({ folders: [{ path: fixturePath }] });
+    const api = createExplorerApi(service);
+    const projectUri = vscode.Uri.file(fixturePath);
+    const [pkg] = await api.listPackages(projectUri);
+    expect(pkg?.discovery).toBe("configured-root");
+
+    const skillDirectory = vscode.Uri.file(path.join(fixturePath, "skills", "alpha"));
+    const resolved = await api.resolveResource(skillDirectory);
+    expect(resolved).toMatchObject({
+      relativePath: "skills/alpha",
+      kind: "Other",
+      isDirectory: true,
+    });
+    expect(resolved?.packageUri.toString()).toBe(projectUri.toString());
+    expect(resolved?.workspaceUri.toString()).toBe(projectUri.toString());
+    expect(resolved?.uri.toString()).toBe(skillDirectory.toString());
+
+    await rm(path.join(fixturePath, "skills", "alpha"), { recursive: true, force: true });
+    expect(await api.resolveResource(skillDirectory)).toBeUndefined();
+  });
+
+  it("keeps standalone-root identity on the Folder URI without fabricating a ResourceInfo", async () => {
+    const workspace = await temporaryDirectory("pkgx-standalone-");
+    const projectPath = path.join(workspace, "project");
+    await cp(path.join(FIXTURE_WORKSPACES, "root-c-standalone"), projectPath, {
+      recursive: true,
+    });
+    const canonical = realpathSync.native(projectPath);
+    const service = createFakeService({ folders: [{ path: canonical }] });
+    const api = createExplorerApi(service);
+    const projectUri = vscode.Uri.file(canonical);
+
+    const [pkg] = await api.listPackages(projectUri);
+    expect(pkg?.discovery).toBe("standalone-root");
+    expect(pkg?.packageUri.toString()).toBe(projectUri.toString());
+    expect(pkg?.workspaceUri.toString()).toBe(projectUri.toString());
+    expect(pkg?.skillsRootUri?.toString()).toBe(projectUri.toString());
+    // The Project root is not an ordinary ResourceInfo.
+    expect(await api.resolveResource(projectUri)).toBeUndefined();
+
+    const skillSubdirectory = vscode.Uri.file(path.join(canonical, "scripts"));
+    expect((await api.resolveResource(skillSubdirectory))?.isDirectory).toBe(true);
+    await rm(path.join(canonical, "scripts"), { recursive: true, force: true });
+    expect(await api.resolveResource(skillSubdirectory)).toBeUndefined();
+
+    service.setFolders([]);
+    await expectErrorCode(() => api.resolveResource(projectUri), "NO_WORKSPACE");
+  });
+});
+
+describe("Explorer API v1 · R3 verified snapshot resolution", () => {
+  async function copiedDependencyProject(): Promise<string> {
+    const workspace = await temporaryDirectory("pkgx-snapshot-");
+    const projectPath = path.join(workspace, "project");
+    await cp(path.join(FIXTURE_WORKSPACES, "root-h-dependencies"), projectPath, {
+      recursive: true,
+    });
+    return realpathSync.native(projectPath);
+  }
+
+  function liveDependencyService(projectPath: string): PackageExplorerService {
+    return createFakeService({
+      folders: [{ path: projectPath }],
+      readDependencies: async (folder) =>
+        await readFixtureDependencies("root-h-dependencies", folder.uri.fsPath),
+    });
+  }
+
+  const readyHex = "2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f";
+  const corruptHex = "da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e";
+
+  it("returns a READY snapshot file as Other under its owning Project, but not its directory", async () => {
+    const projectPath = await copiedDependencyProject();
+    const api = createExplorerApi(liveDependencyService(projectPath));
+    const projectUri = vscode.Uri.file(projectPath);
+    const snapshotRoot = path.join(projectPath, ".skill-studio", "dependencies", readyHex);
+    const fileUri = vscode.Uri.file(path.join(snapshotRoot, "schemas", "a.json"));
+
+    const resolved = await api.resolveResource(fileUri);
+    expect(resolved).toMatchObject({
+      relativePath: `.skill-studio/dependencies/${readyHex}/schemas/a.json`,
+      kind: "Other",
+      isDirectory: false,
+    });
+    expect(resolved?.packageUri.toString()).toBe(projectUri.toString());
+    expect(resolved?.workspaceUri.toString()).toBe(projectUri.toString());
+    expect(resolved?.uri.toString()).toBe(fileUri.toString());
+
+    expect(await api.resolveResource(vscode.Uri.file(snapshotRoot))).toBeUndefined();
+    expect(
+      await api.resolveResource(
+        vscode.Uri.file(
+          path.join(projectPath, ".skill-studio", "dependencies", corruptHex, "schemas", "a.json"),
+        ),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("does not serve a cached READY snapshot after the file bytes are corrupted", async () => {
+    const projectPath = await copiedDependencyProject();
+    const api = createExplorerApi(liveDependencyService(projectPath));
+    const projectUri = vscode.Uri.file(projectPath);
+    const snapshotFile = path.join(
+      projectPath,
+      ".skill-studio",
+      "dependencies",
+      readyHex,
+      "schemas",
+      "a.json",
+    );
+    const fileUri = vscode.Uri.file(snapshotFile);
+
+    expect((await api.listPackages(projectUri))[0]?.status).toBeDefined();
+    expect(await api.resolveResource(fileUri)).toBeDefined();
+    await appendFile(snapshotFile, "tampered", "utf8");
+
+    expect(await api.resolveResource(fileUri)).toBeUndefined();
+    const dependency = (await api.getDependencies(projectUri)).find(
+      (entry) => entry.alias === "ready-demo",
+    );
+    expect(dependency?.status).toBe("CORRUPT");
+    expect(dependency?.diagnosticCode).toBe("LOCKED_SNAPSHOT_CORRUPT");
+    expect(dependency?.snapshotUri).toBeUndefined();
+  });
+
+  it("reports a deleted READY snapshot file as BLOCKED and never resolves it", async () => {
+    const projectPath = await copiedDependencyProject();
+    const api = createExplorerApi(liveDependencyService(projectPath));
+    const projectUri = vscode.Uri.file(projectPath);
+    const snapshotFile = path.join(
+      projectPath,
+      ".skill-studio",
+      "dependencies",
+      readyHex,
+      "schemas",
+      "a.json",
+    );
+    const fileUri = vscode.Uri.file(snapshotFile);
+
+    expect(await api.resolveResource(fileUri)).toBeDefined();
+    await rm(snapshotFile, { force: true });
+
+    expect(await api.resolveResource(fileUri)).toBeUndefined();
+    const dependency = (await api.getDependencies(projectUri)).find(
+      (entry) => entry.alias === "ready-demo",
+    );
+    expect(dependency?.status).toBe("BLOCKED");
+    expect(dependency?.diagnosticCode).toBe("LOCKED_SNAPSHOT_MISSING");
+    expect(dependency?.snapshotUri).toBeUndefined();
+  });
+});
+
+describe("Explorer API v1 · R4 real declaration/Lock read to public projection", () => {
+  it("keeps READY, unpinned Git and source mismatch independent in one Project", async () => {
+    const projectPath = realpathSync.native(path.join(FIXTURE_WORKSPACES, "root-h-dependencies"));
+    const settings = await readFixtureSettings("root-h-dependencies");
+    const declarations = settings.dependencies as Array<Record<string, unknown>>;
+    const lock = settings.dependencyLock as {
+      version: string;
+      entries: Array<Record<string, unknown>>;
+    };
+    const readyEntry = lock.entries.find((entry) => entry.id === "ready-demo");
+    expect(readyEntry).toBeDefined();
+    if (readyEntry === undefined) return;
+
+    const gitDeclaration = {
+      id: "git-demo",
+      kind: "schema-bundle",
+      source: { type: "git", repository: "https://example.invalid/repo" },
+    };
+    const gitEntry = {
+      ...readyEntry,
+      id: "git-demo",
+      source: gitDeclaration.source,
+      resolvedRevision: "abc123",
+    };
+    const mismatchDeclaration = {
+      id: "mismatch-demo",
+      kind: "schema-bundle",
+      source: { type: "upload", upload: "mismatch-demo" },
+    };
+    const mismatchEntry = {
+      ...readyEntry,
+      id: "mismatch-demo",
+      source: { type: "upload", upload: "a-different-source" },
+    };
+
+    const report = await readDependencies({
+      projectPath,
+      dependencies: [...declarations, gitDeclaration, mismatchDeclaration],
+      dependencyLock: {
+        ...lock,
+        entries: [...lock.entries, gitEntry, mismatchEntry],
+      },
+    });
+    expect(report.configInvalid).toBe(false);
+    const service = createFakeService({
+      folders: [{ path: projectPath }],
+      dependencies: report,
+      readDependencies: async () => report,
+    });
+    const api = createExplorerApi(service);
+    const dependencies = await api.getDependencies(vscode.Uri.file(projectPath));
+    const byAlias = new Map(dependencies.map((entry) => [entry.alias, entry]));
+
+    expect(byAlias.get("ready-demo")?.status).toBe("READY");
+    expect(byAlias.get("ready-demo")?.snapshotUri).toBeDefined();
+    expect(byAlias.get("blocked-demo")?.status).toBe("BLOCKED");
+    expect(byAlias.get("blocked-demo")?.diagnosticCode).toBe("LOCKED_SNAPSHOT_MISSING");
+    expect(byAlias.get("blocked-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("corrupt-demo")?.status).toBe("CORRUPT");
+    expect(byAlias.get("corrupt-demo")?.diagnosticCode).toBe("LOCKED_SNAPSHOT_CORRUPT");
+    expect(byAlias.get("corrupt-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("git-demo")?.status).toBe("BLOCKED");
+    expect(byAlias.get("git-demo")?.diagnosticCode).toBe("GIT_REVISION_NOT_PINNED");
+    expect(byAlias.get("git-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("mismatch-demo")?.status).toBe("INVALID_PROJECT");
+    expect(byAlias.get("mismatch-demo")?.diagnosticCode).toBe("LOCK_SOURCE_MISMATCH");
+    expect(byAlias.get("mismatch-demo")?.snapshotUri).toBeUndefined();
+    expect(byAlias.get("ready-demo")?.diagnosticCode).toBeUndefined();
+  });
+
+  it("throws PROJECT_CONFIG_INVALID for an orphan Lock read from its real declaration/Lock fixture", async () => {
+    const projectPath = realpathSync.native(path.join(FIXTURE_WORKSPACES, "root-m-orphan-lock"));
+    const report = await readFixtureDependencies("root-m-orphan-lock", projectPath);
+    expect(report.configInvalid).toBe(true);
+    const service = createFakeService({
+      folders: [{ path: projectPath }],
+      dependencies: report,
+      readDependencies: async () => report,
+    });
+    const api = createExplorerApi(service);
+    const projectUri = vscode.Uri.file(projectPath);
+
+    const error = await expectErrorCode(
+      () => api.getDependencies(projectUri),
+      "PROJECT_CONFIG_INVALID",
+    );
+    expect(error.message).toBeTruthy();
+    expect(await api.listResources(projectUri)).not.toHaveLength(0);
   });
 });

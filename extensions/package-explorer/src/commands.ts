@@ -1,10 +1,12 @@
 /**
  * Native navigation commands (A1 / I-03).
  *
- * Every command re-validates the URI, its existence and its ownership before it
- * acts. A node built from an older generation is refused instead of silently
- * acting on a path that may have moved. Diagnostic link nodes can never be
- * opened, revealed or copied; they support `Inspect` only.
+ * Every command validates its target before it acts. Cached tree nodes are
+ * identity hints only: package resources must still be in the current
+ * generation and pass the controlled-path check, while READY snapshot targets
+ * are re-read from the current Folder configuration and verified on disk.
+ * Diagnostic link nodes and BLOCKED/CORRUPT/INVALID dependencies only support
+ * Inspect.
  */
 
 import path from "node:path";
@@ -13,6 +15,7 @@ import * as vscode from "vscode";
 import { summarizeDependencySource } from "./api";
 import { toRelativePosix, walkControlledPath } from "./paths";
 import type { FolderSnapshot, PackageExplorerService } from "./service";
+import { findSnapshotTarget, type SnapshotTarget } from "./snapshot-targets";
 import type { ExplorerNodePayload } from "./tree";
 import { ExplorerItem } from "./tree";
 import type { ExplorerApiV1, ScannedResource } from "./types";
@@ -67,7 +70,7 @@ function resolveSnapshot(
 ): ResolvedSnapshot | undefined {
   const snapshot = service.getSnapshot(payload.folderKey);
   if (snapshot === undefined) {
-    warn("this Package has not been scanned yet. Refresh the view and try again.");
+    warn("NOT_FOUND: this Package has not been scanned yet. Refresh the view and try again.");
     return undefined;
   }
   if (payload.generation !== snapshot.generation) {
@@ -91,7 +94,7 @@ async function assertControlledResourceFile(
   });
   if (probe.ok && probe.kind === "file") return true;
   if (probe.kind === "missing") {
-    warn("the file no longer exists. Refresh the view and try again.");
+    warn("NOT_FOUND: the file no longer exists. Refresh the view and try again.");
     return false;
   }
   if (probe.kind === "link") {
@@ -118,7 +121,7 @@ async function assertControlledDirectory(
   });
   if (probe.ok && probe.kind === "directory") return true;
   if (probe.kind === "missing") {
-    warn("the directory no longer exists. Refresh the view and try again.");
+    warn("NOT_FOUND: the directory no longer exists. Refresh the view and try again.");
     return false;
   }
   if (probe.kind === "link") {
@@ -129,72 +132,143 @@ async function assertControlledDirectory(
   return false;
 }
 
+interface ResolvedSnapshotNode {
+  readonly snapshot: FolderSnapshot;
+  readonly target: SnapshotTarget;
+  readonly physicalPath: string;
+}
+
+/**
+ * Re-read the Project configuration and dependency bytes, locate the exact
+ * snapshot target, then re-walk the physical path before authorising it.
+ */
+async function resolveSnapshotNode(
+  service: PackageExplorerService,
+  payload: Extract<
+    ExplorerNodePayload,
+    { readonly type: "dependencySnapshotDirectory" | "dependencySnapshotFile" }
+  >,
+  expected: "directory" | "file",
+): Promise<ResolvedSnapshotNode | undefined> {
+  const folder = service
+    .listFolders()
+    .find((candidate) => candidate.uri.toString() === payload.folderKey);
+  if (folder === undefined) {
+    warn("NOT_FOUND: this Project is no longer open in the workspace.");
+    return undefined;
+  }
+  let snapshot: FolderSnapshot | undefined;
+  try {
+    snapshot = await service.ensureSnapshot(folder);
+  } catch {
+    snapshot = undefined;
+  }
+  if (snapshot === undefined || snapshot.package.status === "ERROR") {
+    warn("NOT_FOUND: the Project is no longer readable. Refresh the view and try again.");
+    return undefined;
+  }
+  const report = await service.readDependenciesForFolder(folder);
+  if (report === undefined || report.configInvalid) {
+    warn("the Project dependency configuration is invalid; no snapshot target is authorised.");
+    return undefined;
+  }
+  const target = findSnapshotTarget(report, payload.relativePath);
+  if (
+    target === undefined ||
+    target.dependency.alias !== payload.alias ||
+    target.snapshotDigest !== payload.snapshotDigest ||
+    target.isDirectory !== (expected === "directory")
+  ) {
+    warn(
+      "the snapshot target is no longer part of a READY dependency. Refresh the view and try again.",
+    );
+    return undefined;
+  }
+  const probe = await walkControlledPath(
+    snapshot.package.physicalRoot,
+    target.relativePath.split("/"),
+    {
+      expect: target.isDirectory ? "directory" : "file",
+      allowMissingFinal: true,
+    },
+  );
+  if (!probe.ok) {
+    if (probe.kind === "missing") {
+      warn("NOT_FOUND: the snapshot target no longer exists. Refresh the view and try again.");
+    } else if (probe.kind === "link") {
+      warn("links and junctions are never opened, revealed or copied.");
+    } else {
+      warn("the snapshot target is not a regular, non-link path.");
+    }
+    return undefined;
+  }
+  return { snapshot, target, physicalPath: probe.path };
+}
+
 export function registerExplorerCommands(
   context: vscode.ExtensionContext,
   dependencies: CommandContext,
 ): void {
   const { service, api, channel } = dependencies;
 
-  const resolveResourcePayload = async (
-    argument: unknown,
-  ): Promise<{ snapshot: FolderSnapshot; resource: ScannedResource } | undefined> => {
-    const parsed = parseArgument(argument);
-    if (parsed === undefined) {
-      warn("select an item in the SKILL Package Explorer first.");
-      return undefined;
+  const openUri = async (uri: vscode.Uri): Promise<void> => {
+    try {
+      const document = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(document, { preview: true });
+    } catch (error) {
+      warn(
+        `the file could not be opened: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
-    if (parsed.type === "uri") {
-      try {
-        const resource = await api.resolveResource(parsed.uri);
-        if (resource === undefined) {
-          warn("the URI is not a resource of a discovered Package.");
-          return undefined;
-        }
-        const snapshot = await findSnapshotForWorkspace(service, resource.workspaceUri);
-        const scanned =
-          snapshot === undefined ? undefined : findResource(snapshot, resource.relativePath);
-        if (snapshot === undefined || scanned === undefined) {
-          warn("the URI is not a resource of a discovered Package.");
-          return undefined;
-        }
-        return { snapshot, resource: scanned };
-      } catch (error) {
-        warn(error instanceof Error ? error.message : String(error));
-        return undefined;
-      }
-    }
-    const resolved = resolveSnapshot(service, parsed);
-    if (resolved === undefined) return undefined;
-    if (parsed.type !== "resource") {
-      // Directory-like nodes only expand; they never call showTextDocument.
-      return undefined;
-    }
-    const resource = findResource(resolved.snapshot, parsed.relativePath);
-    if (resource === undefined) {
-      warn("this resource is no longer part of the Package. Refresh the view and try again.");
-      return undefined;
-    }
-    return { snapshot: resolved.snapshot, resource };
   };
 
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMAND_IDS.open, async (argument?: unknown) => {
-      const target = await resolveResourcePayload(argument);
-      if (target === undefined) return;
-      if (target.resource.isDirectory) {
-        warn("a directory can be expanded, revealed or copied, but not opened as a file.");
+      const parsed = parseArgument(argument);
+      if (parsed === undefined) {
+        warn("select a file node in the SKILL Package Explorer first.");
         return;
       }
-      if (!(await assertControlledResourceFile(target.snapshot, target.resource.relativePath)))
+      if (parsed.type === "uri") {
+        try {
+          const resource = await api.resolveResource(parsed.uri);
+          if (resource === undefined) {
+            warn("NOT_FOUND: the URI is not a current readable Package resource.");
+            return;
+          }
+          if (resource.isDirectory) {
+            warn("a directory can be expanded, revealed or copied, not opened as a file.");
+            return;
+          }
+          await openUri(resource.uri);
+        } catch (error) {
+          warn(error instanceof Error ? error.message : String(error));
+        }
         return;
-      try {
-        const document = await vscode.workspace.openTextDocument(target.resource.path);
-        await vscode.window.showTextDocument(document, { preview: false });
-      } catch (error) {
-        warn(
-          `the file could not be opened: ${error instanceof Error ? error.message : String(error)}`,
-        );
       }
+      if (parsed.type === "resource") {
+        const resolved = resolveSnapshot(service, parsed);
+        if (resolved === undefined) return;
+        const resource = findResource(resolved.snapshot, parsed.relativePath);
+        if (resource === undefined) {
+          warn("NOT_FOUND: this resource is no longer part of the Package. Refresh the view.");
+          return;
+        }
+        if (resource.isDirectory) {
+          warn("a directory can be expanded, revealed or copied, not opened as a file.");
+          return;
+        }
+        if (!(await assertControlledResourceFile(resolved.snapshot, resource.relativePath))) return;
+        await openUri(vscode.Uri.file(resource.path));
+        return;
+      }
+      if (parsed.type === "dependencySnapshotFile") {
+        const resolved = await resolveSnapshotNode(service, parsed, "file");
+        if (resolved === undefined) return;
+        await openUri(vscode.Uri.file(resolved.physicalPath));
+        return;
+      }
+      warn("Open requires a real file node.");
     }),
 
     vscode.commands.registerCommand(COMMAND_IDS.reveal, async (argument?: unknown) => {
@@ -225,16 +299,24 @@ export function registerExplorerCommands(
     vscode.commands.registerCommand(COMMAND_IDS.inspectSkill, (argument?: unknown) => {
       const parsed = parseArgument(argument);
       if (parsed === undefined) {
-        warn("select a Skill or a link node first.");
+        warn("select a Skill or a diagnostic link node first.");
+        return;
+      }
+      if (parsed.type === "uri") {
+        warn("Inspect Skill requires a Skill or diagnostic link node.");
         return;
       }
       if (parsed.type === "link") {
-        const snapshot = service.getSnapshot(parsed.folderKey);
-        if (snapshot === undefined) return;
+        const resolved = resolveSnapshot(service, parsed);
+        if (resolved === undefined) return;
+        const snapshot = resolved.snapshot;
         const link = snapshot.package.links.find(
           (candidate) => candidate.relativePath === parsed.relativePath,
         );
-        if (link === undefined) return;
+        if (link === undefined) {
+          warn("NOT_FOUND: this diagnostic link is no longer part of the Package.");
+          return;
+        }
         channel.appendLine("=== Package Explorer · Link diagnostic ===");
         channel.appendLine(`project: ${snapshot.folder.name}`);
         channel.appendLine(`path: ${link.relativePath}`);
@@ -248,7 +330,7 @@ export function registerExplorerCommands(
         return;
       }
       if (parsed.type !== "skill") {
-        warn("Inspect Skill requires a Skill node.");
+        warn("Inspect Skill requires a Skill or diagnostic link node.");
         return;
       }
       const resolved = resolveSnapshot(service, parsed);
@@ -258,7 +340,7 @@ export function registerExplorerCommands(
         (candidate) => candidate.name === parsed.skillName,
       );
       if (skill === undefined) {
-        warn("this Skill is no longer part of the Package. Refresh the view and try again.");
+        warn("NOT_FOUND: this Skill is no longer part of the Package. Refresh the view.");
         return;
       }
       const resources = snapshot.package.resources.filter(
@@ -295,28 +377,34 @@ export function registerExplorerCommands(
       channel.show(true);
     }),
 
-    vscode.commands.registerCommand(COMMAND_IDS.inspectDependency, (argument?: unknown) => {
+    vscode.commands.registerCommand(COMMAND_IDS.inspectDependency, async (argument?: unknown) => {
       const parsed = parseArgument(argument);
       if (parsed === undefined) {
         warn("select a dependency node first.");
         return;
       }
-      if (
-        parsed.type !== "dependency" &&
-        parsed.type !== "dependencyStatus" &&
-        parsed.type !== "dependencyFile"
-      ) {
-        warn("Inspect Dependency requires a Dependencies view node.");
+      if (parsed.type !== "dependency") {
+        warn("Inspect Dependency requires a dependency node.");
         return;
       }
       const resolved = resolveSnapshot(service, parsed);
       if (resolved === undefined) return;
       const { snapshot } = resolved;
-      const dependency = snapshot.dependencies.dependencies.find(
-        (candidate) => candidate.alias === parsed.alias,
-      );
+      const folder = service
+        .listFolders()
+        .find((candidate) => candidate.uri.toString() === snapshot.folder.uri.toString());
+      if (folder === undefined) {
+        warn("NOT_FOUND: this Project is no longer open in the workspace.");
+        return;
+      }
+      const report = await service.readDependenciesForFolder(folder);
+      if (report === undefined || report.configInvalid) {
+        warn("the Project dependency configuration is invalid; no dependency alias is shown.");
+        return;
+      }
+      const dependency = report.dependencies.find((candidate) => candidate.alias === parsed.alias);
       if (dependency === undefined) {
-        warn("this dependency is no longer declared. Refresh the view and try again.");
+        warn("NOT_FOUND: this dependency is no longer declared. Refresh the view.");
         return;
       }
       channel.appendLine("=== Package Explorer · Dependency inspection ===");
@@ -326,6 +414,13 @@ export function registerExplorerCommands(
       channel.appendLine(`source: ${summarizeDependencySource(dependency.source)}`);
       channel.appendLine(`status: ${dependency.status}`);
       channel.appendLine(`snapshot digest: ${dependency.snapshotDigest ?? "(none)"}`);
+      channel.appendLine(
+        `actual snapshot digest: ${
+          dependency.status === "READY"
+            ? (dependency.snapshotDigest ?? "(none)")
+            : "(not verified: current state is not READY)"
+        }`,
+      );
       channel.appendLine(`resolved revision: ${dependency.resolvedRevision ?? "(none)"}`);
       channel.appendLine(`snapshot files: ${dependency.files.length}`);
       channel.appendLine(
@@ -347,15 +442,6 @@ export function registerExplorerCommands(
   );
 }
 
-async function findSnapshotForWorkspace(
-  service: PackageExplorerService,
-  workspaceFolderUri: vscode.Uri,
-): Promise<FolderSnapshot | undefined> {
-  const folder = service.findFolder(workspaceFolderUri);
-  if (folder === undefined) return undefined;
-  return await service.ensureSnapshot(folder);
-}
-
 async function resolveRevealUri(
   service: PackageExplorerService,
   api: ExplorerApiV1,
@@ -370,7 +456,7 @@ async function resolveRevealUri(
     try {
       const resource = await api.resolveResource(parsed.uri);
       if (resource === undefined) {
-        warn("the URI is not a displayable resource of a discovered Package.");
+        warn("NOT_FOUND: the URI is not a displayable resource of a discovered Package.");
         return undefined;
       }
       return resource.uri;
@@ -379,6 +465,14 @@ async function resolveRevealUri(
       return undefined;
     }
   }
+  if (parsed.type === "dependencySnapshotDirectory" || parsed.type === "dependencySnapshotFile") {
+    const resolved = await resolveSnapshotNode(
+      service,
+      parsed,
+      parsed.type === "dependencySnapshotDirectory" ? "directory" : "file",
+    );
+    return resolved === undefined ? undefined : vscode.Uri.file(resolved.physicalPath);
+  }
   const resolved = resolveSnapshot(service, parsed);
   if (resolved === undefined) return undefined;
   const { snapshot } = resolved;
@@ -386,7 +480,7 @@ async function resolveRevealUri(
     case "resource": {
       const resource = findResource(snapshot, parsed.relativePath);
       if (resource === undefined) {
-        warn("this resource is no longer part of the Package. Refresh the view and try again.");
+        warn("NOT_FOUND: this resource is no longer part of the Package. Refresh the view.");
         return undefined;
       }
       if (resource.isDirectory) {
@@ -400,7 +494,10 @@ async function resolveRevealUri(
       const skill = snapshot.package.skills.find(
         (candidate) => candidate.name === parsed.skillName,
       );
-      if (skill === undefined) return undefined;
+      if (skill === undefined) {
+        warn("NOT_FOUND: this Skill is no longer part of the Package.");
+        return undefined;
+      }
       if (!(await assertControlledDirectory(snapshot, skill.path))) return undefined;
       return vscode.Uri.file(skill.path);
     }
@@ -414,7 +511,10 @@ async function resolveRevealUri(
       return vscode.Uri.file(directory);
     }
     case "link":
-      warn("links and junctions are never opened, revealed or copied.");
+      warn("diagnostic links are not opened, revealed or copied; use Inspect.");
+      return undefined;
+    case "dependency":
+      warn("only READY snapshot nodes support Reveal; dependency aliases support Inspect.");
       return undefined;
     default:
       return undefined;
@@ -434,6 +534,14 @@ async function resolveRelativePath(
     warn("Copy Relative Path requires a Package item.");
     return undefined;
   }
+  if (parsed.type === "dependencySnapshotDirectory" || parsed.type === "dependencySnapshotFile") {
+    const resolved = await resolveSnapshotNode(
+      service,
+      parsed,
+      parsed.type === "dependencySnapshotDirectory" ? "directory" : "file",
+    );
+    return resolved?.target.relativePath;
+  }
   const resolved = resolveSnapshot(service, parsed);
   if (resolved === undefined) return undefined;
   const { snapshot } = resolved;
@@ -441,7 +549,7 @@ async function resolveRelativePath(
     case "resource": {
       const resource = findResource(snapshot, parsed.relativePath);
       if (resource === undefined) {
-        warn("this resource is no longer part of the Package. Refresh the view and try again.");
+        warn("NOT_FOUND: this resource is no longer part of the Package. Refresh the view.");
         return undefined;
       }
       if (resource.isDirectory) {
@@ -456,7 +564,10 @@ async function resolveRelativePath(
       const skill = snapshot.package.skills.find(
         (candidate) => candidate.name === parsed.skillName,
       );
-      if (skill === undefined) return undefined;
+      if (skill === undefined) {
+        warn("NOT_FOUND: this Skill is no longer part of the Package.");
+        return undefined;
+      }
       if (!(await assertControlledDirectory(snapshot, skill.path))) return undefined;
       return toRelativePosix(snapshot.package.physicalRoot, skill.path);
     }
@@ -470,7 +581,10 @@ async function resolveRelativePath(
       return toRelativePosix(snapshot.package.physicalRoot, directory);
     }
     case "link":
-      warn("links and junctions are never opened, revealed or copied.");
+      warn("diagnostic links are not opened, revealed or copied; use Inspect.");
+      return undefined;
+    case "dependency":
+      warn("only READY snapshot nodes support Copy Relative Path.");
       return undefined;
     default:
       return undefined;

@@ -114,29 +114,54 @@
       ],
       "view/item/context": [
         {
+          "command": "skillPackageExplorer.refresh",
+          "when": "view == skillPackageExplorer.skills && viewItem == projectRoot",
+          "group": "navigation@0"
+        },
+        {
+          "command": "skillPackageExplorer.refresh",
+          "when": "view == skillPackageExplorer.dependencies && viewItem == projectRoot",
+          "group": "navigation@0"
+        },
+        {
           "command": "skillPackageExplorer.open",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|skillEntry)/",
+          "when": "view == skillPackageExplorer.skills && viewItem == packageResourceFile",
           "group": "navigation@1"
         },
         {
           "command": "skillPackageExplorer.reveal",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|directory|skill|lib|output)/",
+          "when": "view == skillPackageExplorer.skills && (viewItem == skillPackage || viewItem == packageDirectory || viewItem == packageResourceFile)",
           "group": "navigation@2"
         },
         {
           "command": "skillPackageExplorer.copyRelativePath",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(resource|directory|skill|lib|output)/",
+          "when": "view == skillPackageExplorer.skills && (viewItem == skillPackage || viewItem == packageDirectory || viewItem == packageResourceFile)",
           "group": "navigation@3"
         },
         {
           "command": "skillPackageExplorer.inspectSkill",
-          "when": "view == skillPackageExplorer.skills && viewItem =~ /^skillPackageExplorer\\.(skill|link)$/",
+          "when": "view == skillPackageExplorer.skills && (viewItem == skillPackage || viewItem == diagnosticLink)",
           "group": "inspect@1"
         },
         {
           "command": "skillPackageExplorer.inspectDependency",
-          "when": "view == skillPackageExplorer.dependencies && viewItem =~ /^skillPackageExplorer\\.dependency/",
+          "when": "view == skillPackageExplorer.dependencies && (viewItem == dependencyReady || viewItem == dependencyBlocked || viewItem == dependencyCorrupt || viewItem == dependencyInvalid)",
           "group": "inspect@1"
+        },
+        {
+          "command": "skillPackageExplorer.open",
+          "when": "view == skillPackageExplorer.dependencies && viewItem == dependencySnapshotFile",
+          "group": "navigation@1"
+        },
+        {
+          "command": "skillPackageExplorer.reveal",
+          "when": "view == skillPackageExplorer.dependencies && (viewItem == dependencySnapshotDirectory || viewItem == dependencySnapshotFile)",
+          "group": "navigation@2"
+        },
+        {
+          "command": "skillPackageExplorer.copyRelativePath",
+          "when": "view == skillPackageExplorer.dependencies && (viewItem == dependencySnapshotDirectory || viewItem == dependencySnapshotFile)",
+          "group": "navigation@3"
         }
       ],
       "commandPalette": [
