@@ -13,3 +13,6 @@
 LICENSE text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
+# Immutable dependency snapshot fixtures must keep their exact bytes: their
+# SHA-256 values and the Golden Vector digest depend on them verbatim.
+tests/package-explorer/fixtures/workspaces/**/.skill-studio/** -text

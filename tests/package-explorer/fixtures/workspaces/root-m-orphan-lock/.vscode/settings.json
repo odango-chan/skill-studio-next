@@ -1,0 +1,25 @@
+{
+  "connectionAgent.skillStudio.skillsRoot": "skills",
+  "connectionAgent.skillStudio.dependencies": [],
+  "connectionAgent.skillStudio.dependencyLock": {
+    "version": "skillc.lock/v0.1",
+    "entries": [
+      {
+        "id": "orphan-demo",
+        "kind": "tool-catalog",
+        "source": {
+          "type": "upload",
+          "upload": "orphan-demo"
+        },
+        "snapshotDigest": "sha256:6c28901c03fe3616d685cfc7256b8e1a9eae0e16a08d5e1c9676caf1ae3fbe11",
+        "files": [
+          {
+            "path": "orphan.json",
+            "size": 2,
+            "sha256": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          }
+        ]
+      }
+    ]
+  }
+}

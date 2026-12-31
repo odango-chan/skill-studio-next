@@ -1,0 +1,8 @@
+{
+  "connectionAgent.skillStudio.skillsRoot": "skills",
+  "connectionAgent.skillStudio.dependencies": [],
+  "connectionAgent.skillStudio.dependencyLock": {
+    "version": "skillc.lock/v9.9",
+    "entries": []
+  }
+}

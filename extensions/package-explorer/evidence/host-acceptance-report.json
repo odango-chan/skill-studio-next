@@ -1,0 +1,480 @@
+{
+  "generatedAt": "2026-12-15T12:11:18.862Z",
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "nodeVersion": "v24.18.0",
+    "vscodeVersion": "1.150.0"
+  },
+  "vsix": {
+    "path": "<repository>/artifacts/package-explorer/skill-package-explorer-0.1.0.vsix",
+    "bytes": 56429,
+    "sha256": "c96d9b07dd9a4516e1c09972eaeb29c91f651a77b11aa1165117d5c3e563a313",
+    "entries": 20
+  },
+  "scenarios": [
+    {
+      "name": "read-only",
+      "workspace": "copy of root-a with internal/external/dangling junctions",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/read-only.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "readOnly",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 867,
+      "facts": {
+        "extensionId": "odango-chan.skill-package-explorer@0.1.0",
+        "views": [
+          "skillPackageExplorer.dependencies",
+          "skillPackageExplorer.skills"
+        ],
+        "activityBarContainer": "skillPackageExplorer",
+        "registeredCommands": 6,
+        "focusCommands": 3,
+        "package": {
+          "status": "READY",
+          "discovery": "configured-root",
+          "displayName": "project",
+          "diagnosticCodePresent": false,
+          "diagnosticMessagePresent": false,
+          "skillsRootBasename": "skills"
+        },
+        "resourceKinds": {
+          "Other": 23,
+          "SkillEntry": 2,
+          "Schema": 4,
+          "Reference": 2,
+          "Script": 2
+        },
+        "resourceCounts": {
+          "files": 16,
+          "directories": 17
+        },
+        "emptyDependencyCount": 0,
+        "structuredErrorCodes": [
+          "OUTSIDE_WORKSPACE",
+          "UNSUPPORTED_SCHEME",
+          "INVALID_PACKAGE"
+        ],
+        "linkResolution": {
+          "internalLink": "NOT_READABLE",
+          "internalAlias": "NOT_READABLE",
+          "externalLink": "OUTSIDE_WORKSPACE",
+          "externalAlias": "OUTSIDE_WORKSPACE",
+          "danglingLink": "NOT_READABLE",
+          "danglingAlias": "NOT_READABLE",
+          "linkedSkill": "OUTSIDE_WORKSPACE",
+          "missingResource": "undefined"
+        },
+        "treeShape": {
+          "projectChildren": 5,
+          "alphaChildren": 6,
+          "betaChildren": 5,
+          "referencesChildren": 3
+        },
+        "openedResource": "skills/alpha/references/guide.md",
+        "resolvedResource": "skills/alpha/references/guide.md",
+        "copiedRelativePath": "skills/alpha/references/guide.md",
+        "systemClipboardMatches": true,
+        "inspectedLines": 47,
+        "staleNodeRefused": true,
+        "apiSurface": [
+          "__integration",
+          "apiVersion",
+          "getDependencies",
+          "listPackages",
+          "listResources",
+          "onDidChange",
+          "refresh",
+          "resolveResource"
+        ],
+        "otherStudioExtensions": [],
+        "workspace": "<fixture-workspace>",
+        "assertions": 867
+      }
+    },
+    {
+      "name": "watch",
+      "workspace": "mutable copy of root-a (direct single folder)",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/watch.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "watch",
+      "changed": [
+        "skills/alpha/references/guide.md"
+      ],
+      "workspaceUnchanged": false,
+      "assertions": 34,
+      "facts": {
+        "singleFolderScope": {
+          "workspaceFolderValue": "skills",
+          "workspaceValue": "skills",
+          "globalValue": "global-skills-sentinel",
+          "workspaceFilePresent": false,
+          "packageStatus": "READY"
+        },
+        "createdSkillDetected": true,
+        "createAttempts": 2,
+        "editDetected": true,
+        "editAttempts": 1,
+        "burstWrites": 8,
+        "burstEvents": 1,
+        "deletedSkillDetected": true,
+        "deleteAttempts": 1,
+        "skillsRootSwitched": true,
+        "skillsRootSwitchGeneration": {
+          "before": 22,
+          "after": 23
+        },
+        "oldWatcherReleased": true,
+        "watcherRebuilt": true,
+        "rebuildAttempts": 1,
+        "globalFallbackIgnored": true,
+        "totalChangeEvents": 8,
+        "changeReasons": [
+          "updated"
+        ],
+        "assertions": 34
+      }
+    },
+    {
+      "name": "multi-root",
+      "workspace": "thirteen-folder .code-workspace",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/multi-root.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "multiRoot",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 434,
+      "facts": {
+        "folderNames": [
+          "root-a-skills-root",
+          "root-b-missing-root",
+          "root-c-standalone",
+          "root-d-invalid-config",
+          "root-e-incomplete",
+          "root-f-agents-skills",
+          "root-g-multi-root-a",
+          "root-g-multi-root-b",
+          "root-h-dependencies",
+          "root-i-invalid-project",
+          "root-j-bad-lock",
+          "root-l-dependencies-b",
+          "root-m-orphan-lock",
+          "root-n-missing-root-lib-output"
+        ],
+        "sharedWorkspaceValueIgnored": {
+          "folderValue": "skills",
+          "sharedWorkspaceValue": "shared-skills-sentinel"
+        },
+        "statuses": {
+          "root-a-skills-root": "READY",
+          "root-b-missing-root": "EMPTY",
+          "root-c-standalone": "READY",
+          "root-d-invalid-config": "ERROR",
+          "root-e-incomplete": "PARTIAL",
+          "root-f-agents-skills": "READY",
+          "root-g-multi-root-a": "READY",
+          "root-g-multi-root-b": "READY",
+          "root-h-dependencies": "PARTIAL",
+          "root-i-invalid-project": "PARTIAL",
+          "root-j-bad-lock": "PARTIAL",
+          "root-l-dependencies-b": "READY",
+          "root-m-orphan-lock": "PARTIAL",
+          "root-n-missing-root-lib-output": "EMPTY"
+        },
+        "projectIsolation": true,
+        "standaloneDiscovery": {
+          "discovery": "standalone-root",
+          "resourceCount": 13,
+          "projectChildren": [
+            "root-c-standalone"
+          ]
+        },
+        "agentsSkillsRoot": true,
+        "missingRootLibOutput": {
+          "status": "EMPTY",
+          "resourceCount": 8,
+          "viewDescription": "EMPTY",
+          "copies": [
+            "lib",
+            "lib/project_util.py"
+          ]
+        },
+        "incompleteSkillCount": 6,
+        "incompleteResourceCount": 12,
+        "rootAResourceCount": 33,
+        "dependencyStates": {
+          "ready-demo": "READY",
+          "blocked-demo": "BLOCKED",
+          "corrupt-demo": "CORRUPT"
+        },
+        "dependencySources": [
+          [
+            "ready-demo",
+            "upload:sha256:bf8b697c2a2a0ec23620fc312de5bfd0585d45e34dd06655675bc3ea1b9660e6"
+          ],
+          [
+            "blocked-demo",
+            "upload:sha256:dd9b30c39ebfdf65e573ffeff8f2f65dd44e35c2b1040334342db58250f1f9ab"
+          ],
+          [
+            "corrupt-demo",
+            "upload:sha256:dd154e8c8c1f311f1f51f4496619f697434422878297c242837635945c6eece3"
+          ]
+        ],
+        "invalidProjectDependencyCases": [
+          "duplicate-ids",
+          "unsupported-lock-version",
+          "orphan-lock"
+        ],
+        "projectDependencyIsolation": {
+          "rootHGenerationUnchanged": true,
+          "rootLErrorCode": "PROJECT_CONFIG_INVALID",
+          "rootHAliases": [
+            "ready-demo",
+            "blocked-demo",
+            "corrupt-demo"
+          ],
+          "rootLAliases": [
+            "second-demo"
+          ]
+        },
+        "multiRootRootNodes": 14,
+        "dependencyTreeNodes": {
+          "rootHAliases": [
+            "ready-demo",
+            "blocked-demo",
+            "corrupt-demo"
+          ],
+          "rootHSnapshotFiles": [
+            "schemas/a.json",
+            "schemas/z.json"
+          ],
+          "invalidProjectRoots": [
+            "root-m-orphan-lock",
+            "root-i-invalid-project",
+            "root-j-bad-lock"
+          ]
+        },
+        "inspectDependencyLines": 15,
+        "removeWorkspaceFolderReturn": true,
+        "reAddWorkspaceFolderReturn": true,
+        "removedChangeEvent": {
+          "reason": "removed",
+          "projectUriMatchesRootL": true,
+          "removedFolderApi": "OUTSIDE_WORKSPACE",
+          "reAdded": true,
+          "workspaceFileRestored": true
+        },
+        "assertions": 434
+      }
+    },
+    {
+      "name": "config-scope",
+      "workspace": "three-folder config-scope .code-workspace (shared + global decoys)",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/config-scope.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "configScope",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 48,
+      "facts": {
+        "mode": "multi",
+        "inspect": {
+          "skill-a": {
+            "folder": "skills-a",
+            "workspace": "shared-skills-sentinel",
+            "global": "global-skills-sentinel"
+          },
+          "skill-b": {
+            "folder": "skills-b",
+            "workspace": "shared-skills-sentinel",
+            "global": "global-skills-sentinel"
+          },
+          "no-settings": {
+            "folder": null,
+            "workspace": "shared-skills-sentinel",
+            "global": "global-skills-sentinel"
+          }
+        },
+        "initialIsolation": {
+          "skillASkillsRoot": "c:\\Users\\Z00587~1\\AppData\\Local\\Temp\\ssn-pkgx-accept-8zJM2F\\config-scope\\skill-a\\skills-a",
+          "skillBSkillsRoot": "c:\\Users\\Z00587~1\\AppData\\Local\\Temp\\ssn-pkgx-accept-8zJM2F\\config-scope\\skill-b\\skills-b",
+          "noSettingsSkillsRoot": "c:\\Users\\Z00587~1\\AppData\\Local\\Temp\\ssn-pkgx-accept-8zJM2F\\config-scope\\no-settings\\skills"
+        },
+        "folderChangeIsolation": {
+          "skillAGenerationBefore": 2,
+          "skillAGenerationAfter": 5,
+          "skillBGenerationUnchanged": true,
+          "noSettingsGenerationUnchanged": true,
+          "eventsAllForSkillA": true,
+          "skillASkills": [
+            "gamma",
+            "delta"
+          ],
+          "watcherRebuilt": true
+        },
+        "assertions": 48
+      }
+    },
+    {
+      "name": "config-single-workspace",
+      "workspace": "one-folder .code-workspace (shared + global decoys)",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/config-scope.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "configSingle",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 27,
+      "facts": {
+        "mode": "single-workspace-file",
+        "inspectBefore": {
+          "folder": "skills-a",
+          "workspace": "shared-skills-sentinel",
+          "global": "global-skills-sentinel"
+        },
+        "defaultFallback": {
+          "inspectAfter": {
+            "folder": null,
+            "workspace": "shared-skills-sentinel",
+            "global": "global-skills-sentinel"
+          },
+          "skills": [
+            "default"
+          ],
+          "resources": [
+            "skills/default",
+            "skills/default/SKILL.md"
+          ]
+        },
+        "assertions": 27
+      }
+    },
+    {
+      "name": "deleted-project",
+      "workspace": "two-folder .code-workspace; `vanishing` physically deleted",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/deleted-project.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "deletedKeep",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 60,
+      "facts": {
+        "deletionMethod": "rmSync",
+        "vanishingPathMissing": true,
+        "hostKeptMissingFolderOpen": true,
+        "packageStates": {
+          "keep": "READY",
+          "vanishing": "ERROR",
+          "vanishingDiagnosticCode": "NOT_FOUND"
+        },
+        "siblingUnaffected": true,
+        "assertions": 60
+      }
+    },
+    {
+      "name": "no-workspace",
+      "workspace": "empty window (no Workspace Folder)",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/no-workspace.cjs",
+      "launch": "no-workspace",
+      "result": "PASS",
+      "hashKey": null,
+      "changed": [],
+      "workspaceUnchanged": null,
+      "assertions": 50,
+      "facts": {
+        "activation": {
+          "active": true,
+          "folderCount": 0,
+          "packageCount": 0
+        },
+        "noWorkspaceErrorCodes": {
+          "explicitUriMethods": "NO_WORKSPACE",
+          "nonFileScheme": "UNSUPPORTED_SCHEME"
+        },
+        "refreshNoop": true,
+        "assertions": 50
+      }
+    },
+    {
+      "name": "post-uninstall",
+      "workspace": "copy of root-a",
+      "command": "node scripts/package-explorer/run-host-acceptance.mjs",
+      "test": "tests/package-explorer/host/post-uninstall.cjs",
+      "launch": "<fixture-workspace>",
+      "result": "PASS",
+      "hashKey": "uninstall",
+      "changed": [],
+      "workspaceUnchanged": true,
+      "assertions": 11,
+      "facts": {
+        "extensionRemoved": true,
+        "commandsRemoved": true,
+        "workspaceFileCount": 24,
+        "assertions": 11
+      }
+    }
+  ],
+  "readOnly": {
+    "files": 28,
+    "changed": [],
+    "unchanged": true,
+    "result": "PASS"
+  },
+  "watch": {
+    "changed": [
+      "skills/alpha/references/guide.md"
+    ],
+    "unchanged": false,
+    "allowedChanges": [
+      "skills/alpha/references/guide.md"
+    ],
+    "result": "PASS"
+  },
+  "multiRoot": {
+    "changed": [],
+    "unchanged": true,
+    "result": "PASS"
+  },
+  "configScope": {
+    "changed": [],
+    "unchanged": true,
+    "result": "PASS"
+  },
+  "configSingleWorkspace": {
+    "changed": [],
+    "unchanged": true,
+    "result": "PASS"
+  },
+  "deletedProject": {
+    "changed": [],
+    "unchanged": true,
+    "result": "PASS"
+  },
+  "noWorkspace": {
+    "result": "PASS"
+  },
+  "uninstalled": {
+    "listedAfterUninstall": false,
+    "changed": [],
+    "clean": true,
+    "result": "PASS"
+  },
+  "installedExtension": "odango-chan.skill-package-explorer@0.1.0",
+  "ok": true,
+  "passed": 8,
+  "failed": 0
+}

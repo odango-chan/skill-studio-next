@@ -1,0 +1,92 @@
+{
+  "connectionAgent.skillStudio.skillsRoot": "skills",
+  "connectionAgent.skillStudio.dependencies": [
+    {
+      "id": "ready-demo",
+      "kind": "schema-bundle",
+      "source": {
+        "type": "upload",
+        "upload": "ready-demo"
+      }
+    },
+    {
+      "id": "blocked-demo",
+      "kind": "schema-bundle",
+      "source": {
+        "type": "upload",
+        "upload": "blocked-demo"
+      }
+    },
+    {
+      "id": "corrupt-demo",
+      "kind": "schema-bundle",
+      "source": {
+        "type": "upload",
+        "upload": "corrupt-demo"
+      }
+    }
+  ],
+  "connectionAgent.skillStudio.dependencyLock": {
+    "version": "skillc.lock/v0.1",
+    "entries": [
+      {
+        "id": "ready-demo",
+        "kind": "schema-bundle",
+        "source": {
+          "type": "upload",
+          "upload": "ready-demo"
+        },
+        "snapshotDigest": "sha256:2fe116aa838cfa3c6b5cd52fd4a535d7b4a15af28e2222bc0681b88c01f05e2f",
+        "files": [
+          {
+            "path": "schemas/a.json",
+            "size": 17,
+            "sha256": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0"
+          },
+          {
+            "path": "schemas/z.json",
+            "size": 17,
+            "sha256": "sha256:00404e686415370f1711c4d7acfa2905444d3cf23cef2e10c47d445ebe690f96"
+          }
+        ]
+      },
+      {
+        "id": "blocked-demo",
+        "kind": "schema-bundle",
+        "source": {
+          "type": "upload",
+          "upload": "blocked-demo"
+        },
+        "snapshotDigest": "sha256:bfce0070f4eebe21473142a0c5434e8447d21fcfad1668317b9ed2d16376b8da",
+        "files": [
+          {
+            "path": "blocked.json",
+            "size": 2,
+            "sha256": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          }
+        ]
+      },
+      {
+        "id": "corrupt-demo",
+        "kind": "schema-bundle",
+        "source": {
+          "type": "upload",
+          "upload": "corrupt-demo"
+        },
+        "snapshotDigest": "sha256:da30e4a5d4340eb0cee9fe299aae815ca4967161d484471723ab69951b1e655e",
+        "files": [
+          {
+            "path": "schemas/a.json",
+            "size": 17,
+            "sha256": "sha256:a2c799262a3ce3c19ef5cdd983bf3d12b43ab3c426227091b909dcb7054738c0"
+          },
+          {
+            "path": "schemas/c.json",
+            "size": 18,
+            "sha256": "sha256:7cb541e84f226754a46c21c79f131fa2898354e1242456e6fd1c162bce319553"
+          }
+        ]
+      }
+    ]
+  }
+}

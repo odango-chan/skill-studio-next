@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/dsh-for-vscode/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/dsh-for-vscode/tsconfig.json && tsc --noEmit -p extensions/package-explorer/tsconfig.json",
     "test": "node extensions/dsh-for-vscode/scripts/build-windows-host.mjs && vitest run",
     "lint": "biome check . --max-diagnostics=100",
     "build:extension": "node extensions/dsh-for-vscode/scripts/build-windows-host.mjs && node scripts/ca-mode/build-ca-mode-plugin.mjs && node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json",
@@ -22,6 +22,10 @@
     "test:extension-pack": "pnpm run build:extension && node scripts/dsh-for-vscode/pack-acceptance.mjs",
     "package:extension-pack": "node scripts/dsh-for-vscode/package-extension-pack.mjs",
     "build:smoke": "tsc -p tests/fixtures/vscode-extension/tsconfig.json",
+    "build:package-explorer": "tsc -p extensions/package-explorer/tsconfig.json",
+    "test:package-explorer-package": "pnpm run build:package-explorer && node scripts/package-explorer/package-vsix.mjs",
+    "test:package-explorer-host": "pnpm run build:package-explorer && node scripts/package-explorer/run-host-acceptance.mjs",
+    "test:package-explorer-a2": "pnpm run build:package-explorer && node scripts/package-explorer/run-a2-consumer.mjs",
     "test:host": "pnpm run build:smoke && node scripts/foundation/run-vscode-host.mjs",
     "check:theme": "node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs",
     "test:theme-package": "node scripts/theme-vscode/package-theme.mjs",
