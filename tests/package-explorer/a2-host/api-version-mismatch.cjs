@@ -106,6 +106,16 @@ exports.run = async function run() {
     const consumer = await step("consumer extension is deployed and discoverable", () => {
       const extension = vscode.extensions.getExtension(CONSUMER_EXTENSION_ID);
       assert.ok(extension, `${CONSUMER_EXTENSION_ID} must be discoverable in the real host`);
+      assert.equal(
+        extension.packageJSON.activationEvents.includes("onStartupFinished"),
+        false,
+        "the consumer fixture must not be pre-activated on startup",
+      );
+      assert.equal(
+        extension.isActive,
+        false,
+        "the consumer must be inactive before the command / explicit activation",
+      );
       return extension;
     });
 

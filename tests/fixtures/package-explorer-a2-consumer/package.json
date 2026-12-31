@@ -12,8 +12,7 @@
   },
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onCommand:skillStudioNext.a2Probe",
-    "onStartupFinished"
+    "onCommand:skillStudioNext.a2Probe"
   ],
   "extensionDependencies": [
     "odango-chan.skill-package-explorer"
@@ -25,6 +24,28 @@
         "title": "A2 Consumer Probe",
         "category": "SKILL Studio Next"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "skillStudioNext.a2Probe",
+          "when": "view == skillPackageExplorer.skills",
+          "group": "navigation@9"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "skillStudioNext.a2Probe",
+          "when": "view == skillPackageExplorer.skills && viewItem == skillPackage",
+          "group": "navigation@9"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "skillStudioNext.a2Probe",
+          "when": "true"
+        }
+      ]
+    }
   }
 }

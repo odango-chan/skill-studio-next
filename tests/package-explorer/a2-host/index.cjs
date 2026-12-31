@@ -20,7 +20,13 @@ const A1_VERSION = "0.1.0";
 const EXPECTED_PACKAGE_NAME = "fixture-workspace";
 const READY_PACKAGE_NAME = "ready-project";
 const ORPHAN_PACKAGE_NAME = "orphan-lock-project";
-const PROJECT_NAMES = [EXPECTED_PACKAGE_NAME, READY_PACKAGE_NAME, ORPHAN_PACKAGE_NAME];
+const STANDALONE_PACKAGE_NAME = "standalone-skill-project";
+const PROJECT_NAMES = [
+  EXPECTED_PACKAGE_NAME,
+  READY_PACKAGE_NAME,
+  ORPHAN_PACKAGE_NAME,
+  STANDALONE_PACKAGE_NAME,
+];
 const WORKSPACE_FILE_NAME = "a2-consumer.code-workspace";
 const ORPHAN_LOCK_ALIAS = "orphan-demo";
 
@@ -62,6 +68,7 @@ const EXPECTED_DEPENDENCY_ALIASES = Object.keys(EXPECTED_DEPENDENCY_STATUSES);
 // integration-only export and no internal scanner/resolver symbol.
 const PUBLIC_ONLY_FORBIDDEN_TOKENS = [
   "__integration",
+  "payload",
   "readDependencies",
   "scanPackage",
   "createExplorerApi",
@@ -119,9 +126,36 @@ exports.run = async function run() {
         extension.packageJSON.activationEvents.includes(`onCommand:${COMMAND_ID}`),
         "the consumer must declare the onCommand activation event",
       );
-      assert.ok(
+      assert.equal(
         extension.packageJSON.activationEvents.includes("onStartupFinished"),
-        "the consumer must declare onStartupFinished",
+        false,
+        "the consumer fixture must not activate on startup",
+      );
+      assert.ok(
+        extension.packageJSON.contributes?.commands?.some((entry) => entry.command === COMMAND_ID),
+        "the fixture must contribute the A2 probe command",
+      );
+      const titleMenus = extension.packageJSON.contributes?.menus?.["view/title"] ?? [];
+      const itemMenus = extension.packageJSON.contributes?.menus?.["view/item/context"] ?? [];
+      const paletteMenus = extension.packageJSON.contributes?.menus?.commandPalette ?? [];
+      assert.ok(
+        titleMenus.some(
+          (entry) =>
+            entry.command === COMMAND_ID && entry.when === "view == skillPackageExplorer.skills",
+        ),
+        "the fixture probe must be contributed to the A1 Skills view title only",
+      );
+      assert.ok(
+        itemMenus.some(
+          (entry) =>
+            entry.command === COMMAND_ID &&
+            entry.when === "view == skillPackageExplorer.skills && viewItem == skillPackage",
+        ),
+        "the fixture probe must be contributed only for exact skillPackage items",
+      );
+      assert.ok(
+        paletteMenus.some((entry) => entry.command === COMMAND_ID && String(entry.when) === "true"),
+        "the fixture probe must remain available from the command palette",
       );
       return extension;
     });
@@ -130,11 +164,25 @@ exports.run = async function run() {
       version: consumer.packageJSON.version,
       extensionDependencies: consumer.packageJSON.extensionDependencies,
       activationEvents: consumer.packageJSON.activationEvents,
+      menuConditions: {
+        title:
+          consumer.packageJSON.contributes?.menus?.["view/title"]?.find(
+            (entry) => entry.command === COMMAND_ID,
+          )?.when ?? null,
+        item:
+          consumer.packageJSON.contributes?.menus?.["view/item/context"]?.find(
+            (entry) => entry.command === COMMAND_ID,
+          )?.when ?? null,
+        commandPalette:
+          consumer.packageJSON.contributes?.menus?.commandPalette?.find(
+            (entry) => entry.command === COMMAND_ID,
+          )?.when ?? null,
+      },
     };
 
-    await step("the fixture workspace opens three Projects from a real .code-workspace", () => {
+    await step("the fixture workspace opens four Projects from a real .code-workspace", () => {
       const folders = vscode.workspace.workspaceFolders ?? [];
-      assert.equal(folders.length, 3, "the A2 scenario must run with a three-folder workspace");
+      assert.equal(folders.length, 4, "the A2 scenario must run with a four-folder workspace");
       assert.deepEqual(
         folders.map((folder) => folder.name),
         PROJECT_NAMES,
@@ -151,8 +199,43 @@ exports.run = async function run() {
       evidence.observed.workspaceFile = path.basename(workspaceFile.fsPath);
     });
 
+    let initialProbeOutput;
+    await step(
+      "with no Python document open and an inactive consumer, executeCommand activates it",
+      async () => {
+        const pythonDocuments = vscode.workspace.textDocuments.filter(
+          (document) => document.languageId === "python",
+        );
+        assert.equal(
+          pythonDocuments.length,
+          0,
+          "the activation fixture must not have a Python document open",
+        );
+        assert.equal(consumer.isActive, false, "the consumer must be inactive before the command");
+        const a1Before = vscode.extensions.getExtension(A1_EXTENSION_ID);
+        assert.notEqual(a1Before?.isActive, true, "A1 must not be pre-activated by the fixture");
+        evidence.observed.beforeCommand = {
+          consumerActive: consumer.isActive,
+          a1Active: a1Before?.isActive ?? false,
+          pythonDocumentCount: pythonDocuments.length,
+        };
+        initialProbeOutput = await vscode.commands.executeCommand(COMMAND_ID);
+        assert.ok(
+          initialProbeOutput !== null && typeof initialProbeOutput === "object",
+          "the command must return the probe report",
+        );
+        assert.equal(consumer.isActive, true, "executeCommand must activate the consumer");
+        const a1After = vscode.extensions.getExtension(A1_EXTENSION_ID);
+        assert.equal(a1After?.isActive, true, "consumer activation must activate A1");
+        evidence.observed.afterCommand = {
+          consumerActive: consumer.isActive,
+          a1Active: a1After?.isActive ?? false,
+        };
+      },
+    );
+
     const consumerExports = await step(
-      "consumer activation succeeds and observes A1 API v1",
+      "the command-activated consumer exposes the A1 API v1 handshake",
       async () => {
         const exportsValue = await consumer.activate();
         assert.ok(
@@ -243,7 +326,7 @@ exports.run = async function run() {
     );
 
     const report = await step("skillStudioNext.a2Probe returns a plain JSON report", async () => {
-      const value = await vscode.commands.executeCommand(COMMAND_ID);
+      const value = initialProbeOutput;
       assert.ok(value !== null && typeof value === "object", "the probe must return an object");
       assert.deepEqual(
         JSON.parse(JSON.stringify(value)),
@@ -268,7 +351,7 @@ exports.run = async function run() {
     };
 
     await step("the probe observed the multi-root .code-workspace layout", () => {
-      assert.equal(report.workspace.folderCount, 3);
+      assert.equal(report.workspace.folderCount, 4);
       assert.deepEqual(report.workspace.folderNames, PROJECT_NAMES);
       assert.equal(
         report.workspace.workspaceFilePresent,
@@ -289,15 +372,15 @@ exports.run = async function run() {
     });
 
     await step(
-      "listPackages returns three Projects with corrected statuses, discoveries and omitted optional fields",
+      "listPackages returns four Projects with corrected statuses, discoveries and omitted optional fields",
       () => {
         const packages = report.packages;
-        assert.equal(packages.count, 3, "the three-folder fixture must produce three Packages");
+        assert.equal(packages.count, 4, "the four-folder fixture must produce four Packages");
         assert.deepEqual(packages.displayNames, PROJECT_NAMES);
         assert.deepEqual(
           packages.statuses,
-          ["PARTIAL", "READY", "PARTIAL"],
-          "the normal and orphan Projects are PARTIAL; the ready-only Project is READY",
+          ["PARTIAL", "READY", "PARTIAL", "READY"],
+          "the normal and orphan Projects are PARTIAL; ready and standalone are READY",
         );
         assert.equal(packages.allStatusesValid, true);
         for (const status of packages.statuses) {
@@ -315,6 +398,7 @@ exports.run = async function run() {
           "configured-root",
           "configured-root",
           "configured-root",
+          "standalone-root",
         ]);
         assert.equal(packages.allDiscoveriesValid, true);
         for (const discovery of packages.discoveries) {
@@ -337,10 +421,12 @@ exports.run = async function run() {
         const normal = packages.perPackage[EXPECTED_PACKAGE_NAME];
         const ready = packages.perPackage[READY_PACKAGE_NAME];
         const orphan = packages.perPackage[ORPHAN_PACKAGE_NAME];
+        const standalone = packages.perPackage[STANDALONE_PACKAGE_NAME];
         for (const [name, entry] of [
           [EXPECTED_PACKAGE_NAME, normal],
           [READY_PACKAGE_NAME, ready],
           [ORPHAN_PACKAGE_NAME, orphan],
+          [STANDALONE_PACKAGE_NAME, standalone],
         ]) {
           assert.ok(entry, `missing PackageInfo projection for ${name}`);
           assert.equal(entry.statusValid, true, `${name} status must be a known Package state`);
@@ -357,8 +443,8 @@ exports.run = async function run() {
           );
           assert.equal(
             entry.skillsRootUriRelative,
-            "skills",
-            `${name} skillsRootUri must point at <folder>/skills`,
+            name === STANDALONE_PACKAGE_NAME ? "" : "skills",
+            `${name} skillsRootUri must match its configured or standalone root`,
           );
         }
 
@@ -376,6 +462,33 @@ exports.run = async function run() {
           "a READY Package must omit diagnosticMessage entirely",
         );
         assert.equal(ready.diagnosticCode, null);
+
+        assert.equal(standalone.status, "READY");
+        assert.equal(standalone.discovery, "standalone-root");
+        assert.equal(
+          standalone.skillsRootUriRelative,
+          "",
+          "the standalone-root skillsRootUri must be the Folder URI itself",
+        );
+        assert.equal(
+          standalone.diagnosticCodePresent,
+          false,
+          "a READY standalone Package must omit diagnosticCode",
+        );
+        assert.equal(
+          standalone.diagnosticMessagePresent,
+          false,
+          "a READY standalone Package must omit diagnosticMessage",
+        );
+        assert.equal(packages.standaloneProject, STANDALONE_PACKAGE_NAME);
+        assert.deepEqual(packages.standaloneIdentity, {
+          found: true,
+          discovery: "standalone-root",
+          packageUriMatchesWorkspaceFolder: true,
+          workspaceUriMatchesPackageUri: true,
+          skillsRootUriMatchesFolder: true,
+          projectRootResolveIsUndefined: true,
+        });
 
         // The normal and orphan Projects remain PARTIAL because of their
         // dependency projection; the diagnostic fields are still never null.
@@ -734,8 +847,8 @@ exports.run = async function run() {
         assert.equal(events.subscribed, true);
         assert.equal(events.refreshAwaited, true);
         assert.ok(
-          events.observed >= 3,
-          `expected at least one event per Project (3), saw ${events.observed}`,
+          events.observed >= 4,
+          `expected at least one event per Project (4), saw ${events.observed}`,
         );
         assert.equal(events.reasons.length, events.observed);
         assert.equal(events.allReasonsValid, true);
@@ -757,7 +870,7 @@ exports.run = async function run() {
           true,
           "every change event must carry one of the open Project URIs",
         );
-        assert.equal(events.distinctProjectCount, 3);
+        assert.equal(events.distinctProjectCount, 4);
         for (const name of PROJECT_NAMES) {
           assert.ok(
             events.projectDisplayNames.includes(name),
@@ -795,6 +908,32 @@ exports.run = async function run() {
           "resolveResource(directory) must match the listed directory ResourceInfo",
         );
         evidence.observed.resolvedDirectoryResource = resolvedDirectory;
+      },
+    );
+
+    await step(
+      "the configured-root Skill directory itself resolves as an Other directory through the public API",
+      () => {
+        const skillDirectory = report.skillDirectoryResolution;
+        assert.equal(skillDirectory.targetPresent, true);
+        assert.equal(skillDirectory.resolved, true);
+        assert.equal(skillDirectory.kind, "Other");
+        assert.equal(skillDirectory.isDirectory, true);
+        assert.equal(skillDirectory.relativePath, "skills/demo-a");
+        assert.equal(skillDirectory.matchesListedSkillDirectory, true);
+        evidence.observed.skillDirectoryResolution = skillDirectory;
+      },
+    );
+
+    await step(
+      "the command entry probe was invoked without a TreeItem (no menu click is claimed)",
+      () => {
+        const target = report.menuTarget;
+        assert.equal(target.invocationSource, "command");
+        assert.equal(target.resourceUriPresent, false);
+        assert.equal(target.resolved, false);
+        assert.equal(target.resolution, null);
+        evidence.observed.commandEntryMenuTarget = target;
       },
     );
 

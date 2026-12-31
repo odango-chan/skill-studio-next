@@ -38,6 +38,7 @@ const EXPECTED_A1_API_VERSION = 1;
 const NORMAL_PROJECT_NAME = "fixture-workspace";
 const READY_PROJECT_NAME = "ready-project";
 const ORPHAN_PROJECT_NAME = "orphan-lock-project";
+const STANDALONE_PROJECT_NAME = "standalone-skill-project";
 
 /** Declared alias that only exists as an orphan entry in the orphan Project Lock. */
 const ORPHAN_LOCK_ALIAS = "orphan-demo";
@@ -150,6 +151,11 @@ interface StructuredErrorRecord {
 
 type A2ErrorCode = "A2_UNSUPPORTED_API_VERSION" | "A2_PROBE_FAILED";
 
+interface PublicMenuTarget {
+  readonly source: "command" | "tree-item";
+  readonly uri: vscode.Uri | null;
+}
+
 function errorWithCode(code: A2ErrorCode, message: string): Error & { readonly code: A2ErrorCode } {
   return Object.assign(new Error(message), { code });
 }
@@ -187,6 +193,27 @@ function readStructuredError(value: unknown): StructuredErrorRecord {
 
 function isResourceKind(value: string): value is ResourceKind {
   return RESOURCE_KINDS.includes(value);
+}
+
+/**
+ * Read only the public TreeItem.resourceUri that VS Code passes to an item
+ * menu command. No A1 private tree field, scanner object, or test seam is inspected.
+ */
+function readPublicMenuTarget(argument: unknown): PublicMenuTarget {
+  if (argument === null || typeof argument !== "object") {
+    return { source: "command", uri: null };
+  }
+  const candidate = argument as { readonly resourceUri?: unknown };
+  const resourceUri = candidate.resourceUri;
+  if (
+    resourceUri !== null &&
+    typeof resourceUri === "object" &&
+    typeof (resourceUri as { readonly fsPath?: unknown }).fsPath === "string" &&
+    typeof (resourceUri as { readonly toString?: unknown }).toString === "function"
+  ) {
+    return { source: "tree-item", uri: resourceUri as vscode.Uri };
+  }
+  return { source: "command", uri: null };
 }
 
 /** Whether an optional public field is present, and whether it was wrongly set to null. */
@@ -379,7 +406,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<A2Cons
       }
     : { compatible: false, apiVersion: typeof apiVersion === "number" ? apiVersion : null };
 
-  context.subscriptions.push(vscode.commands.registerCommand(A2_COMMAND_ID, () => runProbe(state)));
+  context.subscriptions.push(
+    vscode.commands.registerCommand(A2_COMMAND_ID, (argument?: unknown) =>
+      runProbe(state, argument),
+    ),
+  );
 
   return {
     commandId: A2_COMMAND_ID,
@@ -389,15 +420,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<A2Cons
   };
 }
 
-async function runProbe(state: ProbeState) {
+async function runProbe(state: ProbeState, argument?: unknown) {
   if (!state.compatible) throw unsupportedApiVersionError(state.apiVersion);
   const api = state.api;
+  const publicMenuTarget = readPublicMenuTarget(argument);
 
   const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
   const workspaceFolderNames = workspaceFolders.map((folder) => folder.name);
   const workspaceFile = vscode.workspace.workspaceFile;
 
-  // --- listPackages(): three Projects, each with a known state/enum. --------
+  // --- listPackages(): four Projects, each with a known state/enum. ---------
   const packages = await api.listPackages();
   const packageStatuses = packages.map((entry) => entry.status);
   const allPackageStatusesValid =
@@ -426,6 +458,34 @@ async function runProbe(state: ProbeState) {
   }
   const packageUri = normalPackage.packageUri;
   const normalProjectRoot = normalPackage.workspaceUri.fsPath;
+
+  const standalonePackage = packages.find((entry) => entry.displayName === STANDALONE_PROJECT_NAME);
+  const standaloneFolder = workspaceFolders.find(
+    (folder) => folder.name === STANDALONE_PROJECT_NAME,
+  );
+  const standaloneSkillsRoot = standalonePackage?.skillsRootUri;
+  const standaloneRootResolve =
+    standalonePackage === undefined
+      ? undefined
+      : await api.resolveResource(standalonePackage.packageUri);
+  const standalonePackageIdentity = {
+    found: standalonePackage !== undefined,
+    discovery: standalonePackage?.discovery ?? null,
+    packageUriMatchesWorkspaceFolder:
+      standalonePackage !== undefined &&
+      standaloneFolder !== undefined &&
+      standalonePackage.packageUri.toString() === standaloneFolder.uri.toString(),
+    workspaceUriMatchesPackageUri:
+      standalonePackage !== undefined &&
+      standalonePackage.workspaceUri.toString() === standalonePackage.packageUri.toString(),
+    skillsRootUriMatchesFolder:
+      standalonePackage !== undefined &&
+      standaloneFolder !== undefined &&
+      standaloneSkillsRoot !== undefined &&
+      standaloneSkillsRoot.toString() === standaloneFolder.uri.toString(),
+    projectRootResolveIsUndefined:
+      standalonePackage !== undefined && standaloneRootResolve === undefined,
+  };
 
   // --- listResources(packageUri) for the normal Project. --------------------
   const resources = await api.listResources(packageUri);
@@ -686,6 +746,29 @@ async function runProbe(state: ProbeState) {
     );
   }
 
+  // --- The configured-root Skill directory itself resolves as Other directory. ---
+  const skillDirectoryTarget = resources.find(
+    (resource) => resource.isDirectory && resource.relativePath === "skills/demo-a",
+  );
+  const resolvedSkillDirectory =
+    skillDirectoryTarget === undefined
+      ? undefined
+      : await api.resolveResource(skillDirectoryTarget.uri);
+  const skillDirectoryResolution = {
+    targetPresent: skillDirectoryTarget !== undefined,
+    resolved: resolvedSkillDirectory !== undefined,
+    kind: resolvedSkillDirectory?.kind ?? null,
+    isDirectory: resolvedSkillDirectory?.isDirectory ?? null,
+    relativePath: resolvedSkillDirectory?.relativePath ?? null,
+    matchesListedSkillDirectory:
+      skillDirectoryTarget !== undefined &&
+      resolvedSkillDirectory !== undefined &&
+      resolvedSkillDirectory.kind === "Other" &&
+      resolvedSkillDirectory.isDirectory === true &&
+      resolvedSkillDirectory.relativePath === skillDirectoryTarget.relativePath &&
+      resolvedSkillDirectory.uri.toString() === skillDirectoryTarget.uri.toString(),
+  };
+
   // --- resolveResource(uri) for a listed directory: must round-trip. --------
   const directoryTarget =
     resources.find(
@@ -789,6 +872,72 @@ async function runProbe(state: ProbeState) {
   }
   const structuredError = readStructuredError(outsideLookupError);
 
+  // --- R2 menu seam: only TreeItem.resourceUri is read, then verified via API. ---
+  let menuTargetReport: Record<string, unknown> = {
+    invocationSource: publicMenuTarget.source,
+    resourceUriPresent: publicMenuTarget.uri !== null,
+    resolved: false,
+    resolution: null,
+    relativePath: null,
+    kind: null,
+    isDirectory: null,
+  };
+  if (publicMenuTarget.uri !== null) {
+    const targetUri = publicMenuTarget.uri;
+    const owningFolder = vscode.workspace.getWorkspaceFolder(targetUri);
+    if (owningFolder === undefined) {
+      throw errorWithCode(
+        "A2_PROBE_FAILED",
+        "the Skill menu target does not belong to an open Workspace Folder",
+      );
+    }
+    const resolvedTarget = await api.resolveResource(targetUri);
+    if (resolvedTarget !== undefined) {
+      if (
+        resolvedTarget.isDirectory !== true ||
+        resolvedTarget.kind !== "Other" ||
+        resolvedTarget.packageUri.toString() !== owningFolder.uri.toString() ||
+        resolvedTarget.workspaceUri.toString() !== owningFolder.uri.toString()
+      ) {
+        throw errorWithCode(
+          "A2_PROBE_FAILED",
+          "the Skill menu target is not an Other directory resource of its owning Project",
+        );
+      }
+      menuTargetReport = {
+        invocationSource: "tree-item",
+        resourceUriPresent: true,
+        resolved: true,
+        resolution: "configured-root-resource",
+        relativePath: resolvedTarget.relativePath,
+        kind: resolvedTarget.kind,
+        isDirectory: resolvedTarget.isDirectory,
+      };
+    } else {
+      const matchingPackage = (await api.listPackages(owningFolder.uri)).find(
+        (entry) => entry.packageUri.toString() === owningFolder.uri.toString(),
+      );
+      if (
+        matchingPackage?.discovery !== "standalone-root" ||
+        matchingPackage.skillsRootUri?.toString() !== owningFolder.uri.toString()
+      ) {
+        throw errorWithCode(
+          "A2_PROBE_FAILED",
+          "the Skill menu target is neither a resolvable directory nor a standalone-root Project",
+        );
+      }
+      menuTargetReport = {
+        invocationSource: "tree-item",
+        resourceUriPresent: true,
+        resolved: true,
+        resolution: "standalone-root-package",
+        relativePath: toPosixRelative(owningFolder.uri.fsPath, targetUri.fsPath),
+        kind: "Other",
+        isDirectory: true,
+      };
+    }
+  }
+
   const report = {
     probe: A2_COMMAND_ID,
     readOnly: true,
@@ -816,6 +965,8 @@ async function runProbe(state: ProbeState) {
       normalProject: NORMAL_PROJECT_NAME,
       readyProject: READY_PROJECT_NAME,
       orphanProject: ORPHAN_PROJECT_NAME,
+      standaloneProject: STANDALONE_PROJECT_NAME,
+      standaloneIdentity: standalonePackageIdentity,
     },
     resources: {
       packageDisplayName: normalPackage.displayName,
@@ -897,6 +1048,8 @@ async function runProbe(state: ProbeState) {
         resolved.isDirectory === resolveTarget.isDirectory,
     },
     resolvedDirectoryResource,
+    skillDirectoryResolution,
+    menuTarget: menuTargetReport,
     outsideWorkspaceLookup: {
       method: "getDependencies",
       explicitUri: true,

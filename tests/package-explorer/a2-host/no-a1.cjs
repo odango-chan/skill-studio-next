@@ -73,6 +73,16 @@ exports.run = async function run() {
         [A1_EXTENSION_ID],
         "the consumer must keep its A1 extensionDependencies declaration",
       );
+      assert.equal(
+        extension.packageJSON.activationEvents.includes("onStartupFinished"),
+        false,
+        "the consumer fixture must not be pre-activated on startup",
+      );
+      assert.equal(
+        extension.isActive,
+        false,
+        "the consumer must be inactive before the explicit activation attempt",
+      );
       return extension;
     });
 

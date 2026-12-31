@@ -17,7 +17,7 @@
 //      path is ever written into the evidence JSON.
 //
 // The workspace opened by every scenario is a generated multi-root
-// `.code-workspace` with three Projects:
+// `.code-workspace` with four Projects:
 //   - fixture-workspace: one READY Skill, the READY/BLOCKED/CORRUPT and
 //     single-dependency INVALID_PROJECT entries, and the READY/corrupt
 //     snapshot stores;
@@ -25,7 +25,9 @@
 //     genuinely READY Package and the omitted optional Package fields;
 //   - orphan-lock-project: `dependencies: []` with an undeclared orphan Lock
 //     entry, proving the Project-level PROJECT_CONFIG_INVALID rejection while
-//     listResources still works and the normal Project stays unaffected.
+//     listResources still works and the normal Project stays unaffected;
+//   - standalone-skill-project: a standalone-root Skill whose Folder URI is the
+//     Project identity and is not fabricated as an ordinary ResourceInfo.
 //
 // CLI: node scripts/package-explorer/run-a2-consumer.mjs [--root <dir>] [--json]
 //        [--keep] [--vscode-path <Code.exe>] [--out <json>]
@@ -72,6 +74,7 @@ const WORKSPACE_FILE_NAME = "a2-consumer.code-workspace";
 const NORMAL_PROJECT_NAME = "fixture-workspace";
 const READY_PROJECT_NAME = "ready-project";
 const ORPHAN_PROJECT_NAME = "orphan-lock-project";
+const STANDALONE_PROJECT_NAME = "standalone-skill-project";
 const ORPHAN_LOCK_ALIAS = "orphan-demo";
 const USAGE =
   "Usage: node scripts/package-explorer/run-a2-consumer.mjs [--root <dir>] [--json] [--keep] [--vscode-path <Code.exe>] [--out <json>]";
@@ -102,6 +105,16 @@ description: Skill of the A2 Project whose dependency Lock carries an orphan ent
 ---
 
 # orphan-skill
+
+Read-only A2 consumer fixture. Do not edit during a run.
+`;
+
+const STANDALONE_SKILL_DOCUMENT = `---
+name: standalone-skill-project
+description: Standalone-root A2 consumer acceptance Skill whose root is the Project Folder.
+---
+
+# standalone-skill-project
 
 Read-only A2 consumer fixture. Do not edit during a run.
 `;
@@ -291,11 +304,19 @@ const ORPHAN_FIXTURE_FILES = new Map([
   ["skills/orphan-skill/SKILL.md", ORPHAN_SKILL_DOCUMENT],
 ]);
 
-/** The three Projects of the generated multi-root workspace, in folder order. */
+/** Standalone-root Project: the Folder itself is the READY Skill. */
+const STANDALONE_FIXTURE_FILES = new Map([
+  ["SKILL.md", STANDALONE_SKILL_DOCUMENT],
+  ["references/guide.md", "# standalone-skill-project\n\nRead-only reference.\n"],
+  ["scripts/run.py", 'print("standalone-skill-project")\n'],
+]);
+
+/** The four Projects of the generated multi-root workspace, in folder order. */
 const WORKSPACE_PROJECTS = [
   { name: NORMAL_PROJECT_NAME, files: NORMAL_FIXTURE_FILES },
   { name: READY_PROJECT_NAME, files: READY_FIXTURE_FILES },
   { name: ORPHAN_PROJECT_NAME, files: ORPHAN_FIXTURE_FILES },
+  { name: STANDALONE_PROJECT_NAME, files: STANDALONE_FIXTURE_FILES },
 ];
 
 /**
@@ -993,6 +1014,7 @@ export async function runA2Consumer(options = {}) {
     [projectRoots[0], "<normal-project>"],
     [projectRoots[1], "<ready-project>"],
     [projectRoots[2], "<orphan-project>"],
+    [projectRoots[3], "<standalone-project>"],
     [workspaceFile, "<workspace-file>"],
     [workspaceDir, "<workspace-root>"],
     [scratch, "<temp-root>"],
