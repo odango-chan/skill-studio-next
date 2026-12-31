@@ -1,0 +1,12 @@
+2026-12-22T09:04:46.877Z === scenario A: single folder --add ===
+2026-12-22T09:04:46.881Z scenario A: launching single-folder window
+2026-12-22T09:05:18.975Z scenario A: chat ready (dshPid=68952, extHost=63076)
+2026-12-22T09:05:21.428Z scenario A: Extension Host restart detected after --add (terminate-message), addCli=0, workbenchMarker=persisted
+2026-12-22T09:05:29.534Z scenario A: recovered (dshPid=68952, extHost=67072, pagePersisted=false)
+2026-12-22T09:05:41.001Z scenario A: remove A -> SYNCED B (+22020ms total, restart=terminate-message, pagePersisted=false, workbenchMarker=persisted)
+2026-12-22T09:05:51.825Z === scenario B: multi-root --add/--remove ===
+2026-12-22T09:05:51.830Z scenario B: launching saved multi-root workspace
+2026-12-22T09:06:18.768Z scenario B: chat ready (dshPid=57496, extHost=40228, folders=project-a,project-b)
+2026-12-22T09:06:23.794Z scenario B: code --add project-c folders=project-a,project-b,project-c pagePersisted=true workbenchMarkerPersisted=true
+2026-12-22T09:06:28.683Z scenario B: code --remove project-b folders=project-a,project-c pagePersisted=true workbenchMarkerPersisted=true
+2026-12-22T09:06:41.995Z scenario B: code --remove project-a folders=project-c pagePersisted=false workbenchMarkerPersisted=true

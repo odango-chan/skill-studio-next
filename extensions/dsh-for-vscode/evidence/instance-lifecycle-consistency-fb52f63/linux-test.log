@@ -1,0 +1,56 @@
+﻿
+> skill-studio-next@0.0.0 test <repo>
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m<repo>[39m
+
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/workspace-binding.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 54[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/bridge-protocol.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/config-overlay.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/registry.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 70[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/editor-bridge.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 113[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/contract.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 85[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/bundled-plugin-path.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/identity.test.ts [2m([22m[2m46 tests[22m[2m)[22m[32m 132[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/dsh-auth.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 215[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts [2m([22m[2m34 tests[22m[2m)[22m[33m 327[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/client.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-stop-semantics.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 103[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-stop-claim.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 138[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 189[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 366[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/local-adapter.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 1031[2mms[22m[39m
+   [32m鉁?[39m startLocalAdapter loopback binding [2m(3)[22m
+     [33m[2m鉁?[22m[39m reuses a free preferred port and falls back after the grace period when held[33m 338[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 596[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 613[2mms[22m[39m
+   [32m鉁?[39m IR-07-F01 claim-protected lifecycle coordination [2m(11)[22m
+     [33m[2m鉁?[22m[39m F04: two independent same-process lifecycle operations serialize on the real claim[33m 307[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/instance-lifecycle-consistency.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 891[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/launcher.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/record-merge.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/shell.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 29[2mms[22m[39m
+ [32m鉁?[39m dsh/plugins/dsh-theme/test/artifacts.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 127[2mms[22m[39m
+ [32m鉁?[39m tests/foundation/layout.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 46[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/stop-outcome.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/claim.test.ts [2m([22m[2m11 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m[33m 2146[2mms[22m[39m
+   [32m鉁?[39m claim serialization (real backend) [2m(6)[22m
+     [33m[2m鉁?[22m[39m serializes two independent async tasks instead of sharing one reentrant claim[33m 307[2mms[22m[39m
+   [32m鉁?[39m non-Windows lease fallback [2m(2)[22m
+     [33m[2m鉁?[22m[39m renews a lease so a long operation outliving the original lease stays exclusive[33m 1805[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/chat-view-lifecycle.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m鉁?[39m extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 5165[2mms[22m[39m
+   [32m鉁?[39m DshHostProcess stop verifies the DSH service (RV-04) [2m(8)[22m
+     [33m[2m鉁?[22m[39m keeps the context when taskkill fails and the wrapper never exits, then succeeds on retry[33m 768[2mms[22m[39m
+   [32m鉁?[39m DshHostProcess spawn lifecycle (IR-06) [2m(7)[22m
+     [33m[2m鉁?[22m[39m keeps the context and never kills when the spawn outcome cannot be determined[33m 4006[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m      Tests [22m [1m[32m411 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (413)[39m
+[2m   Start at [22m 12:18:39
+[2m   Duration [22m 9.17s[2m (transform 35%, import 30%, tests 28%, worker 7%)[22m
+
+[2m    Isolate [22m [33m28 workers spawned[39m[2m 路 ~2.42s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~808ms faster with [22m[33misolate: false[39m[2m 鈥?reuses workers across files instead of one per file[22m
+

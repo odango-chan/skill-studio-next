@@ -55,10 +55,12 @@ function indent(text, spaces) {
 function generate() {
   const host = transpile("src/index.ts", ts.ModuleKind.ESNext);
   const contract = transpile("src/contract.ts", ts.ModuleKind.CommonJS);
+  const managed = transpile("src/managed.ts", ts.ModuleKind.CommonJS);
+  const managedRuntime = transpile("src/managed-runtime.ts", ts.ModuleKind.CommonJS);
   const client = transpile("src/client.ts", ts.ModuleKind.CommonJS);
   const browserBundle = [
     "// GENERATED FILE - do not edit.",
-    "// Source: dsh/plugins/dsh-theme/src/contract.ts + src/client.ts",
+    "// Source: dsh/plugins/dsh-theme/src/{contract,managed,managed-runtime,client}.ts",
     "// Regenerate with: pnpm run build:theme-plugin",
     "window.__ModuleLoader__.load({",
     `  id: ${JSON.stringify(MODULE_ID)},`,
@@ -68,6 +70,12 @@ function generate() {
     "    var __cache = Object.create(null);",
     '    __modules["./contract.js"] = function (module, exports) {',
     indent(contract, 6),
+    "    };",
+    '    __modules["./managed.js"] = function (module, exports, require) {',
+    indent(managed, 6),
+    "    };",
+    '    __modules["./managed-runtime.js"] = function (module, exports, require) {',
+    indent(managedRuntime, 6),
     "    };",
     '    __modules["./client.js"] = function (module, exports, require) {',
     indent(client, 6),

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "repository": "odango-chan/skill-studio-next",
+  "pullRequest": 9,
+  "branch": "feat/fd-c-01-dsh-vscode",
+  "codeHead": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+  "testedHead": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+  "note": "Runs below correspond to the code/test Head. The evidence directory is added in a later commit; its own SHA and CI runs are reported in the delivery report (a commit cannot record its own SHA).",
+  "runs": [
+    {
+      "workflow": "TypeScript Foundation (candidate)",
+      "event": "pull_request",
+      "runId": 49766757614,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766757614",
+      "headSha": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "Foundation / ubuntu-latest",
+          "conclusion": "success"
+        },
+        {
+          "name": "Foundation / windows-latest",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "workflow": "governance-check",
+      "event": "pull_request",
+      "runId": 49766757596,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766757596",
+      "headSha": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "workflow": "governance-check",
+      "event": "push",
+      "runId": 49766747761,
+      "url": "https://github.com/odango-chan/skill-studio-next/actions/runs/49766747761",
+      "headSha": "13489d7905b5a8e520b09ce2e6d699314e7f3e73",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

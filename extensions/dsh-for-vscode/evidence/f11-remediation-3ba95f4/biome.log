@@ -1,0 +1,61 @@
+node.exe : extensions\dsh-for-vscode\test\unit\instance-lifecycle-round3.test.ts:467:20 lint/style/noNonNullAssertion  
+FIXABLE  ━━━━━━━━━━
+所在位置 C:\Users\z00587616\AppData\Roaming\npm\pnpm.ps1:24 字符: 5
++     & "node$exe"  "$basedir/node_modules/pnpm/bin/pnpm.cjs" $args
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (extensions\dsh-...BLE  ━━━━━━━━━━:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+  ! Forbidden non-null assertion.
+  
+    465 │         await releaseServiceProbe.promise;
+    466 │       }
+  > 467 │       return await baseProbe!(pid, opts);
+        │                    ^^^^^^^^^^
+    468 │     };
+    469 │     options.probeProcess = gatedProbe;
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runt
+ime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of 
+asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the 
+compile-only non-null assertion operator
+  
+    465 465 │           await releaseServiceProbe.promise;
+    466 466 │         }
+    467     │ - ······return·await·baseProbe!(pid,·opts);
+        467 │ + ······return·await·baseProbe?.(pid,·opts);
+    468 468 │       };
+    469 469 │       options.probeProcess = gatedProbe;
+  
+
+extensions\dsh-for-vscode\test\unit\instance-lifecycle-round3.test.ts:285:9 lint/complexity/useOptionalChain  FIXABLE  
+━━━━━━━━━━
+
+  ! Change to an optional chain.
+  
+    283 │       .scan()
+    284 │       .records.find((entry) => entry.port === port && entry.instanceDirectory);
+  > 285 │     if (!record || !record.instanceDirectory) return null;
+        │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    286 │     const pid = record.service?.pid ?? (record.pid || record.launcherPid || 4201);
+    287 │     return {
+  
+  i An optional chain is shorter, and it avoids repeating the same expression in each check.
+  
+  i Unsafe fix: Change to an optional chain.
+  
+    283 283 │         .scan()
+    284 284 │         .records.find((entry) => entry.port === port && entry.instanceDirectory);
+    285     │ - ····if·(!record·||·!record.instanceDirectory)·return·null;
+        285 │ + ····if·(!record?.instanceDirectory)·return·null;
+    286 286 │       const pid = record.service?.pid ?? (record.pid || record.launcherPid || 4201);
+    287 287 │       return {
+  
+
+Checked 68 files in 260ms. No fixes applied.
+Found 2 warnings.

@@ -1,0 +1,110 @@
+﻿{
+    "schema":  1,
+    "slice":  "FD-C-01 / IR-07 concurrency + IR-06 close-only remediation verification",
+    "at":  "2026-12-15T13:24:38.7402839Z",
+    "environment":  {
+                        "platform":  "win32-x64",
+                        "node":  "v24.18.0",
+                        "pnpm":  "10.34.10",
+                        "dsh":  "0.2.2-rc.5 (SSN_DSH_LAUNCHER pinned to the verified baseline launcher)",
+                        "vscode":  "1.150.0 (real Extension Host acceptance run)"
+                    },
+    "source":  {
+                   "commit":  "6f9c96faf413ead2381b21e9f0b5644520441cd0",
+                   "branch":  "feat/fd-c-01-dsh-vscode"
+               },
+    "worktree":  {
+                     "dirty":  false,
+                     "dirtyFileCount":  0,
+                     "dirtyFiles":  [
+
+                                    ],
+                     "evidenceOutputsExcluded":  true
+                 },
+    "results":  {
+                    "pnpmCheck":  {
+                                      "command":  "pnpm run check",
+                                      "exitCode":  0,
+                                      "testFiles":  25,
+                                      "tests":  373,
+                                      "passed":  373,
+                                      "failed":  0,
+                                      "includesCrossProcessConcurrency":  true
+                                  },
+                    "targetedVitest":  {
+                                           "command":  "pnpm exec vitest run extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts extensions/dsh-for-vscode/test/unit/record-merge.test.ts extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts --reporter=json",
+                                           "exitCode":  0,
+                                           "total":  47,
+                                           "passed":  47,
+                                           "failed":  0,
+                                           "files":  [
+                                                         {
+                                                             "name":  "extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts",
+                                                             "tests":  18,
+                                                             "status":  "passed"
+                                                         },
+                                                         {
+                                                             "name":  "extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts",
+                                                             "tests":  6,
+                                                             "status":  "passed"
+                                                         },
+                                                         {
+                                                             "name":  "extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts",
+                                                             "tests":  14,
+                                                             "status":  "passed"
+                                                         },
+                                                         {
+                                                             "name":  "extensions/dsh-for-vscode/test/unit/record-merge.test.ts",
+                                                             "tests":  9,
+                                                             "status":  "passed"
+                                                         }
+                                                     ]
+                                       },
+                    "extensionConcurrency":  {
+                                                 "command":  "pnpm run test:extension-concurrency",
+                                                 "exitCode":  0,
+                                                 "summary":  {
+                                                                 "total":  4,
+                                                                 "passed":  4,
+                                                                 "failed":  0,
+                                                                 "partial":  0,
+                                                                 "blocked":  0,
+                                                                 "notRun":  0,
+                                                                 "status":  "PASS"
+                                                             }
+                                             },
+                    "extensionLifecycle":  {
+                                               "command":  "pnpm run test:extension-lifecycle",
+                                               "exitCode":  0,
+                                               "summary":  {
+                                                               "total":  15,
+                                                               "passed":  15,
+                                                               "failed":  0,
+                                                               "partial":  0,
+                                                               "blocked":  0,
+                                                               "notRun":  0,
+                                                               "status":  "PASS"
+                                                           }
+                                           },
+                    "extensionHost":  {
+                                          "command":  "pnpm run test:extension-host",
+                                          "exitCode":  0,
+                                          "summary":  {
+                                                          "total":  28,
+                                                          "passed":  24,
+                                                          "failed":  0,
+                                                          "partial":  0,
+                                                          "blocked":  4,
+                                                          "notRun":  0,
+                                                          "status":  "PARTIAL",
+                                                          "ms":  62711
+                                                      }
+                                      }
+                },
+    "remainingBlocked":  [
+                             "HOST.C3.07 real multi-root window folder-change event (host harness)",
+                             "HOST.C3.08 real DSH/ca-mode client-hook end-to-end (B side)",
+                             "HOST.C3.09 live DSH workspace sync without a restart (active root change)",
+                             "HOST.S5.03 editor-driven live theme/font sync (B side)"
+                         ]
+}

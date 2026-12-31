@@ -46,7 +46,37 @@ Then add `@skill-studio-next/dsh-theme` to the profile's `dsh.profile.bundles`
 list and restart the profile. Removing it from that list disables the theme;
 `dsh plugin --profile web remove @skill-studio-next/dsh-theme` uninstalls it.
 
+## Managed mode (C-line)
+
+The same plugin also supports a managed appearance when the DSH page is served
+through the SKILL Studio for VS Code local bridge. It discovers the bridge from
+the page path (no config, no port, no companion plugin), fetches one validated
+revision from the same-origin `__skill-studio/theme-state` route, resolves the
+full contract layer from the VS Code colours, follows the VS Code light/dark/HC
+scheme through `ctx.theme.setTheme`, and maps the measured UI font plus the
+`editor.*` / `terminal.integrated.*` fonts onto DSH's verified body typography
+variables. Every owned preference/font value is snapshotted and restored when
+sync is disabled or the page/plugin is disposed, and a user's manual DSH
+preference or font change wins over automatic following until a resume.
+
+- No new port, companion plugin, Theme Manager or shared runtime.
+- The bridge state is untrusted input: strict field/colour/font validation,
+  monotonic revisions and a per-revision ack token.
+- The ack reports observed results only: a missing, refused or no-op
+  `setTheme` makes the revision `partial`, never `applied`. A failed ack post is
+  retried with the exact original payload (token, typography, dropped tokens,
+  errors and override flags).
+- The DSH preference is durable settings data owned by the managed instance;
+  the plugin records the original value and restores it on sync-off/dispose
+  unless the user chose a newer value.
+- A property whose inline value was changed after B wrote it has been handed to
+  DSH Presenter or the user; B releases it instead of restoring over it.
+- Plain DSH stays standalone: no bridge route means the brand layer only. A
+  bridge-prefixed page whose route temporarily 404s keeps a slow discovery poll,
+  so the bridge can come back without a reload.
+
 ## Scope
 
 This is the B-line product. It does not depend on VS Code, `ca-mode` or
-`dsh-for-vscode`, and it does not implement the managed bridge (C-line).
+`dsh-for-vscode` at build/runtime; the optional managed mode is discovered from
+the page's bridge route and is inert in plain DSH.

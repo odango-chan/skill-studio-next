@@ -1,0 +1,881 @@
+{
+  "schema": 2,
+  "purpose": "F10 T-F (Select the DSH Active Workspace Root) and T-J (native VS Code File: Open Folder...) real-GUI acceptance. Product behavior is not modified.",
+  "startedAt": "2026-12-22T13:03:38.424Z",
+  "environment": {
+    "repo": "odango-chan/skill-studio-next",
+    "pr": 18,
+    "branch": "HEAD",
+    "head": "3ba95f40e35e629e88551297337431ec7a76b96e",
+    "baseSha": "35530a113eb23e5a944c1662bda25e4dfb043403",
+    "workingTreeDirty": true,
+    "workingTreeStatusRecordedBeforeRun": [
+      " M extensions/dsh-for-vscode/evidence/f10-tftj-diagnostic.json",
+      " M extensions/dsh-for-vscode/evidence/f10-tftj-run.log",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/diagnostic.json",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/extension-output.log",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/exthost.log",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/run.log",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/tj-old-workbench-initial.png",
+      " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/tj-reused-workbench.png"
+    ],
+    "vscodeVersion": "1.151.1",
+    "extensionVersion": "0.1.0",
+    "node": "v24.18.0",
+    "platform": "win32-x64",
+    "osRelease": "10.0.26300",
+    "scenarioSelection": "tf",
+    "dshVersion": "0.2.2-rc.5",
+    "dshLauncher": "<temp>\\dsh-pinned-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd",
+    "extensionTestMode": "installed-vsix",
+    "extensionVsix": {
+      "file": "../../../../Z00587~1/AppData/Local/Temp/f11-evidence-3ba95f4/skill-studio-dsh.vsix",
+      "sha256": "0d79d25d73ba4dd96ac64b4af5c449d2e02783fb8b6b7a6207ac48f8dbffc9e3",
+      "entrySha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4"
+    },
+    "launch": {
+      "isolatedUserData": true,
+      "isolatedExtensions": true,
+      "nativeCommandPaletteAutomation": true,
+      "realDshWebUi": true,
+      "tJNativeDialogAutomation": "Windows UI Automation + keyboard fallback"
+    }
+  },
+  "scenarios": {
+    "tf": {
+      "scenario": "T-F: Select the DSH Active Workspace Root",
+      "purpose": "Verify that the product Active Root command only changes Workspace Binding / Local Bridge context and keeps Extension Host, DSH process, Session, Shell, iframe and Chat history.",
+      "startedAt": "2026-12-22T13:03:38.428Z",
+      "environment": {
+        "repo": "odango-chan/skill-studio-next",
+        "pr": 18,
+        "branch": "HEAD",
+        "head": "3ba95f40e35e629e88551297337431ec7a76b96e",
+        "baseSha": "35530a113eb23e5a944c1662bda25e4dfb043403",
+        "workingTreeDirty": true,
+        "workingTreeStatusRecordedBeforeRun": [
+          " M extensions/dsh-for-vscode/evidence/f10-tftj-diagnostic.json",
+          " M extensions/dsh-for-vscode/evidence/f10-tftj-run.log",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/diagnostic.json",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/extension-output.log",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/exthost.log",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/run.log",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/tj-old-workbench-initial.png",
+          " M extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/tj-reused-workbench.png"
+        ],
+        "vscodeVersion": "1.151.1",
+        "extensionVersion": "0.1.0",
+        "node": "v24.18.0",
+        "platform": "win32-x64",
+        "osRelease": "10.0.26300",
+        "scenarioSelection": "tf",
+        "dshVersion": "0.2.2-rc.5",
+        "dshLauncher": "<temp>\\dsh-pinned-0.2.2-rc.5\\node_modules\\.bin\\dsh.cmd",
+        "extensionTestMode": "installed-vsix",
+        "extensionVsix": {
+          "file": "../../../../Z00587~1/AppData/Local/Temp/f11-evidence-3ba95f4/skill-studio-dsh.vsix",
+          "sha256": "0d79d25d73ba4dd96ac64b4af5c449d2e02783fb8b6b7a6207ac48f8dbffc9e3",
+          "entrySha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4"
+        },
+        "launch": {
+          "isolatedUserData": true,
+          "isolatedExtensions": true,
+          "nativeCommandPaletteAutomation": true,
+          "realDshWebUi": true,
+          "tJNativeDialogAutomation": "Windows UI Automation + keyboard fallback"
+        }
+      },
+      "setup": {
+        "workspaceFile": "<temp>/tf-multi.code-workspace",
+        "folders": [
+          "project-a",
+          "project-b"
+        ],
+        "files": {
+          "project-a/tf-only-a.txt": "TF-A-ONLY-a9f86901-a561-45bd-a95a-4e9dcc46e7ab",
+          "project-b/tf-only-b.txt": "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4"
+        }
+      },
+      "checks": [
+        {
+          "name": "real DSH Web UI is framed",
+          "pass": true,
+          "detail": {
+            "title": "DeepSeek Harness"
+          }
+        },
+        {
+          "name": "real DSH composer is present",
+          "pass": true,
+          "detail": {
+            "composerPresent": true,
+            "modelLabel": null
+          }
+        },
+        {
+          "name": "multi-root window starts unbound (no implicit root)",
+          "pass": true,
+          "detail": {
+            "bindingState": "UNBOUND_MULTI_ROOT",
+            "state": "UNBOUND_MULTI_ROOT",
+            "targetPath": null,
+            "apply": false
+          }
+        },
+        {
+          "name": "Chat history reply is rendered",
+          "pass": true,
+          "detail": {
+            "token": "TF-HISTORY-2e0fa068-1e32-4708-bb91-44b0c28621f2",
+            "matches": [
+              "TF-HISTORY-2e0fa068-1e32-4708-bb91-44b0c28621f2"
+            ],
+            "elapsedMs": 6657
+          }
+        },
+        {
+          "name": "initial DSH Session id was observed",
+          "pass": true,
+          "detail": {
+            "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad"
+          }
+        },
+        {
+          "name": "managed DSH instance record exists",
+          "pass": true,
+          "detail": {
+            "file": "12f33de129d9f58651bded36.json",
+            "mtime": "2026-12-22T13:04:25.100Z",
+            "instanceId": "12f33de129d9f58651bded36",
+            "pid": 59400,
+            "state": "running",
+            "port": 53963,
+            "dshVersion": null,
+            "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+            "workspaceCwdSource": "managed-neutral",
+            "workspaceFolders": [
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+            ],
+            "windowId": "vw-fe7c563f5bc1295130402ffe",
+            "windowProcessId": 62164,
+            "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+            "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+            "alive": true
+          }
+        },
+        {
+          "name": "initial Webview/DSH markers were set",
+          "pass": true,
+          "detail": {
+            "workbench": "TF-WB-dd32ec6b-0ad7-4594-8c98-9f586102d866",
+            "dsh": "TF-DSH-76a62907-fc52-47b4-92d9-21b09d23cb14"
+          }
+        },
+        {
+          "name": "Command Palette offered the product Active Root command",
+          "pass": true,
+          "detail": {
+            "paletteRows": [
+              "SKILL Studio: Select the DSH Active Workspace Root",
+              "SKILL Studio: Restore DSH Workspace Root Following similar commands"
+            ]
+          }
+        },
+        {
+          "name": "Workspace Binding became MANUAL and SYNCED to project-b",
+          "pass": true,
+          "detail": {
+            "bindingState": "MANUAL",
+            "state": "SYNCED",
+            "targetPath": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+            "apply": true,
+            "revision": 3,
+            "resumeEpoch": 2
+          }
+        },
+        {
+          "name": "DSH Host reports the Session working directory as project-b",
+          "pass": true,
+          "detail": {
+            "status": 200,
+            "body": {
+              "supported": true,
+              "live": true,
+              "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+              "cwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+              "external": null
+            }
+          }
+        },
+        {
+          "name": "DSH Session id is unchanged",
+          "pass": true,
+          "detail": {
+            "before": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "after": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad"
+          }
+        },
+        {
+          "name": "Webview / workbench markers persist",
+          "pass": true,
+          "detail": {
+            "workbench": "TF-WB-dd32ec6b-0ad7-4594-8c98-9f586102d866",
+            "dsh": "TF-DSH-76a62907-fc52-47b4-92d9-21b09d23cb14"
+          }
+        },
+        {
+          "name": "Chat Shell target id is unchanged",
+          "pass": true,
+          "detail": {
+            "before": "60B254C4153C826D9A7FB4608A0A8647",
+            "after": [
+              "60B254C4153C826D9A7FB4608A0A8647"
+            ]
+          }
+        },
+        {
+          "name": "DSH iframe target id is unchanged",
+          "pass": true,
+          "detail": {
+            "before": "590C5740684EA3B4D3847AA469BA38E2",
+            "after": [
+              "590C5740684EA3B4D3847AA469BA38E2"
+            ]
+          }
+        },
+        {
+          "name": "Extension Host PID is unchanged and no restart event occurred",
+          "pass": true,
+          "detail": {
+            "before": [
+              62164
+            ],
+            "after": [
+              62164
+            ],
+            "operationEvents": []
+          }
+        },
+        {
+          "name": "DSH service PID is unchanged",
+          "pass": true,
+          "detail": {
+            "before": 59400,
+            "after": 59400
+          }
+        },
+        {
+          "name": "DSH instanceId is unchanged",
+          "pass": true,
+          "detail": {
+            "before": "12f33de129d9f58651bded36",
+            "after": "12f33de129d9f58651bded36"
+          }
+        },
+        {
+          "name": "no duplicate DSH instance record was created",
+          "pass": true,
+          "detail": {
+            "records": [
+              {
+                "file": "12f33de129d9f58651bded36.json",
+                "mtime": "2026-12-22T13:04:25.100Z",
+                "instanceId": "12f33de129d9f58651bded36",
+                "pid": 59400,
+                "state": "running",
+                "port": 53963,
+                "dshVersion": null,
+                "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+                "workspaceCwdSource": "managed-neutral",
+                "workspaceFolders": [
+                  "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+                  "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+                ],
+                "windowId": "vw-fe7c563f5bc1295130402ffe",
+                "windowProcessId": 62164,
+                "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+                "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+                "alive": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "only one DSH iframe target exists",
+          "pass": true,
+          "detail": {
+            "dshTargets": [
+              "590C5740684EA3B4D3847AA469BA38E2"
+            ]
+          }
+        },
+        {
+          "name": "no extension activation, Webview resolve, Bridge connect or DSH restore event occurred",
+          "pass": true,
+          "detail": {
+            "lifecycleEventNames": [],
+            "operationEventNames": [
+              "workspace.binding.selected",
+              "workspaceSync.revision",
+              "workspaceSync.resume",
+              "workspaceSync.ack"
+            ]
+          }
+        },
+        {
+          "name": "Chat history remains rendered after the switch",
+          "pass": true,
+          "detail": {
+            "historyToken": "TF-HISTORY-2e0fa068-1e32-4708-bb91-44b0c28621f2"
+          }
+        },
+        {
+          "name": "ThemeSync state remains healthy",
+          "pass": true,
+          "detail": {
+            "before": {
+              "httpStatus": 200,
+              "protocolVersion": "1.0",
+              "source": "skill-studio-vscode",
+              "instanceId": "12f33de129d9f58651bded36",
+              "revision": 3,
+              "enabled": true,
+              "resumeEpoch": 0,
+              "followFonts": true,
+              "themeKind": "dark",
+              "dark": true,
+              "highContrast": false,
+              "colorCount": 43,
+              "fontsPresent": true
+            },
+            "after": {
+              "httpStatus": 200,
+              "protocolVersion": "1.0",
+              "source": "skill-studio-vscode",
+              "instanceId": "12f33de129d9f58651bded36",
+              "revision": 3,
+              "enabled": true,
+              "resumeEpoch": 0,
+              "followFonts": true,
+              "themeKind": "dark",
+              "dark": true,
+              "highContrast": false,
+              "colorCount": 43,
+              "fontsPresent": true
+            }
+          }
+        },
+        {
+          "name": "real Agent reads the unique test file in the new Active Root",
+          "pass": true,
+          "detail": {
+            "expected": "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4",
+            "matches": [
+              "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4"
+            ],
+            "elapsedMs": 6533
+          }
+        },
+        {
+          "name": "DSH Session id is still unchanged after the Agent read",
+          "pass": true,
+          "detail": {
+            "before": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "after": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad"
+          }
+        }
+      ],
+      "launch": {
+        "port": 51533,
+        "browser": "Chrome/150.0.7871.250",
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.151.1 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36",
+        "dshLauncherConfigured": true,
+        "extensionSource": {
+          "mode": "installed-vsix",
+          "installedDirectory": "odango-chan.skill-studio-dsh-0.1.0",
+          "installedEntrySha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4",
+          "packageVersion": "0.1.0",
+          "vsixEntrySha256": "b1d7a79bcb784c0f15778685ea04f20aca02b15e9e944e8bbd0e4067d35edbf4",
+          "matchesVsixEntry": true
+        }
+      },
+      "workbench": {
+        "targetId": "1663CBFC4E6679B1FD0767A64F280284",
+        "title": "tf-multi (Workspace) - Visual Studio Code",
+        "targetUrl": "vscode-file://vscode-app/<user-home>/AppData/Local/Programs/Microsoft%20VS%20Code/5333c1dd67/resources/app/out/vs/code/electron-browser/workbench/workbench.html"
+      },
+      "initialChat": {
+        "shellTargetId": "60B254C4153C826D9A7FB4608A0A8647",
+        "dshTargetId": "590C5740684EA3B4D3847AA469BA38E2",
+        "dshTitle": "DeepSeek Harness",
+        "openedViaPalette": true
+      },
+      "initial": {
+        "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+        "historyToken": "TF-HISTORY-2e0fa068-1e32-4708-bb91-44b0c28621f2",
+        "historyPresent": true,
+        "instance": {
+          "file": "12f33de129d9f58651bded36.json",
+          "mtime": "2026-12-22T13:04:25.100Z",
+          "instanceId": "12f33de129d9f58651bded36",
+          "pid": 59400,
+          "state": "running",
+          "port": 53963,
+          "dshVersion": null,
+          "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+          "workspaceCwdSource": "managed-neutral",
+          "workspaceFolders": [
+            "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+            "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+          ],
+          "windowId": "vw-fe7c563f5bc1295130402ffe",
+          "windowProcessId": 62164,
+          "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+          "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+          "alive": true
+        },
+        "instanceRecords": [
+          {
+            "file": "12f33de129d9f58651bded36.json",
+            "mtime": "2026-12-22T13:04:25.100Z",
+            "instanceId": "12f33de129d9f58651bded36",
+            "pid": 59400,
+            "state": "running",
+            "port": 53963,
+            "dshVersion": null,
+            "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+            "workspaceCwdSource": "managed-neutral",
+            "workspaceFolders": [
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+            ],
+            "windowId": "vw-fe7c563f5bc1295130402ffe",
+            "windowProcessId": 62164,
+            "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+            "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+            "alive": true
+          }
+        ],
+        "extensionHostPids": [
+          62164
+        ],
+        "extensionHostEvents": [
+          {
+            "at": "2026-12-22T13:03:48.428Z",
+            "pid": 62164,
+            "action": "started"
+          },
+          {
+            "at": "2026-12-22T13:03:49.652Z",
+            "pid": null,
+            "action": "activate-extension"
+          }
+        ],
+        "extensionOutputEventCount": 67,
+        "bridge": {
+          "protocolVersion": "1.0",
+          "source": "skill-studio-vscode",
+          "instanceId": "12f33de129d9f58651bded36",
+          "bridgeGeneration": "102b06cb581d972c",
+          "revision": 2,
+          "revisionIssuedAt": 1797944660249,
+          "ackToken": "<redacted>",
+          "resumeEpoch": 1,
+          "apply": false,
+          "targetPath": null,
+          "bindingState": "UNBOUND_MULTI_ROOT",
+          "state": "UNBOUND_MULTI_ROOT",
+          "manual": false,
+          "reason": "multi-root-needs-explicit-selection"
+        },
+        "theme": {
+          "httpStatus": 200,
+          "protocolVersion": "1.0",
+          "source": "skill-studio-vscode",
+          "instanceId": "12f33de129d9f58651bded36",
+          "revision": 3,
+          "enabled": true,
+          "resumeEpoch": 0,
+          "followFonts": true,
+          "themeKind": "dark",
+          "dark": true,
+          "highContrast": false,
+          "colorCount": 43,
+          "fontsPresent": true
+        },
+        "targets": {
+          "workbench": [
+            {
+              "targetId": "1663CBFC4E6679B1FD0767A64F280284",
+              "type": "page",
+              "origin": "null"
+            }
+          ],
+          "shell": [
+            {
+              "targetId": "60B254C4153C826D9A7FB4608A0A8647",
+              "type": "iframe",
+              "origin": "null"
+            }
+          ],
+          "dsh": [
+            {
+              "targetId": "590C5740684EA3B4D3847AA469BA38E2",
+              "type": "iframe",
+              "origin": "http://127.0.0.1:54040"
+            }
+          ]
+        },
+        "markers": {
+          "workbench": "TF-WB-dd32ec6b-0ad7-4594-8c98-9f586102d866",
+          "dsh": "TF-DSH-76a62907-fc52-47b4-92d9-21b09d23cb14"
+        },
+        "screenshots": {
+          "workbench": {
+            "path": "tf-workbench-initial.png",
+            "bytes": 91105
+          },
+          "dsh": null
+        }
+      },
+      "after": {
+        "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+        "historyPresent": true,
+        "instance": {
+          "file": "12f33de129d9f58651bded36.json",
+          "mtime": "2026-12-22T13:04:25.100Z",
+          "instanceId": "12f33de129d9f58651bded36",
+          "pid": 59400,
+          "state": "running",
+          "port": 53963,
+          "dshVersion": null,
+          "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+          "workspaceCwdSource": "managed-neutral",
+          "workspaceFolders": [
+            "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+            "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+          ],
+          "windowId": "vw-fe7c563f5bc1295130402ffe",
+          "windowProcessId": 62164,
+          "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+          "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+          "alive": true
+        },
+        "instanceRecords": [
+          {
+            "file": "12f33de129d9f58651bded36.json",
+            "mtime": "2026-12-22T13:04:25.100Z",
+            "instanceId": "12f33de129d9f58651bded36",
+            "pid": 59400,
+            "state": "running",
+            "port": 53963,
+            "dshVersion": null,
+            "workspaceCwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\workspace",
+            "workspaceCwdSource": "managed-neutral",
+            "workspaceFolders": [
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-a",
+              "file:///<temp>/ssn-f10-tftj-cUPR8R/tf/project-b"
+            ],
+            "windowId": "vw-fe7c563f5bc1295130402ffe",
+            "windowProcessId": 62164,
+            "instanceDirectory": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36",
+            "dshHome": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\user-data\\User\\globalStorage\\odango-chan.skill-studio-dsh\\dsh-instances\\12f33de129d9f58651bded36\\home",
+            "alive": true
+          }
+        ],
+        "extensionHostPids": [
+          62164
+        ],
+        "extensionHostEvents": [],
+        "targets": {
+          "workbench": [
+            {
+              "targetId": "1663CBFC4E6679B1FD0767A64F280284",
+              "type": "page",
+              "origin": "null"
+            }
+          ],
+          "shell": [
+            {
+              "targetId": "60B254C4153C826D9A7FB4608A0A8647",
+              "type": "iframe",
+              "origin": "null"
+            }
+          ],
+          "dsh": [
+            {
+              "targetId": "590C5740684EA3B4D3847AA469BA38E2",
+              "type": "iframe",
+              "origin": "http://127.0.0.1:54040"
+            }
+          ]
+        },
+        "bridge": {
+          "protocolVersion": "1.0",
+          "source": "skill-studio-vscode",
+          "instanceId": "12f33de129d9f58651bded36",
+          "bridgeGeneration": "102b06cb581d972c",
+          "revision": 3,
+          "revisionIssuedAt": 1797944671111,
+          "ackToken": "<redacted>",
+          "resumeEpoch": 2,
+          "apply": true,
+          "targetPath": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+          "bindingState": "MANUAL",
+          "state": "SYNCED",
+          "manual": false,
+          "reason": "synced"
+        },
+        "dshHostStatus": {
+          "status": 200,
+          "body": {
+            "supported": true,
+            "live": true,
+            "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "cwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+            "external": null
+          }
+        },
+        "theme": {
+          "httpStatus": 200,
+          "protocolVersion": "1.0",
+          "source": "skill-studio-vscode",
+          "instanceId": "12f33de129d9f58651bded36",
+          "revision": 3,
+          "enabled": true,
+          "resumeEpoch": 0,
+          "followFonts": true,
+          "themeKind": "dark",
+          "dark": true,
+          "highContrast": false,
+          "colorCount": 43,
+          "fontsPresent": true
+        },
+        "markers": {
+          "workbench": "TF-WB-dd32ec6b-0ad7-4594-8c98-9f586102d866",
+          "dsh": "TF-DSH-76a62907-fc52-47b4-92d9-21b09d23cb14"
+        },
+        "operationOutputEvents": [
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspace.binding.selected",
+            "data": {
+              "state": "MANUAL",
+              "reason": "manual-selection",
+              "rootCount": 2
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspaceSync.revision",
+            "data": {
+              "reason": "manual-root-selection",
+              "revision": 3
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspaceSync.resume",
+            "data": {
+              "reason": "manual-root-selection",
+              "resumeEpoch": 2
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.741Z",
+            "event": "workspaceSync.ack",
+            "data": {
+              "status": "applied",
+              "revision": 3,
+              "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad"
+            }
+          }
+        ],
+        "screenshots": {
+          "workbench": {
+            "path": "tf-workbench-after-switch.png",
+            "bytes": 91069
+          },
+          "dsh": null
+        }
+      },
+      "agentFileRead": {
+        "file": "project-b/tf-only-b.txt",
+        "expectedToken": "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4",
+        "found": true,
+        "exact": true,
+        "matches": [
+          "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4"
+        ],
+        "elapsedMs": 6533
+      },
+      "operation": {
+        "commandTitle": "SKILL Studio: Select the DSH Active Workspace Root",
+        "paletteRows": [
+          "SKILL Studio: Select the DSH Active Workspace Root",
+          "SKILL Studio: Restore DSH Workspace Root Following similar commands"
+        ],
+        "quickPick": {
+          "initialRows": [
+            "project-a<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-a",
+            "project-b<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b"
+          ],
+          "filteredRows": [
+            "project-b<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b"
+          ],
+          "title": "Select the DSH active workspace root",
+          "placeholder": ""
+        },
+        "startedAt": "2026-12-22T13:04:30.388Z",
+        "selectedAt": "2026-12-22T13:04:31.325Z",
+        "syncedAt": "2026-12-22T13:04:31.841Z",
+        "lifecycleEvents": [
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspace.binding.selected",
+            "data": {
+              "state": "MANUAL",
+              "reason": "manual-selection",
+              "rootCount": 2
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspaceSync.revision",
+            "data": {
+              "reason": "manual-root-selection",
+              "revision": 3
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.111Z",
+            "event": "workspaceSync.resume",
+            "data": {
+              "reason": "manual-root-selection",
+              "resumeEpoch": 2
+            }
+          },
+          {
+            "at": "2026-12-22T13:04:31.741Z",
+            "event": "workspaceSync.ack",
+            "data": {
+              "status": "applied",
+              "revision": 3,
+              "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad"
+            }
+          }
+        ],
+        "lifecycleEventNames": [],
+        "extensionHostEvents": [],
+        "selectedRoot": "project-b"
+      },
+      "screenshots": {
+        "initialWorkbench": {
+          "path": "tf-workbench-initial.png",
+          "bytes": 91105
+        },
+        "initialDsh": null,
+        "afterSwitchWorkbench": {
+          "path": "tf-workbench-after-switch.png",
+          "bytes": 91069
+        },
+        "afterSwitchDsh": null
+      },
+      "goalAssessment": {
+        "dshNotRestarted": {
+          "achieved": true,
+          "detail": {
+            "before": {
+              "pid": 59400,
+              "instanceId": "12f33de129d9f58651bded36"
+            },
+            "after": {
+              "pid": 59400,
+              "instanceId": "12f33de129d9f58651bded36"
+            }
+          }
+        },
+        "chatNotReloaded": {
+          "achieved": true,
+          "detail": {
+            "markersPersisted": true,
+            "extensionHostRestartEvents": [],
+            "shellTargetBefore": "60B254C4153C826D9A7FB4608A0A8647",
+            "shellTargetAfter": [
+              "60B254C4153C826D9A7FB4608A0A8647"
+            ],
+            "dshTargetBefore": "590C5740684EA3B4D3847AA469BA38E2",
+            "dshTargetAfter": [
+              "590C5740684EA3B4D3847AA469BA38E2"
+            ]
+          }
+        },
+        "sessionPreserved": {
+          "achieved": true,
+          "detail": {
+            "before": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "afterSwitch": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "afterAgentRead": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+            "historyPresent": true
+          }
+        },
+        "workspaceContextAutoSynced": {
+          "achieved": true,
+          "detail": {
+            "bindingState": "MANUAL",
+            "state": "SYNCED",
+            "targetPath": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+            "dshHostStatus": {
+              "status": 200,
+              "body": {
+                "supported": true,
+                "live": true,
+                "sessionId": "session-d95e8d17-53b4-4b36-9125-1a6944fd0dad",
+                "cwd": "<temp>\\ssn-f10-tftj-cUPR8R\\tf\\project-b",
+                "external": null
+              }
+            },
+            "agentFileRead": {
+              "found": true,
+              "matches": [
+                "TF-B-ONLY-f4cc1ec5-799b-47d0-92d7-48d65bfbfdb4"
+              ]
+            }
+          }
+        }
+      },
+      "timings": {
+        "operationToRootSelectedMs": 937,
+        "operationToWorkspaceSyncedMs": 1453,
+        "operationToHostCwdVerifiedMs": 1460,
+        "operationToAgentFileReadDoneMs": 8125,
+        "agentFileReadElapsedMs": 6533,
+        "extensionHostRestartMs": null,
+        "dshAdoptMs": null,
+        "webUiRecoveryMs": null,
+        "composerInteractiveAtOperationStart": true,
+        "note": "T-F never leaves the current Chat page; the composer was already interactive and was re-checked after the switch."
+      },
+      "summary": {
+        "total": 24,
+        "passed": 24,
+        "failed": []
+      },
+      "cleanup": {
+        "fallbackKilledPids": [
+          59400
+        ],
+        "managedServicesGone": true,
+        "remainingPids": []
+      },
+      "windowClose": {
+        "windowExited": true,
+        "forcedKill": false
+      }
+    }
+  },
+  "finishedAt": "2026-12-22T13:04:46.440Z",
+  "elapsedMs": 68016,
+  "runLog": "<see per-scenario run.log and evidence/f10-tftj-run.log>"
+}

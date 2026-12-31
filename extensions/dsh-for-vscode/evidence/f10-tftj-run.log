@@ -1,0 +1,23 @@
+2026-12-22T10:03:49.796Z F10 T-F/T-J acceptance starting; selection=both head=8909bd0d83d623020f8b2105b06e0bb8336e8544
+2026-12-22T10:03:49.800Z === T-F: Select the DSH Active Workspace Root ===
+2026-12-22T10:03:49.808Z T-F: launching real VS Code 1.151.1 on a saved multi-root workspace (isolated profile)
+2026-12-22T10:03:55.072Z T-F: opening the real Chat through the Command Palette
+2026-12-22T10:04:15.065Z T-F: creating verifiable Chat history through the real DSH composer
+2026-12-22T10:04:24.492Z T-F: initial state dshPid=20936 instanceId=0712bd45473ff46a050224f0 extHost=27340 shell=CDE60A9E67B6C27297464240B8BD0BF0 dshTarget=AD3B8E9F41111667A4CCC0219DD9254B
+2026-12-22T10:04:24.617Z T-F: invoking SKILL Studio: Select the DSH Active Workspace Root from the real Command Palette
+2026-12-22T10:04:25.531Z T-F: product Quick Pick selected project-b (+914ms)
+2026-12-22T10:04:26.558Z T-F: Binding/Local Bridge SYNCED to project-b (+1941ms)
+2026-12-22T10:04:26.690Z T-F: asking the real Agent to read the unique file in project-b
+2026-12-22T10:04:36.335Z T-F: completed checks passed=24/24 failed=none
+2026-12-22T10:04:44.297Z evidence written: extensions/dsh-for-vscode/evidence/f10-tf-gui-acceptance/diagnostic.json
+2026-12-22T10:04:44.298Z === T-J: native File: Open Folder... ===
+2026-12-22T10:04:44.304Z T-J: launching real VS Code 1.151.1 on project A (isolated profile)
+2026-12-22T10:04:49.167Z T-J: opening the real Chat in project A and establishing a real Session
+2026-12-22T10:05:09.400Z T-J: creating verifiable Chat history in project A
+2026-12-22T10:05:16.452Z T-J: initial state dshPid=66416 instanceId=ce8ba6553f60360cfe54ce26 extHost=68856 session=session-ddbfa539-b273-4e3b-8fee-38a9d23ddba0 shell=95AB079419903E5B25A6A4AB427CF9A1 dshTarget=41A8561E23138355B3E0F3C2EDEA542D
+2026-12-22T10:05:16.601Z T-J: invoking native File: Open Folder... from the real Command Palette
+2026-12-22T10:05:16.992Z T-J: driving the native Windows folder dialog to select project-b
+2026-12-22T10:05:23.527Z T-J: window behavior = same-window-reloaded-in-place (oldAlive=true, newWb=0)
+2026-12-22T10:05:24.859Z T-J: reused window workbench ready (+8258ms)
+2026-12-22T10:06:07.421Z T-J: completed checks passed=12/16 failed=DSH service PID/instanceId survive the reused window lifecycle,DSH Session id is preserved across the reused-window reload,Chat history is preserved across the reused-window reload,final instance registry matches the observed window behavior
+2026-12-22T10:06:15.729Z evidence written: extensions/dsh-for-vscode/evidence/f10-tj-gui-acceptance/diagnostic.json

@@ -1,0 +1,23 @@
+$ pnpm run test:extension-lifecycle
+Commit: e73ab87a5df37131dab41334d6a5b3f4ae88e88a
+
+
+PASS  C1.01 resolve the installed DSH launcher
+FAIL  C1.02 probe the installed DSH version and CLI compatibility :: expected 0.2.2-rc.5, got 0.3.0-rc.2
+PASS  C1.03 start a user-owned external DSH (never managed)
+PASS  C1.04 start window A's isolated managed instance
+PASS  C1.05 start window B's isolated managed instance
+PASS  C1.06 the two windows are fully isolated
+PASS  C1.07 the user-owned external DSH is untouched by managed instances
+PASS  C1.08 cross-process owner claim conflict blocks adoption (fail closed)
+PASS  C1.09 extension-host reload adopts the live instance and the reaper spares it
+PASS  C1.10 an unknown/incomplete identity is never stopped
+PASS  C1.11 a recycled PID with a foreign listener is cleaned up without a kill
+PASS  C1.12 a successful kill request alone is not a stop; retry proves exit and cleans up (RV-01)
+PASS  C1.13 window B is unaffected by window A's stop and stops independently
+PASS  C1.15 a bound single root is the real DSH cwd and a restart applies the new active root
+PASS  C1.14 the external DSH is stopped only through its own handle
+
+C1 lifecycle: 14 passed, 1 failed
+Environment: win32-x64, DSH 0.3.0-rc.2, Node v24.18.0
+Note: C1.02 fails only because the installed DSH is 0.3.0-rc.2 while the repository-pinned check expects 0.2.2-rc.5; this is the pre-existing environment version mismatch and is not caused by the reload-adoption change.

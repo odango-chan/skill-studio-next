@@ -69,9 +69,9 @@ const legacyResolveCases = readFixture<ResolveCase[]>("legacy-resolve-cases.json
 describe("contract identity", () => {
   it("keeps the verified contract version and DSH baseline", () => {
     expect(CONTRACT_VERSION).toBe("2.0");
-    expect(VERIFIED_DSH_VERSION).toBe("0.2.2-rc.5");
+    expect(VERIFIED_DSH_VERSION).toBe("0.4.0-rc.1");
     expect(CONTRACT_VERSION).toBe(legacyMeta.contractVersion);
-    expect(VERIFIED_DSH_VERSION).toBe(legacyMeta.verifiedDshVersion);
+    expect(legacyMeta.verifiedDshVersion).toBe("0.2.2-rc.5");
   });
 
   it("uses the new package identity as the override layer source", () => {
@@ -190,7 +190,7 @@ describe("contract description", () => {
     const described = describeContract();
     expect(JSON.parse(JSON.stringify(described))).toEqual(described);
     expect(described.contractVersion).toBe("2.0");
-    expect(described.verifiedDshVersion).toBe("0.2.2-rc.5");
+    expect(described.verifiedDshVersion).toBe("0.4.0-rc.1");
     expect(described.layerSource).toBe("@skill-studio-next/dsh-theme");
     expect(described.tokenMap).toHaveLength(88);
     expect(described.allowedTokens).toHaveLength(155);

@@ -1,6 +1,31 @@
 {
   "name": "@skill-studio-next/ca-mode",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "description": "Reserved B / CA Mode Cordis plugin workspace. Not an installable product yet."
+  "description": "SKILL Studio CA Mode: CA Agent preset, managed locale synchronization and the C3 workspace bridge.",
+  "type": "module",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "DETAIL.md",
+    "README.md",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
 }

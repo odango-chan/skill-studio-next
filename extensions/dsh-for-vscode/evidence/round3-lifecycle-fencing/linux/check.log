@@ -1,0 +1,213 @@
+
+> skill-studio-next@0.0.0 check /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run build:extension && node scripts/dsh-for-vscode/instance-concurrency.mjs --no-evidence && pnpm run build:smoke && pnpm run check:theme && pnpm run check:theme-plugin && pnpm run check:theme-plugin-package && pnpm run check:theme-plugin-evidence
+
+
+> skill-studio-next@0.0.0 typecheck /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> tsc --noEmit -p tsconfig.json && tsc --noEmit -p extensions/dsh-for-vscode/tsconfig.json
+
+
+> skill-studio-next@0.0.0 test /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next[39m
+
+ [32m✓[39m dsh/plugins/dsh-theme/test/artifacts.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 195[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/editor-bridge.test.ts [2m([22m[2m23 tests[22m[2m)[22m[32m 121[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/dsh-auth.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 187[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/registry-structure-round2.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/plugin-manager.test.ts [2m([22m[2m34 tests[22m[2m)[22m[32m 285[2mms[22m[39m
+ [32m✓[39m dsh/plugins/dsh-theme/test/contract.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/identity.test.ts [2m([22m[2m46 tests[22m[2m)[22m[32m 143[2mms[22m[39m
+ [32m✓[39m tests/foundation/layout.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 159[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager-stop-claim.test.ts [2m([22m[2m7 tests[22m[2m)[22m[32m 220[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager-stop-semantics.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 278[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/local-adapter.test.ts [2m([22m[2m16 tests[22m[2m)[22m[33m 1365[2mms[22m[39m
+   [32m✓[39m startLocalAdapter loopback binding [2m(3)[22m
+     [33m[2m✓[22m[39m reuses a free preferred port and falls back after the grace period when held[33m 326[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager-workspace-root.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 473[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/instance-lifecycle-round2.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 673[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager-concurrency.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 839[2mms[22m[39m
+   [32m✓[39m IR-07-F01 claim-protected lifecycle coordination [2m(11)[22m
+     [33m[2m✓[22m[39m F04: two independent same-process lifecycle operations serialize on the real claim[33m 316[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 868[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/claim-lease-round2.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 1461[2mms[22m[39m
+   [32m✓[39m Round 2 Linux lease ownership transfer (RR2-F3) [2m(3)[22m
+     [33m[2m✓[22m[39m R2-LEASE-A: Renew vs Takeover leaves exactly A valid and fences B off[33m 730[2mms[22m[39m
+     [33m[2m✓[22m[39m R2-LEASE-B: Takeover vs Renew does not delete or replace a renewed lease[33m 714[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/instance-lifecycle-round3.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 972[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/manager-start-failure.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 1267[2mms[22m[39m
+   [32m✓[39m IR-01 startup failure cleanup [2m(14)[22m
+     [33m[2m✓[22m[39m recovers the persisted launch authority through the listener and service identity after a reload (IR-07 test B)[33m 346[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/instance-lifecycle-consistency.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 1303[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/claim.test.ts [2m([22m[2m11 tests[22m[2m | [22m[33m2 skipped[39m[2m)[22m[33m 2182[2mms[22m[39m
+   [32m✓[39m claim serialization (real backend) [2m(6)[22m
+     [33m[2m✓[22m[39m serializes two independent async tasks instead of sharing one reentrant claim[33m 309[2mms[22m[39m
+   [32m✓[39m non-Windows lease fallback [2m(2)[22m
+     [33m[2m✓[22m[39m renews a lease so a long operation outliving the original lease stays exclusive[33m 1813[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/bridge-protocol.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m dsh/plugins/dsh-theme/test/client.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/registry-round3.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 65[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/registry.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 59[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/config-overlay.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 32[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/workspace-binding.test.ts [2m([22m[2m31 tests[22m[2m)[22m[32m 37[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/bundled-plugin-path.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/record-merge.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/launcher.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/shell.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 30[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/stop-outcome.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/chat-view-lifecycle.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m extensions/dsh-for-vscode/test/unit/launcher-stop.test.ts [2m([22m[2m20 tests[22m[2m)[22m[33m 5205[2mms[22m[39m
+   [32m✓[39m DshHostProcess stop verifies the DSH service (RV-04) [2m(8)[22m
+     [33m[2m✓[22m[39m keeps the context when taskkill fails and the wrapper never exits, then succeeds on retry[33m 780[2mms[22m[39m
+   [32m✓[39m DshHostProcess spawn lifecycle (IR-06) [2m(7)[22m
+     [33m[2m✓[22m[39m keeps the context and never kills when the spawn outcome cannot be determined[33m 4007[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m33 passed[39m[22m[90m (33)[39m
+[2m      Tests [22m [1m[32m451 passed[39m[22m[2m | [22m[33m2 skipped[39m[90m (453)[39m
+[2m   Start at [22m 17:59:19
+[2m   Duration [22m 9.80s[2m (transform 36%, import 34%, tests 26%, worker 4%)[22m
+
+[2m    Isolate [22m [33m33 workers spawned[39m[2m · ~2.75s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~1.57s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+
+> skill-studio-next@0.0.0 lint /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> biome check .
+
+extensions/dsh-for-vscode/test/unit/instance-lifecycle-round3.test.ts:462:20 lint/style/noNonNullAssertion  FIXABLE  ━━━━━━━━━━
+
+  ! Forbidden non-null assertion.
+  
+    460 │         await releaseServiceProbe.promise;
+    461 │       }
+  > 462 │       return await baseProbe!(pid, opts);
+        │                    ^^^^^^^^^^
+    463 │     };
+    464 │     options.probeProcess = gatedProbe;
+  
+  i A non-null assertion tells TypeScript to ignore a possible null or undefined value. If the value is missing at runtime, the code fails with an error that the compiler could not catch.
+  
+  i Check that the value is defined before using it, for example with an if statement or optional chaining, instead of asserting it.
+  
+  i Unsafe fix: Replace with optional chain operator ?. This operator includes runtime checks, so it is safer than the compile-only non-null assertion operator
+  
+    460 460 │           await releaseServiceProbe.promise;
+    461 461 │         }
+    462     │ - ······return·await·baseProbe!(pid,·opts);
+        462 │ + ······return·await·baseProbe?.(pid,·opts);
+    463 463 │       };
+    464 464 │       options.probeProcess = gatedProbe;
+  
+
+extensions/dsh-for-vscode/test/unit/instance-lifecycle-round3.test.ts:285:9 lint/complexity/useOptionalChain  FIXABLE  ━━━━━━━━━━
+
+  ! Change to an optional chain.
+  
+    283 │       .scan()
+    284 │       .records.find((entry) => entry.port === port && entry.instanceDirectory);
+  > 285 │     if (!record || !record.instanceDirectory) return null;
+        │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    286 │     const pid = record.service?.pid ?? (record.pid || record.launcherPid || 4201);
+    287 │     return {
+  
+  i An optional chain is shorter, and it avoids repeating the same expression in each check.
+  
+  i Unsafe fix: Change to an optional chain.
+  
+    283 283 │         .scan()
+    284 284 │         .records.find((entry) => entry.port === port && entry.instanceDirectory);
+    285     │ - ····if·(!record·||·!record.instanceDirectory)·return·null;
+        285 │ + ····if·(!record?.instanceDirectory)·return·null;
+    286 286 │       const pid = record.service?.pid ?? (record.pid || record.launcherPid || 4201);
+    287 287 │       return {
+  
+
+Checked 112 files in 506ms. No fixes applied.
+Found 2 warnings.
+
+> skill-studio-next@0.0.0 build:extension /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json
+
+[prepare-b-plugins] dsh-theme: 9 files -> extensions/dsh-for-vscode/resources/b-plugins/dsh-theme
+PASS  CONC.01 Manager B's update survives Manager A's waiting stale merge
+PASS  CONC.02 Manager A does not recreate a record deleted under the claim
+PASS  CONC.03 a claim-blocked Manager performs no save and no second start
+PASS  CONC.04 two Managers racing stopRecord issue exactly one kill
+PASS  CONC.05 Manager B adopts while Manager C waits for the claim; C is refused and kills nothing
+PASS  CONC.06 two Managers racing Manager.stop issue exactly one kill
+PASS  CONC.10 a cross-process Manager that lost the lifecycle claim cannot persist, stop or clean after a newer epoch
+PASS  CONC.11 a cross-process Stop waits for an unfinished Launch Attempt's identity handoff instead of bypassing it
+NOT_RUN  CONC.07 two real cross-process Starts create one real service, and a third real Stop cleans it (requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.08 a real Stop during STARTING before Spawn prevents the child from spawning (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.09 a real Stop before the RUNNING commit stops the real Launcher and Service (requires the Windows real lifecycle path; lease fallback is covered by claim.test)
+NOT_RUN  CONC.12 a real cross-process Stop waits for an unfinished real Launch Attempt (requires the Windows .cmd wrapper/Get-CimInstance/taskkill path; the lease/claim coordination is covered by CONC.11)
+
+IR-07 cross-process concurrency: 8 passed, 0 failed
+
+> skill-studio-next@0.0.0 build:smoke /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> tsc -p tests/fixtures/vscode-extension/tsconfig.json
+
+
+> skill-studio-next@0.0.0 check:theme /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> node scripts/theme-vscode/validate-theme.mjs --quiet && node --test tests/theme-vscode/*.test.mjs
+
+✔ delivers one standalone, code-free VS Code theme (30.661277ms)
+✔ keeps every validated legacy color and adds only documented preview tokens (31.123777ms)
+✔ fails when the manifest references a missing theme JSON (111.901603ms)
+✔ fails when a theme path tries to escape the extension (58.245067ms)
+✔ fails when the theme label or uiTheme drifts (51.808356ms)
+✔ fails when the theme contribution is removed (49.553821ms)
+✔ fails when an activation entry or runtime dependency is added (59.707648ms)
+✔ fails when the manifest is not valid JSON (54.061532ms)
+✔ fails when the theme JSON is not valid JSON (50.774839ms)
+✔ fails when a color value is not a valid hex color (48.714955ms)
+✔ fails when a validated legacy color is dropped or changed (43.839485ms)
+✔ fails when an undocumented color token is added (50.309997ms)
+✔ fails when a syntax token rule or semantic color is changed (52.361304ms)
+✔ fails when a syntax token rule uses an invalid foreground (51.876759ms)
+✔ fails when the theme is not marked as a light theme with semantic highlighting (46.966916ms)
+✔ fails when the theme references a network resource (40.566098ms)
+✔ fails when the VSIX packaging hygiene files are missing (42.578742ms)
+✔ fails when the legacy provenance fixture is missing (39.518819ms)
+✔ fails when the legacy provenance fixture drifts (47.555371ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1067.76446
+
+> skill-studio-next@0.0.0 check:theme-plugin /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> node scripts/theme-plugin/build-theme-plugin.mjs --check
+
+theme plugin artifacts are up to date
+
+> skill-studio-next@0.0.0 check:theme-plugin-package /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> pnpm --filter @skill-studio-next/dsh-theme run build --check
+
+
+> @skill-studio-next/dsh-theme@0.1.0 build /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next/dsh/plugins/dsh-theme
+> node ../../../scripts/theme-plugin/build-theme-plugin.mjs --check
+
+theme plugin artifacts are up to date
+
+> skill-studio-next@0.0.0 check:theme-plugin-evidence /mnt/c/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+> node scripts/theme-plugin/evidence-redaction.mjs --check && node --test scripts/theme-plugin/evidence-redaction.test.mjs
+
+evidence redaction: OK (3 files, placeholders intact, no local paths)
+✔ redacts every local path used by the host acceptance run (2.965436ms)
+✔ falls back to placeholders for unregistered user-profile paths (0.496481ms)
+✔ negative check catches an unredacted local path (0.34813ms)
+✔ negative check catches a leaked user profile and access token (0.224568ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 87.044207

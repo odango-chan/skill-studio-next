@@ -1,6 +1,31 @@
 {
-  "name": "@skill-studio-next/extension-pack",
-  "version": "0.0.0",
+  "name": "skill-studio-pack",
+  "displayName": "SKILL Studio Pack",
+  "description": "Optional install collection for SKILL Studio: the standalone VS Code theme (A) plus the DSH-for-VS Code Chat and managed instance extension (C). The DeepSeek Harness B plugins are managed by C inside its controlled DSH profile, not by this pack.",
+  "version": "0.1.0",
+  "publisher": "odango-chan",
   "private": true,
-  "description": "Reserved Optional A+C install collection workspace. Not an installable product yet."
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Extension Packs"
+  ],
+  "keywords": [
+    "skill-studio",
+    "deepseek",
+    "harness",
+    "theme",
+    "chat"
+  ],
+  "extensionPack": [
+    "odango-chan.skill-studio-theme",
+    "odango-chan.skill-studio-dsh"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/odango-chan/skill-studio-next.git",
+    "directory": "extensions/extension-pack"
+  }
 }

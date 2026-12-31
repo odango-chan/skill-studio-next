@@ -1,0 +1,23 @@
+
+ RUN  v5.1.2 C:/Users/z00587616/Documents/ConnectionAgent/skill-studio-next
+
+ ✓ extensions/dsh-for-vscode/test/unit/registry-round3.test.ts (10 tests) 182ms
+ ✓ extensions/dsh-for-vscode/test/unit/instance-lifecycle-round3.test.ts (10 tests) 56583ms
+   ✓ Round 3 launch attempt coordination (RR3-F1) (7)
+     ✓ R3-SLC-01: losing the lifecycle claim after the beforeSpawn check still hands off identity and never commits RUNNING 8663ms
+     ✓ R3-SLC-02: losing the lifecycle claim after OS spawn but before launcher identity persistence still hands off identity 10843ms
+     ✓ R3-SLC-03: a new Manager taking over during the service identity probe recovers and stops the verified service 12069ms
+     ✓ R3-SLC-04: an identity persistence failure is a failed start and cleans the verified child 7393ms
+     ✓ R3-SLC-05: a new Manager's Stop waits for an unfinished Launch Attempt instead of bypassing it 5251ms
+     ✓ R3-SLC-06: a wrapper exit while the service still serves does not mark the instance EXITED 3843ms
+     ✓ R3-SLC-07: an UNKNOWN service identity never authorizes an unverified kill 2225ms
+   ✓ Round 3 async Registry epoch fencing (RR3-F2) (3)
+     ✓ R3-EPOCH-01: a delayed child-exit callback cannot overwrite a newer Manager's adopted RUNNING record 1937ms
+     ✓ R3-EPOCH-02: a delayed heartbeat cannot overwrite a newer Manager's adopted record 2318ms
+     ✓ R3-EPOCH-03: a touchRecord from a stale Manager is rejected by the fresh lifecycle epoch 2038ms
+
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+   Start at  17:42:40
+   Duration  57.52s (tests 99%)
+

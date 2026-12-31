@@ -1,0 +1,186 @@
+{
+ "generatedAt": "2026-12-20T22:40:18.246366",
+ "host": "VS Code 1.150.0 commit c1c08d4bc39acf595a956a93846b9cd257d466af, macOS 27.3 arm64, isolated profile",
+ "screenshots": [
+  {
+   "file": "screenshots/dark-01-workbench-fallback.png",
+   "sha256": "b90acfecbd9ded18e85b706c5df970cf514a6ed4a3662d635a79a9a750db977c",
+   "bytes": 354629,
+   "capturedAt": "2026-12-20T14:37:47.630Z",
+   "themeSetting": "Dark 2026",
+   "activeColorThemeKind": "Dark",
+   "proves": "Built-in Dark 2026 with 0.1.7 installed: Dark fallback intact, no Light leakage",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/dark-02-markdown-preview.png",
+   "sha256": "59e929b0579f27bcb7dcbe612abeb73c0afae723030cb533154d9b53f4479566",
+   "bytes": 430496,
+   "capturedAt": "2026-12-20T14:37:50.941Z",
+   "themeSetting": "Dark 2026",
+   "activeColorThemeKind": "Dark",
+   "proves": "Dark 2026 Markdown Preview with the extension's preview CSS active: dark fallback, no white preview surface",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/hc-01-dark-high-contrast.png",
+   "sha256": "b8ef3a7fa154c7a70ee75d2580b18bfec5c2cf5fed5c59d345d8655689e1a73b",
+   "bytes": 354829,
+   "capturedAt": "2026-12-20T14:37:54.488Z",
+   "themeSetting": "Default High Contrast",
+   "activeColorThemeKind": "HighContrast",
+   "proves": "Built-in Default High Contrast (hc-black) with 0.1.7 installed",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/hc-02-light-high-contrast.png",
+   "sha256": "fb0ea8f59d7422812bd6fe88e88b55ffa29abdb6d252527eddcb1bf86ae7b67a",
+   "bytes": 350324,
+   "capturedAt": "2026-12-20T14:37:57.562Z",
+   "themeSetting": "Default High Contrast Light",
+   "activeColorThemeKind": "HighContrastLight",
+   "proves": "Built-in Default High Contrast Light (hc-light) with 0.1.7 installed",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-01-workbench-overview.png",
+   "sha256": "9ca935c314ae9d253820bcfee37c9c973d6004a72ede429e3b3a0a780d08850e",
+   "bytes": 369089,
+   "capturedAt": "2026-12-20T14:37:07.279Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light workbench: Activity Bar, Side Bar/Explorer, active+inactive Tab, editor, Status Bar, line numbers, indent guides",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-02-python-syntax.png",
+   "sha256": "56b08cefcbe314beb8aa98f253e4cb70b1299550ed9fb987f2e9b047edae2d19",
+   "bytes": 365953,
+   "capturedAt": "2026-12-20T14:37:09.113Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Python syntax roles (comment, keyword, string, number, function, type, punctuation) + indent guides",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-03-yaml-selection.png",
+   "sha256": "989d9508805bfc32aece556334c71b984c019951347f2e6713603f4ad6967989",
+   "bytes": 244714,
+   "capturedAt": "2026-12-20T14:37:10.812Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: YAML syntax roles + editor selection background (#CDEDE2)",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-04-hover.png",
+   "sha256": "9c5e001167e5eed8da5d80932ac61bae4de607198862028bc2b44b61027c4214",
+   "bytes": 238412,
+   "capturedAt": "2026-12-20T14:38:11.010Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: TypeScript hover widget (background #FEFEFE, border #DCE5EE, readable body)",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-05-focus-ring.png",
+   "sha256": "d63691a2bb324a5cd052ce8a6ea73b24d94927804f097a3c8e0da9b124862c69",
+   "bytes": 371523,
+   "capturedAt": "2026-12-20T14:38:15.898Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: keyboard focus moved to Explorer; focus indicator colour scan",
+   "result": "NOT_RUN"
+  },
+  {
+   "file": "screenshots/light-06-problems.png",
+   "sha256": "7992096c9558f7105161f3168782fd8f3c21210994413ca598bb806d54c59a7e",
+   "bytes": 200497,
+   "capturedAt": "2026-12-20T14:37:21.268Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Problems panel \u2014 1 error + 2 warnings with icon/label foregrounds",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-07-quick-open.png",
+   "sha256": "132a1ade28d4de90a16fbfdecfad8542e176715e2b7f0084ecdeadeaf77005cb",
+   "bytes": 151904,
+   "capturedAt": "2026-12-20T14:37:24.047Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Quick Open with placeholder text 'Search files by name ...'",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-08-find-widget.png",
+   "sha256": "ed003574ac6a350342bf4102dc52ef130d5699084bd8aab5bf82647b7d7f6c87",
+   "bytes": 374352,
+   "capturedAt": "2026-12-20T14:38:20.065Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Find widget with search term 'json', match counter '2 of 2'",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-09-markdown-editor.png",
+   "sha256": "5860504126f25eed04659b678d98a395cb4039de50a026047366a5d22e843b85",
+   "bytes": 325073,
+   "capturedAt": "2026-12-20T14:37:29.389Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Markdown editor (headings, bold/italic, inline code, link, table pipes, blockquote)",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-10-markdown-preview.png",
+   "sha256": "ed27d105be67a919eb28b70844dfa6395847ecdb18a3f056b9e2918df1ac9c1d",
+   "bytes": 446965,
+   "capturedAt": "2026-12-20T14:37:32.708Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: native Markdown Preview (headings, table, YAML+Python code blocks, links, blockquote) beside the editor",
+   "result": "PASS_WITH_FINDINGS"
+  },
+  {
+   "file": "screenshots/light-11-terminal-ansi.png",
+   "sha256": "c3e5c3c671976bc754a120cab330b6203f0e69b895e167e5b9eb76d712e082e7",
+   "bytes": 325750,
+   "capturedAt": "2026-12-20T14:38:30.958Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: maximized terminal showing 16 normal + Bright ANSI roles and bold",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-12-markdown-preview-full.png",
+   "sha256": "fb66301f79e3ec1d8f695bd7a062bf36dda0d5c65078c404685424ce3e3bd2b2",
+   "bytes": 217534,
+   "capturedAt": "2026-12-20T14:37:43.847Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light: Markdown Preview full width (headings, table, code block, blockquote)",
+   "result": "PASS_WITH_FINDINGS"
+  },
+  {
+   "file": "screenshots/light-13-final-state.png",
+   "sha256": "acd490deef0aa99aa5ea48e2650488c51f02354d29a8db9acbd837a9b50c827c",
+   "bytes": 374305,
+   "capturedAt": "2026-12-20T14:38:34.490Z",
+   "themeSetting": "SKILL Studio Light",
+   "activeColorThemeKind": "Light",
+   "proves": "Light restored after all scenes; final installed-extension state",
+   "result": "PASS"
+  },
+  {
+   "file": "screenshots/light-15-theme-picker.png",
+   "sha256": "76b8da64d4126d379a0f6b53a27c4e57995645f66927a41800c8301e35ce0774",
+   "bytes": 355639,
+   "capturedAt": null,
+   "themeSetting": null,
+   "activeColorThemeKind": null,
+   "proves": "Light: native theme picker listing 'SKILL Studio Light' from the installed extension next to built-in themes",
+   "result": "PASS"
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+✔ delivers one standalone, code-free VS Code theme (4.655875ms)
+✔ declares a static native Markdown Preview stylesheet that follows host tokens (1.886917ms)
+✔ preserves legacy theme structure with explicit evidence-backed contrast overrides (1.681ms)
+✔ remediated Light UI text, focus, syntax and all 16 ANSI roles meet role thresholds (0.374041ms)
+✔ fails when the manifest references a missing theme JSON (118.200583ms)
+✔ fails when a theme path tries to escape the extension (64.029042ms)
+✔ fails when the theme label or uiTheme drifts (64.019334ms)
+✔ fails when the theme contribution is removed (60.654292ms)
+✔ fails when an activation entry or runtime dependency is added (60.986667ms)
+✔ fails when the Markdown Preview stylesheet is missing (59.362125ms)
+✔ fails when the Markdown Preview stylesheet path escapes the extension (60.980291ms)
+✔ fails when Preview CSS hard-codes colors or loads external resources (61.634167ms)
+✔ fails when the manifest is not valid JSON (61.188209ms)
+✔ fails when the theme JSON is not valid JSON (62.569083ms)
+✔ fails when a color value is not a valid hex color (65.744208ms)
+✔ fails when a validated legacy color is dropped or changed (61.220292ms)
+✔ fails when an undocumented color token is added (63.59725ms)
+✔ fails when a syntax token rule or semantic color is changed (60.407542ms)
+✔ fails when a syntax token rule uses an invalid foreground (60.172084ms)
+✔ fails when the theme is not marked as a light theme with semantic highlighting (62.07275ms)
+✔ fails when the theme references a network resource (63.010541ms)
+✔ fails when the VSIX packaging hygiene files are missing (66.248375ms)
+✔ fails when the legacy provenance fixture is missing (64.603958ms)
+✔ fails when the legacy provenance fixture drifts (64.5925ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1450.227084
+TESTS_EXIT=0

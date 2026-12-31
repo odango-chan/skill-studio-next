@@ -1,0 +1,27 @@
+
+> skill-studio-next@0.0.0 test:extension-lifecycle C:\Users\z00587616\Documents\ConnectionAgent\skill-studio-next-f11-clean
+> pnpm run build:extension && node scripts/dsh-for-vscode/instance-lifecycle.mjs
+
+
+> skill-studio-next@0.0.0 build:extension C:\Users\z00587616\Documents\ConnectionAgent\skill-studio-next-f11-clean
+> node scripts/dsh-for-vscode/prepare-b-plugins.mjs && tsc -p extensions/dsh-for-vscode/tsconfig.json
+
+[prepare-b-plugins] dsh-theme: 9 files -> extensions/dsh-for-vscode/resources/b-plugins/dsh-theme
+[prepare-b-plugins] ca-mode: 6 files -> extensions/dsh-for-vscode/resources/b-plugins/ca-mode
+PASS  C1.01 resolve the installed DSH launcher
+PASS  C1.02 probe the installed DSH version and CLI compatibility
+PASS  C1.03 start a user-owned external DSH (never managed)
+PASS  C1.04 start window A's isolated managed instance
+PASS  C1.05 start window B's isolated managed instance
+PASS  C1.06 the two windows are fully isolated
+PASS  C1.07 the user-owned external DSH is untouched by managed instances
+PASS  C1.08 cross-process owner claim conflict blocks adoption (fail closed)
+PASS  C1.09 extension-host reload adopts the live instance and the reaper spares it
+PASS  C1.10 an unknown/incomplete identity is never stopped
+PASS  C1.11 a recycled PID with a foreign listener is cleaned up without a kill
+PASS  C1.12 a successful kill request alone is not a stop; retry proves exit and cleans up (RV-01)
+PASS  C1.13 window B is unaffected by window A's stop and stops independently
+PASS  C1.15 a bound single root is the real DSH cwd and a restart applies the new active root
+PASS  C1.14 the external DSH is stopped only through its own handle
+
+C1 lifecycle: 15 passed, 0 failed
