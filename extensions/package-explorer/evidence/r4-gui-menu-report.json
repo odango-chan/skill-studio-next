@@ -1,0 +1,70 @@
+{
+  "kind": "real-vscode-desktop-gui-menu-acceptance",
+  "date": "2026-12-31",
+  "vscodeVersion": "1.150.0",
+  "isolation": {
+    "separateUserDataDir": true,
+    "separateExtensionsDir": true,
+    "workspace": "<temporary A2 consumer workspace>",
+    "installedExtensions": [
+      "odango-chan.skill-package-explorer@0.1.0",
+      "odango-chan.skill-studio-next-a2-consumer@0.1.0"
+    ]
+  },
+  "automation": {
+    "driver": "Electron DevTools Protocol",
+    "input": "Input.dispatchMouseEvent",
+    "humanManualWalkthrough": false,
+    "workspaceFile": "a2-consumer.code-workspace",
+    "workspaceFolders": [
+      "fixture-workspace",
+      "ready-project",
+      "orphan-lock-project",
+      "standalone-skill-project"
+    ]
+  },
+  "configuredRootMenuClick": {
+    "node": "fixture-workspace / demo-a",
+    "menuLabel": "A2 Consumer Probe",
+    "clickMethod": "real right-click on tree row then left-click on native context-menu item",
+    "probeReportSource": "A2_PROBE_OUT",
+    "invocationSource": "tree-item",
+    "resourceUriPresent": true,
+    "resolved": true,
+    "resolution": "configured-root-resource",
+    "relativePath": "skills/demo-a",
+    "kind": "Other",
+    "isDirectory": true,
+    "screenshot": "r4-gui-menu-configured.png"
+  },
+  "standaloneRootMenuClick": {
+    "node": "standalone-skill-project / standalone-skill-project",
+    "menuLabel": "A2 Consumer Probe",
+    "clickMethod": "real right-click on tree row then left-click on native context-menu item",
+    "probeReportSource": "A2_PROBE_OUT",
+    "invocationSource": "tree-item",
+    "resourceUriPresent": true,
+    "resolved": true,
+    "resolution": "standalone-root-package",
+    "relativePath": "",
+    "kind": "Other",
+    "isDirectory": true,
+    "identity": {
+      "discovery": "standalone-root",
+      "packageUriMatchesWorkspaceFolder": true,
+      "workspaceUriMatchesPackageUri": true,
+      "skillsRootUriMatchesFolder": true,
+      "projectRootResolveIsUndefined": true
+    },
+    "screenshot": "r4-gui-menu-standalone.png"
+  },
+  "separateEvidenceKinds": {
+    "manifestCheck": "tests/package-explorer/a2-host/index.cjs (extensionDependencies, activationEvents and exact menu when clauses)",
+    "realCommandExecution": "tests/package-explorer/a2-host/index.cjs (inactive consumer, no Python document, executeCommand activation and probe)",
+    "realMenuClick": "this report and r4-gui-menu-configured.png / r4-gui-menu-standalone.png"
+  },
+  "limitations": [
+    "Automated real desktop interaction, not a human manual walkthrough; A1-AT-01d remains NOT_RUN.",
+    "The context menu was clicked for both configured-root and standalone-root Skill nodes. The view/title contribution is verified by manifest conditions and its visible pane-header action, not by a separate title-button click in this pass."
+  ]
+}
